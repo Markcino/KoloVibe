@@ -15,9 +15,12 @@ EXPECTED = {'services': cluster.REPOSITORY + '@sha256:' + 'a' * 64,
             'web': cluster.RELEASE_REPOSITORIES['web'] + '@sha256:' + 'c' * 64}
 
 
-def service(name, image, revision=REVISION):
+def service(name, image, revision=REVISION, mode=None):
     labels = {cluster.REVISION_LABEL: revision} if revision else {}
-    return {'Spec': {'Name': name, 'Labels': labels, 'TaskTemplate': {'ContainerSpec': {'Image': image}}}}
+    spec = {'Name': name, 'Labels': labels, 'TaskTemplate': {'ContainerSpec': {'Image': image}}}
+    if mode is not None:
+        spec['Mode'] = mode
+    return {'Spec': spec}
 
 
 def statuses(report):
@@ -58,6 +61,31 @@ class ReleaseReadbackTests(unittest.TestCase):
 
     def test_nothing_to_compare_is_a_failure_not_a_pass(self):
         report = cluster.release_summary([service('kolovibe-postgres', 'postgres:17.6', revision=None)], EXPECTED, REVISION)
+        self.assertTrue(cluster.has_failures(report))
+
+    def test_history_and_scaled_to_zero_services_are_listed_not_judged(self):
+        # 27 November: finished migration jobs and a 0/0 stack entry made a clean v0.542.1 cluster exit 2.
+        old = cluster.REPOSITORY + '@sha256:' + 'f' * 64
+        report = cluster.release_summary([
+            service('kolovibe-gateway', EXPECTED['services'], mode={'Replicated': {'Replicas': 1}}),
+            service('kolovibe-v05311-migrate-identity', old, revision=None,
+                    mode={'ReplicatedJob': {'MaxConcurrent': 1, 'TotalCompletions': 1}}),
+            service('kolovibe-r1-jobs_media-worker', cluster.RELEASE_REPOSITORIES['media'] + '@sha256:' + 'f' * 64,
+                    revision=None, mode={'Replicated': {'Replicas': 0}})], EXPECTED, REVISION)
+        self.assertFalse(cluster.has_failures(report))
+        self.assertEqual(len(report['checks']), 2)
+        roles = {row['service']: row['role'] for row in report['services']}
+        self.assertEqual(roles, {'kolovibe-gateway': 'running', 'kolovibe-v05311-migrate-identity': 'historical-job',
+                                 'kolovibe-r1-jobs_media-worker': 'scaled-to-zero'})
+
+    def test_a_running_service_on_an_old_digest_still_fails(self):
+        report = cluster.release_summary([service('kolovibe-points', cluster.REPOSITORY + '@sha256:' + 'f' * 64,
+                                                  mode={'Replicated': {'Replicas': 1}})], EXPECTED, REVISION)
+        self.assertTrue(cluster.has_failures(report))
+
+    def test_only_history_is_still_nothing_to_compare(self):
+        report = cluster.release_summary([service('kolovibe-v05421-migrate-content', EXPECTED['services'],
+                                                  mode={'ReplicatedJob': {}})], EXPECTED, REVISION)
         self.assertTrue(cluster.has_failures(report))
 
     def test_the_mode_is_read_only(self):
