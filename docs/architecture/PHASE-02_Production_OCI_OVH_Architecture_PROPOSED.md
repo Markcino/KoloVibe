@@ -39,7 +39,7 @@ OVH Public Cloud is a networking-capable alternative, not the same VPS product: 
 
 ## 3. OCI paid, free and mixed configurations
 
-Verified USD PAYG rates: A1 B93297 $0.01/OCPU-hour, memory B93298 $0.0015/GB-hour; AMD E4 B93113 $0.025/OCPU-hour, B93114 $0.0015/GB-hour; Intel X9 B94176 $0.04/OCPU-hour, B94177 $0.0015/GB-hour. **A1 1 OCPU = 1 vCPU; x86 1 OCPU = 2 vCPU**; equal vCPU counts do not establish equivalent application throughput. E5 is $0.03/OCPU-hour plus $0.002/GB-hour. Shape availability, per-core bandwidth and regional support require [shape](https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm) validation. No preemptible capacity is proposed for DB/broker/control plane.
+Exact OCI flexible shape candidates are **VM.Standard.A1.Flex** (Ampere), **VM.Standard.E4.Flex** (AMD) and **VM.Standard3.Flex** (Intel). Verified USD PAYG rates: A1 B93297 $0.01/OCPU-hour, memory B93298 $0.0015/GB-hour; AMD E4 B93113 $0.025/OCPU-hour, B93114 $0.0015/GB-hour; Intel X9 B94176 $0.04/OCPU-hour, B94177 $0.0015/GB-hour. **A1 1 OCPU = 1 vCPU; x86 1 OCPU = 2 vCPU**; equal vCPU counts do not establish equivalent application throughput. E5 is $0.03/OCPU-hour plus $0.002/GB-hour. Shape availability, per-core bandwidth and regional support require [shape](https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm) validation. No preemptible capacity is proposed for DB/broker/control plane.
 
 At 8,760 h/year and balanced boot+block storage charged gross at $0.0425/GB-month, without credits/free discounts:
 
@@ -81,7 +81,7 @@ Both providers list general card acceptance, but no official Liberia-specific co
 
 | Option | Plans / indicative annual hosting | Placement and state | Failure limits |
 | --- | --- | --- | --- |
-| A Economy | VPS-2 manager + VPS-3 worker / $249.84 | Manager: host Nginx/tunnel, Gateway, Identity, privileged console, Audit and small telemetry. Worker: other eight APIs, their consumers, Content media, PostgreSQL and RabbitMQ. Isolate processes with budgets | One manager, DB and broker are SPOFs; worker loss stops stateful operations; no automatic failover |
+| A Economy | VPS-2 manager + VPS-3 worker / $249.84 | Manager: host Nginx/tunnel, Gateway, Identity, privileged console, Audit and small telemetry. Worker: remaining nine APIs, their consumers, Content media, PostgreSQL and RabbitMQ. Isolate processes with budgets | One manager, DB and broker are SPOFs; worker loss stops stateful operations; no automatic failover |
 | A Balanced | VPS-2 + VPS-4 / $382.44 | Same roles with larger state/media host. Twelve services always in scope; no feature removed | Closest to candidate 4/8 and 8/16–24 sizing; manager disk 75 GB is below approximate 80 GB target and must pass disk fit |
 | B Recommended, conditional | 3 × VPS-3 / $443.52 | Three managers **schedulable** under resource limits. M1: primary PostgreSQL, Identity/Gateway/Audit/console. M2: PostgreSQL standby, Creators/Content/Moderation and bounded FFmpeg. M3: Business/Engagement/Points/Finance/Events/Advertising, consumers and bounded telemetry. Broker member on each | 2-of-3 control and broker quorum can survive one independently failing node; full application N-1, disk movement and DC separation are NOT proven |
 | C OCI | Free/mixed or fully paid configurations in section 3 | Native VCN, manager/worker or three-manager topology; identical service/data/auth boundaries | Free reclamation/capacity and ARM gates; no assumed HA from node count |
