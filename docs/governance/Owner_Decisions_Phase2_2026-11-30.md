@@ -71,3 +71,8 @@ On 30 November 2026 at 08:53 UTC, the owner, Mark Allen Gbalazeh, sent "KOLOVIBE
 | 7 Infrastructure (partial) | Retain the staging architecture and Docker Swarm; design separate production AWS infrastructure; compare AWS Cape Town and European regions (text incomplete) | Waiting for the rest of section 7 |
 
 What this does **not** do: sign any Stage 1 or 2 review, supply independent accounting or security assurance, run research sessions, approve legal positions, authorize Phase 3, staging writes, Plan D, resizing, deployment or production. Production remains NO-GO.
+
+
+## DEC-P2-18 — Account deletion deadline schedule (30 November 2026)
+
+At 09:05 UTC the owner chose **"A plus immediate-delete option"** on the decision card "Which account deletion deadline schedule should KoloVibe use?" ([schedule](../architecture/PHASE-02_Privacy_Deadline_Schedule_PROPOSED.md)). The 30-day recovery window is kept. Disabling, session revocation, token removal and hiding happen immediately. Irreversible erasure starts by day 30, live-system completion is verified by day 33 (72-hour confirmation budget) and backups age out by day 63. A person may choose immediate deletion, which completes within 72 hours. The values are recorded in the provisional policy with `production_enforcement: false`. The 72-hour budget must be measured on staging, and applicable legal review must confirm the schedule before production enforcement (#136). No destructive operation is authorized.

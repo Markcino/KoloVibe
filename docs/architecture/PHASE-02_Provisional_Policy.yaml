@@ -15,6 +15,11 @@ retention:
   deleted_media_purge_within_days: 30
   account_deletion_recovery_days: 30
   account_deletion_processing_within_days: 30
+  account_deletion_processing_meaning: irreversible processing starts by this day (DEC-P2-18)
+  account_deletion_erasure_confirmation_hours: 72
+  account_deletion_live_completion_days: 33
+  account_deletion_backup_ageout_days: 63
+  account_deletion_immediate_option: true
   application_logs_days: 30
   security_logs_days: 180
   moderation_appeals_months_after_closure: 12
