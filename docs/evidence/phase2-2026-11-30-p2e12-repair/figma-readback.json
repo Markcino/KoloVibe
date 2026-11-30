@@ -1,0 +1,43 @@
+{
+ "status": "STRUCTURAL_AND_SAMPLED_VISUAL_PASS_OWNER_APPROVAL_PENDING",
+ "date": "2026-11-30",
+ "checked_at": "2026-11-30T08:23:56.263Z",
+ "file_key": "ANaV0jnwjZ0LEcByTc98HP",
+ "checked_roots": 612,
+ "missing_roots": [],
+ "descendant_visits": 35333,
+ "fonts": [
+  "Inter",
+  "Plus Jakarta Sans"
+ ],
+ "image_filled_nodes": 0,
+ "horizontal_overflow": 0,
+ "vertical_clipping_non_scroll": 0,
+ "sibling_overlap": 0,
+ "text_truncation": 0,
+ "declared_scroll_viewport_overflow": {
+  "Contract-backed resource content": 451,
+  "Staff destinations": 12,
+  "Flexible space": 12,
+  "No public website": 12
+ },
+ "before": {
+  "horizontal_overflow": 142,
+  "vertical_clipping_non_scroll": 217,
+  "recorded_in": [
+   "../phase2-2026-11-30/figma-readback.json",
+   "figma-layout-qa-baseline.json"
+  ]
+ },
+ "visual_inspection": "Representative screenshots inspected in screenshots/: notification preferences 200% (before/after), 320 and 375 widths, M-157 200%, staff canonical 1440, staff large text 1024x768 (before/after), compact staff 390. Additional 200% samples inspected live: M-109, M-121, M-304, M-440.",
+ "known_limitations": [
+  "Structural checks cannot detect every visual defect (e.g. a single long word broken mid-word inside a fixed width); visual review covered samples, not all 612 roots or all 1534 resource states.",
+  "Large-text staff sidebars at 1024x768 rely on vertical scrolling of the sidebar when the menu exceeds the viewport.",
+  "Large-text specimens model 200% at 375 px only; 200% at 320 px is not part of the recorded population.",
+  "Resource state frames are instances of the repaired canonical screens and inherit the fixes, but were not separately enumerated in this run.",
+  "Device/runtime accessibility (real Flutter text scaling) is NOT RUN."
+ ],
+ "owner_approval": "Pending",
+ "issue": 306,
+ "criterion": "P2-E12"
+}

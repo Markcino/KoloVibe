@@ -1,0 +1,6 @@
+command: python -m unittest discover -s scripts -p 'test_*.py' (fresh venv from requirements-dev.txt + requirements-ci.txt)
+Ran 553 tests in 55.215s
+
+OK (skipped=4)
+run=553 passed=549 failed=0 skipped=4
+plus: check_structure.py OK; check_mobile_design.py OK; check_phase2_design_acceptance.py exit 1 (owner approval pending, by design)

@@ -75,5 +75,8 @@ assert current['canonical_screen_concepts'] + len(current['architecture_frames']
 assert current['checked_roots'] == 612 and not current['unexpected_fonts']
 assert current['image_filled_nodes'] == 0, 'Flattened design must not replace editable nodes'
 assert current['owner_approval'] == 'Pending'
+repair = json.loads((ROOT / 'docs/evidence/phase2-2026-11-30-p2e12-repair/figma-readback.json').read_text())
+assert repair['checked_roots'] == current['checked_roots'] and repair['image_filled_nodes'] == 0
+assert repair['owner_approval'] == 'Pending'
 print(f'Phase 2 register integrity OK: {len(frames)} requirements / {len(by_canonical)} canonical nodes; '
-      f'design acceptance {current["status"]}, tracked separately on #306')
+      f'design acceptance {repair["status"]} (pre-repair {current["status"]}), tracked separately on #306')
