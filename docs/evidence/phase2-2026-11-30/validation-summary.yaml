@@ -45,7 +45,8 @@ design_acceptance:
 documentation:
   relative_links_checked: 286
   broken: 0
-  csv_widths: PASS;10 changed CSV files
+  csv_files: 10
+  widths: PASS
 ci:
   status: PASS
   run: 46372420957
@@ -73,5 +74,14 @@ gate_counts:
   FAIL: 1
   BLOCKED: 16
   NOT_RUN: 0
-gate_verdict: FAIL; design acceptance defect and additional blocked reviews; no amendment
-  approval or Phase3 authorization
+gate_verdict: 'FAIL: design acceptance defect plus current design/review blockers;
+  Phase3 unauthorized'
+gate_amendments: 'DEC-P2-15-A APPROVED: owner answered Approve all16 amendments as
+  written to proposal339e8c8; no waiver of current design/research/reviews or later
+  release tests'
+amendment_document_retest:
+  run: 18
+  passed: 18
+  failed: 0
+  seconds: 5.026
+  log: tests-amendment-retest.txt
