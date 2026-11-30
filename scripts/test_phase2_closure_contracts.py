@@ -1,0 +1,346 @@
+"""Phase 2 review boundaries. Schema/desk checks never certify runtime or signatures."""
+import csv
+import hashlib
+import io
+import unittest
+from pathlib import Path
+
+import yaml
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+
+ROOT = Path(__file__).resolve().parents[1]
+METHODS = {'get', 'post', 'put', 'patch', 'delete', 'head', 'options'}
+
+
+class ClosureContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.api = yaml.safe_load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text())
+        cls.events = yaml.safe_load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text())
+        cls.schemas = cls.api['components']['schemas']
+        cls.registry = Registry().with_resource(
+            'https://contract.invalid/api', Resource.from_contents(cls.api, default_specification=DRAFT202012))
+        cls.operations = [(p, m, o) for p, item in cls.api['paths'].items()
+                          for m, o in item.items() if m in METHODS]
+
+    def test_security_requirements_name_real_schemes(self):
+        declared = set(self.api['components']['securitySchemes'])
+        for path, method, op in self.operations:
+            for requirement in op.get('security', self.api['security']):
+                with self.subTest(path=path, method=method):
+                    self.assertLessEqual(set(requirement), declared)
+
+    def test_every_success_response_has_a_schema_or_no_content(self):
+        for path, method, op in self.operations:
+            for code, response in op['responses'].items():
+                if not str(code).startswith('2') or str(code) == '204':
+                    continue
+                if '$ref' in response:
+                    response = self.api['components']['responses'][response['$ref'].split('/')[-1]]
+                with self.subTest(path=path, method=method, code=code):
+                    self.assertTrue(response.get('content'), response)
+                    self.assertTrue(all(v.get('schema') for v in response['content'].values()))
+
+    def test_finance_staff_is_administrator_only_and_has_mfa(self):
+        for path, _, op in self.operations:
+            if not path.startswith('/admin/finance/') and path != '/admin/payments/switches':
+                continue
+            policy = op['x-operation-policy']
+            with self.subTest(path=path):
+                self.assertEqual(policy['roles'], ['administrator'])
+                self.assertTrue(policy['mfa'])
+
+    def test_staff_cannot_initiate_an_arbitrary_payee_payout(self):
+        self.assertNotIn('post', self.api['paths']['/admin/finance/payouts'])
+        self.assertIn('post', self.api['paths']['/me/finance/payouts'])
+
+    def test_scoped_finance_read_does_not_require_a_conflicting_auditor_grant(self):
+        policy = self.api['paths']['/admin/finance/policies']['get']['x-operation-policy']
+        self.assertEqual(policy['grants_all'], [])
+        self.assertIn('fin_policy_author', policy['grants_any'])
+        self.assertIn('fin_policy_approver', policy['grants_any'])
+        self.assertIn('fin_auditor', policy['grants_any'])
+
+    def test_points_cannot_nominate_a_finance_owned_payee(self):
+        snapshot = self.schemas['P2EligibleSnapshot']
+        fields = snapshot['properties']['rows']['items']['properties']
+        self.assertIn('creator_user_id', fields)
+        self.assertNotIn('payee_id', fields)
+        for field in ['row_count', 'page_start', 'page_digest', 'digest', 'next_cursor']:
+            self.assertIn(field, snapshot['required'])
+        operation = self.api['paths']['/internal/points/eligible-snapshots/{id}']['get']
+        self.assertTrue(any(p.get('name') == 'Expected-Snapshot-Digest' and p.get('required')
+                            for p in operation['parameters']))
+
+    def test_destination_is_bound_by_finance_onboarding_not_client_provider_recipient(self):
+        schema = self.schemas['P2PayoutDestination']
+        validator = Draft202012Validator(schema)
+        valid = {'onboarding_session_id': '123e4567-e89b-42d3-a456-426614174000'}
+        self.assertTrue(validator.is_valid(valid))
+        self.assertFalse(validator.is_valid({'provider_recipient_ref': 'another-recipient'}))
+        self.assertFalse(validator.is_valid({**valid, 'beneficiary_id': 'forged'}))
+        self.assertNotIn('provider_recipient_ref', self.schemas['P2DestinationView']['properties'])
+
+    def test_policy_approval_rejects_generic_moderation_outcomes_and_actor_injection(self):
+        validator = Draft202012Validator(self.schemas['P2FinanceApproval'])
+        valid = {'outcome': 'approve', 'reason_code': 'reviewed', 'version': 1,
+                 'evidence_reference': '123e4567-e89b-42d3-a456-426614174000', 'content_hash': 'a' * 64}
+        self.assertTrue(validator.is_valid(valid))
+        for bad in [{**valid, 'outcome': 'hide'}, {**valid, 'approver_id': 'forged'},
+                    {**valid, 'approval_ordinal': 2}, {**valid, 'version': 0}]:
+            self.assertFalse(validator.is_valid(bad))
+
+    def test_policy_kind_has_typed_values_and_draft_null_never_means_approved(self):
+        def validator(name):
+            return Draft202012Validator({'$ref': 'https://contract.invalid/api#/components/schemas/' + name},
+                                        registry=self.registry)
+        reference = '123e4567-e89b-42d3-a456-426614174000'
+        fixture = {'book': 'sandbox', 'kind': 'rounding', 'effective_at': '2027-01-01T00:00:00Z',
+                   'evidence_reference': 'synthetic-schema-fixture-only', 'values': {
+                       'currency_registry_ref': reference, 'decimal_precision': 38,
+                       'minor_unit_rounding': 'ROUND_HALF_EVEN',
+                       'allocation_remainder': 'largest_fractional_remainder',
+                       'remainder_tie_break': 'ascending_payee_id',
+                       'fx_policy_ref': {'not_applicable': True, 'justification_reference': reference}}}
+        self.assertTrue(validator('P2FinancialPolicy').is_valid(fixture))
+        self.assertTrue(validator('P2SubmittedFinancialPolicy').is_valid(fixture))
+        missing = {**fixture, 'values': {**fixture['values'], 'minor_unit_rounding': None}}
+        self.assertTrue(validator('P2FinancialPolicy').is_valid(missing))
+        self.assertFalse(validator('P2SubmittedFinancialPolicy').is_valid(missing))
+        for bad in [{**fixture, 'kind': 'arbitrary'},
+                    {**fixture, 'values': {**fixture['values'], 'allow_self_approval': 'yes'}},
+                    {**fixture, 'book': 'live'}]:
+            self.assertFalse(validator('P2FinancialPolicy').is_valid(bad))
+
+    def test_advertising_billable_fact_cannot_supply_a_monetary_total(self):
+        fields = self.schemas['P2BillingFact']['properties']
+        self.assertNotIn('total', fields)
+        self.assertNotIn('money', fields)
+        self.assertIn('quantity', fields)
+        self.assertIn('policy_id', fields)
+        self.assertFalse(self.schemas['P2BillingFact']['additionalProperties'])
+
+    def test_finance_fact_readers_are_private_and_cannot_leak_documents(self):
+        paths = ['/internal/advertising/billable-fact-sets/{id}',
+                 '/internal/events/order-pricing/{id}',
+                 '/internal/creators/eligibility-snapshots/{id}',
+                 '/internal/business/eligibility-snapshots/{id}',
+                 '/internal/identity/financial-eligibility/{id}']
+        for path in paths:
+            op = self.api['paths'][path]['get']
+            self.assertEqual(op['x-implementation'], 'planned')
+            self.assertEqual(op['security'], [{'serviceIdentity': []}])
+            self.assertEqual(op['x-operation-policy']['grants_all'], ['finance:service_identity'])
+        fields = self.schemas['P2FinancialEligibilityAssertion']['properties']
+        for private in ['birth_date', 'email', 'identity_document', 'password', 'session_token']:
+            self.assertNotIn(private, fields)
+
+    def test_public_event_projection_does_not_expose_review_fields(self):
+        public = self.schemas['P2PublicEvent']['properties']
+        self.assertNotIn('revision_id', public)
+        self.assertNotIn('review_state', public)
+        self.assertNotIn('claimed_by', public)
+        organizer = self.schemas['P2OrganizerOrder']['properties']
+        for private in ['account_id', 'buyer_id', 'reservation_id', 'pricing_snapshot_hash', 'payment_id']:
+            self.assertNotIn(private, organizer)
+
+    def test_removed_comment_cannot_return_text_or_author(self):
+        validator = Draft202012Validator(self.schemas['P2Comment'])
+        comment = {'id': '123e4567-e89b-42d3-a456-426614174000',
+                   'video_id': '123e4567-e89b-42d3-a456-426614174001',
+                   'text': None, 'author': None, 'state': 'deleted', 'version': 1,
+                   'created_at': '2026-11-28T10:00:00Z', 'removal_source': 'author',
+                   'decision_id': None, 'appeal_allowed': False, 'pinned': False, 'visible_reply_count': 0}
+        self.assertTrue(validator.is_valid(comment))
+        self.assertFalse(validator.is_valid({**comment, 'text': 'deleted private text'}))
+        self.assertFalse(validator.is_valid({**comment, 'author': {
+            'public_account_id': comment['id'], 'display_name': 'Leaked', 'avatar_asset_id': None}}))
+
+    def test_comment_report_reuses_moderation_and_own_cases_hide_staff_assignment(self):
+        operation = self.api['paths']['/comments/{comment_id}/reports']['post']
+        self.assertEqual(operation['x-service-owner'], 'moderation')
+        self.assertEqual(operation['x-event-contract']['publications'],
+                         ['kolovibe.moderation.report.created.v1'])
+        self.assertNotIn('claimed_by', self.schemas['P2OwnCaseView']['properties'])
+        self.assertNotIn('reviewer_id', self.schemas['P2OwnCaseView']['properties'])
+        self.assertNotIn('subject_id', self.schemas['P2TicketDisputeCreate']['properties'])
+
+    def test_quiet_hours_reject_invalid_clock_and_missing_enabled_fields(self):
+        validator = Draft202012Validator(self.schemas['P2Preferences'])
+        base = {'version': 1, 'categories': [], 'quiet_hours': {'enabled': True, 'timezone': 'Africa/Monrovia',
+                                                'start': '22:00', 'end': '07:00'}}
+        self.assertTrue(validator.is_valid(base))
+        for clock in ['24:00', '29:59', '12:60', '9:00']:
+            self.assertFalse(validator.is_valid({**base, 'quiet_hours': {**base['quiet_hours'], 'start': clock}}))
+        self.assertFalse(validator.is_valid({'version': 1, 'categories': [], 'quiet_hours': {'enabled': True}}))
+
+    def test_mandatory_notification_channels_cannot_be_disabled(self):
+        validator = Draft202012Validator(self.schemas['P2Preferences'])
+        security = {'category': 'security', 'inbox': True, 'email': True, 'push': False}
+        self.assertTrue(validator.is_valid({'version': 1, 'categories': [security]}))
+        self.assertFalse(validator.is_valid({'version': 1, 'categories': [{**security, 'inbox': False}]}))
+        self.assertFalse(validator.is_valid({'version': 1, 'categories': [{**security, 'email': False}]}))
+        self.assertFalse(validator.is_valid({'version': 1, 'categories': [{**security, 'category': 'arbitrary'}]}))
+
+    def test_notification_context_is_source_owned_and_not_bearer_accessible(self):
+        for event, rule in self.events['notification_resolution']['events'].items():
+            path = '/internal/' + rule['owner'] + '/notification-context/{resource_id}'
+            operation = self.api['paths'][path]['get']
+            with self.subTest(event=event):
+                self.assertEqual(operation['security'], [{'serviceIdentity': []}])
+                self.assertEqual(operation['x-operation-policy']['grants_all'], ['identity:service_identity'])
+                self.assertEqual(operation['x-implementation'], 'planned')
+                self.assertEqual(operation['operationId'], rule['operation'])
+                event_types = next(v['schema']['enum'] for v in operation['parameters']
+                                   if v.get('name') == 'event_type')
+                self.assertIn(event, event_types)
+
+    def test_every_user_notification_fact_has_resolution_and_delivery_does_not_recurse(self):
+        incoming = {v['event_type'] for v in self.events['events']
+                    if v['status'] == 'planned' and v['consumer'] == 'identity'}
+        telemetry = 'kolovibe.identity.notification.delivered.v1'
+        self.assertEqual(incoming - {telemetry}, set(self.events['notification_resolution']['events']))
+        self.assertNotIn(telemetry, self.events['notification_resolution']['events'])
+
+    def test_google_sdk_uses_configuration_extension_not_direct_ad_decisions(self):
+        extension = self.api['x-target-contract-extensions']['app_configuration']
+        self.assertEqual(extension['extension_field'], 'ads')
+        self.assertEqual(extension['operation_id'],
+                         self.api['paths']['/app/compatibility']['get']['operationId'])
+        self.assertNotIn('ads', self.schemas['AppCompatibility'].get('properties', {}))
+        self.assertFalse(any(path.startswith('/me/ads/') for path in self.api['paths']))
+        self.assertEqual(self.schemas['P2GoogleMobileAdsConfig']['properties']['mode'], {'const': 'test'})
+
+    def test_network_report_does_not_require_an_invented_preexisting_ad_object(self):
+        target = self.schemas['P2ReportTarget']['oneOf'][1]
+        validator = Draft202012Validator(target)
+        report = {'type': 'google_ad', 'response_id': 'synthetic-sdk-response',
+                  'placement_id': 'feed_native', 'platform': 'android', 'format': 'native'}
+        self.assertTrue(validator.is_valid(report))
+        self.assertFalse(validator.is_valid({**report, 'actor_id': 'forged'}))
+        self.assertFalse(validator.is_valid({**report, 'destination_url': 'https://untrusted.invalid'}))
+
+    def test_distinct_comment_report_event_is_not_a_final_or_monetary_decision(self):
+        events = [e for e in self.events['events']
+                  if e['event_type'] == 'kolovibe.moderation.report.created.v1']
+        self.assertEqual([(e['producer'], e['consumer'], e['status']) for e in events],
+                         [('moderation', 'engagement', 'planned')])
+        data = self.events['schemas'][events[0]['schema']]['properties']['data']
+        for private in ['reporter_id', 'response_id', 'comment_text', 'money', 'points']:
+            self.assertNotIn(private, data['properties'])
+        self.assertIn('distinct_reporter_count', data['required'])
+        self.assertIn('never final delete', events[0]['effect'])
+
+    def test_generic_command_placeholders_are_confined_to_blocked_provider_acknowledgements(self):
+        for path, _, op in self.operations:
+            if op.get('x-implementation') != 'planned':
+                continue
+            request = op.get('requestBody', {}).get('content', {}).get('application/json', {}).get('schema', {})
+            self.assertNotEqual(request.get('$ref'), '#/components/schemas/P2Action', path)
+            for response in op['responses'].values():
+                schema = response.get('content', {}).get('application/json', {}).get('schema', {})
+                if schema.get('$ref') == '#/components/schemas/P2Reference':
+                    self.assertTrue(path.startswith('/webhooks/'), path)
+                    self.assertIn('BLOCKED', op['description'])
+
+    def test_creator_controls_and_revision_history_are_planned_and_owned(self):
+        for path, method, owner in [
+            ('/creators/me/comment-settings', 'put', 'engagement'),
+            ('/creators/me/videos/{video_id}/pinned-comment', 'put', 'engagement'),
+            ('/creators/me/videos/{video_id}/held-comments/{comment_id}/release', 'post', 'engagement'),
+            ('/admin/comments/configuration', 'put', 'engagement'),
+            ('/organizers/{id}/events/{event}/revisions', 'get', 'events'),
+        ]:
+            operation = self.api['paths'][path][method]
+            self.assertEqual(operation['x-service-owner'], owner)
+            self.assertEqual(operation['x-implementation'], 'planned')
+
+
+class ReviewWorkpaperTests(unittest.TestCase):
+    def test_all_27_sections_have_specific_unsigned_decisions_and_pinned_sources(self):
+        rows = list(csv.DictReader(io.StringIO((ROOT / 'docs/requirements/detail_baseline_review.csv').read_text())))
+        self.assertEqual(len(rows), 27)
+        self.assertEqual(len({r['desk_finding'] for r in rows}), 27)
+        for row in rows:
+            self.assertEqual(hashlib.sha256((ROOT / row['source_file']).read_bytes()).hexdigest(),
+                             row['candidate_source_sha256'])
+            self.assertEqual(row['owner_decision'], 'Pending')
+            self.assertFalse(row['actual_decision_date'])
+            for key in ['recommended_default', 'alternative_and_consequence',
+                        'security_privacy_financial_impact', 'architecture_contract_trace',
+                        'acceptance_scenarios', 'proposed_owner_wording']:
+                self.assertTrue(row[key], (row['section'], key))
+
+    def test_all_49_threats_have_actual_source_links_and_unsigned_residual_risk(self):
+        rows = list(csv.DictReader(io.StringIO((ROOT / 'docs/architecture/DOC-203_STRIDE_Risk_Register.csv').read_text())))
+        self.assertEqual({r['ID'] for r in rows}, {f'TM-{i:03}' for i in range(1, 50)})
+        for row in rows:
+            self.assertTrue((ROOT / row['Current_source_evidence']).is_file())
+            self.assertTrue(row['Missing_mitigation_or_evidence'])
+            self.assertTrue(row['Required_reviewer'])
+            self.assertIn('UNVERIFIED', row['Residual_severity'])
+
+    def test_all_open_decision_rows_have_candidates_without_forged_approval(self):
+        rows = list(csv.DictReader(io.StringIO((ROOT / 'docs/architecture/DOC-209_Consolidated_Open_Decisions.csv').read_text())))
+        self.assertEqual(len(rows), 26)
+        for row in rows:
+            for key in ['Recommended_candidate', 'Alternative_or_consequence',
+                        'Required_validation_and_external_input', 'GitHub_issue', 'Approval_wording']:
+                self.assertTrue(row[key], (row['ID'], key))
+            reference = row['Actual_approval_reference']
+            if reference:
+                self.assertIn('DEC-P2-', reference)
+                self.assertIn('2026-11-30', reference)
+                self.assertIn('scope/defaults only', reference)
+                if row['ID'] == 'ADR-013':
+                    self.assertIn('implementation and verification open', row['Status'])
+                else:
+                    self.assertIn('remaining gates open', row['Status'])
+
+    def test_owner_defaults_are_sandbox_scoped_and_do_not_forge_missing_policies(self):
+        policy = yaml.load((ROOT / 'docs/architecture/PHASE-02_Provisional_Policy.yaml').read_text(),
+                           Loader=yaml.CSafeLoader)
+        self.assertFalse(policy['production_enforcement'])
+        finance = policy['finance']
+        self.assertEqual(finance['creator_share_basis_points'] + finance['platform_share_basis_points'], 10000)
+        self.assertEqual(finance['minimum_payout'], {'USD': '20.00', 'LRD': None})
+        self.assertFalse(finance['historical_points_auto_expire'])
+        for field in ['rounding_mode', 'tax_policy', 'fx_source_and_rate', 'reserve_policy']:
+            self.assertIsNone(finance[field])
+        self.assertEqual(policy['rabbitmq']['maximum_retry_attempts'], 10)
+        self.assertEqual(policy['rabbitmq']['dead_letter_proposed_retention_days'], 14)
+        self.assertEqual(policy['events']['reservation_seconds'], 600)
+        self.assertEqual(policy['events']['commission_basis_points'], 500)
+        self.assertEqual(policy['advertising']['organic_items_per_sponsored_placement'], 10)
+
+    def test_image_readiness_does_not_grant_publication_or_foreign_subject_access(self):
+        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(),
+                        Loader=yaml.CSafeLoader)
+        schema = api['components']['schemas']['P2ImageView']
+        validator = Draft202012Validator(schema)
+        asset = {'id': '123e4567-e89b-42d3-a456-426614174000', 'purpose': 'event_image',
+                 'subject_id': '123e4567-e89b-42d3-a456-426614174001', 'state': 'ready'}
+        self.assertFalse(validator.is_valid(asset))
+        asset['derivative_id'] = '123e4567-e89b-42d3-a456-426614174002'
+        self.assertTrue(validator.is_valid(asset))
+        asset['state'] = 'quarantined'
+        self.assertFalse(validator.is_valid(asset))
+        policy = api['paths']['/me/image-assets']['post']['x-operation-policy']['object']
+        self.assertIn('subject/revision/purpose', policy)
+        self.assertIn('Missing owner/policy fails closed', api['x-shared-image-pipeline']['rule'])
+
+    def test_all_threats_map_to_controls_without_executed_or_signed_assurance(self):
+        threats = list(csv.DictReader(io.StringIO((ROOT / 'docs/architecture/DOC-203_STRIDE_Risk_Register.csv').read_text())))
+        controls = list(csv.DictReader(io.StringIO((ROOT / 'docs/architecture/DOC-206_Control_Verification_Matrix.csv').read_text())))
+        ids = {r['ID'] for r in controls}
+        for threat in threats:
+            self.assertLessEqual(set(threat['Control_refs'].split('; ')), ids)
+        for control in controls:
+            self.assertEqual(control['Execution status'], 'NOT RUN')
+            self.assertFalse(control['Actual_review_reference'])
+
+
+if __name__ == '__main__':
+    unittest.main()

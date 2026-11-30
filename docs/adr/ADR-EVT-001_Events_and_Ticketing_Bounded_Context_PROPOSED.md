@@ -1,5 +1,7 @@
 # ADR-EVT-001 — Events and ticketing bounded context, money ledger and authorization model
 
+> **30 November 2026:** DEC-P2-02 confirms these service boundaries. [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) and the [canonical provisional policy](../architecture/PHASE-02_Provisional_Policy.yaml) supersede historical unset-value statements only within their sandbox scope. No actual detailed review, independent assurance, deployment or live activation is inferred.
+
 **Current decision — structural design APPROVED by GD-02 and GD-04, 27 November 2026, 11:31 UTC.** Decisions H, J, GD-05 and approved FP-PAY govern over the historical proposal below. Policy values and detail approval remain open (#304, #141).
 
 - Canonical service `events`, Django without DRF; schema `events`, migration owner `events_owner`, runtime `events_rt`, broker account `events`. Own organizer memberships, venues, event revisions/listings, inventory/reservations, orders, ticket credentials, check-in and operational refund requests. No cross-schema reads/writes or foreign keys.

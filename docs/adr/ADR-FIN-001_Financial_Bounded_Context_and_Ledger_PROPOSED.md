@@ -1,5 +1,7 @@
 # ADR-FIN-001 — Financial bounded context, single ledger and business-event integration
 
+> **30 November 2026:** DEC-P2-02 confirms these service boundaries. [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) and the [canonical provisional policy](../architecture/PHASE-02_Provisional_Policy.yaml) supersede historical unset-value statements only within their sandbox scope. No actual detailed review, independent assurance, deployment or live activation is inferred.
+
 **Current decision — structural design APPROVED by GD-01 and GD-04, 27 November 2026, 11:31 UTC.** Decision J and approved FP-PAY govern over the historical proposal below. Independent accounting approval of posting templates and controls is **BLOCKED**, not inferred from structural approval (#304, #141).
 
 - Canonical service name: `finance`, Django without DRF. Schema `finance`; migration owner `finance_owner`; runtime `finance_rt` (no DDL, no journal UPDATE/DELETE); broker account `finance`. Credentials are separately scoped, never reused. Audit and dispatcher processes receive minimum grants.

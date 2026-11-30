@@ -1,0 +1,151 @@
+{
+  "role_views": [
+    {
+      "screen": "C-P2-07",
+      "role": "Policy author",
+      "id": "130:57314",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_policies",
+        "p2_post_admin_finance_policies_id_submit"
+      ]
+    },
+    {
+      "screen": "C-P2-07",
+      "role": "Policy approver",
+      "id": "130:57316",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_policies_id_approval"
+      ]
+    },
+    {
+      "screen": "C-P2-07",
+      "role": "Reconciler",
+      "id": "130:57318",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_reconciliation_run"
+      ]
+    },
+    {
+      "screen": "C-P2-07",
+      "role": "Auditor",
+      "id": "130:57320",
+      "normal": false,
+      "visible_commands": []
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Batch preparer",
+      "id": "130:57322",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_payout_batches"
+      ]
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Approver 1",
+      "id": "130:57324",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_payout_batches_id_approve"
+      ]
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Approver 2 · distinct account",
+      "id": "130:57326",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_payout_batches_id_approve"
+      ]
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Releaser · distinct account",
+      "id": "130:57328",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_payout_batches_id_release"
+      ]
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Auditor",
+      "id": "130:57330",
+      "normal": false,
+      "visible_commands": []
+    },
+    {
+      "screen": "C-P2-09",
+      "role": "Auditor",
+      "id": "130:57332",
+      "normal": false,
+      "visible_commands": []
+    },
+    {
+      "screen": "C-P2-09",
+      "role": "Access administrator",
+      "id": "130:57334",
+      "normal": false,
+      "visible_commands": [
+        "p2_post_admin_finance_grants"
+      ]
+    },
+    {
+      "screen": "C-P2-11",
+      "role": "Assigned moderator",
+      "id": "130:57336",
+      "normal": false,
+      "visible_commands": [
+        "post__moderation_reports_report_id_decisions"
+      ]
+    },
+    {
+      "screen": "C-P2-11",
+      "role": "Configuration administrator",
+      "id": "130:57338",
+      "normal": false,
+      "visible_commands": [
+        "p2_put_admin_comments_configuration"
+      ]
+    },
+    {
+      "screen": "C-P2-07",
+      "role": "Policy author",
+      "id": "89:40263",
+      "normal": true,
+      "visible_commands": [
+        "p2_post_admin_finance_policies",
+        "p2_post_admin_finance_policies_id_submit"
+      ]
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Batch preparer",
+      "id": "89:40306",
+      "normal": true,
+      "visible_commands": [
+        "p2_post_admin_finance_payout_batches"
+      ]
+    },
+    {
+      "screen": "C-P2-09",
+      "role": "Auditor",
+      "id": "89:40349",
+      "normal": true,
+      "visible_commands": []
+    },
+    {
+      "screen": "C-P2-11",
+      "role": "Assigned moderator",
+      "id": "89:40832",
+      "normal": true,
+      "visible_commands": [
+        "post__moderation_reports_report_id_decisions"
+      ]
+    }
+  ]
+}

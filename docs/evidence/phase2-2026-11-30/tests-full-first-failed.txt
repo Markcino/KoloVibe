@@ -1,0 +1,47 @@
+Unittest runner excerpt. Unrelated mocked cluster-tool stdout (generated digest fields and no-change fixture metadata) is omitted. The exact command and superseded/current revision scope are in validation-summary.yaml and the formal report. No scanner rule or acceptance result was changed.
+
+======================================================================
+ERROR: test_image_readiness_does_not_grant_publication_or_foreign_subject_access (test_phase2_closure_contracts.ReviewWorkpaperTests.test_image_readiness_does_not_grant_publication_or_foreign_subject_access)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/mac/Documents/GitHub/KoloVibe/scripts/test_phase2_closure_contracts.py", line 316, in test_image_readiness_does_not_grant_publication_or_foreign_subject_access
+    schema = self.schemas['P2ImageView']
+             ^^^^^^^^^^^^
+AttributeError: 'ReviewWorkpaperTests' object has no attribute 'schemas'
+
+======================================================================
+FAIL: test_adr_register_records_design_approval_and_open_verification (test_adr013_decision_docs.IdentityDecisionConsistencyTests.test_adr_register_records_design_approval_and_open_verification)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/mac/Documents/GitHub/KoloVibe/scripts/test_adr013_decision_docs.py", line 24, in test_adr_register_records_design_approval_and_open_verification
+    self.assertIn("Design approved", row["Status"])
+AssertionError: 'Design approved' not found in 'Approved scoped direction/provisional defaults; detailed review and remaining gates open'
+
+======================================================================
+FAIL: test_governance_gate_remains_blocked (test_adr013_decision_docs.IdentityDecisionConsistencyTests.test_governance_gate_remains_blocked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/mac/Documents/GitHub/KoloVibe/scripts/test_adr013_decision_docs.py", line 45, in test_governance_gate_remains_blocked
+    self.assertIn("BLOCKED", row["Current_assessment"])
+AssertionError: 'BLOCKED' not found in 'PARTIAL — DEC-P2-02/04..12 resolve scoped directions/provisional defaults; DOC-209 identifies remaining choices and actual reviews; criteria unchanged pending explicit DEC-P2-15 amendment approval.'
+
+======================================================================
+FAIL: test_open_decision_logs_preserve_remaining_work (test_adr013_decision_docs.IdentityDecisionConsistencyTests.test_open_decision_logs_preserve_remaining_work)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/mac/Documents/GitHub/KoloVibe/scripts/test_adr013_decision_docs.py", line 34, in test_open_decision_logs_preserve_remaining_work
+    self.assertIn("verification open", a["Current_status"])
+AssertionError: 'verification open' not found in 'Approved scoped direction/provisional defaults; detailed review and remaining gates open'
+
+======================================================================
+FAIL: test_design_approval_leaves_release_gate_open (test_adr013_security_spec.ADR013DocumentationTests.test_design_approval_leaves_release_gate_open)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/mac/Documents/GitHub/KoloVibe/scripts/test_adr013_security_spec.py", line 56, in test_design_approval_leaves_release_gate_open
+    self.assertIn("implementation and verification open", decision[0]["Status"])
+AssertionError: 'implementation and verification open' not found in 'Approved scoped direction/provisional defaults; detailed review and remaining gates open'
+
+----------------------------------------------------------------------
+Ran 550 tests in 108.284s
+
+FAILED (failures=4, errors=1, skipped=3)

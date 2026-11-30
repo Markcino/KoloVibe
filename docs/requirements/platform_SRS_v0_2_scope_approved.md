@@ -1,5 +1,7 @@
 > Source: platform_SRS_v0_2_scope_approved.docx (text export; original formatting, formulas and embedded images are not included). Original review status is retained.
 
+> **Current authority — 30 November 2026:** [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) approves scoped engineering decisions and provisional sandbox defaults; [derived policy](../architecture/PHASE-02_Provisional_Policy.yaml) is canonical for those values. Older statements that every value/provider direction is unset are historical where superseded. No blanket detailed-section approval, completed research, legal/accounting assurance, live activation or Phase 3 authorization is inferred.
+
 > Document control (DOC-002): **Detail status: Draft — owner decision pending (#133).** The v0.2 filename retains a v0.1 export body; version resolution and section decisions are in [the review manifest](detail_baseline_review.csv). [DEC-001 approval interpretation](platform_documentation_register_and_DEC001.md#approval-interpretation) applies. No signature or approval date is added.
 
 <PARSED TEXT FOR PAGE: 1 / 7>

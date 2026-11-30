@@ -1,5 +1,7 @@
 # Advertising and sponsorship — requirements (proposed)
 
+> **Current authority — 30 November 2026:** [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) approves scoped engineering decisions and provisional sandbox defaults; [derived policy](../architecture/PHASE-02_Provisional_Policy.yaml) is canonical for those values. Older statements that every value/provider direction is unset are historical where superseded. No blanket detailed-section approval, completed research, legal/accounting assurance, live activation or Phase 3 authorization is inferred.
+
 **Status: PROPOSED — not approved.** 25 November 2026. Proposed content for PRD-F11 (direct-sold part), FR-016 and FR-020. Development-only, sandbox billing, closed flags, production NO-GO ([DR-AD-01](../architecture/advertising/AD-Owner_Decisions_Required_PHASE8A.md)). Priority: **M** must, **P** needs a value or decision, **B** blocked.
 
 ## 1. Scope

@@ -1,0 +1,6 @@
+Unittest runner excerpt. Unrelated mocked cluster-tool stdout (generated digest fields and no-change fixture metadata) is omitted. The exact command and superseded/current revision scope are in validation-summary.yaml and the formal report. No scanner rule or acceptance result was changed.
+
+----------------------------------------------------------------------
+Ran 550 tests in 96.974s
+
+OK (skipped=3)

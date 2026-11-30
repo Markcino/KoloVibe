@@ -1,0 +1,145 @@
+[
+  {
+    "screen": "M-423",
+    "kind": "permission",
+    "id": "136:57848",
+    "primary": "I136:57849;113:7",
+    "secondary": "I136:57849;113:9",
+    "targets": [
+      "M-420",
+      "M-420"
+    ]
+  },
+  {
+    "screen": "M-424",
+    "kind": "settings",
+    "id": "136:57858",
+    "primary": "I136:57859;113:7",
+    "secondary": "I136:57859;113:9",
+    "targets": [
+      "M-423",
+      "M-424"
+    ]
+  },
+  {
+    "screen": "M-174",
+    "kind": "permission",
+    "id": "136:57868",
+    "primary": "I136:57869;113:7",
+    "secondary": "I136:57869;113:9",
+    "targets": [
+      "M-174",
+      "M-174"
+    ]
+  },
+  {
+    "screen": "M-420",
+    "kind": "notice",
+    "id": "136:57878",
+    "primary": "I136:57879;113:7",
+    "secondary": "I136:57879;113:9",
+    "targets": [
+      "@read",
+      "@delete"
+    ]
+  },
+  {
+    "screen": "M-420",
+    "kind": "read",
+    "id": "136:57888",
+    "primary": "I136:57889;113:7",
+    "secondary": "I136:57889;113:9",
+    "targets": [
+      "M-420",
+      "M-422"
+    ]
+  },
+  {
+    "screen": "M-420",
+    "kind": "delete",
+    "id": "136:57898",
+    "primary": "I136:57899;113:7",
+    "secondary": "I136:57899;113:9",
+    "targets": [
+      "M-420",
+      "@notice"
+    ]
+  },
+  {
+    "screen": "M-175",
+    "kind": "admitted",
+    "id": "136:57908",
+    "primary": "I136:57909;113:7",
+    "secondary": "I136:57909;113:9",
+    "targets": [
+      "M-174",
+      "M-175"
+    ]
+  },
+  {
+    "screen": "M-175",
+    "kind": "already_admitted",
+    "id": "136:57918",
+    "primary": "I136:57919;113:7",
+    "secondary": "I136:57919;113:9",
+    "targets": [
+      "M-174",
+      "M-175"
+    ]
+  },
+  {
+    "screen": "M-175",
+    "kind": "revoked",
+    "id": "136:57928",
+    "primary": "I136:57929;113:7",
+    "secondary": "I136:57929;113:9",
+    "targets": [
+      "M-174",
+      "M-175"
+    ]
+  },
+  {
+    "screen": "M-175",
+    "kind": "refunded",
+    "id": "136:57938",
+    "primary": "I136:57939;113:7",
+    "secondary": "I136:57939;113:9",
+    "targets": [
+      "M-174",
+      "M-175"
+    ]
+  },
+  {
+    "screen": "M-175",
+    "kind": "wrong_event",
+    "id": "136:57948",
+    "primary": "I136:57949;113:7",
+    "secondary": "I136:57949;113:9",
+    "targets": [
+      "M-174",
+      "M-175"
+    ]
+  },
+  {
+    "screen": "M-175",
+    "kind": "not_open",
+    "id": "136:57958",
+    "primary": "I136:57959;113:7",
+    "secondary": "I136:57959;113:9",
+    "targets": [
+      "M-174",
+      "M-175"
+    ]
+  },
+  {
+    "screen": "M-175",
+    "kind": "invalid",
+    "id": "136:57968",
+    "primary": "I136:57969;113:7",
+    "secondary": "I136:57969;113:9",
+    "targets": [
+      "M-174",
+      "M-175"
+    ]
+  }
+]
