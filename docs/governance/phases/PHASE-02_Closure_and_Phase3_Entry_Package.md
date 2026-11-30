@@ -6,17 +6,17 @@
 
 | Question | Answer |
 | --- | --- |
-| Phase 2 verdict | **BLOCKED. 7 PASS / 16 BLOCKED / 0 FAIL / 0 NOT RUN** (gate verdicts, all 23 criteria re-evaluated) |
-| Can Phase 3 start now? | **No.** Mandate section 10 says: "Do not proceed to the next phase while the current phase has unresolved mandatory requirements." All 16 BLOCKED criteria are mandatory |
+| Phase 2 verdict | **BLOCKED. 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN** (gate verdicts; E05 and E06 PASS at the architecture-design level under DEC-P2-22, see section 1a. Before DEC-P2-22: 7 PASS / 16 BLOCKED) |
+| Can Phase 3 start now? | **No.** Mandate section 10 says: "Do not proceed to the next phase while the current phase has unresolved mandatory requirements." All 14 BLOCKED criteria are mandatory |
 | What is left that engineering controls? | **Nothing that can change a verdict.** This pass found and fixed one design defect and two documentation errors (section 2). Every remaining blocker needs a person: the owner's own design reviews, an independent accountant, independent security assurance, real stakeholder sessions, legal advice or supplier quotes |
-| Fastest route to Phase 3 entry | Owner reviews first (8 criteria close on the owner's own recorded review alone), with independent accounting, security assurance, legal review, research sessions and supplier quotes running in parallel (section 4) |
+| Fastest route to Phase 3 entry | Owner reviews first (6 criteria remain that close on the owner's own recorded review alone; E05 and E06 are done), with independent accounting, security assurance, legal review, research sessions and supplier quotes running in parallel (section 4) |
 | Infrastructure | Untouched. No staging, production, DNS, purchase or Phase 3 work was done |
 
 ## 1. Re-evaluation of all 23 criteria
 
 The seven PASS criteria keep their existing evidence: E07, E08, E09, E10 and E11 (approved requirement sets), E12 (DEC-P2-16 design baseline) and E23 (validation and CI). This pass changes none of them. E23 is re-checked on this PR's head before merge, as for every PR.
 
-For each of the 16 BLOCKED criteria, the table shows who can close it. "Owner" means Mark acting as architecture reviewer and internal technical-security coordinator under DEC-P2-01; that review is real and recordable, but it is not independent assurance. "External" means a person other than the owner is required by the criterion text.
+For each of the 14 BLOCKED criteria, the table shows who can close it. E05 and E06 left this table under DEC-P2-22 (section 1a). "Owner" means Mark acting as architecture reviewer and internal technical-security coordinator under DEC-P2-01; that review is real and recordable, but it is not independent assurance. "External" means a person other than the owner is required by the criterion text.
 
 | ID | What already exists (design evidence) | Exact gap that keeps it BLOCKED | Who can close it | Completion plan |
 | --- | --- | --- | --- | --- |
@@ -24,8 +24,6 @@ For each of the 16 BLOCKED criteria, the table shows who can close it. "Owner" m
 | E02 Events ADR | ADR-EVT-001, reservation/order/ticket/check-in/refund saga, sandbox inputs 600 s / 5% / 7 days | Actual Events saga and ownership design review | **Owner** | Owner reviews ADR-EVT-001, the Events operations in DOC-205 and the Finance↔Events events in the catalogue, then records PASS or findings (#304, #141) |
 | E03 Advertising ADR | ADR-AD-001, direct-only billing facts, test-only Google SDK, [staff invoicing candidate](../../architecture/advertising/AD-Staff_Mediated_Invoicing_Candidate.md) | (a) Actual design review; (b) written store and legal response on the purchase boundary | (a) **Owner**; (b) **External: store and legal** | Owner records the design review. Owner requests written guidance from Apple and Google on the staff-invoice channel, and legal review (#322, #165). Purchases stay unavailable in Flutter until the answers exist |
 | E04 Notifications ADR | ADR-NT-001, 19 resolution rules, preference and consent matrix, token lifecycle | Actual Identity recipient, consent and dispatcher design review | **Owner** | Owner reviews ADR-NT-001 and the `notification_resolution` block, then records the decision (#309) |
-| E05 OpenAPI | DOC-205 1.3.0-review (DEC-P2-21 applied), 293 planned operations each with a policy; [contract design review](../../architecture/PHASE-02_Contract_Design_Review_2026-11-30.md) measured | Actual exact contract baseline review | **Owner** | Owner direction on O-1 to O-5 is recorded as DEC-P2-21; that is not the verdict. Owner reviews the contract design review and records a baseline verdict against the final revision and hashes in the [review pack](PHASE-02_Owner_Review_Session_E05_E06.md) section 6 (#305). Provider wire formats stay BLOCKED by design until a provider is named; that is a documented exception, not a gap in this review |
-| E06 Event catalogue | Catalogue 1.3.0-review, 68 routes, DEC-P2-08 retry and DLQ design clarified by DEC-P2-21 (10 total deliveries, base 2 s, cap 900 s, ids-only DLQ, Phase 3 signing migration) | Actual catalogue and recovery design verdict against the final revision | **Owner** | Owner records the E06 verdict against the final revision and hashes in the [review pack](PHASE-02_Owner_Review_Session_E05_E06.md) section 6. Failure injection stays a Phase 3 obligation (#311) |
 | E13 Stage 1 research | DOC-003 with 12 role walkthrough cards; 27 section workpapers; DEC-P2-17 direction on all 27 sections | Actual stakeholder sessions and findings (NOT RUN). The approved criterion text allows "a separately justified explicit waiver"; none has been proposed | **External: real participants**, coordinated by the owner | Run the 12 [DOC-003](../../requirements/DOC-003_Stakeholder_Research_Proposed.md) walkthroughs with real people in the named roles, record sanitized findings, and decide each finding (#133). A waiver is the owner's choice alone, needs a written justification, and is not recommended here |
 | E14 Stage 1 traceability | 71-feature matrix, 102 approved rows, journey, risk, test and owner links | Actual product, technical and security review and signatures | **Owner** | Owner reviews the matrix and signs the Stage 1 traceability record (#134). Signatures are by role; DEC-P2-01 assigns these roles to Mark |
 | E15 STRIDE | 49 threat workpapers, 49 control rows, DEC-P2-17 design review (3 defects corrected, 11 open items) | Actual security design review **and** qualified independent assurance. No critical or high risk may be accepted to pass | **Owner, plus External: qualified security assessor** | Owner records the internal review. Engage a qualified independent assessor (#140) to review the [49 rows](../../architecture/DOC-203_STRIDE_Risk_Register.csv) and the STRIDE design review at the review commit |
@@ -41,9 +39,16 @@ Summary of who closes what:
 
 | Closer | Criteria |
 | --- | --- |
-| Owner alone | E02, E04, E05, E06, E14, E17, E18, E21 (8) |
+| Owner alone | E02, E04, E14, E17, E18, E21 (6). E05 and E06 closed under DEC-P2-22 |
 | Owner plus an external party | E03 (store/legal), E15 (security assessor), E19 (legal), E22 (suppliers, measurement, legal) (4) |
 | External party first, then owner | E01, E16, E20 (independent accountant), E13 (stakeholder participants) (4) |
+
+### 1a. Closed by owner review since this package was written
+
+| ID | Verdict | Evidence | Conditions carried forward |
+| --- | --- | --- | --- |
+| E05 OpenAPI | **PASS, architecture design** (DEC-P2-22, effective on merge approval of its review record) | Owner review of DOC-205 1.3.0-review at `9d67813`; hashes, source review and merge-commit CI checked | E05-3, E05-6, E05-7, E05-8, E05-11 and all DEC-P2-15-A runtime gates |
+| E06 Event catalogue | **PASS, architecture design** (DEC-P2-22, effective on merge approval of its review record) | Owner review of catalogue 1.3.0-review at `9d67813`; hashes, source review and merge-commit CI checked | E06-3 (E19), E06-4, E06-5 (Phase 3 signing), E06-6 (#311 failure injection), E06-10 and all DEC-P2-15-A runtime gates |
 
 ## 2. Engineering work completed in this pass
 
@@ -117,7 +122,7 @@ Empty fields stay empty until supplied. The agent does not fill them.
 | Database migrations | None |
 | Infrastructure changes | None |
 | Tests | Contract and closure suites; see the PR |
-| Counts | 7 PASS / 16 BLOCKED / 0 FAIL / 0 NOT RUN |
+| Counts | 7 PASS / 16 BLOCKED / 0 FAIL / 0 NOT RUN at this package's merge; 9 PASS / 14 BLOCKED after DEC-P2-22 |
 | Security findings | One privacy design defect, corrected in design. No runtime finding |
 | Remaining defects | None known in the design. External reviews outstanding |
 | Rollback | Revert this PR; it changes contracts and documents only |

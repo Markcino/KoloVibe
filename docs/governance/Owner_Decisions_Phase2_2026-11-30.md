@@ -137,3 +137,65 @@ These decisions authorize design corrections and later implementation planning o
 - **Per-capability idempotency expiry (condition 1)** is unset. A capability with no documented expiry keeps its writes unavailable (fail closed).
 
 Applied in DOC-205 1.3.0-review (`x-governance.idempotency-retention`), catalogue 1.3.0-review (`transport.retry_policy`, `transport.privacy_export_recovery`, `transport.legacy_signing_migration`) and the [provisional policy](../architecture/PHASE-02_Provisional_Policy.yaml) (`rabbitmq`, `idempotency`). O-1 to O-5 are settled and are not asked again. P2-E05 and P2-E06 remain **BLOCKED** pending the owner's verdict on the final revision.
+
+## DEC-P2-22 — Owner architecture decision on P2-E05 and P2-E06
+
+On 30 November 2026 at 12:40 UTC the owner, Mark Allen Gbalazeh, acting as architecture reviewer under DEC-P2-01, supplied "KOLOVIBE — E05 AND E06 OWNER ARCHITECTURE DECISION". The baseline he reviewed is merged PR #345, commit `9d678135e91249faef01e60ca367a6e18d54fd92`, contract version 1.3.0-review. DEC-P2-22 was the next unused identifier at inspection. This is the owner's review decision in his own words. It is not a handwritten or digital signature, and it is not independent assurance.
+
+**P2-E05, canonical OpenAPI (owner's words).** "I accept the proposed OpenAPI design baseline, subject to verification of the exact canonical revision and the following dispositions:"
+
+| Item | Disposition |
+| --- | --- |
+| E05-1 | ACCEPT |
+| E05-2 | ACCEPT |
+| E05-3 | ACCEPT WITH CONDITION: public event projections only, with rate limiting and no sensitive inventory or purchaser information |
+| E05-4 | ACCEPT |
+| E05-5 | ACCEPT |
+| E05-6 | ACCEPT WITH CONDITION: Finance remains the sole monetary authority, and order and payout lifecycle safeguards must be verified |
+| E05-7 | ACCEPT under DEC-P2-21 |
+| E05-8 | ACCEPT the technical design; independent accounting approval remains mandatory |
+| E05-9 | ACCEPT |
+| E05-10 | ACCEPT |
+| E05-11 | ACCEPT the documented provider-wire exception |
+
+**P2-E06, canonical RabbitMQ event catalogue (owner's words).** "I accept the proposed event catalogue design baseline with the following dispositions:"
+
+| Item | Disposition |
+| --- | --- |
+| E06-1 | ACCEPT |
+| E06-2 | ACCEPT |
+| E06-3 | ACCEPT, preserving the unresolved Points privacy decision under E19 |
+| E06-4 | ACCEPT WITH CONDITION under DEC-P2-21 |
+| E06-5 | ACCEPT WITH CONDITION: complete the signed-envelope migration in Phase 3 |
+| E06-6 | ACCEPT under DEC-P2-21 |
+| E06-7 | ACCEPT |
+| E06-8 | ACCEPT |
+| E06-9 | ACCEPT |
+| E06-10 | ACCEPT as tracked technical debt, with mandatory remediation at the assigned gate |
+
+**Closure conditions (owner's words).** "Verify the exact contract hashes, complete canonical source review, and confirm successful CI on the merge commit. Subject to those checks and my confirmation of the review record, authorize P2-E05 and P2-E06 to PASS at the architecture-design level. Retain every later implementation, runtime, accounting, security, privacy, legal and provider verification requirement."
+
+The owner also said: "Do not reopen approved decisions without evidence of a material defect. Do not fabricate review evidence or independent assurance. Do not start Phase 3 until its entry criteria are satisfied and explicit authorization is recorded."
+
+### DEC-P2-22 closure checks (performed 30 November 2026)
+
+| Check | Result |
+| --- | --- |
+| Exact contract hashes | At `9d67813`, SHA-256 of DOC-205 is `161a9a4c754e2f6abb06481d672b33078af688755ca98ba2292a70a5ba89c357`, the catalogue `aae04553c05a555aaf77d768988dcf44110516ba919206278e36cacd94339ef1`, the provisional policy `827eaac34b8c0b4ace0e93a50a527b2720591057262b22fd7ed65f945672f47b`, the contracts README `3e6495df725493dae59dabbf9e3475540ff738f21de885f33f9de6a43746267a` and the contract design review `5535d4043156479796678c5fdc9df26df8142f7114de2dcc7754aa7c593b7208`. All match section 6 of the [review pack](phases/PHASE-02_Owner_Review_Session_E05_E06.md). **PASS** |
+| Canonical source review | At `9d67813`: DOC-205 validates as OpenAPI 3.1; `test_phase2_closure_contracts` 47 passed (pack counts, DEC-P2-21 rules, privacy fan-out); `test_full_application_contracts` 12 passed; `test_contract_copies_in_sync` 3 passed; `test_adr013_security_spec` 6 passed. No material defect found, so no approved decision is reopened. **PASS** |
+| CI on the merge commit | GitHub Actions run 46420540563 on `9d67813`: 20 check runs, 16 succeeded, 4 conditional or manual skips, 0 failed. **PASS** |
+| Owner confirmation of the review record | The review record is section 5 of the review pack. The owner confirms it by approving the merge of the pull request that adds it. **Until that merge, P2-E05 and P2-E06 stay BLOCKED on `main`** |
+
+### Effect once confirmed
+
+P2-E05 and P2-E06 **PASS at the architecture-design level only**. The Phase 2 count becomes **9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**, and Phase 2 stays **BLOCKED**. Phase 3 is not authorized. These conditions are carried forward and are not satisfied by this decision:
+
+- E05-3: public event projections only, rate limited, no sensitive inventory or purchaser data (verified at the Events implementation gate).
+- E05-6: Finance stays the sole monetary authority; order and payout lifecycle safeguards are verified at runtime.
+- E05-8: independent accounting approval stays mandatory (P2-E01, P2-E16, #141).
+- E05-11: provider wire formats stay BLOCKED until a provider is named with verified documentation.
+- E06-3: the Points privacy decision stays open under P2-E19.
+- E06-4, E06-6 and E05-7: DEC-P2-21 rules, including failure injection (#311, NOT RUN) and per-capability idempotency expiry before activation.
+- E06-5: the 21 unsigned legacy routes migrate to signed domain-v1 in Phase 3 (#305).
+- E06-10: the legacy gaps are tracked technical debt with mandatory remediation at their assigned gate.
+- All implementation, runtime, accounting, security, privacy, legal and provider verification named by DEC-P2-15-A.
