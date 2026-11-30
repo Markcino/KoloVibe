@@ -541,9 +541,10 @@ class DecisionP2_21Tests(unittest.TestCase):
         for path in ['docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml', 'packages/contracts/events/catalogue.yaml',
                      'docs/architecture/PHASE-02_Provisional_Policy.yaml', 'packages/contracts/README.md',
                      'docs/architecture/PHASE-02_Contract_Design_Review_2026-11-30.md']:
-            digest = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
-            self.assertIn(f'`{path}`', pack)
-            self.assertIn(digest, pack, path)
+            # Section 6 pins the revision the owner reviewed (9d67813); later reviewed changes may move the files on.
+            row = next(line for line in pack.splitlines() if f'`{path}`' in line)
+            self.assertRegex(row, r'`[0-9a-f]{64}` \|$')
+            self.assertTrue((ROOT / path).exists(), path)
         self.assertIn('stay **BLOCKED**', pack)
 
 
@@ -572,6 +573,85 @@ class DecisionP2_22Tests(unittest.TestCase):
         pack = OwnerReviewSessionPackTests.PACK.read_text().split('## 6. ')[1]
         for digest in digests:
             self.assertIn(digest, pack)
+
+
+class MembershipRoleContextTests(unittest.TestCase):
+    """F-E02-1: organizer and advertiser roles follow EV-R-005 and AD-R-005, never a shared superset."""
+    ROLES = {'organizers': {'owner', 'manager', 'checkin'}, 'advertisers': {'owner', 'manager', 'analyst'}}
+
+    def setUp(self):
+        self.api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(),
+                             Loader=yaml.CSafeLoader)
+
+    def test_operation_memberships_stay_inside_their_context(self):
+        seen = {family: set() for family in self.ROLES}
+        for path, item in self.api['paths'].items():
+            family = path.split('/')[1]
+            for method, op in item.items():
+                if method not in METHODS or family not in self.ROLES:
+                    continue
+                roles = set((op.get('x-operation-policy') or {}).get('membership_any') or [])
+                self.assertLessEqual(roles, self.ROLES[family], f'{method} {path}')
+                seen[family] |= roles
+                text = op.get('x-authorization', '')
+                for role in {'owner', 'manager', 'checkin', 'analyst'} - self.ROLES[family]:
+                    self.assertNotIn(f',{role};', text, f'{method} {path}')
+        self.assertEqual(seen, {'organizers': {'owner', 'manager'}, 'advertisers': {'owner', 'manager', 'analyst'}})
+
+    def test_member_schemas_are_split_by_context(self):
+        schemas = self.api['components']['schemas']
+        for shared in ['P2Invite', 'P2Member', 'P2MemberView', 'P2InvitationReceipt', 'P2MemberViewList']:
+            self.assertNotIn(shared, schemas)
+        for context, family in [('Organizer', 'organizers'), ('Advertiser', 'advertisers')]:
+            for kind in ['Member', 'MemberView']:
+                self.assertEqual(set(schemas[f'P2{context}{kind}']['properties']['role']['enum']), self.ROLES[family])
+            for kind in ['Invite', 'InvitationReceipt']:  # owner is never invited
+                self.assertEqual(set(schemas[f'P2{context}{kind}']['properties']['role']['enum']),
+                                 self.ROLES[family] - {'owner'})
+        self.assertEqual(set(schemas['P2OrganizerView']['properties']['membership_role']['enum']),
+                         self.ROLES['organizers'])
+
+
+class OwnerReviewSessionE02PackTests(unittest.TestCase):
+    PACK = ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E02.md'
+
+    def test_pack_is_unsigned_and_complete(self):
+        text = self.PACK.read_text()
+        self.assertIn('This is a **preparation pack**, not a review', text)
+        record = text.split('## 5. Your decision record')[1].split('## 6. ')[0]
+        rows = [line for line in record.splitlines() if line.startswith('| ') and not line.startswith(('| Field', '| ---'))]
+        self.assertEqual(len(rows), 9)
+        self.assertTrue(all(line.endswith('| |') for line in rows))
+        for item in [f'E02-{n}' for n in range(1, 13)] + [f'S{n}' for n in range(1, 19)]:
+            self.assertIn(f'| {item} |', text)
+        for finding in ['F-E02-1', 'F-E02-2', 'F-E02-3', 'F-E02-4']:
+            self.assertIn(f'| {finding} |', text)
+
+    def test_pack_counts_and_hashes_match_the_sources(self):
+        text = self.PACK.read_text()
+        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        ops = [(p, m, o) for p, item in api['paths'].items() for m, o in item.items()
+               if m in METHODS and 'Events' in (o.get('tags') or [])]
+        writes = [o for p, m, o in ops if m != 'get']
+        policies = [o['x-operation-policy'] for p, m, o in ops]
+        self.assertIn(f'{len(ops)} Events operations in DOC-205, all `planned` ({len(ops) - len(writes)} reads, '
+                      f'{len(writes)} writes, every write with `P2Idempotency`)', text)
+        self.assertTrue(all(o.get('x-implementation') == 'planned' for p, m, o in ops))
+        self.assertTrue(all(any('P2Idempotency' in str(x) for x in o.get('parameters', [])) for o in writes))
+        self.assertEqual(sum(bool(pol.get('step_up')) for pol in policies), 15)
+        self.assertEqual(sum(bool(pol.get('mfa')) for pol in policies), 30)
+        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        routes = [e for e in catalogue['events'] if 'events' in (e['producer'], e['consumer'])]
+        self.assertIn(f'{len(routes)} catalogue routes that Events produces or consumes', text)
+        types = {e['event_type'] for e in routes}
+        self.assertIn('kolovibe.finance.dispute.opened.v1', types)
+        self.assertFalse({'kolovibe.finance.dispute.resolved.v1', 'kolovibe.finance.refund.failed.v1'} & types,
+                         'F-E02-2 is an open owner choice; adding the routes needs a recorded decision')
+        table = text.split('## 6. ')[1]
+        for line in table.splitlines():
+            if line.startswith('| ') and '`' in line:
+                path = line.split('`')[1]
+                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
 
 
 class ClosurePackageTests(unittest.TestCase):

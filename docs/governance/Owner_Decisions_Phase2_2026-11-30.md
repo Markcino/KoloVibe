@@ -199,3 +199,16 @@ P2-E05 and P2-E06 **PASS at the architecture-design level only**. The Phase 2 co
 - E06-5: the 21 unsigned legacy routes migrate to signed domain-v1 in Phase 3 (#305).
 - E06-10: the legacy gaps are tracked technical debt with mandatory remediation at their assigned gate.
 - All implementation, runtime, accounting, security, privacy, legal and provider verification named by DEC-P2-15-A.
+
+## DEC-P2-23 — Organizer and advertiser membership roles follow their requirements (F-E02-1)
+
+**Status: PROPOSED for owner approval.** On 30 November 2026 at 12:48 UTC the owner chose "Merge #346, fix in a follow-up" on the question of whether to hold PR #346 for this defect. The option read: "A separate PR adds organizer- and advertiser-specific role lists under a new DEC for your approval, without reopening E05." DEC-P2-23 was the next unused identifier at inspection. **The owner approves this decision by approving the merge of the pull request that records it.** Until then, it has no effect.
+
+**Defect (F-E02-1).** DOC-205 1.3.0-review used one shared set of invitation and member schemas (`P2Invite`, `P2Member`, `P2MemberView`, `P2InvitationReceipt`, `P2MemberViewList`) for both organizers and advertisers. This let an organizer hold `analyst`, which EV-R-005 does not approve; five organizer reads granted it, and `P2OrganizerView` could not represent it. It also let an advertiser hold `checkin`, which AD-R-005 does not approve; no operation granted that role.
+
+**Correction (DOC-205 1.3.1-review).**
+- The shared schemas are replaced by organizer variants (roles `owner`, `manager`, `checkin`; invitations `manager`, `checkin`) and advertiser variants (roles `owner`, `manager`, `analyst`; invitations `manager`, `analyst`).
+- `analyst` is removed from `membership_any` and the `x-authorization` text of the five organizer reads.
+- No other authorization, state, privacy, financial or compatibility rule changes. Access only narrows.
+
+E05 is not reopened. The DEC-P2-22 verdict was given against `9d67813`, and this decision is a narrowing correction recorded separately. Tests in `MembershipRoleContextTests` enforce the split.

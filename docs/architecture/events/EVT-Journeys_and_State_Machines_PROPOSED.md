@@ -1,5 +1,7 @@
 # Events — journeys and server-controlled state machines (proposed)
 
+> **Current authority, 30 November 2026 (F-E02-3, documentation correction).** The lifecycles in [DOC-205](../DOC-205_OpenAPI_3_1_DRAFT.yaml) `x-resource-lifecycles` (organizer, event, reservation, order, ticket) and the [event catalogue](../../../packages/contracts/events/catalogue.yaml) govern. Three parts of this 25 November proposal are superseded and kept only as history: (1) `expired --> paid: late capture + inventory available` is replaced by "late success after expiry or cancel goes to exception and refund, never oversell"; (2) the `payments` module, ledger and sandbox provider in section 5 are replaced by Finance, which owns the only ledger, the providers and payment confirmation (Decision J, GD-01, ADR-EVT-001 current decision); (3) ticket state `valid` is named `issued`. No decision is changed by this banner.
+
 **Status: PROPOSED — not approved.** Phase 7A, 25 November 2026. States are **server-controlled**: a client never sends a state, only a *request* (`submit`, `cancel`, …) that the server accepts or refuses.
 
 ## 1. Organizer journey (Flutter)
