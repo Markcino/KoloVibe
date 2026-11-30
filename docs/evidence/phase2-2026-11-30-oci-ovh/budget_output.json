@@ -1,0 +1,207 @@
+{
+  "as_of": "2026-11-30",
+  "currency": "USD",
+  "scenarios": {
+    "Economy": {
+      "ceiling_usd": 500.0,
+      "plans": [
+        "VPS-2",
+        "VPS-3"
+      ],
+      "annual_recurring_lines_usd": {
+        "Production compute including local storage and one IPv4 per VPS (indicative)": 249.84,
+        "Cloudflare R2 Standard media storage": 16.2,
+        "Cloudflare R2 Class A operations": 0.0,
+        "Cloudflare R2 Class B operations": 0.0,
+        "Independent OCI Standard encrypted backup storage": 15.3,
+        "OCI backup requests above 50000 monthly": 0.2,
+        "Apple Developer Program annual membership": 90.0,
+        "PostgreSQL and RabbitMQ license fees; resources included in hosts": 0.0,
+        "FFmpeg license fees; processing resources included in hosts": 0.0,
+        "Self-hosted telemetry software license; resources included in hosts": 0.0,
+        "Baseline provider network transfer within included allowances": 0.0,
+        "Domain renewal including registrar charges": 10.0,
+        "Existing AWS staging owner-reported base; invoice coverage unverified": 1200.0
+      },
+      "one_time_lines_usd": {
+        "Google Play registration (first year assumption)": 25.0
+      },
+      "known_annual_recurring_usd": 1581.54,
+      "known_one_time_usd": 25.0,
+      "contingency_on_known_costs_only_usd": 160.65,
+      "known_first_year_with_contingency_usd": 1767.19,
+      "remaining_for_unpriced_costs_and_their_contingency_usd": -1267.19,
+      "unpriced_mandatory_lines": [
+        "Transactional email and operational alert delivery",
+        "External monitoring and log retention beyond included capacity",
+        "Required security services or paid Cloudflare features after control review",
+        "Provider snapshot options if required beyond independent backups",
+        "Backup media duplication WAL growth restore compute and transfer over baseline",
+        "CI registry distribution build runner and signing costs beyond existing allowance",
+        "Ongoing SRE DBA incident response and independent re-review",
+        "Live payment advertising store commission and financial operating charges",
+        "Taxes foreign exchange card and payment processing charges",
+        "Qualified independent security review penetration test and remediation retest",
+        "Qualified independent accounting design assurance",
+        "Legal privacy residency and store purchase-channel review",
+        "Initial setup migration recovery drill and organization verification charges"
+      ],
+      "quote_indicative": true,
+      "budget_status": "OVER_BUDGET",
+      "limit": "Not an all-in total or architecture acceptance. Unknowns, usage, tax and renewal terms require evidence."
+    },
+    "Balanced": {
+      "ceiling_usd": 750.0,
+      "plans": [
+        "VPS-2",
+        "VPS-4"
+      ],
+      "annual_recurring_lines_usd": {
+        "Production compute including local storage and one IPv4 per VPS (indicative)": 382.44,
+        "Cloudflare R2 Standard media storage": 43.2,
+        "Cloudflare R2 Class A operations": 0.0,
+        "Cloudflare R2 Class B operations": 0.0,
+        "Independent OCI Standard encrypted backup storage": 30.6,
+        "OCI backup requests above 50000 monthly": 0.2,
+        "Apple Developer Program annual membership": 90.0,
+        "PostgreSQL and RabbitMQ license fees; resources included in hosts": 0.0,
+        "FFmpeg license fees; processing resources included in hosts": 0.0,
+        "Self-hosted telemetry software license; resources included in hosts": 0.0,
+        "Baseline provider network transfer within included allowances": 0.0,
+        "Domain renewal including registrar charges": 10.0,
+        "Existing AWS staging owner-reported base; invoice coverage unverified": 1200.0
+      },
+      "one_time_lines_usd": {
+        "Google Play registration (first year assumption)": 25.0
+      },
+      "known_annual_recurring_usd": 1756.44,
+      "known_one_time_usd": 25.0,
+      "contingency_on_known_costs_only_usd": 178.14,
+      "known_first_year_with_contingency_usd": 1959.58,
+      "remaining_for_unpriced_costs_and_their_contingency_usd": -1209.58,
+      "unpriced_mandatory_lines": [
+        "Transactional email and operational alert delivery",
+        "External monitoring and log retention beyond included capacity",
+        "Required security services or paid Cloudflare features after control review",
+        "Provider snapshot options if required beyond independent backups",
+        "Backup media duplication WAL growth restore compute and transfer over baseline",
+        "CI registry distribution build runner and signing costs beyond existing allowance",
+        "Ongoing SRE DBA incident response and independent re-review",
+        "Live payment advertising store commission and financial operating charges",
+        "Taxes foreign exchange card and payment processing charges",
+        "Qualified independent security review penetration test and remediation retest",
+        "Qualified independent accounting design assurance",
+        "Legal privacy residency and store purchase-channel review",
+        "Initial setup migration recovery drill and organization verification charges"
+      ],
+      "quote_indicative": true,
+      "budget_status": "OVER_BUDGET",
+      "limit": "Not an all-in total or architecture acceptance. Unknowns, usage, tax and renewal terms require evidence."
+    },
+    "Recommended": {
+      "ceiling_usd": 1000.0,
+      "plans": [
+        "VPS-3",
+        "VPS-3",
+        "VPS-3"
+      ],
+      "annual_recurring_lines_usd": {
+        "Production compute including local storage and one IPv4 per VPS (indicative)": 443.52,
+        "Cloudflare R2 Standard media storage": 88.2,
+        "Cloudflare R2 Class A operations": 0.0,
+        "Cloudflare R2 Class B operations": 0.0,
+        "Independent OCI Standard encrypted backup storage": 61.2,
+        "OCI backup requests above 50000 monthly": 0.2,
+        "Apple Developer Program annual membership": 90.0,
+        "PostgreSQL and RabbitMQ license fees; resources included in hosts": 0.0,
+        "FFmpeg license fees; processing resources included in hosts": 0.0,
+        "Self-hosted telemetry software license; resources included in hosts": 0.0,
+        "Baseline provider network transfer within included allowances": 0.0,
+        "Domain renewal including registrar charges": 10.0,
+        "Existing AWS staging owner-reported base; invoice coverage unverified": 1200.0
+      },
+      "one_time_lines_usd": {
+        "Google Play registration (first year assumption)": 25.0
+      },
+      "known_annual_recurring_usd": 1893.12,
+      "known_one_time_usd": 25.0,
+      "contingency_on_known_costs_only_usd": 191.81,
+      "known_first_year_with_contingency_usd": 2109.93,
+      "remaining_for_unpriced_costs_and_their_contingency_usd": -1109.93,
+      "unpriced_mandatory_lines": [
+        "Transactional email and operational alert delivery",
+        "External monitoring and log retention beyond included capacity",
+        "Required security services or paid Cloudflare features after control review",
+        "Provider snapshot options if required beyond independent backups",
+        "Backup media duplication WAL growth restore compute and transfer over baseline",
+        "CI registry distribution build runner and signing costs beyond existing allowance",
+        "Ongoing SRE DBA incident response and independent re-review",
+        "Live payment advertising store commission and financial operating charges",
+        "Taxes foreign exchange card and payment processing charges",
+        "Qualified independent security review penetration test and remediation retest",
+        "Qualified independent accounting design assurance",
+        "Legal privacy residency and store purchase-channel review",
+        "Initial setup migration recovery drill and organization verification charges"
+      ],
+      "quote_indicative": true,
+      "budget_status": "OVER_BUDGET",
+      "limit": "Not an all-in total or architecture acceptance. Unknowns, usage, tax and renewal terms require evidence."
+    }
+  },
+  "oci_gross_hosting": {
+    "A1 small paid fallback": {
+      "aggregate_ocpus": 4,
+      "aggregate_memory_gb": 24,
+      "boot_and_block_gb": 200,
+      "annual_compute_usd": 665.76,
+      "annual_storage_usd": 102.0,
+      "annual_hosting_usd": 767.76,
+      "limit": "Gross PAYG; no free allowance; excludes other project costs and proves no capacity"
+    },
+    "A1 original targets": {
+      "aggregate_ocpus": 12,
+      "aggregate_memory_gb": 32,
+      "boot_and_block_gb": 280,
+      "annual_compute_usd": 1471.68,
+      "annual_storage_usd": 142.8,
+      "annual_hosting_usd": 1614.48,
+      "limit": "Gross PAYG; no free allowance; excludes other project costs and proves no capacity"
+    },
+    "A1 three managers": {
+      "aggregate_ocpus": 6,
+      "aggregate_memory_gb": 24,
+      "boot_and_block_gb": 300,
+      "annual_compute_usd": 840.96,
+      "annual_storage_usd": 153.0,
+      "annual_hosting_usd": 993.96,
+      "limit": "Gross PAYG; no free allowance; excludes other project costs and proves no capacity"
+    },
+    "E4 original targets": {
+      "aggregate_ocpus": 6,
+      "aggregate_memory_gb": 32,
+      "boot_and_block_gb": 280,
+      "annual_compute_usd": 1734.48,
+      "annual_storage_usd": 142.8,
+      "annual_hosting_usd": 1877.28,
+      "limit": "Gross PAYG; no free allowance; excludes other project costs and proves no capacity"
+    },
+    "X9 original targets": {
+      "aggregate_ocpus": 6,
+      "aggregate_memory_gb": 32,
+      "boot_and_block_gb": 280,
+      "annual_compute_usd": 2522.88,
+      "annual_storage_usd": 142.8,
+      "annual_hosting_usd": 2665.68,
+      "limit": "Gross PAYG; no free allowance; excludes other project costs and proves no capacity"
+    },
+    "E4 small x86 fallback": {
+      "aggregate_ocpus": 2,
+      "aggregate_memory_gb": 24,
+      "boot_and_block_gb": 200,
+      "annual_compute_usd": 753.36,
+      "annual_storage_usd": 102.0,
+      "annual_hosting_usd": 855.36,
+      "limit": "Gross PAYG; no free allowance; excludes other project costs and proves no capacity"
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # Phase 2 consolidated review and decision packet
 
+> **DEC-P2-19 infrastructure update:** production is restricted to OCI/OVHcloud, total project ceiling USD1,000/year, staging unchanged. The owner confirmed staging USD100/month (USD1,200/year); all three revised cost worksheets are OVER_BUDGET even before mandatory unknown costs. [Canonical infrastructure/remaining decisions](../../architecture/PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md), [cost evidence](../../evidence/phase2-2026-11-30-oci-ovh/README.md). DR-INF-04 requires an explicit budget-constraint reconciliation. P2-E22 and every other unresolved gate stay BLOCKED; earlier AWS proposal is historical, not approved production.
+
 30 November 2026. Prepared for **Mark Allen Gbalazeh**, product owner/sponsor/architecture reviewer/internal technical-security and research coordinator under DEC-P2-01. This packet is not a completed review or a signature. DEC-P2-01..15, A–J, GD-01..08 and approved FP sets are retained; no repeat approval of those scoped choices is requested. Phase 3 remains unauthorized. [Current gate report](PHASE-02_Completion_Report.md).
 
 ## Actual package ready for review

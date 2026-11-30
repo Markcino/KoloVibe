@@ -1,0 +1,121 @@
+"""Offline cost correctness and fail-closed evidence/probe regression checks."""
+import csv
+import io
+import json
+from pathlib import Path
+import ssl
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import phase2_oci_ovh_cost_model as costs
+from scripts import phase2_region_latency_probe as latency
+
+ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = ROOT / "docs/evidence/phase2-2026-11-30-oci-ovh"
+
+
+class BudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.inputs = json.loads((EVIDENCE / "budget_inputs.json").read_text())
+
+    def test_missing_mandatory_expenses_never_count_as_pass(self):
+        result = costs.calculate(self.inputs)
+        for item in result["scenarios"].values():
+            self.assertEqual(item["budget_status"], "OVER_BUDGET")
+            self.assertEqual(len(item["unpriced_mandatory_lines"]), 13)
+            self.assertTrue(item["quote_indicative"])
+        self.inputs["unpriced_annual_usd"]["Existing AWS staging owner-reported base; invoice coverage unverified"] = 0  # synthetic cost-only fixture
+        for item in costs.calculate(self.inputs)["scenarios"].values():
+            self.assertEqual(item["budget_status"], "BLOCKED")
+
+    def test_staging_bill_can_make_all_options_over_budget(self):
+        self.inputs["unpriced_annual_usd"]["Existing AWS staging owner-reported base; invoice coverage unverified"] = 1000
+        for item in costs.calculate(self.inputs)["scenarios"].values():
+            self.assertEqual(item["budget_status"], "OVER_BUDGET")
+            self.assertLess(item["remaining_for_unpriced_costs_and_their_contingency_usd"], 0)
+
+    def test_verified_cost_only_result_does_not_accept_architecture(self):
+        for section in ["unpriced_annual_usd", "unpriced_one_time_usd"]:
+            self.inputs[section] = {label: 0 for label in self.inputs[section]}
+        self.inputs["ovh_price_status"] = "VERIFIED_RENEWAL_QUOTE"
+        result = costs.calculate(self.inputs)["scenarios"]["Recommended"]
+        self.assertEqual(result["budget_status"], "WITHIN_COST_CEILING_ONLY")
+        self.assertIn("Not an all-in total or architecture acceptance", result["limit"])
+
+    def test_annual_project_ceiling_overrides_a_larger_scenario(self):
+        self.inputs["scenarios"]["Recommended"]["ceiling"] = 5000
+        self.assertEqual(costs.calculate(self.inputs)["scenarios"]["Recommended"]["ceiling_usd"], 1000)
+
+    def test_request_rounding_at_free_tier_boundary(self):
+        self.assertEqual(costs.request_units(1000000, 1000000, 1000000), 0)
+        self.assertEqual(costs.request_units(1000001, 1000000, 1000000), 1)
+        self.assertEqual(costs.request_units(2000001, 1000000, 1000000), 2)
+        self.inputs["scenarios"]["Economy"]["r2_a"] = 1000001
+        item = costs.calculate(self.inputs)["scenarios"]["Economy"]
+        self.assertEqual(item["annual_recurring_lines_usd"]["Cloudflare R2 Class A operations"], 54)
+
+    def test_nonfinite_and_negative_cost_inputs_rejected(self):
+        for value in [float("nan"), float("inf"), -1]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                costs.dec(value)
+
+    def test_recorded_outputs_and_documented_totals_reproduce(self):
+        expected = json.loads((EVIDENCE / "budget_output.json").read_text())
+        actual = costs.calculate(self.inputs)
+        actual["oci_gross_hosting"] = costs.oci_gross_hosting(json.loads((EVIDENCE / "oci_price_extract.json").read_text()))
+        self.assertEqual(actual, expected)
+        self.assertEqual([s["known_first_year_with_contingency_usd"] for s in actual["scenarios"].values()], [1767.19, 1959.58, 2109.93])
+        self.assertEqual(actual["oci_gross_hosting"]["A1 original targets"]["annual_hosting_usd"], 1614.48)
+        self.assertEqual(actual["oci_gross_hosting"]["A1 three managers"]["annual_hosting_usd"], 993.96)
+
+
+class ProbeTests(unittest.TestCase):
+    def test_failures_do_not_produce_success_latency(self):
+        self.assertEqual(latency.summarize([{"error": "TimeoutError"}]), {"attempted": 1, "successful": 0, "errors": 1})
+        report = latency.summarize([{"dns_ms": 5, "tcp_ms": 10, "tls_ready_ms": 20, "total_ms": 25}, {"error": "SSLError"}])
+        self.assertEqual(report["errors"], 1)
+        self.assertEqual(report["tls_ready_ms_median"], 20)
+
+    @patch.object(latency.socket, "getaddrinfo", return_value=[(2, 1, 6, "", ("192.0.2.1", 443))])
+    @patch.object(latency.socket, "socket")
+    @patch.object(latency.ssl, "create_default_context")
+    def test_probe_uses_verified_default_tls_and_hostname(self, context_factory, socket_factory, resolve):
+        result = latency.probe("regional.example", 2)
+        context_factory.assert_called_once_with()
+        context_factory.return_value.wrap_socket.assert_called_once_with(socket_factory.return_value, server_hostname="regional.example")
+        socket_factory.return_value.connect.assert_called_once_with(("192.0.2.1", 443))
+        self.assertEqual(result["ip"], "192.0.2.1")
+        self.assertGreaterEqual(result["total_ms"], result["tls_ready_ms"])
+
+    def test_cli_records_certificate_failures_and_defaults_to_allowed_providers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "result.json"
+            with patch("sys.argv", ["probe", str(out), "--network", "offline fixture", "--samples", "1"]), patch.object(latency, "probe", side_effect=ssl.SSLCertVerificationError()), patch.object(latency.time, "sleep"), patch("sys.stdout", new=io.StringIO()):
+                latency.main()
+            result = json.loads(out.read_text())
+            self.assertEqual(len(result["regions"]), 7)
+            self.assertTrue(all(k.startswith(("oci:", "ovh:")) for k in result["regions"]))
+            self.assertTrue(all(v["successful"] == 0 and v["errors"] == 1 for v in result["regions"].values()))
+            self.assertTrue(all("tls_ready_ms_median" not in v for v in result["regions"].values()))
+
+    def test_invalid_sample_count_rejected(self):
+        for value in ["0", "-1"]:
+            with self.assertRaises(Exception):
+                latency.positive(value)
+
+
+class AuthorityTests(unittest.TestCase):
+    def test_current_adr_and_all_infrastructure_rows_follow_owner_direction(self):
+        adrs = list(csv.DictReader(io.StringIO((ROOT / "docs/architecture/DOC-207_ADR_Register.csv").read_text())))
+        adr = next(r for r in adrs if r["ID"] == "ADR-023")
+        self.assertIn("DEC-P2-19", adr["Status"])
+        self.assertIn("not approved", adr["Status"])
+        rows = list(csv.DictReader(io.StringIO((ROOT / "docs/architecture/DOC-209_Consolidated_Open_Decisions.csv").read_text())))
+        rows = [r for r in rows if r["ID"].startswith("INF-")]
+        self.assertEqual(len(rows), 14)
+        self.assertTrue(all("DEC-P2-19" in r["Remaining_choice_or_evidence"] for r in rows))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,7 +10,7 @@ Retain distinct keys per caller and audience, verified TLS, canonical method/pat
 
 ## Separate production recommendation
 
-> **Superseded in detail on 30 November 2026** by the costed [production AWS architecture proposal](PHASE-02_Production_AWS_Architecture_PROPOSED.md) (DEC-P2-17 section 7). The principles below still apply.
+> **Superseded in detail on 30 November 2026** by the [canonical OCI/OVH production candidate](PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md) under DEC-P2-19. The AWS proposal from DEC-P2-17 section 7 is historical research. Security/recovery controls below remain mandatory; its larger HA bill of materials is a reference, not the current budget-fit recommendation.
 
 Recommend three failure domains with a quorum of three Swarm managers and at least enough independent workers to survive loss of one failure domain while retaining 25% CPU/memory headroom at measured peak. Three is a proposed HA design, not authorized new VMs. Host Nginx remains on managers, fronted by a reviewed health-checked ingress arrangement behind Cloudflare. Origin authentication/allowlists, correct trusted-header handling and encrypted private upstreams are mandatory. A single manager/Nginx/DB/broker is a single point of failure and cannot be represented as 99.9% HA.
 

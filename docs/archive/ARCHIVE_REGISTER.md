@@ -24,3 +24,8 @@
 ## Phase 2 contract consolidation (27 November 2026)
 
 `packages/contracts/openapi/health.yaml` is retired; its history remains at `41d662c`. DOC-205 includes health operations and is the sole canonical OpenAPI. The Events, Advertising and Finance API Markdown proposals remain in place as historical rationale with canonical pointers. Current ADR reconciliation headers supersede conflicting historical ledger, provider and Points-basis text. No historical approval/signature is deleted.
+
+
+## Production hosting direction — 30 November 2026 (DEC-P2-19)
+
+[PR #340](https://github.com/Markcino/KoloVibe/pull/340), the [AWS production proposal](../architecture/PHASE-02_Production_AWS_Architecture_PROPOSED.md), [AWS price evidence](../evidence/phase2-2026-11-30-production-infra/README.md) and `scripts/phase2_production_cost_model.py` are retained **historical architecture/cost research and potential future HA reference**, superseded for production selection. Current canonical design is [OCI versus OVHcloud](../architecture/PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md). AWS production is not approved; AWS staging history and live configuration are unaffected. Earlier Oracle staging deployment records remain historical and do not establish the proposed OCI production environment.

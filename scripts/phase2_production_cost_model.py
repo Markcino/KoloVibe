@@ -1,6 +1,7 @@
 """Phase 2 production cost model (DEC-P2-17 section 7).
 
-Reference only. Computes monthly on-demand and 1-year no-upfront reserved costs for the two production options
+Historical AWS research only: superseded for production selection by DEC-P2-19.
+The active model is phase2_oci_ovh_cost_model.py. Computes monthly on-demand and 1-year no-upfront reserved costs for the two production options
 from the dated AWS Price List extract and the explicit workload assumptions below. It purchases nothing, calls no
 AWS account API and is not run by CI. Prices are list prices in USD before tax, credits, discounts or support.
 

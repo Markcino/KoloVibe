@@ -76,3 +76,22 @@ What this does **not** do: sign any Stage 1 or 2 review, supply independent acco
 ## DEC-P2-18 — Account deletion deadline schedule (30 November 2026)
 
 At 09:05 UTC the owner chose **"A plus immediate-delete option"** on the decision card "Which account deletion deadline schedule should KoloVibe use?" ([schedule](../architecture/PHASE-02_Privacy_Deadline_Schedule_PROPOSED.md)). The 30-day recovery window is kept. Disabling, session revocation, token removal and hiding happen immediately. Irreversible erasure starts by day 30, live-system completion is verified by day 33 (72-hour confirmation budget) and backups age out by day 63. A person may choose immediate deletion, which completes within 72 hours. The values are recorded in the provisional policy with `production_enforcement: false`. The 72-hour budget must be measured on staging, and applicable legal review must confirm the schedule before production enforcement (#136). No destructive operation is authorized.
+
+
+## DEC-P2-19 — Production provider and annual project budget direction
+
+On 30 November 2026 the owner supplied “KOLOVIBE — PRODUCTION INFRASTRUCTURE REDESIGN: ORACLE CLOUD VS OVHCLOUD” in the active task. This is actual owner direction, not acceptance of the resulting design or fabricated reviewer assurance.
+
+- **AWS is not approved for production.** Production hosting candidates are exclusively Oracle Cloud Infrastructure and OVHcloud. Existing AWS staging is retained without modification.
+- Total annual **project** spending envelope is USD $500–$1,000; absolute planning ceiling $1,000/year, monthly equivalent $83.33. Include staging, hosting, storage/media, backups, domain, distribution, mandatory independent reviews, taxes/payment charges and contingency. Unknowns remain unpriced, never zero. This is a ceiling, not an authorization to spend or a guarantee that required work fits.
+- PR #340's AWS production proposal is superseded as the selected-production candidate; preserve all historical evidence as research and a potential future HA reference.
+- Complete provider/region/payment/ARM research, two/three-server and OCI free/paid alternatives, exact candidate plans, annual budget scenarios, security/recovery, capacity/scaling limitations and decision proposals. Preserve all twelve services and approved stack/auth/data boundaries; no feature cuts or unapproved dependencies.
+- Final region remains conditional on actual Liberia latency and #136 legal review; sizing requires #274 measurements. No assumed free stock, payment eligibility, throughput or SLO achievement. Retain 99.9%, RPO15m, RTO4h and 25% headroom as existing targets; present any proposed acceptance change explicitly.
+- No purchase/financial commitment, staging modification, production creation/deployment, DNS change, database migration or Phase 3. No merge authorization inferred. Keep P2-E22 BLOCKED until architecture, full budget, risks and evidence are reviewed and accepted; preserve all other Phase 2 gates.
+
+Applied in the [canonical OCI/OVH production candidate](../architecture/PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md), with [research and reproducible costs](../evidence/phase2-2026-11-30-oci-ovh/README.md). Provider/topology/private transport, actual invoice/quote completeness, legal/account/payment confirmation and detailed architecture/security acceptance remain open; the already-decided provider restriction/ceiling/staging boundary are not asked again.
+
+
+### DEC-P2-19 cost inputs supplied during research
+
+The owner replied: **“Google Developer account $25, Apple Developer Account: $90, Domain: $10.00 Yearly, AWS staging: $100”**, then explicitly confirmed **“$100 per month”** for AWS staging. Record $1,200/year staging and $10/year domain, $90 Apple account on annual planning basis and $25 Google once; invoice/renewal/previous-payment coverage remains to verify. The Apple public $99/year price remains supplier research rather than overwriting the owner's reported amount. These inputs authorize no purchase or staging change and do not revise the $1,000 total-project ceiling. **Staging alone exceeds that ceiling; all three candidate budgets are OVER_BUDGET before mandatory unpriced reviews/operations.** DR-INF-04 requires an explicit reconciliation; do not exclude staging or silently raise the ceiling.
