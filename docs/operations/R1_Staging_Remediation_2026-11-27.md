@@ -20,6 +20,8 @@
 
 **Blocker since 30 November:** SSH to VM1 now times out on port 22 from the owner's Mac, while the sites still answer normally through the tunnel (health 200, videos 200, console login 200 at 06:55 UTC). The likely cause is the AWS security group allowing SSH only from an address the Mac no longer has. This is not inferred further; the owner needs to check it in the AWS console. Until then, no further staging operation, readback or measurement can run.
 
+**Update, 30 November 08:38 UTC:** SSH works again from the owner's current network (it failed at 06:55 from a different one), which fits a source-address rule on the security group. A fresh read-only check matches the state left on 27 November: `release-readback` exits 0, 19 services at 1/1, 6 finished jobs and 1 service at 0/0, the Nginx file hash is `5e392c23…`, `nginx` and `cloudflared` are active, and the broker users are the three service users.
+
 ## B. Historical migration jobs
 
 1. **State checked:** 9 one-shot jobs, each `Complete`, exit code empty, 0 running tasks.
