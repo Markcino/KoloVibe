@@ -29,3 +29,8 @@
 ## Production hosting direction — 30 November 2026 (DEC-P2-19)
 
 [PR #340](https://github.com/Markcino/KoloVibe/pull/340), the [AWS production proposal](../architecture/PHASE-02_Production_AWS_Architecture_PROPOSED.md), [AWS price evidence](../evidence/phase2-2026-11-30-production-infra/README.md) and `scripts/phase2_production_cost_model.py` are retained **historical architecture/cost research and potential future HA reference**, superseded for production selection. Current canonical design is [OCI versus OVHcloud](../architecture/PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md). AWS production is not approved; AWS staging history and live configuration are unaffected. Earlier Oracle staging deployment records remain historical and do not establish the proposed OCI production environment.
+
+
+## Budget scope clarification — DEC-P2-20,30 November 2026
+
+The DEC-P2-19 total-project-ceiling interpretation and USD1,767.19/1,959.58/2,109.93 budget conflicts are historical findings, preserved at merged PR #341 / `7b4b556` and in dated owner/report records. DEC-P2-20 supersedes that interpretation: production hosting/support ceilingUSD1,000/year; AWS staging separately fundedUSD1,200/year. The existing canonical OCI/OVH calculator/input/output now separates these and mandatory release/assurance exposure. Do not rewrite original owner direction or treat the old conflict as current; no second cost calculator or approval of missing expenses is created.
