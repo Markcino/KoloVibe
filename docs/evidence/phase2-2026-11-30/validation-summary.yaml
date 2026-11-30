@@ -7,18 +7,24 @@ full_script_suite:
   skipped: 3
   seconds: 96.974
   log: tests-full-final.txt
+  command: .venv/bin/python -m unittest discover -s scripts -p 'test_*.py'
 focused_contract_suite:
   run: 63
   passed: 63
   failed: 0
   seconds: 30.935
   log: tests-focused-final.txt
+  command: .venv/bin/python -m unittest scripts.test_full_application_contracts scripts.test_phase2_closure_contracts
+    scripts.test_gateway_route_contract scripts.test_business_contract_reconciliation
+    scripts.test_contract_copies_in_sync
 corrective_retest:
   run: 41
   passed: 41
   failed: 0
   seconds: 9.208
   log: tests-corrective-retest.txt
+  command: .venv/bin/python -m unittest scripts.test_adr013_decision_docs scripts.test_adr013_security_spec
+    scripts.test_phase2_closure_contracts
 superseded_full_run:
   run: 550
   failures: 4
@@ -46,8 +52,9 @@ independent_accounting_security_reviews: NOT RUN; no qualified independent revie
 role_research: NOT RUN
 infrastructure_changes: NONE
 phase3_authorized: false
-secret_discovery: PASS; all changed/new artifacts scanned; 0 unrecognized findings;
-  no detector/exception changes
+secret_discovery: PASS after replacing generated fixture stdout with runner excerpts;
+  unchanged detector/exception settings,0 unrecognized findings. Initial stdout finding
+  and correction preserved in report/Git.
 external_evidence_retest: 6 PASS in1.099s after reconciling PR333 evidence; no new
   runtime evidence from this task
 staging_dependency: 'PR333 at95e5b8e: B/C/E-edge recorded done; A incomplete, G prepared/unexecuted,
