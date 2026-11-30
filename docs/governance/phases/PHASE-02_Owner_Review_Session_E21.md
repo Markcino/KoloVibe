@@ -1,5 +1,7 @@
 # Owner architecture review session: P2-E21 (Stage 2 architecture decisions)
 
+> **Corrected revision for your formal review (DEC-P2-24, 30 November 2026).** On 30 November at 13:30 UTC you accepted the recommended directions for this criterion, with the requirement to apply and verify the corrections before any verdict changes. They are recorded as [DEC-P2-24](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-24--owner-review-directions-for-e02-e04-e21-e17-e18-and-e14) and applied to the sources in section 6, whose hashes now identify the corrected files. While applying it I found that three DOC-209 rows (ADR-015, ADR-021, ADR-022) had been broken by unquoted commas in the section 2 reconciliation; they are repaired, and a test now checks that both registers are well formed. Section 5 stays empty: DEC-P2-24 is your direction, not your review verdict, and this criterion stays **BLOCKED** until you formally review the corrected revision. The [corrected acceptance package](PHASE-02_DEC-P2-24_Corrected_Acceptance_Package.md) lists every change.
+
 **Prepared 30 November 2026 for Mark Allen Gbalazeh**, acting as architecture reviewer under DEC-P2-01. This is a **preparation pack**, not a review. It holds no signature or finding of yours and changes no verdict. P2-E21 stays **BLOCKED**, and the gate count does not change, until you review the exact revision below and record your decision. Phase 3, staging and production are unchanged. Nothing here approves a purchase, a region, mTLS rollout or any infrastructure change.
 
 ## Revision under review
@@ -15,7 +17,7 @@ The revision is the merge commit of the pull request that adds this pack. Its SH
 | ADR | Direction recorded | Governing decisions | Not approved (stays explicit) | Remaining evidence | Recommendation |
 | --- | --- | --- | --- | --- | --- |
 | ADR-011 Gateway and internal access | Gateway is the only public API ingress; owning services accept only audience-bound service identities and enforce object permissions; the console has its own session and CSRF boundary | DEC-P2-02, DEC-P2-06 | Any extra public ingress | Route and network negative tests | ACCEPT |
-| ADR-012 Service identity | Distinct per-peer HMAC plus verified TLS or private networks, replay prevention and scoped authorization | DEC-P2-06 | **Production mTLS rollout** (recommended for defense in depth after certificate lifecycle, rotation and failure tests) | Expired, wrong-audience and forged identity tests; issuer selection | ACCEPT. mTLS stays a later reviewed decision (O-E21-2) |
+| ADR-012 Service identity | Distinct per-peer HMAC plus verified TLS or private networks, replay prevention and scoped authorization | DEC-P2-06 | **Production mTLS rollout** (recommended for defense in depth after certificate lifecycle, rotation and failure tests) | Expired, wrong-audience and forged identity tests; issuer selection | ACCEPT. mTLS stays a proposed control under DEC-P2-24 (O-E21-2 a) until issuance, renewal, rotation, revocation and failure tests are documented and reviewed |
 | ADR-013 Client sessions | Django-native session and MFA model and the Decision G one-use step-up, already approved | ADR-013 approval 2026-11-01, DEC-P2-06 | Implementation acceptance | DOC-206 execution evidence | ACCEPT (confirm only) |
 | ADR-014 Nginx to Swarm transport | Host Nginx stays on a manager; any cross-host or sensitive upstream uses verified TLS or mTLS or a reviewed authenticated tunnel, never plaintext | DEC-P2-02, DEC-P2-06, DEC-P2-20 | **Exact VPS private transport** (INF-03, INF-07; no public VXLAN; any new dependency needs a decision) | Firewall audit, interception test | ACCEPT WITH CONDITION: private transport verified before production |
 | ADR-015 Swarm control plane | Separate staging and production; three manager failure domains for production quorum, sized from evidence | DEC-P2-07, DEC-P2-20 (three schedulable managers, conditional) | **Exact plans, counts and quotes**; failure domains | #274 capacity proof, node-loss drill | ACCEPT WITH CONDITION: DEC-P2-20 preference stays conditional |
@@ -39,11 +41,11 @@ The amended criterion asks for the register rows to match the DEC-P2 decisions. 
 | DOC-209 ADR-015 remaining | Topology selection with no reference to DEC-P2-20 | Names the conditional three-manager preference and the remaining evidence |
 | DOC-209 ADR-016 remaining | "Managed versus self-hosted production DB" | Names the conditional self-managed primary and standby, with no RDS production |
 | DOC-209 ADR-022 remaining | "Exact1.2 review" | Design baseline passed; Phase 3 migration, promotion tests and failure injection remain |
-| DOC-209 ADR-021 remaining | Ingress choice only | Adds the F-E21-1 reconciliation as your choice |
+| DOC-209 ADR-021 remaining | Ingress choice only | Adds the F-E21-1 reconciliation, applied under DEC-P2-24 |
 
 | ID | Severity | Finding | Status |
 | --- | --- | --- | --- |
-| F-E21-1 | Low | ADR-021 describes the production HA candidate as "separately managed failover ingress". The DEC-P2-20 architecture uses Cloudflare Tunnel connectors on at least two managers, terminating at host Nginx, with no public 80/443 listener. The two can be read as the same design or as an extra load balancer, which INF-14 does not approve | **Open choice O-E21-1** |
+| F-E21-1 | Low | ADR-021 describes the production HA candidate as "separately managed failover ingress". The DEC-P2-20 architecture uses Cloudflare Tunnel connectors on at least two managers, terminating at host Nginx, with no public 80/443 listener. The two can be read as the same design or as an extra load balancer, which INF-14 does not approve | **Applied under DEC-P2-24 (O-E21-1 a).** DOC-207 and DOC-209 ADR-021 now read: Cloudflare Tunnel connectors on at least two managers terminating at host-installed Nginx, authenticated origin, no public 80/443 listener and no load-balancer service |
 
 ## 3. Open design choices (your decision is needed)
 
@@ -81,8 +83,8 @@ This review is the owner's architecture review. It is not the independent securi
 
 | Item | Path | SHA-256 |
 | --- | --- | --- |
-| ADR register | `docs/architecture/DOC-207_ADR_Register.csv` | `f3f2ab2b338ee5973467a4ecf143039c09715d76cae356b76f97c80a4e00dd40` |
-| Consolidated open decisions | `docs/architecture/DOC-209_Consolidated_Open_Decisions.csv` | `1f50d8d70c363515991ff92ea20a09bf376c05634f1551cc262a130932a7ad08` |
+| ADR register | `docs/architecture/DOC-207_ADR_Register.csv` | `6df9010133ccc9c6a03ae0e16a846d737bff2bda7cac9fcc2196d075eef3ab3c` |
+| Consolidated open decisions | `docs/architecture/DOC-209_Consolidated_Open_Decisions.csv` | `21dfbe978503d594bd750c94c8ccfc186fd308940834b7b09187192937931d7c` |
 | Production OCI/OVH architecture (ADR-023) | `docs/architecture/PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md` | `8764e63a60b893c73f3fc49e7890a9197afd0fc7e03088a0184a741ad1451920` |
 | Production and security assessment | `docs/architecture/PHASE-02_Production_and_Security_Assessment.md` | `5ffba73753de829cfb0f14f1623078eea34f60b9d39cd0e012a6da3aa6a8c4b2` |
 

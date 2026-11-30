@@ -2,11 +2,13 @@
 import csv
 import hashlib
 import io
+import re
 import unittest
+from collections import Counter
 from pathlib import Path
 
 import yaml
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
@@ -394,8 +396,12 @@ class SecurityDesignReviewTests(unittest.TestCase):
         for path, method, op in self.planned():
             if path.startswith('/admin/finance/grants'):
                 self.assertIn('three distinct accounts', op['x-operation-policy']['object'], (method, path))
-            if path.startswith(('/admin/event-grants', '/admin/ad-grants')) and method != 'get':
+            if path.startswith(('/admin/event-grants', '/admin/ad-grants')) and method == 'post':
                 self.assertIn('may not create a grant for their own account', op['x-operation-policy']['object'])
+            if path == '/admin/event-grants/{id}' and method == 'delete':
+                # DEC-P2-24 (O-E02-3): revocation is administrator-only and only narrows access.
+                self.assertEqual(op['x-operation-policy']['roles'], ['administrator'])
+                self.assertIn('Administrator only (DEC-P2-24', op['x-operation-policy']['object'])
 
     def test_no_advertising_event_reaches_points(self):
         catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
@@ -406,10 +412,11 @@ class SecurityDesignReviewTests(unittest.TestCase):
     def test_image_limits_and_bomb_guard_are_recorded(self):
         policy = yaml.load((ROOT / 'docs/architecture/PHASE-02_Provisional_Policy.yaml').read_text(),
                            Loader=yaml.CSafeLoader)['shared_images']
-        self.assertEqual(policy['max_input_bytes'], {'avatar_profile': 5242880, 'business_event': 10485760,
-                                                     'ad_creative': 10485760})
-        self.assertEqual((policy['max_decoded_pixels'], policy['max_dimension_px'], policy['decoder_timeout_seconds']),
-                         (25000000, 8192, 15))
+        # DEC-P2-17 values under the DEC-P2-24 (O-E17-2) canonical key names.
+        self.assertEqual(policy['max_input_bytes'], {'avatar_profile': 5242880, 'business_image': 10485760,
+                                                     'event_image': 10485760, 'ad_creative': 10485760})
+        self.assertEqual((policy['max_decoded_pixels'], policy['max_width'], policy['max_height'],
+                          policy['wall_timeout_seconds']), (25000000, 8192, 8192, 15))
         self.assertFalse(policy['svg_enabled'] or policy['animated_enabled'])
         design = (ROOT / 'docs/architecture/PHASE-02_Shared_Image_Pipeline.md').read_text()
         self.assertIn('from the image header before any full decode', design)
@@ -467,7 +474,10 @@ class OwnerReviewSessionPackTests(unittest.TestCase):
     def test_pack_counts_match_the_canonical_sources(self):
         text = self.PACK.read_text()
         catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
-        routes = catalogue['events']
+        # The pack records the DEC-P2-22 baseline (1.3.0-review). DEC-P2-24 later added two Finance-to-Events routes.
+        added = {'kolovibe.finance.refund.failed.v1', 'kolovibe.finance.dispute.resolved.v1'}
+        routes = [e for e in catalogue['events'] if e['event_type'] not in added]
+        self.assertEqual(len(catalogue['events']) - len(routes), 2)
         self.assertIn(f"{len(routes)} producer-to-consumer routes over {len({e['event_type'] for e in routes})} event types",
                       text)
         self.assertEqual(sum(e['status'] == 'planned' for e in routes), 47)
@@ -645,8 +655,8 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
         self.assertIn(f'{len(routes)} catalogue routes that Events produces or consumes', text)
         types = {e['event_type'] for e in routes}
         self.assertIn('kolovibe.finance.dispute.opened.v1', types)
-        self.assertFalse({'kolovibe.finance.dispute.resolved.v1', 'kolovibe.finance.refund.failed.v1'} & types,
-                         'F-E02-2 is an open owner choice; adding the routes needs a recorded decision')
+        # O-E02-1 option (a) was approved and applied under DEC-P2-24.
+        self.assertLessEqual({'kolovibe.finance.dispute.resolved.v1', 'kolovibe.finance.refund.failed.v1'}, types)
         table = text.split('## 6. ')[1]
         for line in table.splitlines():
             if line.startswith('| ') and '`' in line:
@@ -754,6 +764,260 @@ class RemainingOwnerReviewPackTests(unittest.TestCase):
         text = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
         self.assertIn(f'{len(body)} feature rows', text)
         self.assertIn(f'{len(body) - len(untested)} rows name an existing automated test', text)
+
+
+class DecisionP2_24Tests(unittest.TestCase):
+    """DEC-P2-24 applies the owner's E02, E04, E21, E17, E18 and E14 directions as design corrections.
+    It is not a review verdict and records no signature."""
+
+    FINANCE_TO_EVENTS = {'kolovibe.finance.refund.failed.v1', 'kolovibe.finance.dispute.resolved.v1'}
+    UUID = '123e4567-e89b-42d3-a456-426614174000'
+
+    def setUp(self):
+        load = lambda path: yaml.load((ROOT / path).read_text(), Loader=yaml.CSafeLoader)
+        self.catalogue = load('packages/contracts/events/catalogue.yaml')
+        self.api = load('docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
+        self.policy = load('docs/architecture/PHASE-02_Provisional_Policy.yaml')
+        self.schemas = self.api['components']['schemas']
+
+    def envelope(self, event_type, data):
+        return {'schema_version': 1, 'event_id': self.UUID, 'producer': 'finance', 'type': event_type,
+                'occurred_at': '2026-11-30T14:00:00Z', 'aggregate_id': self.UUID, 'aggregate_version': 2,
+                'correlation_id': self.UUID, 'payload_hash': 'a' * 64, 'data': data}
+
+    def test_register_records_directions_without_a_verdict(self):
+        text = (ROOT / 'docs/governance/Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        entry = text.split('## DEC-P2-24 —')[1]
+        self.assertIn('`3ed6c2d74b977578cc7bea82c99f2a4dbb239e42`', entry)
+        self.assertIn('changes no acceptance verdict', entry)
+        self.assertIn('9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN', entry)
+        self.assertIn('DO NOT record my Stage 1 product, technical or internal-security signatures', entry)
+        self.assertIn('**Status: EFFECTIVE.', text.split('## DEC-P2-23 —')[1].split('## DEC-P2-24')[0])
+
+    def test_finance_to_events_terminal_facts_are_signed_strict_and_finance_owned(self):
+        routes = [e for e in self.catalogue['events'] if e['event_type'] in self.FINANCE_TO_EVENTS]
+        self.assertEqual(sorted((e['producer'], e['consumer'], e['status'], e['envelope']) for e in routes),
+                         [('finance', 'events', 'planned', 'domain-v1')] * 2)
+        for route in routes:
+            self.assertIn('envelope signature', route['authorization'])
+            self.assertIn('transport.finance_to_events_outcomes', route['effect'])
+        refund = Draft202012Validator(self.catalogue['schemas']['kolovibe_finance_refund_failed_v1'],
+                                      format_checker=FormatChecker())
+        event = self.envelope('kolovibe.finance.refund.failed.v1',
+                              {'order_id': self.UUID, 'refund_id': self.UUID, 'failure_class': 'provider_rejected'})
+        self.assertTrue(refund.is_valid(event))
+        for changed in [{'producer': 'events'}, {'type': 'kolovibe.finance.refund.settled.v1'},
+                        {'aggregate_version': 0}, {'payload_hash': 'bad'}]:
+            self.assertFalse(refund.is_valid({**event, **changed}), changed)
+        self.assertFalse(refund.is_valid({**event, 'data': {**event['data'], 'money': '10.00'}}))
+        dispute = Draft202012Validator(self.catalogue['schemas']['kolovibe_finance_dispute_resolved_v1'])
+        data = {'payment_id': self.UUID, 'dispute_id': self.UUID, 'hold_id': self.UUID, 'outcome': 'rejected'}
+        for outcome in ['upheld', 'rejected', 'withdrawn']:
+            self.assertTrue(dispute.is_valid(self.envelope('kolovibe.finance.dispute.resolved.v1',
+                                                           {**data, 'outcome': outcome})))
+        self.assertFalse(dispute.is_valid(self.envelope('kolovibe.finance.dispute.resolved.v1',
+                                                        {**data, 'outcome': 'refunded'})))
+
+    def test_duplicate_delayed_reordered_and_contradictory_outcomes_are_specified(self):
+        rules = self.catalogue['transport']['finance_to_events_outcomes']
+        self.assertIn('sole monetary authority', rules['monetary_authority'])
+        self.assertIn('integrity conflict', rules['duplicates'])
+        self.assertIn('reconciliation snapshot', rules['ordering'])
+        self.assertIn('never reacquires inventory', rules['delayed'])
+        self.assertIn('first verified terminal fact', rules['contradictory'])
+        self.assertIn('never applied automatically', rules['contradictory'])
+        self.assertIn('DEC-P2-21', rules['recovery'])
+        self.assertIn('only from a verified payment.succeeded', rules['ticket_issuance'])
+        self.assertIn('Online only', rules['admission'])
+        self.assertIn('Not run', rules['verification_required'])
+        order = self.api['x-resource-lifecycles']['order']
+        self.assertIn('refund.failed moves refund_pending -> exception', order['rules'].replace('\n', ' '))
+        self.assertIn('exception', order['states'])
+        self.assertIn('No offline admission', self.api['x-resource-lifecycles']['ticket']['rules'])
+
+    def test_event_grant_revocation_is_administrator_only_with_mfa_step_up(self):
+        op = self.api['paths']['/admin/event-grants/{id}']['delete']
+        policy = op['x-operation-policy']
+        self.assertEqual(policy['roles'], ['administrator'])
+        self.assertTrue(policy['mfa'])
+        self.assertTrue(policy['step_up'])
+        self.assertTrue(op['x-authorization'].startswith('roles=administrator;'))
+        self.assertIn('audited', policy['object'])
+        self.assertIn('another administrator', policy['object'])
+
+    def test_consent_purpose_is_one_enum_and_evidence_is_server_owned(self):
+        op = self.api['paths']['/me/consents/{purpose}']['put']
+        path_param = next(p for p in op['parameters'] if p.get('name') == 'purpose')
+        self.assertEqual(path_param['schema'], {'$ref': '#/components/schemas/P2ConsentPurpose'})
+        purposes = self.schemas['P2ConsentPurpose']['enum']
+        self.assertEqual(purposes, self.schemas['P2ConsentView']['properties']['purpose']['enum'])
+        body = self.schemas['P2Consent']
+        self.assertEqual(set(body['properties']), {'version', 'granted'})
+        self.assertFalse(body['additionalProperties'])
+        validator = Draft202012Validator(body)
+        self.assertTrue(validator.is_valid({'version': '2026-11', 'granted': True}))
+        self.assertFalse(validator.is_valid({'version': '2026-11', 'granted': True, 'evidence_ref': 'client'}))
+        self.assertFalse(validator.is_valid({'version': '2026-11', 'granted': True, 'purpose': 'marketing_push'}))
+        record = self.schemas['P2ConsentState']
+        self.assertLessEqual({'evidence_id', 'wording_hash', 'source', 'recorded_at'}, set(record['required']))
+        self.assertEqual(record['properties']['purpose'], {'$ref': '#/components/schemas/P2ConsentPurpose'})
+        authority = self.api['x-governance']['consent-authority']
+        self.assertIn('no planned purpose is granted by inference', authority['marketing_consent_compatibility'])
+        built = self.api['paths']['/me/marketing-consent']['put']
+        self.assertEqual(built['x-implementation'], 'local')
+        self.assertEqual(set(built['requestBody']['content']['application/json']['schema']['properties']),
+                         {'granted', 'version'})
+
+    def test_console_configuration_rule_and_emergency_disable(self):
+        params = self.api['components']['parameters']
+        self.assertFalse(params['P2StepUpWhenEnabling']['required'])
+        self.assertTrue(params['P2StepUp']['required'])
+        for key, header in [('templates', 'P2StepUp'), ('channels', 'P2StepUpWhenEnabling')]:
+            op = self.api['paths'][f'/admin/notifications/{key}/{{key}}']['put']
+            policy = op['x-operation-policy']
+            with self.subTest(key=key):
+                self.assertEqual(policy['roles'], ['administrator'])
+                self.assertTrue(policy['mfa'])
+                self.assertIn('Configuration object rule (DEC-P2-24', policy['object'])
+                self.assertNotIn('case decision', policy['object'])
+                self.assertIn('version must equal the current stored version', policy['object'])
+                self.assertIn('audited', policy['object'])
+                self.assertTrue(policy['step_up'])
+                self.assertIn(f'#/components/parameters/{header}', [p.get('$ref') for p in op['parameters']])
+        channel = self.api['paths']['/admin/notifications/channels/{key}']['put']
+        self.assertIn('enabled false is the emergency disable and needs no step-up',
+                      channel['x-operation-policy']['step_up']['condition'])
+
+    def test_provider_retry_uses_dec_p2_21_bounds_and_keeps_the_inbox(self):
+        retry = self.catalogue['notification_resolution']['provider_retry']
+        broker = self.catalogue['transport']['retry_policy']
+        self.assertEqual((retry['maximum_attempts'], retry['backoff_base_seconds'], retry['backoff_cap_seconds']),
+                         (broker['maximum_delivery_attempts'], broker['backoff_base_seconds'],
+                          broker['backoff_cap_seconds']))
+        self.assertIn('Retry-After', retry['retry_after'])
+        self.assertIn('never retried', retry['permanent_failures'])
+        self.assertIn('inbox item stays', retry['terminal'])
+        self.assertIn('no duplicate', retry['terminal'])
+        self.assertIn('Not run', retry['verification_required'])
+        self.assertFalse(self.policy['notifications']['provider_retry']['verified'])
+        isolation = self.catalogue['notification_resolution']['dispatcher_isolation']
+        self.assertIn('never the Identity privacy queue', isolation)
+        self.assertEqual(len(self.catalogue['notification_resolution']['events']), 19)
+
+    def test_ingress_wording_and_mtls_stay_explicit(self):
+        def rows(name):
+            return {r['ID']: r for r in csv.DictReader(io.StringIO(
+                (ROOT / f'docs/architecture/{name}').read_text(encoding='utf-8')))}
+        for name, field in [('DOC-207_ADR_Register.csv', 'Decision'),
+                            ('DOC-209_Consolidated_Open_Decisions.csv', 'Recommended_candidate')]:
+            with self.subTest(name=name):
+                register = rows(name)
+                ingress = register['ADR-021'][field]
+                self.assertIn('Cloudflare Tunnel connectors on at least two managers', ingress)
+                self.assertIn('host-installed Nginx', ingress)
+                self.assertIn('no public 80/443 listener', ingress)
+                self.assertIn('no load-balancer service', ingress)
+                self.assertNotIn('separately managed failover ingress', ingress)
+                mtls = register['ADR-012'][field]
+                self.assertIn('not yet approved', mtls)
+                self.assertIn('DEC-P2-24 (O-E21-2)', mtls)
+
+    def test_adr_and_open_decision_registers_are_well_formed(self):
+        for name in ['DOC-207_ADR_Register.csv', 'DOC-209_Consolidated_Open_Decisions.csv']:
+            rows = list(csv.reader(io.StringIO((ROOT / f'docs/architecture/{name}').read_text(encoding='utf-8'))))
+            with self.subTest(name=name):
+                self.assertEqual({len(row) for row in rows[1:]}, {len(rows[0])})
+
+    def test_image_purposes_are_planned_closed_and_policy_keys_are_canonical(self):
+        purposes = ['event_image', 'ad_creative', 'avatar_profile', 'business_image']
+        self.assertEqual(self.schemas['P2AssetIntent']['properties']['purpose']['enum'], purposes)
+        self.assertEqual(self.schemas['P2ImageView']['properties']['purpose']['enum'], purposes)
+        images = self.policy['shared_images']
+        keys = ['max_input_bytes', 'max_width', 'max_height', 'max_decoded_pixels', 'max_frames',
+                'max_output_bytes', 'cpu_budget_seconds', 'wall_timeout_seconds', 'memory_limit_bytes',
+                'scratch_limit_bytes', 'upload_expiry_seconds', 'quarantine_retention_hours',
+                'derivative_variants', 'metadata_strip_policy', 'decoder_allowlist', 'scanner_policy']
+        design = (ROOT / 'docs/architecture/PHASE-02_Shared_Image_Pipeline.md').read_text()
+        self.assertIn(', '.join(f'`{k}`' for k in keys[:-1]) + f' and `{keys[-1]}`', design)
+        for key in keys:
+            self.assertIn(key, images)
+        for retired in ['max_dimension_px', 'decoder_timeout_seconds', 'strip_metadata', 'allowed_formats',
+                        'business_event', 'still_to_select']:
+            self.assertNotIn(retired, images)
+            self.assertNotIn(retired, images['max_input_bytes'])
+        unmeasured = ['max_output_bytes', 'cpu_budget_seconds', 'memory_limit_bytes', 'scratch_limit_bytes',
+                      'upload_expiry_seconds', 'quarantine_retention_hours', 'derivative_variants', 'scanner_policy']
+        self.assertTrue(all(images[k] is None for k in unmeasured))
+        self.assertIsNone(images['additional_fail_closed_settings']['worker_concurrency'])
+        self.assertIn('not verified staging capacity', images['benchmark_candidates']['status'])
+        self.assertEqual(images['max_frames'], 1)
+        self.assertEqual(images['decoder_allowlist'], ['JPEG', 'PNG', 'WebP'])
+        self.assertEqual(set(images['purposes']), set(purposes))
+        self.assertFalse(any(v['capability_enabled'] for v in images['purposes'].values()))
+        authority = self.api['x-shared-image-pipeline']['purpose_authority']
+        self.assertIn('fails closed', authority['avatar_profile'])
+        self.assertEqual(set(authority), set(purposes))
+
+
+class TraceabilityAcceptanceCriteriaTests(unittest.TestCase):
+    """DEC-P2-24 (O-E14-1 option b): feature-specific criteria for the 65 rows without a detailed set."""
+
+    TEMPLATE = ('verify success, unauthorized foreign object, stale/replayed command, dependency unavailable and '
+                'recovery against canonical operation; no runtime result inferred')
+    TAIL = ' Design criteria only; no runtime result is inferred.'
+    SOURCES = {'FR': 'platform_SRS_v0_2_scope_approved.md', 'NFR': 'platform_SRS_v0_2_scope_approved.md',
+               'EV-R': 'EVT-Requirements_PRD_SRS_PROPOSED.md', 'AD-R': 'AD-Requirements_PRD_SRS_PROPOSED.md',
+               'FN-R': 'FIN-Requirements_PRD_SRS_PROPOSED.md',
+               'BZ-R': 'DOC-020_Business_Requirements_and_Scope_PROPOSED.md'}
+
+    def setUp(self):
+        rows = list(csv.reader(io.StringIO(
+            (ROOT / 'docs/governance/phase1/PHASE-01_Feature_Traceability_Matrix.csv').read_text(encoding='utf-8'))))
+        self.header, body = rows[0], rows[1:]
+        self.records = [dict(zip(self.header, row)) for row in body]
+
+    def test_structure_and_classifications_are_preserved(self):
+        self.assertEqual(len(self.header), 28)
+        self.assertEqual(len(self.records), 71)
+        status = Counter(r['Current implementation status'].split(' (')[0] for r in self.records)
+        self.assertEqual(status['Ready for comprehensive testing'], 24)
+        self.assertEqual(status['Defective'], 1)
+        self.assertEqual(status['Explicitly excluded'], 2)
+        detailed = [r for r in self.records if r['Detailed approved requirements'].strip()]
+        self.assertEqual(len(detailed), 6)
+        self.assertTrue(all(r['Journey acceptance design'].endswith(self.TEMPLATE) for r in detailed))
+
+    def test_every_other_row_has_feature_specific_measurable_criteria(self):
+        rows = [r for r in self.records if not r['Detailed approved requirements'].strip()]
+        self.assertEqual(len(rows), 65)
+        criteria = set()
+        for r in rows:
+            text = r['Journey acceptance design']
+            with self.subTest(row=r['Requirement ID']):
+                self.assertNotIn(self.TEMPLATE, text)
+                self.assertTrue(text.startswith(f"{r['Feature']} — {r['User role']}. Pass when: (1) "), text[:120])
+                self.assertIn(' (2) ', text)
+                self.assertTrue(text.endswith(f" Source: {r['Source requirement']}.{self.TAIL}"))
+                self.assertNotIn('assword', text)
+                criteria.add(text.split(' Pass when: ')[1].split(' Source: ')[0])
+        self.assertEqual(len(criteria), 65)
+
+    def test_cited_requirement_ids_exist_in_the_approved_sources(self):
+        for r in self.records:
+            text = r['Journey acceptance design']
+            if ' Pass when: ' not in text:
+                continue
+            body = text.split(' Pass when: ')[1].split(' Source: ')[0]
+            for match in re.finditer(r'\b(NFR|FR|EV-R|AD-R|FN-R|BZ-R)-(\d{3})\b', body):
+                source = (ROOT / 'docs/requirements' / self.SOURCES[match.group(1)]).read_text(encoding='utf-8')
+                with self.subTest(row=r['Requirement ID'], cited=match.group(0)):
+                    self.assertRegex(source, rf'\b{re.escape(match.group(0))}\b')
+
+    def test_e14_signatures_stay_empty(self):
+        text = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
+        signoff = text.split('## 3. Sign-off by role')[1].split('## 4. ')[0]
+        for role in ['Product owner', 'Technical reviewer', 'Security reviewer (internal)']:
+            self.assertIn(f'| {role} | | | | | |', signoff)
 
 
 class ClosurePackageTests(unittest.TestCase):

@@ -12,6 +12,13 @@
 - Online check-in only: signed event/ticket-scoped credential, expiry/key id, no personal data in QR; validate signature, event, ticket status and active assignment; unique admitted ticket under row lock. Retry returns prior result. Revocation/refund overrides admission; credential read no-store and redacted from logs. Offline admission is not approved.
 - Discovery projects approved public revisions only. Exact stock, buyer identity, confidential verification evidence, provider tokens and QR secrets never enter public responses. Erasure anonymises operational personal data subject to approved financial/legal exceptions; Finance retention is independent.
 
+**DEC-P2-24 corrections (30 November 2026, owner directions under O-E02-1 and O-E02-3).**
+- Finance sends Events two more signed domain-v1 facts: `kolovibe.finance.refund.failed.v1` and `kolovibe.finance.dispute.resolved.v1` (outcome `upheld`, `rejected` or `withdrawn`). A failed refund moves the order to `exception` and the refund request to `failed`. That is a recoverable terminal outcome: it is resolved only by a new authorized refund request to Finance or by a Finance correction. A rejected or withdrawn dispute releases its hold. An upheld dispute keeps the hold and moves the order to `exception` for Finance reconciliation. Events never posts money.
+- Duplicate, stale, out-of-order and contradictory Finance facts follow the catalogue `transport.finance_to_events_outcomes` rules: inbox dedupe, Finance aggregate versions, a reconciliation snapshot on a gap, and the first verified terminal fact wins, while a contradiction goes to `exception` and alerts.
+- A ticket is still issued only from verified `payment.succeeded`. A late payment still never reacquires inventory, and admission stays online only.
+- Only administrators may revoke event reviewer grants (`DELETE /admin/event-grants/{id}`), with MFA, step-up and audit. A grant held by another administrator can be revoked, so compromised review access can be removed at once.
+- These are design corrections. The duplicate, delay, reorder and contradiction tests are NOT RUN (Phase 3 and the Events implementation phase, #305, #320).
+
 Canonical API: [DOC-205](../architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml). Canonical event catalogue: [events.yaml](../../packages/contracts/events/catalogue.yaml). Structural approval: [GD-01 to GD-06](../governance/phase1/PHASE-01_Governance_Gate_Register.md). No service implementation, deployment or live activation is authorized by this record.
 
 ## Historical proposal (25 November; conflicts above are superseded)
