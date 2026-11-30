@@ -564,11 +564,13 @@ class DecisionP2_22Tests(unittest.TestCase):
             self.assertIn(condition, record)
 
     def test_recorded_hashes_are_the_reviewed_files(self):
+        import re
         record = (ROOT / 'docs/governance/Owner_Decisions_Phase2_2026-11-30.md').read_text().split('## DEC-P2-22 —')[1]
+        check = next(line for line in record.splitlines() if line.startswith('| Exact contract hashes |'))
+        digests = re.findall(r'`([0-9a-f]{64})`', check)
+        self.assertEqual(len(digests), 5)
         pack = OwnerReviewSessionPackTests.PACK.read_text().split('## 6. ')[1]
-        for digest in ['161a9a4c754e2f6abb06481d672b33078af688755ca98ba2292a70a5ba89c357',
-                       'aae04553c05a555aaf77d768988dcf44110516ba919206278e36cacd94339ef1']:
-            self.assertIn(digest, record)
+        for digest in digests:
             self.assertIn(digest, pack)
 
 
