@@ -259,15 +259,24 @@ class ClosureContractTests(unittest.TestCase):
 
 
 class ReviewWorkpaperTests(unittest.TestCase):
-    def test_all_27_sections_have_specific_unsigned_decisions_and_pinned_sources(self):
+    def test_all_27_sections_record_owner_direction_without_signatures_and_pinned_sources(self):
         rows = list(csv.DictReader(io.StringIO((ROOT / 'docs/requirements/detail_baseline_review.csv').read_text())))
         self.assertEqual(len(rows), 27)
         self.assertEqual(len({r['desk_finding'] for r in rows}), 27)
         for row in rows:
             self.assertEqual(hashlib.sha256((ROOT / row['source_file']).read_bytes()).hexdigest(),
                              row['candidate_source_sha256'])
-            self.assertEqual(row['owner_decision'], 'Pending')
-            self.assertFalse(row['actual_decision_date'])
+            # DEC-P2-17 records owner direction only; it is never a review signature.
+            self.assertIn(row['owner_decision'], {'Direction accepted', 'Direction accepted; external dependency open'})
+            self.assertIn('DEC-P2-17', row['decision_reference'])
+            self.assertIn('not a review signature', row['decision_reference'])
+            self.assertEqual(row['actual_decision_date'], '2026-11-30')
+            self.assertIn('does not supply technical, security, legal, research or independent review signatures',
+                          row['remaining_section_review'])
+            if row['owner_decision'].endswith('external dependency open'):
+                self.assertIn('Open:', row['conditions'])
+            source = (ROOT / row['source_file']).read_text()
+            self.assertIn(f"Full-product amendment, section {row['section']} (owner direction DEC-P2-17", source)
             for key in ['recommended_default', 'alternative_and_consequence',
                         'security_privacy_financial_impact', 'architecture_contract_trace',
                         'acceptance_scenarios', 'proposed_owner_wording']:
@@ -340,6 +349,68 @@ class ReviewWorkpaperTests(unittest.TestCase):
         for control in controls:
             self.assertEqual(control['Execution status'], 'NOT RUN')
             self.assertFalse(control['Actual_review_reference'])
+
+
+class SecurityDesignReviewTests(unittest.TestCase):
+    """DEC-P2-17 section 6: design rules found or confirmed by the 30 November STRIDE design review."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(),
+                            Loader=yaml.CSafeLoader)
+
+    def planned(self):
+        for path, item in self.api['paths'].items():
+            for method, op in item.items():
+                if method in ('get', 'post', 'put', 'patch', 'delete') and op.get('x-implementation') == 'planned':
+                    yield path, method, op
+
+    def test_planned_design_rules_hold(self):
+        for path, method, op in self.planned():
+            policy = op['x-operation-policy']
+            refs = [p.get('$ref', '') for p in op.get('parameters', [])]
+            if method != 'get' and not path.startswith('/webhooks/'):
+                self.assertTrue(any(r.endswith('P2Idempotency') for r in refs), (method, path))
+            if path.startswith('/admin'):
+                self.assertTrue(policy['mfa'], (method, path))
+                self.assertLessEqual(set(policy['roles']), {'administrator', 'moderator'}, (method, path))
+            if '{' in path:
+                self.assertTrue(policy['object'], (method, path))
+            if path.startswith('/webhooks/'):
+                self.assertTrue(any('providerSignature' in s for s in op['security']), path)
+
+    def test_payout_destination_binding_requires_step_up(self):
+        for path in ('/me/finance/payout-destinations', '/creators/me/payout-onboarding'):
+            op = self.api['paths'][path]['post']
+            self.assertTrue(op['x-operation-policy']['step_up'], path)
+            self.assertIn('#/components/parameters/P2StepUp', [p.get('$ref') for p in op['parameters']])
+
+    def test_grant_subject_cannot_self_grant(self):
+        for path, method, op in self.planned():
+            if path.startswith('/admin/finance/grants'):
+                self.assertIn('three distinct accounts', op['x-operation-policy']['object'], (method, path))
+            if path.startswith(('/admin/event-grants', '/admin/ad-grants')) and method != 'get':
+                self.assertIn('may not create a grant for their own account', op['x-operation-policy']['object'])
+
+    def test_no_advertising_event_reaches_points(self):
+        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        for event in catalogue['events']:
+            if event['producer'] == 'advertising':
+                self.assertNotEqual(event['consumer'], 'points', event['event_type'])
+
+    def test_image_limits_and_bomb_guard_are_recorded(self):
+        policy = yaml.load((ROOT / 'docs/architecture/PHASE-02_Provisional_Policy.yaml').read_text(),
+                           Loader=yaml.CSafeLoader)['shared_images']
+        self.assertEqual(policy['max_input_bytes'], {'avatar_profile': 5242880, 'business_event': 10485760,
+                                                     'ad_creative': 10485760})
+        self.assertEqual((policy['max_decoded_pixels'], policy['max_dimension_px'], policy['decoder_timeout_seconds']),
+                         (25000000, 8192, 15))
+        self.assertFalse(policy['svg_enabled'] or policy['animated_enabled'])
+        design = (ROOT / 'docs/architecture/PHASE-02_Shared_Image_Pipeline.md').read_text()
+        self.assertIn('from the image header before any full decode', design)
+        review = (ROOT / 'docs/architecture/PHASE-02_STRIDE_Design_Review_2026-11-30.md').read_text()
+        self.assertEqual(review.count('\n| TM-'), 49)
+        self.assertIn('not independent security assurance', review)
 
 
 if __name__ == '__main__':
