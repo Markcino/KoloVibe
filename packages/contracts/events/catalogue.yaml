@@ -1,4 +1,4 @@
-version: 1.3.0-review
+version: 1.4.0-review
 status: 'REVIEW REQUIRED #305/#141/#140'
 canonical_openapi: docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml
 transport:
@@ -32,6 +32,36 @@ transport:
     - Documented compatibility strategy with a bounded dual-acceptance period
     - Migration tests covering signed acceptance, unsigned rejection after cut-over, replay and key rotation
     - Explicit removal of unsigned acceptance, recorded per route
+    status: PLANNED, not built
+  finance_to_events_outcomes:
+    authority: DEC-P2-24 (O-E02-1 option a)
+    scope: kolovibe.finance.payment.succeeded.v1, payment.failed.v1, refund.settled.v1, refund.failed.v1,
+      dispute.opened.v1 and dispute.resolved.v1 delivered from Finance to Events
+    monetary_authority: Finance is the sole monetary authority. Events never posts, reverses or infers money from
+      these facts; it changes only its own order, refund request, ticket and hold state.
+    envelope: Signed domain-v1 only, audience events, strict versioned schema with additionalProperties false. Unknown
+      version, producer, type or field fails closed and is quarantined without payload logging.
+    duplicates: The Events inbox dedupes by producer and event id in the same transaction as the effect. The same
+      event id with a different payload hash is an integrity conflict, quarantined and alerted, never applied.
+    ordering: aggregate_id is the Finance payment, refund or dispute id and aggregate_version is its monotonic Finance
+      version. A verified fact older than the last applied version for that aggregate is recorded and ignored. A
+      version gap, or a terminal fact that arrives before its opening fact, is held in the inbox and Events requests
+      a Finance reconciliation snapshot; it is never applied on an assumed history.
+    delayed: A late payment success after expiry or cancellation moves the order to exception and requests a refund;
+      it never reacquires inventory. A late refund or dispute fact applies only if the order and ticket state still
+      allow it; otherwise the order moves to exception.
+    contradictory: The first verified terminal fact for an aggregate wins. A later terminal fact with a different
+      outcome for the same aggregate (for example refund.failed after refund.settled, or two different dispute
+      outcomes) is never applied automatically. Events records it, moves the order to exception, alerts and requests
+      Finance reconciliation; only a Finance correction fact resolves it.
+    recovery: Events keeps an unresolved obligation row for each refund request and dispute hold in PostgreSQL until a
+      verified terminal fact is applied. Broker dead-letter expiry never closes it (DEC-P2-21). Recovery rehydrates the
+      same event id and digest from Finance, or a Finance reconciliation snapshot, never from logs.
+    ticket_issuance: A ticket is issued only from a verified payment.succeeded fact under the inventory lock. A
+      redirect, app return, payment.failed, refund or dispute fact never issues a ticket.
+    admission: Online only. A refunded or revoked ticket never admits (EV-R-064).
+    verification_required: 'Duplicate, delayed, reordered and contradictory delivery tests in the Finance sandbox saga
+      (Phase 3 and the Events implementation phase, issues 305 and 320). Not run.'
     status: PLANNED, not built
   retry_policy:
     authority: DEC-P2-08 as clarified by DEC-P2-21
@@ -623,6 +653,92 @@ schemas:
         - payment_id
         - dispute_id
         - hold_id
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_finance_refund_failed_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id: *id001
+      producer:
+        const: finance
+      type:
+        const: kolovibe.finance.refund.failed.v1
+      occurred_at: *id004
+      aggregate_id: *id001
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id: *id001
+      payload_hash: *id005
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          order_id: *id001
+          refund_id: *id001
+          failure_class: *id007
+        required:
+        - order_id
+        - refund_id
+        - failure_class
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_finance_dispute_resolved_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id: *id001
+      producer:
+        const: finance
+      type:
+        const: kolovibe.finance.dispute.resolved.v1
+      occurred_at: *id004
+      aggregate_id: *id001
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id: *id001
+      payload_hash: *id005
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          payment_id: *id001
+          dispute_id: *id001
+          hold_id: *id001
+          outcome:
+            enum:
+            - upheld
+            - rejected
+            - withdrawn
+        required:
+        - payment_id
+        - dispute_id
+        - hold_id
+        - outcome
     required:
     - schema_version
     - event_id
@@ -2571,6 +2687,40 @@ events:
   requirements: PAY-R-011
   authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
     field alone
+- event_type: kolovibe.finance.refund.failed.v1
+  producer: finance
+  consumer: events
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_finance_refund_failed_v1
+  task: kolovibe.events.domain_event.v1
+  queue: kolovibe.events
+  exchange: kolovibe.events
+  routing_key: kolovibe.events
+  effect: Consumer owns mutation; inbox and mutation in one transaction. Events marks the refund request failed and
+    moves the order to exception, a recoverable terminal outcome resolved only by a new authorized refund request to
+    Finance or a Finance correction; see transport.finance_to_events_outcomes
+  issue: 305
+  requirements: PAY-R-009; EV-R-060
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
+    field alone
+- event_type: kolovibe.finance.dispute.resolved.v1
+  producer: finance
+  consumer: events
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_finance_dispute_resolved_v1
+  task: kolovibe.events.domain_event.v1
+  queue: kolovibe.events
+  exchange: kolovibe.events
+  routing_key: kolovibe.events
+  effect: Consumer owns mutation; inbox and mutation in one transaction. rejected or withdrawn releases the named
+    dispute hold; upheld keeps the hold and moves the order to exception for Finance reconciliation; Events posts no
+    money; see transport.finance_to_events_outcomes
+  issue: 305
+  requirements: PAY-R-011
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
+    field alone
 - event_type: kolovibe.finance.payout.state_changed.v1
   producer: finance
   consumer: identity
@@ -3385,6 +3535,31 @@ notification_resolution:
     screen.
   delivery_receipts: kolovibe.identity.notification.delivered.v1 is internal operational telemetry only; never recursively
     creates a user notification.
+  provider_retry:
+    authority: DEC-P2-24 (O-E04-3), using the DEC-P2-21 bounds as the initial provider retry policy
+    scope: Identity dispatcher calls to FCM and the transactional email provider, per channel attempt
+    maximum_attempts: 10
+    attempt_counting: The first provider call is attempt 1 and counts toward the limit.
+    backoff_base_seconds: 2
+    backoff_cap_seconds: 900
+    backoff: Exponential with full jitter, uniform(0, min(900, 2 * 2^(n-1))) seconds before retry n
+    rate_limits: Provider rate limits and quotas take precedence; a throttled call waits, and a throttled wait never
+      raises the attempt limit.
+    retry_after: A provider Retry-After value is honoured when it is longer than the computed backoff, capped at the
+      900-second per-delay cap; a longer requested wait marks the attempt deferred and alerts instead of retrying early.
+    permanent_failures: Invalid or unregistered token, invalid recipient, rejected payload and authentication or key
+      failures are permanent. They are never retried; an invalid token removes the device binding (NT-R-005) and an
+      expired APNs or provider key fails closed and alerts (FP-NT section 11).
+    terminal: After a permanent failure or attempt 10 the channel attempt is recorded as failed with a bounded reason
+      code. The inbox item stays. No new notification record is created, so the person sees no duplicate.
+    duplicates: Each retry reuses the same stable delivery id and collapse key, so the provider and the client
+      deduplicate a repeated push; exactly-once delivery is not claimed.
+    verification_required: 'Provider outage, throttling, Retry-After, permanent-failure and duplicate tests (Phase 3,
+      issue 309) and device tests (issue 158). Not run; the values are re-measured in Phase 3.'
+    status: PLANNED, not built
+  dispatcher_isolation: DEC-P2-24 keeps ADR-NT-001 as approved. notify-dispatch runs as identity_notify_rt with no
+    access to password, session, MFA or step-up tables or other authentication secrets, and broker account
+    identity_notify reads only kolovibe.identity.notify, never the Identity privacy queue.
   events:
     kolovibe.finance.payment.succeeded.v1:
       owner: finance

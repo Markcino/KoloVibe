@@ -93,6 +93,16 @@ notifications:
   - transactional_email
   marketing: explicit opt-in; delivery remains release/policy gated
   paid_sms_required: false
+  provider_retry:
+    decision_reference: DEC-P2-24 (O-E04-3); bounds from DEC-P2-21
+    maximum_attempts: 10
+    backoff_base_seconds: 2
+    backoff_cap_seconds: 900
+    jitter: full
+    honour_retry_after: true
+    permanent_failures_retried: false
+    inbox_item_kept_on_failure: true
+    verified: false
 operations:
   staging_vm_count: 2
   minimum_peak_cpu_headroom_percent: 25
@@ -132,29 +142,62 @@ idempotency:
     and legally required recordkeeping period
   per_capability_expiry: null
 shared_images:
-  decision_reference: DEC-P2-17 section 5 (provisional engineering limits for benchmarking)
+  decision_reference: DEC-P2-17 section 5 limits; key names and purposes consolidated under DEC-P2-24 (O-E17-1 to
+    O-E17-3)
+  schema_authority: These 16 keys are the one authoritative image policy schema named in step 4 of
+    docs/architecture/PHASE-02_Shared_Image_Pipeline.md. A null value is unset and fails closed; no limit is
+    invented.
   max_input_bytes:
     avatar_profile: 5242880
-    business_event: 10485760
+    business_image: 10485760
+    event_image: 10485760
     ad_creative: 10485760
+  max_width: 8192
+  max_height: 8192
   max_decoded_pixels: 25000000
-  max_dimension_px: 8192
-  allowed_formats:
-  - JPEG
-  - PNG
-  - WebP
-  svg_enabled: false
-  animated_enabled: false
-  decoder_timeout_seconds: 15
-  strip_metadata:
+  max_frames: 1
+  max_output_bytes: null
+  cpu_budget_seconds: null
+  wall_timeout_seconds: 15
+  memory_limit_bytes: null
+  scratch_limit_bytes: null
+  upload_expiry_seconds: null
+  quarantine_retention_hours: null
+  derivative_variants: null
+  metadata_strip_policy:
   - EXIF
   - GPS
   - XMP
   - comments
-  storage: private quarantine; sanitized re-encoded public derivatives only
+  decoder_allowlist:
+  - JPEG
+  - PNG
+  - WebP
+  scanner_policy: null
+  additional_fail_closed_settings:
+    worker_concurrency: null
+  benchmark_candidates:
+    status: Candidates from the development-container benchmark only; not verified staging capacity (DEC-P2-24,
+      O-E17-3). Measured on staging in Phase 3 (issue 308) before any value is set above.
+    memory_limit_bytes: 536870912
+    worker_concurrency: 1
+  purposes:
+    avatar_profile:
+      status: planned
+      capability_enabled: false
+    business_image:
+      status: planned
+      capability_enabled: false
+    event_image:
+      status: planned
+      capability_enabled: false
+    ad_creative:
+      status: planned
+      capability_enabled: false
+  svg_enabled: false
+  animated_enabled: false
+  storage: private quarantine; sanitized re-encoded derivatives only; no public delivery of an unapproved object
   benchmark_evidence: docs/evidence/phase2-2026-11-30-image-limits/README.md
-  still_to_select: memory_limit_bytes, worker concurrency, scratch_limit_bytes, upload_expiry_seconds,
-    quarantine_retention_hours, derivative_variants and scanner_policy (measured on staging hardware)
 remaining_approval_gates:
 - legal production policy
 - independent qualified accounting/security assurance where required

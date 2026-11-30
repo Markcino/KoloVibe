@@ -1,5 +1,7 @@
 # Owner architecture review session: P2-E18 (scope and risk traceability)
 
+> **Corrected revision for your formal review (DEC-P2-24, 30 November 2026).** On 30 November at 13:30 UTC you accepted the recommended directions for this criterion, with the requirement to apply and verify the corrections before any verdict changes. They are recorded as [DEC-P2-24](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-24--owner-review-directions-for-e02-e04-e21-e17-e18-and-e14) and applied to the sources in section 6, whose hashes now identify the corrected files. Comments, test-mode ads, the no-ad-driven-Points rule and both exclusions are unchanged; no Phase 3, 7 or 10 runtime test is claimed. Section 5 stays empty: DEC-P2-24 is your direction, not your review verdict, and this criterion stays **BLOCKED** until you formally review the corrected revision. The [corrected acceptance package](PHASE-02_DEC-P2-24_Corrected_Acceptance_Package.md) lists every change.
+
 **Prepared 30 November 2026 for Mark Allen Gbalazeh**, acting as architecture reviewer under DEC-P2-01. This is a **preparation pack**, not a review. It holds no signature or finding of yours and changes no verdict. P2-E18 stays **BLOCKED**, and the gate count does not change, until you review the exact revision below and record your decision. No ad unit, ad account or live advertising is enabled.
 
 ## Revision under review
@@ -35,7 +37,7 @@ No implementation status, deployment status or acceptance evidence was changed. 
 
 | ID | Severity | Finding | Status |
 | --- | --- | --- | --- |
-| F-E18-1 | Low | The matrix `Journey acceptance design` column uses the same template sentence on every row ("verify success, unauthorized foreign object, stale/replayed command, dependency unavailable and recovery"). The 5 approved requirement sets (CM, PAY, GA, NT and DST, 102 requirements on 6 rows) carry concrete verification criteria, but the 65 rows without one rely on that template plus the named automated test. This also affects P2-E14, which asks for a measurable test on each Must row | Carried to the [E14 pack](PHASE-02_Owner_Review_Session_E14.md) as an open choice. Not changed here |
+| F-E18-1 | Low | The matrix `Journey acceptance design` column uses the same template sentence on every row ("verify success, unauthorized foreign object, stale/replayed command, dependency unavailable and recovery"). The 5 approved requirement sets (CM, PAY, GA, NT and DST, 102 requirements on 6 rows) carry concrete verification criteria, but the 65 rows without one rely on that template plus the named automated test. This also affects P2-E14, which asks for a measurable test on each Must row | **Corrected through E14 under DEC-P2-24 (O-E14-1 b):** the 65 rows now carry feature-specific measurable criteria. Your acceptance of E18-1 to E18-7 depends on your review of those criteria |
 
 ## 3. Open design choices
 
@@ -66,11 +68,11 @@ Once you send your decision in words, it will be recorded as a DEC-P2 entry.
 
 | Item | Path | SHA-256 |
 | --- | --- | --- |
-| Feature traceability matrix | `docs/governance/phase1/PHASE-01_Feature_Traceability_Matrix.csv` | `42f77bd3f33a7afbdc00d9af44d7a2998914dbb266f2cf19a0774940284611b2` |
+| Feature traceability matrix | `docs/governance/phase1/PHASE-01_Feature_Traceability_Matrix.csv` | `7a1c025848405f0d13bcbc0aed4b14abbe1e99f961ceb236f3e210a775ae0da6` |
 | Comments requirements | `docs/requirements/FP-CM_Comments_Requirements_PROPOSED.md` | `9d8052c2c2f296e54958ec7695adc0b536ba3db4f57a764b309d2fbf5e75a38e` |
 | Google mobile ads requirements | `docs/requirements/FP-GA_Google_Mobile_Ads_Requirements_PROPOSED.md` | `788e90dcc1d6cb6c11d48649f4f0b1f5cb711d5baa0ec0c72a0bc0ba5ca9cdbb` |
-| Canonical event catalogue, version 1.3.0-review | `packages/contracts/events/catalogue.yaml` | `aae04553c05a555aaf77d768988dcf44110516ba919206278e36cacd94339ef1` |
-| Provisional policy | `docs/architecture/PHASE-02_Provisional_Policy.yaml` | `827eaac34b8c0b4ace0e93a50a527b2720591057262b22fd7ed65f945672f47b` |
+| Canonical event catalogue, version 1.3.0-review | `packages/contracts/events/catalogue.yaml` | `6fcc7c84d66c5f70e19c45582f48465eb52cd5ac4e5c21e7bc171c47ac15e28d` |
+| Provisional policy | `docs/architecture/PHASE-02_Provisional_Policy.yaml` | `73a4d85f8aee3e4a0926ccf8d891b3bcdd663d9e44674c381b5bc6816a65bed9` |
 | STRIDE risk register | `docs/architecture/DOC-203_STRIDE_Risk_Register.csv` | `2d9d59e5faba99ef5be7ac13799314e4a82409dc9696ace0957470dabc76cf4b` |
 
 If any of these files changes before you record your decision, the hashes no longer match and this pack must be refreshed.

@@ -1,5 +1,7 @@
 # Owner architecture review session: P2-E17 (shared image processing and consent)
 
+> **Corrected revision for your formal review (DEC-P2-24, 30 November 2026).** On 30 November at 13:30 UTC you accepted the recommended directions for this criterion, with the requirement to apply and verify the corrections before any verdict changes. They are recorded as [DEC-P2-24](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-24--owner-review-directions-for-e02-e04-e21-e17-e18-and-e14) and applied to the sources in section 6, whose hashes now identify the corrected files. O-E17-3 is applied: the unmeasured settings are null and fail closed, and the benchmark's 512 MiB and concurrency 1 are recorded as candidates only, not as staging capacity. Section 5 stays empty: DEC-P2-24 is your direction, not your review verdict, and this criterion stays **BLOCKED** until you formally review the corrected revision. The [corrected acceptance package](PHASE-02_DEC-P2-24_Corrected_Acceptance_Package.md) lists every change.
+
 **Prepared 30 November 2026 for Mark Allen Gbalazeh**, acting as architecture reviewer under DEC-P2-01. This is a **preparation pack**, not a review. It holds no signature or finding of yours and changes no verdict. P2-E17 stays **BLOCKED**, and the gate count does not change, until you review the exact revision below and record your decision. No pipeline, bucket, worker or staging setting is created or changed.
 
 ## Revision under review
@@ -31,8 +33,8 @@ The revision is the merge commit of the pull request that adds this pack. Its SH
 
 | ID | Severity | Finding | Status |
 | --- | --- | --- | --- |
-| F-E17-1 | Medium | `P2AssetIntent` and `P2ImageView` allow only `event_image` and `ad_creative`. DEC-P2-17 also sets limits for avatar or profile images and for business images, and the benchmark tested avatar cases. Avatar and business images therefore have approved limits but no intent purpose, so they cannot use the shared pipeline as the contract stands | **Open choice O-E17-1.** Not changed, because it alters an E05-reviewed contract |
-| F-E17-2 | Low | The pipeline names 16 required policy keys (for example `max_width`, `max_height`, `max_frames`, `max_output_bytes`, `cpu_budget_seconds`, `wall_timeout_seconds`, `metadata_strip_policy`, `decoder_allowlist`). The provisional policy uses other names for the approved values (`max_dimension_px`, `decoder_timeout_seconds`, `strip_metadata`, `allowed_formats`) and has no `max_frames`, `max_output_bytes` or `cpu_budget_seconds`. Missing keys fail closed, so this is not unsafe, but the two lists should match before implementation | **Open choice O-E17-2** |
+| F-E17-1 | Medium | `P2AssetIntent` and `P2ImageView` allow only `event_image` and `ad_creative`. DEC-P2-17 also sets limits for avatar or profile images and for business images, and the benchmark tested avatar cases. Avatar and business images therefore have approved limits but no intent purpose, so they cannot use the shared pipeline as the contract stands | **Applied under DEC-P2-24 (O-E17-1 a).** `P2AssetIntent` and `P2ImageView` add `avatar_profile` and `business_image` as planned purposes; every purpose has a closed capability flag in `shared_images.purposes`. Business authorizes business images; the owner of avatar authorization is not yet assigned by an approved requirement, so avatar intents fail closed |
+| F-E17-2 | Low | The pipeline names 16 required policy keys (for example `max_width`, `max_height`, `max_frames`, `max_output_bytes`, `cpu_budget_seconds`, `wall_timeout_seconds`, `metadata_strip_policy`, `decoder_allowlist`). The provisional policy uses other names for the approved values (`max_dimension_px`, `decoder_timeout_seconds`, `strip_metadata`, `allowed_formats`) and has no `max_frames`, `max_output_bytes` or `cpu_budget_seconds`. Missing keys fail closed, so this is not unsafe, but the two lists should match before implementation | **Applied under DEC-P2-24 (O-E17-2 a).** The policy `shared_images` block now uses the 16 pipeline names as the one schema, with the approved values mapped and the unmeasured keys null (fail closed) |
 
 ## 3. Open design choices (your decision is needed)
 
@@ -68,9 +70,9 @@ The owner's review covers the image design. Independent security assurance remai
 
 | Item | Path | SHA-256 |
 | --- | --- | --- |
-| Shared image pipeline design | `docs/architecture/PHASE-02_Shared_Image_Pipeline.md` | `5f6f850aeb8cc16c00bc84c091b6fbb80e612b196a6d425ad7bf3bdb30f0ddb6` |
+| Shared image pipeline design | `docs/architecture/PHASE-02_Shared_Image_Pipeline.md` | `dff1bc081cff92ce80642aa08d7ae94b55f63cc706a983ddd9bdcfe8cd2f63ee` |
 | Malformed-image benchmark | `docs/evidence/phase2-2026-11-30-image-limits/README.md` | `36827af5858c994a818eb10581d18974958ceb35dbfb9dfeb5a1d0ce403ec8d2` |
-| Canonical OpenAPI, version 1.3.1-review | `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` | `5c7f23cfacc4d90e0ffa53d4dd8f3b62323af38e953ebe54fc2b8d3ae203dbe8` |
-| Provisional policy | `docs/architecture/PHASE-02_Provisional_Policy.yaml` | `827eaac34b8c0b4ace0e93a50a527b2720591057262b22fd7ed65f945672f47b` |
+| Canonical OpenAPI, version 1.4.0-review | `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` | `eb6466214dddd8c10127707b8f2db9b8709a15fe7976ea5a6a6cf9530e91ab3d` |
+| Provisional policy | `docs/architecture/PHASE-02_Provisional_Policy.yaml` | `73a4d85f8aee3e4a0926ccf8d891b3bcdd663d9e44674c381b5bc6816a65bed9` |
 
 If any of these files changes before you record your decision, the hashes no longer match and this pack must be refreshed.

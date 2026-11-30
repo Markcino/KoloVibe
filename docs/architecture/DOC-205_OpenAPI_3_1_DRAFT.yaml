@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: KoloVibe full-application API
-  version: 1.3.1-review
+  version: 1.4.0-review
   description: 'Canonical API design and implementation inventory. Existing operations retain their implementation
     status. x-implementation: planned operations are design-only, not available on Gateway or staging. Phase 2 contract
     approval and technical/security sign-off remain pending (#305, #140, #141). Paths are relative to /api/v1 except
@@ -10532,14 +10532,17 @@ paths:
       x-capability: notifications
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
       description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. DEC-P2-24 (O-E04-1):
+        the purpose comes from the path only, as the P2ConsentPurpose enum; the body carries no purpose, so the two
+        cannot conflict. version must equal the currently published wording version for that purpose, otherwise 409
+        consent_version_outdated. Identity alone writes the authoritative append-only P2ConsentState record, generating
+        the evidence id, wording digest and time; the client sends no evidence. See x-governance.consent-authority.'
       parameters:
       - name: purpose
         in: path
         required: true
-        schema: &id003
-          type: string
-          maxLength: 200
+        schema:
+          $ref: '#/components/schemas/P2ConsentPurpose'
       - $ref: '#/components/parameters/P2Idempotency'
       responses:
         '200':
@@ -10699,9 +10702,8 @@ paths:
       x-implementation: planned
       x-requirements:
       - NT-R-014
-      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
-        required on case decision; MFA required; verified email required
+      x-authorization: 'roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        Configuration object rule (DEC-P2-24, O-E04-2): the template named by the path key; administrator with MFA; no reviewer grant or case claim applies; body version must equal the current stored version, otherwise 409; every change is audited with actor, key, previous and new state, version and reason code; step-up required for every template change, including publication; MFA required; verified email required'
       x-capability: notifications
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
       description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
@@ -10725,6 +10727,7 @@ paths:
           - NT-AD
           - NT-MKT
       - $ref: '#/components/parameters/P2Idempotency'
+      - $ref: '#/components/parameters/P2StepUp'
       responses:
         '200':
           description: Success
@@ -10763,10 +10766,18 @@ paths:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
-          and version required on case decision
+        object: 'Configuration object rule (DEC-P2-24, O-E04-2): the template named by the path key; administrator with MFA; no reviewer grant or case claim applies; body version must equal the current stored version, otherwise 409; every change is audited with actor, key, previous and new state, version and reason code'
         mfa: true
-        step_up: null
+        step_up:
+          header: X-Step-Up-Token
+          purpose: p2_put_admin_notifications_templates_key
+          resource: Canonical path resource ids
+          condition: Required for every template change, including publication (enabled true)
+          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
+            changed session. Decision G.
+          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
+            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never
+            consumes proof or applies effect again.
         grants_all: []
         membership_any: []
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
@@ -10800,9 +10811,8 @@ paths:
       x-implementation: planned
       x-requirements:
       - NT-R-014
-      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
-        required on case decision; MFA required; verified email required
+      x-authorization: 'roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        Configuration object rule (DEC-P2-24, O-E04-2): the channel named by the path key; administrator with MFA; no reviewer grant or case claim applies; body version must equal the current stored version, otherwise 409; every change is audited with actor, key, previous and new state, version and reason code; step-up required to enable a channel; disabling a channel is the emergency stop and is immediate without step-up but still authenticated, MFA-checked, authorized and audited; MFA required; verified email required'
       x-capability: notifications
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
       description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
@@ -10816,6 +10826,7 @@ paths:
           - push
           - email
       - $ref: '#/components/parameters/P2Idempotency'
+      - $ref: '#/components/parameters/P2StepUpWhenEnabling'
       responses:
         '200':
           description: Success
@@ -10854,10 +10865,18 @@ paths:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
-          and version required on case decision
+        object: 'Configuration object rule (DEC-P2-24, O-E04-2): the channel named by the path key; administrator with MFA; no reviewer grant or case claim applies; body version must equal the current stored version, otherwise 409; every change is audited with actor, key, previous and new state, version and reason code'
         mfa: true
-        step_up: null
+        step_up:
+          header: X-Step-Up-Token
+          purpose: p2_put_admin_notifications_channels_key
+          resource: Canonical path resource ids
+          condition: Required when enabled is true (channel enablement); enabled false is the emergency disable and needs no step-up
+          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
+            changed session. Decision G.
+          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
+            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never
+            consumes proof or applies effect again.
         grants_all: []
         membership_any: []
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
@@ -19723,9 +19742,11 @@ paths:
       x-implementation: planned
       x-requirements:
       - EV-R-080..083
-      x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
-        applicable)=; Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account;
-        claim and version required on case decision; MFA required; verified email required
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        Administrator only (DEC-P2-24, O-E02-3); any event reviewer grant may be revoked, including one held by another
+        administrator, so compromised review access can be removed at once; revocation only narrows access, applies
+        to every live check immediately and is audited with a reason code; version precondition on the grant; MFA
+        required; step-up required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
       description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
@@ -19765,10 +19786,10 @@ paths:
       x-operation-policy:
         profile: '#/x-operation-policy-profiles'
         roles:
-        - moderator
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim
-          and version required on case decision
+        object: Administrator only (DEC-P2-24, O-E02-3); any event reviewer grant may be revoked, including one held
+          by another administrator; revocation only narrows access, applies to every live check immediately and is
+          audited with a reason code; version precondition on the grant
         mfa: true
         step_up:
           header: X-Step-Up-Token
@@ -21653,7 +21674,9 @@ paths:
       - name: provider
         in: path
         required: true
-        schema: *id003
+        schema: &id003
+          type: string
+          maxLength: 200
       responses:
         '202':
           description: Accepted pending authoritative asynchronous result
@@ -42619,24 +42642,29 @@ components:
       description: Finance-owned onboarding session for the authenticated account. Finance retrieves and verifies
         approved provider completion and binds tokenized destination server-side; client cannot nominate a provider
         recipient, bank account or beneficiary. Missing reviewed provider protocol gives 503.
+    P2ConsentPurpose:
+      description: DEC-P2-24 (O-E04-1). The only consent purposes; the same enum as P2ConsentView. Unknown purposes
+        fail closed with 400.
+      enum:
+      - personalized_ads
+      - marketing_push
+      - marketing_email
     P2Consent:
+      description: DEC-P2-24 (O-E04-1). Client request to grant or withdraw one purpose. The purpose is the path
+        parameter only. Evidence, wording digest, actor and time are generated by Identity and are never accepted
+        from the client.
       type: object
       additionalProperties: false
       properties:
-        purpose: *id019
         version:
           type: string
+          minLength: 1
           maxLength: 40
         granted:
           type: boolean
-        evidence_ref:
-          type: string
-          maxLength: 256
       required:
-      - purpose
       - version
       - granted
-      - evidence_ref
     P2Campaign:
       type: object
       additionalProperties: false
@@ -42735,9 +42763,14 @@ components:
       additionalProperties: false
       properties:
         purpose:
+          description: DEC-P2-24 (O-E17-1) adds avatar_profile and business_image as planned purposes. Every purpose
+            stays behind a closed capability flag (provisional policy shared_images.purposes); a closed or unknown
+            purpose fails closed.
           enum:
           - event_image
           - ad_creative
+          - avatar_profile
+          - business_image
         subject_id: *id002
         content_type:
           enum:
@@ -43697,14 +43730,26 @@ components:
       required:
       - business_id
     P2ConsentState:
+      description: DEC-P2-24 (O-E04-1). The one authoritative, server-owned, append-only Identity consent record.
+        Every field is set by Identity and none is accepted from a client; current state is derived from the latest
+        record per account and purpose. Never a request body. Planned, not built.
       type: object
       additionalProperties: false
       properties:
-        purpose: *id022
+        purpose:
+          $ref: '#/components/schemas/P2ConsentPurpose'
         version: *id023
         granted:
           type: boolean
         wording_hash: *id025
+        evidence_id:
+          type: string
+          format: uuid
+          readOnly: true
+        source:
+          enum:
+          - consent_api
+          - marketing_consent_compatibility
         recorded_at: *id024
         expires_at: *id024
       required:
@@ -43712,6 +43757,8 @@ components:
       - version
       - granted
       - wording_hash
+      - evidence_id
+      - source
       - recorded_at
     P2Counters:
       type: object
@@ -43775,6 +43822,8 @@ components:
           enum:
           - event_image
           - ad_creative
+          - avatar_profile
+          - business_image
         subject_id: *id014
         derivative_id: *id014
         reason_code: *id022
@@ -48374,6 +48423,17 @@ components:
         maxLength: 200
       description: Actor/operation/resource scoped. Persist key+request hash+effect+answer atomically; mismatched
         reuse 409.
+    P2StepUpWhenEnabling:
+      name: X-Step-Up-Token
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 4096
+      description: 'DEC-P2-24 (O-E04-2): required when the request sets enabled true; a request that sets enabled
+        false (the emergency disable) needs none. When required, the Decision G rules of P2StepUp apply: missing,
+        expired or replayed proof fails closed.'
     P2StepUp:
       name: X-Step-Up-Token
       in: header
@@ -48387,6 +48447,18 @@ components:
 x-contract-status: 'Review candidate: planned interfaces not exposed. Provider protocols, store purchase-channel
   permission and owner/independent signatures remain blocked. No runtime promotion or Phase 3 authorization.'
 x-governance:
+  consent-authority:
+    authority: DEC-P2-24 (O-E04-1); ADR-NT-001; GD-06
+    record: '#/components/schemas/P2ConsentState is the one authoritative server-owned append-only record. Identity
+      generates the evidence id, wording digest, source and time; no client field is evidence.'
+    purpose: The P2ConsentPurpose enum, taken from the path of PUT /me/consents/{purpose}; the body has no purpose.
+    version: Must equal the currently published wording version for the purpose, otherwise 409; a missing published
+      wording fails closed with 503.
+    marketing_consent_compatibility: The built PUT /me/marketing-consent keeps its wire contract (request, response and
+      409 legal_version_outdated). When the consent record is implemented it writes through to the same authority
+      with source marketing_consent_compatibility. Which planned marketing purposes the single built marketing consent
+      maps to is an open owner value; until it is decided, no planned purpose is granted by inference (fails closed).
+      Planned, not built.
   issues:
   - 305
   - 140
@@ -48663,7 +48735,11 @@ x-resource-lifecycles:
     - exception
     rules: Only Finance-verified payment success can mark paid and trigger ticket issuance. Late success after expiry/cancel
       -> exception/refund, never oversell. Cancel only pending_payment. Refund reservation serializes pending/settled
-      cumulative amounts.
+      cumulative amounts. DEC-P2-24 (O-E02-1) - Finance refund.failed moves refund_pending -> exception and the refund
+      request to failed, a recoverable terminal outcome resolved only by a new authorized refund request or a Finance
+      correction; dispute.resolved rejected/withdrawn releases the dispute hold, upheld keeps it and moves the order
+      to exception for Finance reconciliation. Duplicate, stale, out-of-order and contradictory Finance facts follow
+      the catalogue transport.finance_to_events_outcomes rules; Events never posts money.
   ticket:
     initial: issued
     states:
@@ -48672,7 +48748,7 @@ x-resource-lifecycles:
     - revoked
     - refunded
     rules: Online check-in atomically issued -> admitted once; repeat is already_admitted without another effect;
-      wrong event/expired credential/revoked/refunded/not-open never admit.
+      wrong event/expired credential/revoked/refunded/not-open never admit. No offline admission.
   campaign:
     initial: draft
     states:
@@ -48789,11 +48865,17 @@ x-shared-image-pipeline:
   purpose_authority:
     event_image: Events verifies current organizer membership, event/revision and edit permission
     ad_creative: Advertising verifies current advertiser membership, campaign/creative revision and edit permission
+    business_image: 'DEC-P2-24 (O-E17-1), planned and closed: Business verifies current business membership, the business
+      record revision and edit permission'
+    avatar_profile: 'DEC-P2-24 (O-E17-1), planned and closed: the owning authorization interface (Identity account profile
+      or Creators profile) is not yet assigned by an approved requirement; until it is, every intent fails closed'
   rule: Content authenticates the live actor and obtains a signed owner-service authorization for exact purpose/subject/revision
     at intent and attachment. Generic viewer/creator role alone is insufficient. Recheck changed membership/current
     state; no client actor/owner/state assertion. Missing owner/policy fails closed.
   limits: Versioned required decoder/input/output/CPU/wall/memory/scratch/expiry limits; unset disables processing.
-    Reviewer selects measured bounds before enablement; no approved numeric limits invented.
+    Reviewer selects measured bounds before enablement; no approved numeric limits invented. DEC-P2-24 (O-E17-2) makes
+    the 16 keys of the provisional policy shared_images block the one authoritative schema.
+  capability_flags: Each purpose has a closed capability flag in shared_images.purposes; none is enabled.
   storage: Private quarantine, key/content/size/digest-bound upload; actual server-side metadata/checksum verification;
     sanitized derivative only; no public original; no signed URL in logs/audit/notifications
   delivery: Resolve current owning-domain publication/visibility/age/consent before bounded signed derivative delivery;
