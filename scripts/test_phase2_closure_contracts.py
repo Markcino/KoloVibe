@@ -413,5 +413,48 @@ class SecurityDesignReviewTests(unittest.TestCase):
         self.assertIn('not independent security assurance', review)
 
 
+class ProductionInfrastructureProposalTests(unittest.TestCase):
+    EVIDENCE = ROOT / 'docs/evidence/phase2-2026-11-30-production-infra'
+    DOC = ROOT / 'docs/architecture/PHASE-02_Production_AWS_Architecture_PROPOSED.md'
+
+    def test_cost_model_reproduces_recorded_output(self):
+        import importlib.util
+        import json
+        import tempfile
+        spec = importlib.util.spec_from_file_location('cost_model', ROOT / 'scripts/phase2_production_cost_model.py')
+        model = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(model)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'out.json'
+            model.main(str(self.EVIDENCE / 'aws_price_list_extract.json'), str(out))
+            self.assertEqual(json.loads(out.read_text()), json.loads((self.EVIDENCE / 'cost_model_output.json').read_text()))
+        recorded = json.loads((self.EVIDENCE / 'cost_model_output.json').read_text())['results']
+        self.assertEqual(recorded['eu-west-1']['A_rds']['ondemand']['total_usd'], 1452.13)
+        self.assertIn('$1,452.13', self.DOC.read_text())
+
+    def test_proposal_keeps_unresolved_choices_blocked_and_authorizes_nothing(self):
+        text = self.DOC.read_text()
+        self.assertTrue(text.startswith('# Production AWS architecture — proposal for owner approval'))
+        self.assertIn('Nothing has been purchased, created, resized, deployed or reconfigured', text)
+        self.assertIn('is **not** evidence for 99.9%', text)
+        for blocked in ('latency from Liberia (probe)', 'legal residency review (#136)', 'BLOCKED** on #274'):
+            self.assertIn(blocked, text)
+        self.assertGreaterEqual(text.count('BLOCKED'), 8)
+        for heading in range(1, 15):
+            self.assertIn(f'\n## {heading}. ', text)
+
+    def test_adr_and_inf_rows_reference_the_proposal_without_approval(self):
+        adr = {r['ID']: r for r in csv.DictReader(io.StringIO(
+            (ROOT / 'docs/architecture/DOC-207_ADR_Register.csv').read_text(encoding='utf-8')))}
+        self.assertTrue(adr['ADR-023']['Status'].startswith('PROPOSED'))
+        self.assertIn('not approved', adr['ADR-023']['Status'])
+        rows = [r for r in csv.DictReader(io.StringIO(
+            (ROOT / 'docs/architecture/DOC-209_Consolidated_Open_Decisions.csv').read_text(encoding='utf-8')))
+                if r['ID'].startswith('INF-')]
+        self.assertEqual(len(rows), 14)
+        for row in rows:
+            self.assertIn('30 Nov 2026 section 7 proposal', row['Remaining_choice_or_evidence'], row['ID'])
+
+
 if __name__ == '__main__':
     unittest.main()
