@@ -2,6 +2,8 @@
 
 > **Current authority — 30 November 2026:** [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) approves scoped engineering decisions and provisional sandbox defaults; [derived policy](../architecture/PHASE-02_Provisional_Policy.yaml) is canonical for those values. Older statements that every value/provider direction is unset are historical where superseded. No blanket detailed-section approval, completed research, legal/accounting assurance, live activation or Phase 3 authorization is inferred.
 
+> **Full-product reconciliation — 30 November 2026 (DEC-P2-17):** the owner accepted the recommended direction of all 27 section workpapers. Each section below now opens with its amendment; the original export text under it is history where it conflicts. Sections with an open external dependency say so. No section is signed.
+
 > Document control (DOC-002): **Detail status: Draft — owner decision pending (#133).** The v0.2 filename retains a v0.1 export body; version resolution and section decisions are in [the review manifest](detail_baseline_review.csv). [DEC-001 approval interpretation](platform_documentation_register_and_DEC001.md#approval-interpretation) applies. No signature or approval date is added.
 
 <PARSED TEXT FOR PAGE: 1 / 7>
@@ -13,6 +15,9 @@ Version 0.1 — Working draft | 28 October 2026 | Approval status: Pending
 
 
 1. Purpose, scope and conventions
+
+> **Full-product amendment, section 1 (owner direction DEC-P2-17, 30 November 2026).** Keep immutable source export as historical detail candidate; govern active scope by FP-000 and mandate, then owner explicitly approves section decisions. This replaces the conflicting text below, which is kept as history (finding: r1-only language and v0.1 body under v0.2 filename conflict with mandate). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 This specification translates the proposed R1 PRD into testable system requirements. Each item has
 an identifier, verification criterion and priority. Later-release requirements are recorded as
 interfaces or exclusions, not committed R1 functionality.
@@ -20,6 +25,9 @@ interfaces or exclusions, not committed R1 functionality.
 
 
 2. System context and technology
+
+> **Full-product amendment, section 2 (owner direction DEC-P2-17, 30 November 2026).** Use twelve bounded contexts, Django without DRF, RabbitMQ, private R2/FFmpeg, PostgreSQL and Swarm/host Nginx/Cloudflare. This replaces the conflicting text below, which is kept as history (finding: eight services and Django REST Framework contradict approved stack). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 Flutter mobile clients and the moderator/administrator-only Django-rendered web console
 communicate with eight Django/DRF services. Owning services enforce authorization, engagement
 qualification, non-cash points and audit events. PostgreSQL is authoritative; RabbitMQ/Celery
@@ -32,6 +40,9 @@ Redis/managed-video wording; it does not approve the remaining SRS details or a 
 
 
 3. Actors and trust boundaries
+
+> **Full-product amendment, section 3 (owner direction DEC-P2-17, 30 November 2026).** Use live Identity session, signed audience-specific service identity and owner object checks; scoped staff grants and membership revocation on every action. This replaces the conflicting text below, which is kept as history (finding: actor table omits memberships, Finance SoD and Identity Notifications dispatcher boundary). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 Actor                             Trust level                         Access
 
 Anonymous visitor                 Untrusted                           Public approved content only
@@ -52,6 +63,9 @@ Ad/payment provider               External system                     Signed/val
 
 
 4. Functional requirements and verification
+
+> **Full-product amendment, section 4 (owner direction DEC-P2-17, 30 November 2026).** Retain FR ids; add approved-set trace links, per-operation schemas and exact financial/recipient/privacy state checks. This replaces the conflicting text below, which is kept as history (finding: fR-001..20 alone omit full-product contract details and provider outcome races). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 ID                       Requirement                 Verification              Priority
 
 FR-001                   Registration — The          Attempt valid,            Must
@@ -178,6 +192,9 @@ FR-020           Ads integration —         Test ads only before    Should
                  checks.
 
 4.1 Administration web console — R1 addendum (pending DEC entry and product-owner approval)
+
+> **Full-product amendment, section 4.1 (owner direction DEC-P2-17, 30 November 2026).** Preserve as-built tested console behavior; extend approved domain queues behind exact grants/MFA, no public regular-user console or implicit role/ledger mutations. This replaces the conflicting text below, which is kept as history (finding: console addendum calls several already-built controls pending and retains obsolete R1 prohibitions). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 The Django-rendered web client is an administration console for moderators and administrators
 only. It has no landing page and no public, viewer or creator routes. Each requirement below
 relies on gateway/service contracts; where a contract does not yet exist, the console SHALL show
@@ -258,6 +275,9 @@ NFR-015  Web console hardening — Admin pages SHALL     Header, cache and templ
 
 
 5. Quality and security requirements
+
+> **Full-product amendment, section 5 (owner direction DEC-P2-17, 30 November 2026).** Map every NFR to DOC-206 with target environment, actual evidence and accountable reviewer; use measured SLO proposals and real accessibility/security/DR acceptance. This replaces the conflicting text below, which is kept as history (finding: nFR evidence mixes intentions, existing unit tests and independent certification). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 ID                       Category                          Acceptance condition
 
 NFR-001                  OWASP MASVS                       Applicable mobile controls
@@ -309,6 +329,9 @@ NFR-014                         Audit integrity                     Restrict aud
 
 
 6. Data model — preliminary
+
+> **Full-product amendment, section 6 (owner direction DEC-P2-17, 30 November 2026).** Owning migrations are authority for built databases; target ERDs document immutable monetary postings, source uniqueness, snapshot hashes, inventory locks and privacy holds. This replaces the conflicting text below, which is kept as history (finding: preliminary entity list omits domain ownership, inbox/outbox and finalized eligible snapshot). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 Entity                                            Important fields / constraints
 
 User                                              id, status, contact identifier unique, created_at
@@ -336,6 +359,9 @@ MonetaryJournal                                   double-entry journal, idempote
 
 
 7. API interface — preliminary contracts
+
+> **Full-product amendment, section 7 (owner direction DEC-P2-17, 30 November 2026).** Keep old table historical; DOC-205 is sole method/path/schema authority, with planned status preserved and capability-gated promotion. This replaces the conflicting text below, which is kept as history (finding: candidate /media and /creator paths drift from actual Gateway and duplicate DOC-205). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 Method / path                   Purpose                             Authorization
 
 POST /api/v1/auth/login         Authenticate                        Anonymous with throttling
@@ -362,6 +388,9 @@ schemas, versioning and CSRF/session strategy must be reviewed in Stage 2.
 
 
 8. High-risk abuse test scenarios
+
+> **Full-product amendment, section 8 (owner direction DEC-P2-17, 30 November 2026).** Use all 49 threats and extend negative scenarios for deleted/held comment leakage, push rebind, consent revoke, poison image, duplicate/refund/late-payment races. This replaces the conflicting text below, which is kept as history (finding: abuse list lacks comments, notifications, images, consent and financial duplicate races). Owner direction only: it is not a technical, security, legal or independent review signature.
+
     Alter creator_id in a points request: server must ignore or reject any client-defined beneficiary.
     Replay identical engagement event: one qualification outcome and at most one points entry.
     Create many accounts/devices and rapidly replay a video: rate/risk controls flag or hold activity.
@@ -375,6 +404,9 @@ schemas, versioning and CSRF/session strategy must be reviewed in Stage 2.
 
 
 9. Requirement traceability template
+
+> **Full-product amendment, section 9 (owner direction DEC-P2-17, 30 November 2026).** Use the 71-feature canonical matrix and exact approved 102-set IDs; weakest-link classification remains authoritative. This replaces the conflicting text below, which is kept as history (finding: template status cells are stale and not the canonical full-product chain). Owner direction only: it is not a technical, security, legal or independent review signature.
+
 Requirement          Threat / control     Implementation         Test evidence     Status
 
 FR-003               ASVS                 Pending                SEC-API-003       Not started
@@ -402,6 +434,9 @@ addresses NFR-011 for the administration console only. Full ASVS L2 acceptance, 
 audit retention/redaction policy, and assignment model/SLAs remain open; no owner sign-off is implied.
 
 10. Release criteria and exclusions
+
+> **Full-product amendment, section 10 (owner direction DEC-P2-17, 30 November 2026).** Use mandate eleven-phase gates; preserve live funds/ads/store/production approval gates and Stage 1/2 signatures. This replaces the conflicting text below, which is kept as history (finding: pilot exclusions incorrectly remove approved domains and can be mistaken for permanent gates). Owner direction only: it is not a technical, security, legal or independent review signature.
+
     Every Must requirement is tested and accepted by the product owner.
     Applicable security controls have evidence; no unresolved release-blocking issues.
     Backup restore, deployment rollback, moderation response and alert escalation are
@@ -412,6 +447,9 @@ audit retention/redaction policy, and assignment model/SLAs remain open; no owne
      points award/reversal execution and payouts.
 <PARSED TEXT FOR PAGE: 7 / 7>
 11. Open specification questions
+
+> **Full-product amendment, section 11 (owner direction DEC-P2-17, 30 November 2026).** Apply A-J/GD rulings without re-asking; retain only remaining category retention, eligibility, SLO and provider/legal commitments in DOC-209/per-area decision registers. This replaces the conflicting text below, which is kept as history (finding: session, media and platform questions include decisions already made; legal/scale/retention remain open). Owner direction only: it is not a technical, security, legal or independent review signature. **Open external dependency:** Legal retention and eligibility, production SLO and provider/legal commitments; presented separately in the [decision record](../governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-17--owner-direction-on-the-phase-2-review-30-november-2026).
+
    Define qualified view: watch-time, repeat limits, viewer eligibility, handling offline playback.
    Decide whether likes influence points and how gaming is limited.
    Choose session model for Flutter and Django web; specify token lifetimes and revocation.
@@ -424,6 +462,9 @@ audit retention/redaction policy, and assignment model/SLAs remain open; no owne
 
 
 12. Approval
+
+> **Full-product amendment, section 12 (owner direction DEC-P2-17, 30 November 2026).** Actual product, technical and security leads sign Stage 1 against exact revision and conditions; Stage 2 sponsor/architect/security and independent accountant separately. This replaces the conflicting text below, which is kept as history (finding: approval table empty; cannot sign on behalf of assigned owner). Owner direction only: it is not a technical, security, legal or independent review signature. **Open external dependency:** Actual Stage 1 and Stage 2 signatures and the independent accountant; presented separately in the [decision record](../governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-17--owner-direction-on-the-phase-2-review-30-november-2026).
+
 Role                              Status                             Date
 
 Product owner                     Pending                            —

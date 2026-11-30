@@ -44,3 +44,17 @@ Restore acceptance plan: isolated environment, retrieve independently stored key
 RabbitMQ retry/DLQ recovery is canonical in the event catalogue: maximum 10 retries, exponential jitter, proposed 14-day DLQ copies, original IDs/digests and persistent PostgreSQL obligations. A terminal auth/schema/integrity error is quarantined, not retried10 times. No DLQ expiry may erase an unresolved financial/audit/privacy obligation. Administrator replay requires MFA, one-use step-up, current resource authorization and audit of reason/outcome. Backoff base/cap and alert latency thresholds remain explicit policy choices for the technical review, not undocumented constants.
 
 Primary technical references checked30 November 2026: [Docker manager/quorum administration](https://docs.docker.com/engine/swarm/admin_guide/), [RDS Multi-AZ options](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html), [RabbitMQ quorum queues](https://www.rabbitmq.com/docs/quorum-queues), [Prometheus label/cardinality guidance](https://prometheus.io/docs/practices/naming/). The proposed topology/monitoring choice is engineering judgment based on these mechanisms, not a supplier availability or cost commitment. Exact deployed versions and supported migration behavior must be checked by the separately authorized implementation session.
+
+## Production mTLS preparation — DEC-P2-17 section 6 (30 November 2026)
+
+The owner approved the existing security architecture and asked for production mTLS to be prepared as **defence in depth**. It is added to, and does not replace, the retained controls: per-peer HMAC with audience and replay protection, TLS certificate verification, private service networks, Gateway-only public ingress, centralized Identity step-up, privileged MFA, object authorization and financial separation of duties. Preparation only. Nothing is deployed, and no certificate lifetime, CA product or cost is chosen here.
+
+| Step | Design | Exit evidence (later gate) |
+| --- | --- | --- |
+| 1 Private CA | Offline root; an online intermediate used only for issuing workload certificates; key custody and two-person access recorded with production account custody (section 7 choice) | Custody record; CA key never on a workload host |
+| 2 Workload identity | One certificate per service and process role, with the service name as a URI SAN (for example `spiffe://kolovibe/prod/finance-api`); delivered as Swarm secrets; short lifetime with automatic renewal (lifetime to be selected and measured) | Issuance and renewal test; expiry alert fires before expiry |
+| 3 Allowlist | Each server accepts only the peer SANs in the existing per-peer HMAC caller map, so mTLS and HMAC use one source of truth | Wrong-SAN and unknown-CA connections refused |
+| 4 Rollout | Staging first: *permissive* (log peer identity, still accept) for one release, then *enforce*; production enforces from its first release | Logged peer identities match the caller map with zero unknown peers before enforcing |
+| 5 Rotation and revocation | Trust bundle holds old and new intermediates during rotation; a compromised workload certificate is revoked by removing its SAN from the allowlist and re-issuing | Rotation drill and a revoked-peer refusal test (requires its own authorization) |
+
+The RabbitMQ and PostgreSQL client connections already use TLS with certificate verification. Client certificates on those links follow the same CA in step 1.

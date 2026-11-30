@@ -19532,7 +19532,7 @@ paths:
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
+        Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim and version
         required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -19585,7 +19585,7 @@ paths:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
+        object: Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim
           and version required on case decision
         mfa: true
         step_up:
@@ -19617,7 +19617,7 @@ paths:
         - any_authorized_visible_state
         to: unchanged
         preconditions:
-        - Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
+        - Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim and version
           required on case decision
       x-query-validation: Only declared parameters, strict type/enum/format/bounds; reject unknown or duplicate
         names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
@@ -19633,7 +19633,7 @@ paths:
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
+        Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim and version
         required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -19680,7 +19680,7 @@ paths:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
+        object: Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim
           and version required on case decision
         mfa: true
         step_up:
@@ -19729,7 +19729,7 @@ paths:
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
-        applicable)=; Scoped active grant; no current or past organization membership, no submitter/self review;
+        applicable)=; Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account;
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -19772,7 +19772,7 @@ paths:
         roles:
         - moderator
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
+        object: Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim
           and version required on case decision
         mfa: true
         step_up:
@@ -21196,6 +21196,7 @@ paths:
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
+      - $ref: '#/components/parameters/P2StepUp'
       responses:
         '202':
           description: Accepted pending authoritative asynchronous result
@@ -21237,7 +21238,15 @@ paths:
         - creator
         object: authenticated account owns resource; resolve every nested id within parent
         mfa: false
-        step_up: null
+        step_up:
+          header: X-Step-Up-Token
+          purpose: p2_post_creators_me_payout_onboarding
+          resource: Canonical path resource ids
+          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
+            changed session. Decision G.
+          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
+            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never consumes
+            proof or applies effect again.
         grants_all: []
         membership_any: []
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
@@ -24295,7 +24304,7 @@ paths:
       - FN-R-070..084; PAY-R-014..018
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
         Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-        and releaser must be distinct when financial release applies; grant changes require two administrators;
+        and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -24334,7 +24343,7 @@ paths:
         roles:
         - administrator
         object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
+          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
           reads do not confer mutation
         mfa: true
         step_up: null
@@ -24359,7 +24368,7 @@ paths:
         to: unchanged
         preconditions:
         - Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
+          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
           reads do not confer mutation
       parameters:
       - name: cursor
@@ -24390,7 +24399,7 @@ paths:
       - FN-R-070..084; PAY-R-014..018
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
         Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-        and releaser must be distinct when financial release applies; grant changes require two administrators;
+        and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -24437,7 +24446,7 @@ paths:
         roles:
         - administrator
         object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
+          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
           reads do not confer mutation
         mfa: true
         step_up: null
@@ -24479,7 +24488,7 @@ paths:
       - FN-R-070..084; PAY-R-014..018
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
         Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-        and releaser must be distinct when financial release applies; grant changes require two administrators;
+        and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -24523,7 +24532,7 @@ paths:
         roles:
         - administrator
         object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
+          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
           reads do not confer mutation
         mfa: true
         step_up: null
@@ -24548,7 +24557,7 @@ paths:
         to: unchanged
         preconditions:
         - Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
+          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
           reads do not confer mutation
       x-query-validation: Only declared parameters, strict type/enum/format/bounds; reject unknown or duplicate
         names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
@@ -26439,7 +26448,7 @@ paths:
       - FN-R-070..084; GD-04; PAY-R-016
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
         Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-        and releaser must be distinct when financial release applies; grant changes require two administrators;
+        and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -26491,7 +26500,7 @@ paths:
         roles:
         - administrator
         object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
+          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
           reads do not confer mutation
         mfa: true
         step_up:
@@ -26542,7 +26551,7 @@ paths:
       - FN-R-070..084; GD-04; PAY-R-016
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
         Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-        and releaser must be distinct when financial release applies; grant changes require two administrators;
+        and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -26594,7 +26603,7 @@ paths:
         roles:
         - administrator
         object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
+          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
           reads do not confer mutation
         mfa: true
         step_up:
@@ -33998,7 +34007,7 @@ paths:
       x-requirements:
       - AD-R-060..075; GA-R-012
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
+        Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim and version
         required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -34051,7 +34060,7 @@ paths:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
+        object: Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim
           and version required on case decision
         mfa: true
         step_up:
@@ -34083,7 +34092,7 @@ paths:
         - any_authorized_visible_state
         to: unchanged
         preconditions:
-        - Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
+        - Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim and version
           required on case decision
       x-query-validation: Only declared parameters, strict type/enum/format/bounds; reject unknown or duplicate
         names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
@@ -34099,7 +34108,7 @@ paths:
       x-requirements:
       - AD-R-060..075; GA-R-012
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped active grant; no current or past organization membership, no submitter/self review; claim and version
+        Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim and version
         required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
@@ -34146,7 +34155,7 @@ paths:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
+        object: Scoped active grant; no current or past organization membership, no submitter/self review; an administrator may not create a grant for their own account; claim
           and version required on case decision
         mfa: true
         step_up:

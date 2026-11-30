@@ -206,3 +206,20 @@ Compute creator gross pool = eligible net source amount × approved creator basi
 **Events:** reservation600s, commission500bp of ticket value, settlement7 days after event completion are sandbox inputs, conditional on verified funds/reconciliation/no unresolved disputes. Cancelled events require full ticket-value refund under approved terms. Propose commission reversal on cancelled ticket value so retained platform commission cannot reduce that refund; treatment of taxes/external provider fees and reserve funding requires legal/accounting approval. Reservation expiry and settlement eligibility are different clocks; a late payment cannot automatically re-create inventory. Event cancellation first freezes issuance/settlement and records every refund obligation before asynchronous processing.
 
 **Not yet approved:** the net source allowlist/recognition treatment above, rounding mode, tax policies, reserve amounts, FX source/rate/LRD minimum and exact commercial terms. These are consolidated review questions, not a request to approve the already granted40/60, USD20, currencies, age or schedules again. AC-01..11 remain unsigned independent accounting workpapers.
+
+## Owner technical design principles — DEC-P2-17 (30 November 2026)
+
+The owner kept the approved **40/60 allocation** (creator pool 40%, platform 60%; DEC-P2-05) and did not reopen the earlier proposed 55/45 split. The owner approved these principles as technical design direction:
+
+1. Only recognized, collected and reconciled eligible revenue enters an approved pool, and unverified revenue is never allocated.
+2. Ticket face value is not creator-shareable revenue.
+3. Points are immutable allocation weights, never cash.
+4. Each currency has its own pool.
+5. Arithmetic is exact decimal, and amounts are stored in integer minor units.
+6. Allocation uses the deterministic largest-remainder method in section 5 step 4, and the money allocated always equals the pool.
+7. Journals are append-only, and corrections are made by reversals and correction runs.
+8. Idempotency and financial separation of duties are required.
+9. No tax, reserve percentage, exchange rate or accounting recognition rule is guessed.
+10. Existing approved payout eligibility and thresholds are kept (USD 20, age 18+, verified user).
+
+These principles settle the method, not the accounting policy. `rounding_mode`, `tax_policy`, `fx_source_and_rate` and `reserve_policy` stay `null` and disabled in the [provisional policy](../PHASE-02_Provisional_Policy.yaml). An appropriately qualified independent accounting review (DR-FIN-04, section 12) is still required before Finance implementation. This is owner direction, not an accountant's sign-off.
