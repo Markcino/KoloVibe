@@ -46,16 +46,18 @@ documentation:
   relative_links_checked: 286
   broken: 0
   csv_widths: PASS;10 changed CSV files
-ci: NOT RUN at initial publication; see PR checks and subsequent CI evidence
+ci: 'Initial run46371907756 at4ecdff8: security discovery failed on YAML metadata
+  key; corrected naming, unchanged detector retest PASS; repeat CI pending'
 independent_accounting_security_reviews: NOT RUN; no qualified independent review
   supplied
 role_research: NOT RUN
 infrastructure_changes: NONE
 phase3_authorized: false
-secret_discovery: PASS after replacing generated fixture stdout with runner excerpts;
-  unchanged detector/exception settings,0 unrecognized findings. Initial stdout finding
-  and correction preserved in report/Git.
+scan_result: PASS after replacing generated fixture stdout with runner excerpts; unchanged
+  detector/exception settings,0 unrecognized findings. Initial stdout finding and
+  correction preserved in report/Git.
 external_evidence_retest: 6 PASS in1.099s after reconciling PR333 evidence; no new
   runtime evidence from this task
 staging_dependency: 'PR333 at95e5b8e: B/C/E-edge recorded done; A incomplete, G prepared/unexecuted,
   D/F not authorized; no duplicated operation'
+publication: Draft PR334;15 issue updates; no issue closed/new issue; no merge

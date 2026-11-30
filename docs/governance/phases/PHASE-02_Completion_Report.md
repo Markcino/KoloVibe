@@ -7,7 +7,7 @@
 | Phase | 2 — Architecture, Contracts and Decisions; milestone7 |
 | Starting repository commit | `ccf8711b03db834b134c8ec081cdca7dbaf12c76`, merged PR #332; origin/main rechecked, unchanged at inspection. Phase 1 PASS/#330 and entry-only #331 retained |
 | Final repository commit | Exact candidate/publication head will be the head of the Phase 2 closure PR; no self-referential hash fabricated. Publication and CI evidence are recorded below |
-| Branch / PR | `codex/phase2-engineering-closure`; publication pending at this checkpoint; merge not authorized |
+| Branch / PR | `codex/phase2-engineering-closure`; [draft PR #334](https://github.com/Markcino/KoloVibe/pull/334); merge not authorized |
 | Owner decisions | [DEC-P2-01..15](../Owner_Decisions_Phase2_2026-11-30.md), active owner instruction30 November; Mark Allen Gbalazeh is product owner/sponsor/architecture reviewer/internal technical-security and research coordinator. No qualifications, independence or completed reviews inferred |
 | Database migrations / infrastructure | None authored or executed by this task. Local existing test fixtures only. No SSH, staging write, Plan D, resize, rollback drill, deployment, live money/ads or app publication |
 | Separate staging work | Prior conditional A/B/C/E/G remains with that session. Actual #271/#274/#325/#146 issue evidence read; no remediation or deadline completion inferred |
@@ -62,7 +62,7 @@ Evidence: [30 November current evidence](../../evidence/phase2-2026-11-30/figma-
 
 ## GitHub, reviews and infrastructure coordination
 
-Reviewed merged #330/#331/#332, report/packet/tracker, milestone7 issues and current #133..141/#304..308. #307 is actually closed; no other acceptance is inferred from a merge. REST milestone aggregate returned stale14/0, while issue307 is closed; individual issue states are the evidence. Stage 1/2 comments/review records contain no new actual sign-offs. #140's stale41-threat title will be corrected to49. Publication/issue updates remain pending at this checkpoint.
+Reviewed merged #330/#331/#332, report/packet/tracker, milestone7 issues and current #133..141/#304..308. #307 is actually closed; no other acceptance is inferred from a merge. REST milestone aggregate returned stale14/0, while issue307 is closed; individual issue states are the evidence. Stage 1/2 comments/review records contain no new actual sign-offs. #140's stale41-threat title will be corrected to49. Published draft PR #334 and updated15 issues (#133..141, #301, #304..308), preserving all earlier evidence. Corrected #140 title to49 threats. No new issue created or issue closed; #307 remains closed from the earlier actual requirement approval. No merge performed.
 
 Latest separate-session evidence: [PR #333](https://github.com/Markcino/KoloVibe/pull/333), inspected at head 95e5b8e, records B completed (three superseded migration jobs removed, six templates retained), C completed (unused legacy broker account removed after zero-use/reference checks), and E **edge portion** completed 27 November 12:45 UTC (nginx test/reload,76/100 burst requests429, recovery 5s, real-client attribution and forged Cloudflare-header rejection). Gateway per-client header configuration remains Plan D and is not authorized. A captured only 101 samples/about 1.7h, not 24h; reservations remain2000m/2000m. G is prepared but not executed, awaiting PR merge, restored SSH and operator token prompt; audit delivery remains unresolved. Since 30 November the other session reports VM1 SSH timeout; cause is unverified. Existing eight-service DB-role verification is preserved. This task neither repeats nor independently executes those operations. PR #333 is open; its CI is not this task's CI. Do not execute D, resize, deploy or run a rollback drill.
 
@@ -75,3 +75,8 @@ Rollback before merge: close/revise draft PR; preserve evidence. After an expres
 Historical report: [PR #332 baseline report at starting main](https://github.com/Markcino/KoloVibe/blob/ccf8711b03db834b134c8ec081cdca7dbaf12c76/docs/governance/phases/PHASE-02_Completion_Report.md). It recorded6 PASS/17 BLOCKED before this revision; those results are not added to current counts.
 
 **Final gate at this checkpoint: FAIL (design acceptance), with additional BLOCKED reviews/approvals. Phase 2 is incomplete. STOP before Phase 3.**
+
+
+## Publication validation follow-up
+
+[Initial PR CI run46371907756](https://github.com/Markcino/KoloVibe/actions/runs/46371907756) at4ecdff8 failed secret discovery on a validation-summary YAML metadata key. Before PR creation, generated mock cluster-tool stdout had also triggered digest/no-change keyword findings; retained test runner summaries/failure excerpts in place of irrelevant mock payloads. An initial shell sequence continued to push despite that evidence-scan failure; corrected in subsequent commits. No live credential was identified. Renamed the metadata result key, reran the unchanged detector successfully and retained the failure history. No detector, allowlist, threshold, workflow or acceptance test was weakened. Corrected CI is pending; E23 remains BLOCKED until actual current candidate validation completes.
