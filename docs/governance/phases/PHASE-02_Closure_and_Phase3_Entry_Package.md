@@ -63,7 +63,7 @@ None of these asks for a decision already granted.
 
 **Owner reviews (can start now, in this order):**
 
-1. E05 and E06 contracts, which every later review depends on.
+1. E05 and E06 contracts, which every later review depends on. Prepared in the [E05/E06 review session pack](PHASE-02_Owner_Review_Session_E05_E06.md).
 2. E02, E04 and E21 architecture.
 3. E17 and E18.
 4. E14 traceability sign-off.
