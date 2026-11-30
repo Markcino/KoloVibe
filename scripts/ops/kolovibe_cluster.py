@@ -241,7 +241,10 @@ def r1_rollout_table():
             'env': {'KOLOVIBE_RABBITMQ_URL_FILE': '/run/secrets/rabbitmq_url',
                     'KOLOVIBE_RABBITMQ_CA_FILE': '/run/secrets/rabbitmq_ca'},
             'operator_env': (), 'networks': (MESSAGING_NETWORK,)}
-    table['points']['mounts'].update(outbound_key=own('points', 'outbound_key'), trusted_peers=own('points', 'audit_peers'))
+    # D13-001 (#271, owner's choice of 27 November 2026, 12:38 UTC): a fresh, unique Points signing key, paired with the
+    # `points` entry of Audit's combined map `kolovibe_audit_callers_20261127_v1`. Created on staging only in the rotation.
+    table['points']['mounts'].update(outbound_key='kolovibe_points_outbound_key_20261127_v1',
+                                     trusted_peers=own('points', 'audit_peers'))
     table['points']['env'].update(KOLOVIBE_OUTBOUND_KEY_FILE='/run/secrets/outbound_key',
                                   KOLOVIBE_TRUSTED_PEERS_FILE='/run/secrets/trusted_peers')
     # Privileged MFA sessions need Identity's MFA key and its audit signing key and peers. The live AWS
@@ -291,6 +294,9 @@ def _aws_allowed_secrets():
     # The proposed Audit caller map of 27 November (D13-001 and D13-002): the 22 November map with a fresh Points
     # entry and new, distinct Content and Creators entries. Not created yet; the old name stays allowed for rollback.
     allowed['audit'] |= {'kolovibe_audit_callers_20261127_v1'}
+    # D13-001 (#271): the R1 Points key, replaced by the fresh 27 November key in the rollout table; still allowed so
+    # that the rotation can be rolled back.
+    allowed['points'] = {'kolovibe_points_outbound_key' + R1_SECRET_SUFFIX}
     for service, rollout in r1_rollout_table().items():
         allowed.setdefault(service, set()).update(rollout['mounts'].values())
     # Read-only inspection of the eight live services on 19 November 2026: the Content service already mounts the
@@ -1794,12 +1800,27 @@ RELEASE_REPOSITORIES = {'services': REPOSITORY, 'media': 'ghcr.io/markcino/kolov
 REVISION_LABEL = 'kolovibe.source-revision'
 
 
+def service_role(spec):
+    """'historical-job' for one-shot jobs, 'scaled-to-zero' for a replicated service at 0 replicas, else 'running'."""
+    mode = spec.get('Mode') or {}
+    if 'ReplicatedJob' in mode or 'GlobalJob' in mode:
+        return 'historical-job'
+    if 'Replicated' in mode and int((mode['Replicated'] or {}).get('Replicas', 1)) == 0:
+        return 'scaled-to-zero'
+    return 'running'
+
+
 def release_summary(services, expected, revision):
     """Compare every live service built from this project's images with one CI publication (D13-005).
 
     `expected` maps 'services', 'media' and 'web' to the published digests. A service on another project image digest,
     or whose source-revision label names another commit, FAILs. Images that are not this project's (PostgreSQL,
-    RabbitMQ, the R2 proxy) are listed and skipped. Names, digests and labels only."""
+    RabbitMQ, the R2 proxy) are listed and skipped. Names, digests and labels only.
+
+    Only running application services are judged. One-shot jobs (`replicated-job`, `global-job`) are history: they are
+    listed with role 'historical-job' and their own digest, so a past migration is not confused with running code. A
+    replicated service at zero replicas runs nothing and is listed with role 'scaled-to-zero'; it is checked again when
+    it is scaled up, because scaling up re-runs this readback."""
     rows, checks = [], []
     for service in sorted(services, key=lambda item: item['Spec']['Name']):
         name, image = service['Spec']['Name'], live_image(service['Spec'])
@@ -1807,10 +1828,11 @@ def release_summary(services, expected, revision):
         repository = repository.split(':', 1)[0]  # a `repo:tag@sha256:...` reference is judged by its digest
         kind = next((k for k, r in RELEASE_REPOSITORIES.items() if r == repository), None)
         label = (service['Spec'].get('Labels') or {}).get(REVISION_LABEL, '')
-        row = {'service': name, 'kind': kind or 'not-a-release-image', 'digest': digest or None,
+        role = service_role(service['Spec'])
+        row = {'service': name, 'kind': kind or 'not-a-release-image', 'role': role, 'digest': digest or None,
                'revision_label': label or None}
         rows.append(row)
-        if kind is None:
+        if kind is None or role != 'running':
             continue
         checks.append({'test': name + ' runs the published ' + kind + ' digest',
                        'status': 'PASS' if repository + '@' + digest == expected[kind] else 'FAIL'})

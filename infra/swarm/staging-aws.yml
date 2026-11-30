@@ -210,7 +210,7 @@ services:
       - {source: kolovibe_pg_ca_v1, target: db_ca, uid: "10001", gid: "10001", mode: 0400}
       - {source: kolovibe_points_rabbitmq_url_r1_v1, target: rabbitmq_url, uid: "10001", gid: "10001", mode: 0400}
       - {source: kolovibe_rmq_ca, target: rabbitmq_ca, uid: "10001", gid: "10001", mode: 0400}
-      - {source: kolovibe_points_outbound_key_r1_v1, target: outbound_key, uid: "10001", gid: "10001", mode: 0400}
+      - {source: kolovibe_points_outbound_key_20261127_v1, target: outbound_key, uid: "10001", gid: "10001", mode: 0400}
       - {source: kolovibe_points_audit_peers_r1_v1, target: trusted_peers, uid: "10001", gid: "10001", mode: 0400}
     deploy:
       <<: *deploy
@@ -655,7 +655,7 @@ secrets:
   points_callers: {external: true}
   points_probe: {external: true}
   kolovibe_points_rabbitmq_url_r1_v1: {external: true}
-  kolovibe_points_outbound_key_r1_v1: {external: true}
+  kolovibe_points_outbound_key_20261127_v1: {external: true}
   kolovibe_points_audit_peers_r1_v1: {external: true}
   moderation_django: {external: true}
   moderation_db: {external: true}
