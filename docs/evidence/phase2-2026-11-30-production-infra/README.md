@@ -1,5 +1,7 @@
 # Production infrastructure price evidence — 30 November 2026
 
+> **HISTORICAL AWS RESEARCH — superseded production selection.** DEC-P2-19 restricts production hosting to OCI/OVHcloud and total project planning to $1,000/year. Original AWS extracts/calculations below remain reproducible; see [current research](../phase2-2026-11-30-oci-ovh/README.md).
+
 Supports the [production AWS architecture proposal](../../architecture/PHASE-02_Production_AWS_Architecture_PROPOSED.md) (DEC-P2-17 section 7). Research only. No AWS account was used and nothing was created or purchased.
 
 | File | What it is |

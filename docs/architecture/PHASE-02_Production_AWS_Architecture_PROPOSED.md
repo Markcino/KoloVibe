@@ -1,5 +1,7 @@
 # Production AWS architecture — proposal for owner approval (DEC-P2-17 section 7)
 
+> **SUPERSEDED for production selection by DEC-P2-19 (30 November 2026).** AWS production is not approved. This proposal and its original prices/assumptions are preserved as historical architecture research and a possible future HA reference. The active design candidate is [OCI versus OVHcloud](PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md); existing AWS staging remains unchanged.
+
 **Status: PROPOSED, 30 November 2026.** Design and research only. Nothing has been purchased, created, resized, deployed or reconfigured. Staging (two VMs in us-east-1a) is unchanged and stays as it is. This document answers the owner's section 7 instruction of 30 November 2026 at 09:18 UTC. It keeps DEC-P2-01 to DEC-P2-18 and does not ask for any decision already granted. It is not a technical, security, legal or supplier review signature. Every choice that depends on a workload measurement, a legal confirmation, a supplier quotation or a production budget is marked **BLOCKED** and stays blocked until that evidence exists.
 
 Evidence for this document:
