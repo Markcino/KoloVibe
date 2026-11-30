@@ -1,5 +1,7 @@
 # ADR-NT-001 — Identity-owned Notifications, consent and delivery isolation
 
+> **30 November 2026:** DEC-P2-02 confirms these service boundaries. [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) and the [canonical provisional policy](../architecture/PHASE-02_Provisional_Policy.yaml) supersede historical unset-value statements only within their sandbox scope. No actual detailed review, independent assurance, deployment or live activation is inferred.
+
 **Structural decision APPROVED: GD-03/GD-06, owner, 27 November 2026 11:31 UTC; requirements FP-NT approved 12:26 UTC.** Implementation, provider credentials and final security review remain open (#309, #140, #141). No separate Notifications service.
 
 Identity owns notification inbox, preferences, device registrations, purpose-based consent, versioned templates and delivery attempts. Extend existing `NotificationPreferences` and mail sender; do not create a second preferences authority. Dispatcher process `notify-dispatch` uses `identity_notify_rt` with notification/consent tables and a restricted account-contact view (id, current email, locale, active status); it cannot read password, session, MFA or step-up tables. Migration owner is separate; broker account `identity_notify` can consume only `kolovibe.identity.notify` and publish only allowed outcome/Audit destinations. It cannot consume the Identity privacy queue. FCM/APNs/SMTP secrets are scoped to the dispatcher and provider calls exist only there.

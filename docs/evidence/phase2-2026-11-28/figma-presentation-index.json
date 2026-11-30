@@ -1,0 +1,1370 @@
+{
+  "source": "Figma page 89:1176, read 2026-11-28",
+  "rows": [
+    [
+      "89:24950",
+      "PROTOTYPE · M-001 · Splash Screen | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:24972",
+      "PROTOTYPE · M-002 · Welcome Screen | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:24999",
+      "PROTOTYPE · M-003 · A world of original voices | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25036",
+      "PROTOTYPE · M-004 · Sign in | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25076",
+      "PROTOTYPE · M-005 · Create an account | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25118",
+      "PROTOTYPE · M-006 · Verify your email | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25163",
+      "PROTOTYPE · M-007 · Resend verification | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25199",
+      "PROTOTYPE · M-008 · Verification expired | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25234",
+      "PROTOTYPE · M-009 · Forgot password | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25268",
+      "PROTOTYPE · M-010 · Reset password | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25308",
+      "PROTOTYPE · M-011 · Password reset | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25341",
+      "PROTOTYPE · M-012 · Account already exists | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25376",
+      "PROTOTYPE · M-013 · Make it yours | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25414",
+      "PROTOTYPE · M-014 · Your voice belongs here | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25451",
+      "PROTOTYPE · M-015 · Sign-in problem | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25492",
+      "PROTOTYPE · M-016 · Confirm it’s you | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25531",
+      "PROTOTYPE · M-101 · Session expired | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25567",
+      "PROTOTYPE · M-017 · Multi-Service Home Dashboard | ORIGINAL + PENDING EXTENSION",
+      "FRAME"
+    ],
+    [
+      "89:25657",
+      "PROTOTYPE · M-018 · Following Video Feed | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25722",
+      "PROTOTYPE · M-019 · Explore & Discover | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25809",
+      "PROTOTYPE · M-020 · Trending originals | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25881",
+      "PROTOTYPE · M-021 · Search | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:25991",
+      "PROTOTYPE · M-022 · Search results | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26074",
+      "PROTOTYPE · M-023 · Search filters | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26155",
+      "PROTOTYPE · M-024 · Full-Screen Vertical Video Feed / Player | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26220",
+      "PROTOTYPE · M-025 · Video Details | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26308",
+      "PROTOTYPE · M-029 · Like / Unlike State | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26375",
+      "PROTOTYPE · M-030 · Native Share State | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26465",
+      "PROTOTYPE · M-031 · Video unavailable | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26517",
+      "PROTOTYPE · M-032 · Video Buffering | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26586",
+      "PROTOTYPE · M-033 · Video Playback Error | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26659",
+      "PROTOTYPE · M-034 · Low-Bandwidth Playback | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26743",
+      "PROTOTYPE · M-035 · Restricted video | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26790",
+      "PROTOTYPE · M-095 · No Internet Connection | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26845",
+      "PROTOTYPE · M-096 · Slow Connection | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26910",
+      "PROTOTYPE · M-097 · Loading Skeleton | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:26976",
+      "PROTOTYPE · M-098 · No search results | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27041",
+      "PROTOTYPE · M-400 · Video comments | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27104",
+      "PROTOTYPE · M-401 · Comment replies | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27167",
+      "PROTOTYPE · M-402 · Posting and retry | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27226",
+      "PROTOTYPE · M-403 · Edit comment | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27289",
+      "PROTOTYPE · M-404 · Report comment | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27351",
+      "PROTOTYPE · M-405 · Comments unavailable or empty | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27408",
+      "PROTOTYPE · M-406 · Creator comment settings | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27470",
+      "PROTOTYPE · M-407 · Held comments review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:27532",
+      "PROTOTYPE · M-026 · Ama Kollie | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27598",
+      "PROTOTYPE · M-027 · Ama’s published videos | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27662",
+      "PROTOTYPE · M-028 · Follow / Unfollow State | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27722",
+      "PROTOTYPE · M-038 · Creator profile | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27783",
+      "PROTOTYPE · M-039 · Edit creator profile | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27840",
+      "PROTOTYPE · M-079 · My account | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27917",
+      "PROTOTYPE · M-080 · Edit personal profile | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:27970",
+      "PROTOTYPE · M-036 · Become a creator | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28023",
+      "PROTOTYPE · M-037 · Creator Studio | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28104",
+      "PROTOTYPE · M-040 · My video library | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28187",
+      "PROTOTYPE · M-041 · Create an original | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28242",
+      "PROTOTYPE · M-042 · Select a video | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28282",
+      "PROTOTYPE · M-043 · Check your file | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28341",
+      "PROTOTYPE · M-044 · Tell the story | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28408",
+      "PROTOTYPE · M-045 · Choose a cover | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28466",
+      "PROTOTYPE · M-046 · Uploading your original | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28530",
+      "PROTOTYPE · M-047 · Upload interrupted | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28586",
+      "PROTOTYPE · M-048 · Upload failed | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28639",
+      "PROTOTYPE · M-049 · Preparing your video | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28701",
+      "PROTOTYPE · M-050 · Pending moderation | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28754",
+      "PROTOTYPE · M-051 · Your original is published | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28809",
+      "PROTOTYPE · M-052 · Video rejected | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28863",
+      "PROTOTYPE · M-053 · Manage video | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:28941",
+      "PROTOTYPE · M-054 · Edit video details | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29003",
+      "PROTOTYPE · M-055 · Unpublish confirmation | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29074",
+      "PROTOTYPE · M-056 · Delete video confirmation | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29146",
+      "PROTOTYPE · M-057 · Content status notice | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29200",
+      "PROTOTYPE · M-058 · Creator analytics | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29286",
+      "PROTOTYPE · M-059 · Video analytics | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29372",
+      "PROTOTYPE · M-060 · Creator Analytics — Empty / Unavailable | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29425",
+      "PROTOTYPE · M-061 · Lone Stars | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29499",
+      "PROTOTYPE · M-062 · Confirmed Lone Stars | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29561",
+      "PROTOTYPE · M-063 · Pending Lone Stars | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29621",
+      "PROTOTYPE · M-064 · Transaction history | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29713",
+      "PROTOTYPE · M-065 · Transaction details | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29775",
+      "PROTOTYPE · M-066 · Withheld points | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29829",
+      "PROTOTYPE · M-067 · Reversed points | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29885",
+      "PROTOTYPE · M-068 · Engagement eligibility | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29946",
+      "PROTOTYPE · M-069 · No points activity | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:29993",
+      "PROTOTYPE · M-300 · Earnings overview | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30058",
+      "PROTOTYPE · M-301 · Revenue history | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30120",
+      "PROTOTYPE · M-302 · Allocation detail | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30182",
+      "PROTOTYPE · M-303 · Financial statements | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30244",
+      "PROTOTYPE · M-304 · Statement detail | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30306",
+      "PROTOTYPE · M-305 · Payout eligibility | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30368",
+      "PROTOTYPE · M-306 · Payout destinations | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30430",
+      "PROTOTYPE · M-307 · Add payout destination | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30492",
+      "PROTOTYPE · M-308 · Remove payout destination | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30554",
+      "PROTOTYPE · M-309 · Request sandbox payout | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30621",
+      "PROTOTYPE · M-310 · Payout confirmation | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30680",
+      "PROTOTYPE · M-311 · My payouts + M-452 | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30751",
+      "PROTOTYPE · M-312 · Payout detail + M-453 | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30822",
+      "PROTOTYPE · M-313 · Cancel payout request | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30888",
+      "PROTOTYPE · M-314 · Open financial dispute | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:30950",
+      "PROTOTYPE · M-315 · My financial disputes | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31012",
+      "PROTOTYPE · M-316 · Financial hold notice | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31074",
+      "PROTOTYPE · M-317 · Allocation basis explanation | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31136",
+      "PROTOTYPE · M-450 · Payout onboarding | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31198",
+      "PROTOTYPE · M-451 · Onboarding incomplete | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31257",
+      "PROTOTYPE · M-109 · Local businesses | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31325",
+      "PROTOTYPE · M-110 · Business categories | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31387",
+      "PROTOTYPE · M-111 · Business search results | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31449",
+      "PROTOTYPE · M-112 · Business filters | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31511",
+      "PROTOTYPE · M-113 · Business detail | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31573",
+      "PROTOTYPE · M-114 · Opening hours | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31635",
+      "PROTOTYPE · M-115 · Contact a business | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31697",
+      "PROTOTYPE · M-116 · Business reviews | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31759",
+      "PROTOTYPE · M-117 · What others can see | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31821",
+      "PROTOTYPE · M-118 · Ask a business | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31883",
+      "PROTOTYPE · M-119 · My inquiries | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:31945",
+      "PROTOTYPE · M-120 · Inquiry conversation | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32007",
+      "PROTOTYPE · M-121 · Write a review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32067",
+      "PROTOTYPE · M-122 · My reviews | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32129",
+      "PROTOTYPE · M-123 · Edit my review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32195",
+      "PROTOTYPE · M-124 · Withdraw my review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32257",
+      "PROTOTYPE · M-125 · Report a business interaction | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32319",
+      "PROTOTYPE · M-126 · My businesses | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32381",
+      "PROTOTYPE · M-127 · Register a business | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32449",
+      "PROTOTYPE · M-128 · Manage business | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32514",
+      "PROTOTYPE · M-129 · Edit business profile | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32580",
+      "PROTOTYPE · M-130 · Business contacts | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32642",
+      "PROTOTYPE · M-131 · Manage opening hours | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32704",
+      "PROTOTYPE · M-132 · Profile review status | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32766",
+      "PROTOTYPE · M-133 · Business verification | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32828",
+      "PROTOTYPE · M-134 · Listing status | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32890",
+      "PROTOTYPE · M-135 · Business inbox | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:32952",
+      "PROTOTYPE · M-136 · Business conversation | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33014",
+      "PROTOTYPE · M-137 · Reviews and responses | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33076",
+      "PROTOTYPE · M-138 · Review invitations | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33138",
+      "PROTOTYPE · M-139 · Business team | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33200",
+      "PROTOTYPE · M-140 · Join a business team | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33266",
+      "PROTOTYPE · M-141 · Switch business | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33328",
+      "PROTOTYPE · M-142 · Business access removed | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33385",
+      "PROTOTYPE · M-143 · Leave business | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33447",
+      "PROTOTYPE · M-144 · Staff business home | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33509",
+      "PROTOTYPE · M-220 · My advertisers | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33571",
+      "PROTOTYPE · M-221 · Register advertiser | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33637",
+      "PROTOTYPE · M-222 · Advertiser verification | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33699",
+      "PROTOTYPE · M-223 · Link business | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33761",
+      "PROTOTYPE · M-224 · Advertiser team | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33823",
+      "PROTOTYPE · M-225 · Join advertiser team | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33889",
+      "PROTOTYPE · M-226 · Advertiser dashboard | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:33951",
+      "PROTOTYPE · M-227 · Campaigns | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34013",
+      "PROTOTYPE · M-228 · Create campaign | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34076",
+      "PROTOTYPE · M-229 · Campaign schedule and budget | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34140",
+      "PROTOTYPE · M-230 · Campaign detail | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34202",
+      "PROTOTYPE · M-231 · Create creative | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34268",
+      "PROTOTYPE · M-232 · Creative image upload | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34330",
+      "PROTOTYPE · M-233 · Creative destination | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34392",
+      "PROTOTYPE · M-234 · Creative review status | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34454",
+      "PROTOTYPE · M-235 · Creative appeal | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34516",
+      "PROTOTYPE · M-236 · Campaign submission | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34578",
+      "PROTOTYPE · M-237 · Pause or resume campaign | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34640",
+      "PROTOTYPE · M-238 · Campaign results | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34702",
+      "PROTOTYPE · M-239 · Advertiser results | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34764",
+      "PROTOTYPE · M-240 · Sandbox invoices | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34826",
+      "PROTOTYPE · M-241 · Invoice detail | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34888",
+      "PROTOTYPE · M-242 · Why this ad | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:34950",
+      "PROTOTYPE · M-243 · Report sponsored content | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35012",
+      "PROTOTYPE · M-449 · Advertiser purchase unavailable | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35069",
+      "PROTOTYPE · M-460 · Consent form host | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35131",
+      "PROTOTYPE · M-461 · Ad privacy choices | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35193",
+      "PROTOTYPE · M-462 · Feed banner placement | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35255",
+      "PROTOTYPE · M-463 · Feed native placement | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35317",
+      "PROTOTYPE · M-464 · Report this ad | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35379",
+      "PROTOTYPE · M-465 · Ad hidden confirmation | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35438",
+      "PROTOTYPE · M-145 · Discover events | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35500",
+      "PROTOTYPE · M-146 · Event categories and filters | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35562",
+      "PROTOTYPE · M-147 · Event detail | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35621",
+      "PROTOTYPE · M-148 · Ticket types | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35685",
+      "PROTOTYPE · M-149 · Reserve tickets | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35744",
+      "PROTOTYPE · M-150 · My reservations | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35806",
+      "PROTOTYPE · M-151 · My orders | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35868",
+      "PROTOTYPE · M-152 · Order status | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35930",
+      "PROTOTYPE · M-153 · My tickets | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:35992",
+      "PROTOTYPE · M-154 · Ticket detail and QR | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36052",
+      "PROTOTYPE · M-155 · Request a refund + M-447 | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36127",
+      "PROTOTYPE · M-156 · Refund status + M-448 | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36198",
+      "PROTOTYPE · M-157 · Ticket dispute | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36260",
+      "PROTOTYPE · M-158 · My organizers | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36322",
+      "PROTOTYPE · M-159 · Register organizer | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36388",
+      "PROTOTYPE · M-160 · Organizer verification | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36450",
+      "PROTOTYPE · M-161 · Organizer team | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36512",
+      "PROTOTYPE · M-162 · Join organizer team | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36578",
+      "PROTOTYPE · M-163 · Organizer dashboard | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36640",
+      "PROTOTYPE · M-164 · Manage venues | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36702",
+      "PROTOTYPE · M-165 · My events | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36764",
+      "PROTOTYPE · M-166 · Create an event | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36832",
+      "PROTOTYPE · M-167 · Edit event revision | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36898",
+      "PROTOTYPE · M-168 · Event image upload | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:36960",
+      "PROTOTYPE · M-169 · Publication review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37022",
+      "PROTOTYPE · M-170 · Manage ticket inventory | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37084",
+      "PROTOTYPE · M-171 · Sales and order summary | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37146",
+      "PROTOTYPE · M-172 · Cancel event | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37208",
+      "PROTOTYPE · M-173 · Assign check-in staff | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37270",
+      "PROTOTYPE · M-174 · Scan ticket | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37329",
+      "PROTOTYPE · M-175 · Check-in result | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37391",
+      "PROTOTYPE · M-176 · Check-in summary | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37453",
+      "PROTOTYPE · M-440 · Checkout summary | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37515",
+      "PROTOTYPE · M-441 · Secure payment handoff | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37577",
+      "PROTOTYPE · M-442 · Payment processing | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37636",
+      "PROTOTYPE · M-443 · Payment success | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37695",
+      "PROTOTYPE · M-444 · Payment failed | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37754",
+      "PROTOTYPE · M-445 · Receipts | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37816",
+      "PROTOTYPE · M-446 · Receipt detail | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:37878",
+      "PROTOTYPE · M-086 · Notification preferences + M-422 | ORIGINAL + PENDING EXTENSION",
+      "FRAME"
+    ],
+    [
+      "89:37941",
+      "PROTOTYPE · M-420 · Notifications inbox | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:38000",
+      "PROTOTYPE · M-421 · Empty and offline inbox | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:38059",
+      "PROTOTYPE · M-423 · Enable notifications | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:38121",
+      "PROTOTYPE · M-424 · Notification permission denied | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:38178",
+      "PROTOTYPE · M-425 · Quiet hours | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:38240",
+      "PROTOTYPE · M-081 · Account settings | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38321",
+      "PROTOTYPE · M-082 · Change password | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38366",
+      "PROTOTYPE · M-083 · Active sessions | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38414",
+      "PROTOTYPE · M-084 · Privacy settings | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38478",
+      "PROTOTYPE · M-085 · Security settings | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38539",
+      "PROTOTYPE · M-088 · Terms & Privacy | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38603",
+      "PROTOTYPE · M-090 · Logout confirmation | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38678",
+      "PROTOTYPE · M-091 · Delete account request | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38720",
+      "PROTOTYPE · M-092 · Confirm account deletion | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38756",
+      "PROTOTYPE · M-093 · Deletion request received | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38793",
+      "PROTOTYPE · M-094 · Privacy request received | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38832",
+      "PROTOTYPE · M-408 · Blocked accounts | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:38894",
+      "PROTOTYPE · M-070 · Report Video Entry | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:38975",
+      "PROTOTYPE · M-071 · Report a video | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39050",
+      "PROTOTYPE · M-072 · Report details | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39103",
+      "PROTOTYPE · M-073 · Report submitted | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39157",
+      "PROTOTYPE · M-074 · Report submission error | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39212",
+      "PROTOTYPE · M-075 · Already reported | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39266",
+      "PROTOTYPE · M-076 · Content restriction notice | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39320",
+      "PROTOTYPE · M-077 · Account status | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39356",
+      "PROTOTYPE · M-078 · Appeal / Review Request | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39396",
+      "PROTOTYPE · M-087 · Community guidelines | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39458",
+      "PROTOTYPE · M-089 · Help & Support | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39528",
+      "PROTOTYPE · M-099 · Application error | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39585",
+      "PROTOTYPE · M-100 · Access denied | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39632",
+      "PROTOTYPE · M-102 · Service unavailable | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39664",
+      "PROTOTYPE · M-103 · Rate limit exceeded | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39717",
+      "PROTOTYPE · M-104 · Media permission | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39771",
+      "PROTOTYPE · M-105 · Unsaved Changes Warning | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39834",
+      "PROTOTYPE · M-106 · Destructive-Action Confirmation | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39895",
+      "PROTOTYPE · M-107 · Success Notification | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:39964",
+      "PROTOTYPE · M-108 · Application Update / Compatibility Notice | ORIGINAL FOUNDATION",
+      "FRAME"
+    ],
+    [
+      "89:40005",
+      "PROTOTYPE · C-P2-01 · Business review and access | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40048",
+      "PROTOTYPE · C-P2-02 · Organizer verification | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40091",
+      "PROTOTYPE · C-P2-03 · Event publication review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40134",
+      "PROTOTYPE · C-P2-04 · Refunds and cancellation progress | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40177",
+      "PROTOTYPE · C-P2-05 · Advertiser and creative review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40220",
+      "PROTOTYPE · C-P2-06 · Ad fraud and billing review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40263",
+      "PROTOTYPE · C-P2-07 · Finance policies and reconciliation | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40306",
+      "PROTOTYPE · C-P2-08 · Finance payout approvals and release | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40349",
+      "PROTOTYPE · C-P2-09 · Finance audit and grants | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40392",
+      "PROTOTYPE · C-P2-10 · Notification delivery metrics | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40435",
+      "PROTOTYPE · C-P2-12 · Distribution readiness | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40478",
+      "PROTOTYPE · A-001 · Staff sign in | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40514",
+      "PROTOTYPE · A-002 · Staff multi-factor authentication | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40546",
+      "PROTOTYPE · A-003 · Administration overview | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40589",
+      "PROTOTYPE · A-004 · Users and creators | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40632",
+      "PROTOTYPE · A-005 · Audit log | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40675",
+      "PROTOTYPE · A-006 · Roles and access grants | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40718",
+      "PROTOTYPE · A-007 · Security monitoring | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40761",
+      "PROTOTYPE · A-008 · Operational reporting | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40804",
+      "PROTOTYPE · A-009 · Access denied | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40832",
+      "PROTOTYPE · C-P2-11 · Comment moderation context | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40875",
+      "PROTOTYPE · W-001 · Reports queue | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40918",
+      "PROTOTYPE · W-002 · Appeal review | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:40961",
+      "PROTOTYPE · W-003 · Copyright claims | OWNER REVIEW PENDING",
+      "FRAME"
+    ],
+    [
+      "89:41004",
+      "PROTOTYPE · W-004 · Counter-notification review | OWNER REVIEW PENDING",
+      "FRAME"
+    ]
+  ]
+}

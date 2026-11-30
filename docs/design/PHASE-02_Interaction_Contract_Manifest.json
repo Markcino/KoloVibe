@@ -1,0 +1,3749 @@
+{
+  "status": "Review candidate; Figma design acceptance FAIL, owner approval Pending; no runtime implementation inferred",
+  "canonical_api": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml",
+  "canonical_events": "packages/contracts/events/catalogue.yaml",
+  "design_evidence": "docs/evidence/phase2-2026-11-30/figma-readback.json",
+  "screens": [
+    {
+      "screen_id": "M-109",
+      "canonical_screen_id": "M-109",
+      "node_id": "89:31256",
+      "presentation_id": "89:31257",
+      "area": "Business",
+      "title": "Local businesses",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses",
+          "operation_id": "get_businesses",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses/get",
+          "authorization_authority": "get_businesses x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:19859"
+    },
+    {
+      "screen_id": "M-110",
+      "canonical_screen_id": "M-110",
+      "node_id": "89:31324",
+      "presentation_id": "89:31325",
+      "area": "Business",
+      "title": "Business categories",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/business-categories",
+          "operation_id": "get_business_categories",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1business-categories/get",
+          "authorization_authority": "get_business_categories x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:19934"
+    },
+    {
+      "screen_id": "M-111",
+      "canonical_screen_id": "M-111",
+      "node_id": "89:31386",
+      "presentation_id": "89:31387",
+      "area": "Business",
+      "title": "Business search results",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses",
+          "operation_id": "get_businesses",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses/get",
+          "authorization_authority": "get_businesses x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20009"
+    },
+    {
+      "screen_id": "M-112",
+      "canonical_screen_id": "M-112",
+      "node_id": "89:31448",
+      "presentation_id": "89:31449",
+      "area": "Business",
+      "title": "Business filters",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses",
+          "operation_id": "get_businesses",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses/get",
+          "authorization_authority": "get_businesses x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20084"
+    },
+    {
+      "screen_id": "M-113",
+      "canonical_screen_id": "M-113",
+      "node_id": "89:31510",
+      "presentation_id": "89:31511",
+      "area": "Business",
+      "title": "Business detail",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses/{business_id}",
+          "operation_id": "get_business",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses~1{business_id}/get",
+          "authorization_authority": "get_business x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20159"
+    },
+    {
+      "screen_id": "M-114",
+      "canonical_screen_id": "M-114",
+      "node_id": "89:31572",
+      "presentation_id": "89:31573",
+      "area": "Business",
+      "title": "Opening hours",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses/{business_id}",
+          "operation_id": "get_business",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses~1{business_id}/get",
+          "authorization_authority": "get_business x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20234"
+    },
+    {
+      "screen_id": "M-115",
+      "canonical_screen_id": "M-115",
+      "node_id": "89:31634",
+      "presentation_id": "89:31635",
+      "area": "Business",
+      "title": "Contact a business",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses/{business_id}",
+          "operation_id": "get_business",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses~1{business_id}/get",
+          "authorization_authority": "get_business x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20309"
+    },
+    {
+      "screen_id": "M-116",
+      "canonical_screen_id": "M-116",
+      "node_id": "89:31696",
+      "presentation_id": "89:31697",
+      "area": "Business",
+      "title": "Business reviews",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses/{business_id}/reviews",
+          "operation_id": "get_business_reviews",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses~1{business_id}~1reviews/get",
+          "authorization_authority": "get_business_reviews x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20384"
+    },
+    {
+      "screen_id": "M-117",
+      "canonical_screen_id": "M-117",
+      "node_id": "89:31758",
+      "presentation_id": "89:31759",
+      "area": "Business",
+      "title": "What others can see",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/businesses/{business_id}",
+          "operation_id": "get_business",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses~1{business_id}/get",
+          "authorization_authority": "get_business x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20459"
+    },
+    {
+      "screen_id": "M-118",
+      "canonical_screen_id": "M-118",
+      "node_id": "89:31820",
+      "presentation_id": "89:31821",
+      "area": "Business",
+      "title": "Ask a business",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/businesses/{business_id}/inquiries",
+          "operation_id": "post_business_inquiry",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses~1{business_id}~1inquiries/post",
+          "authorization_authority": "post_business_inquiry x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20534"
+    },
+    {
+      "screen_id": "M-119",
+      "canonical_screen_id": "M-119",
+      "node_id": "89:31882",
+      "presentation_id": "89:31883",
+      "area": "Business",
+      "title": "My inquiries",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/inquiries",
+          "operation_id": "get_my_inquiries",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1inquiries/get",
+          "authorization_authority": "get_my_inquiries x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20652"
+    },
+    {
+      "screen_id": "M-120",
+      "canonical_screen_id": "M-120",
+      "node_id": "89:31944",
+      "presentation_id": "89:31945",
+      "area": "Business",
+      "title": "Inquiry conversation",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/inquiries/{thread_id}/messages",
+          "operation_id": "post_my_inquiry_message",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1inquiries~1{thread_id}~1messages/post",
+          "authorization_authority": "post_my_inquiry_message x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:20727"
+    },
+    {
+      "screen_id": "M-121",
+      "canonical_screen_id": "M-121",
+      "node_id": "89:32006",
+      "presentation_id": "89:32007",
+      "area": "Business",
+      "title": "Write a review",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/businesses/{business_id}/reviews",
+          "operation_id": "post_business_review",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1businesses~1{business_id}~1reviews/post",
+          "authorization_authority": "post_business_review x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:21445"
+    },
+    {
+      "screen_id": "M-122",
+      "canonical_screen_id": "M-122",
+      "node_id": "89:32066",
+      "presentation_id": "89:32067",
+      "area": "Business",
+      "title": "My reviews",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/reviews",
+          "operation_id": "get_my_reviews",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1reviews/get",
+          "authorization_authority": "get_my_reviews x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:21563"
+    },
+    {
+      "screen_id": "M-123",
+      "canonical_screen_id": "M-123",
+      "node_id": "89:32128",
+      "presentation_id": "89:32129",
+      "area": "Business",
+      "title": "Edit my review",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PATCH",
+          "path": "/me/reviews/{review_id}",
+          "operation_id": "patch_my_review",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1reviews~1{review_id}/patch",
+          "authorization_authority": "patch_my_review x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:21638"
+    },
+    {
+      "screen_id": "M-124",
+      "canonical_screen_id": "M-124",
+      "node_id": "89:32194",
+      "presentation_id": "89:32195",
+      "area": "Business",
+      "title": "Withdraw my review",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "DELETE",
+          "path": "/me/reviews/{review_id}",
+          "operation_id": "delete_my_review",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1reviews~1{review_id}/delete",
+          "authorization_authority": "delete_my_review x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:21756"
+    },
+    {
+      "screen_id": "M-125",
+      "canonical_screen_id": "M-125",
+      "node_id": "89:32256",
+      "presentation_id": "89:32257",
+      "area": "Business",
+      "title": "Report a business interaction",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/business-reports",
+          "operation_id": "post_business_report",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1business-reports/post",
+          "authorization_authority": "post_business_report x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:21874"
+    },
+    {
+      "screen_id": "M-126",
+      "canonical_screen_id": "M-126",
+      "node_id": "89:32318",
+      "presentation_id": "89:32319",
+      "area": "Business",
+      "title": "My businesses",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses",
+          "operation_id": "get_my_businesses",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses/get",
+          "authorization_authority": "get_my_businesses x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:21992"
+    },
+    {
+      "screen_id": "M-127",
+      "canonical_screen_id": "M-127",
+      "node_id": "89:32380",
+      "presentation_id": "89:32381",
+      "area": "Business",
+      "title": "Register a business",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/businesses",
+          "operation_id": "post_my_business",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses/post",
+          "authorization_authority": "post_my_business x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:22067"
+    },
+    {
+      "screen_id": "M-128",
+      "canonical_screen_id": "M-128",
+      "node_id": "89:32448",
+      "presentation_id": "89:32449",
+      "area": "Business",
+      "title": "Manage business",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses/{business_id}",
+          "operation_id": "get_my_business",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}/get",
+          "authorization_authority": "get_my_business x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:22185"
+    },
+    {
+      "screen_id": "M-129",
+      "canonical_screen_id": "M-129",
+      "node_id": "89:32513",
+      "presentation_id": "89:32514",
+      "area": "Business",
+      "title": "Edit business profile",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PATCH",
+          "path": "/me/businesses/{business_id}/profile",
+          "operation_id": "patch_my_business_profile",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1profile/patch",
+          "authorization_authority": "patch_my_business_profile x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:22260"
+    },
+    {
+      "screen_id": "M-130",
+      "canonical_screen_id": "M-130",
+      "node_id": "89:32579",
+      "presentation_id": "89:32580",
+      "area": "Business",
+      "title": "Business contacts",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PATCH",
+          "path": "/me/businesses/{business_id}/profile",
+          "operation_id": "patch_my_business_profile",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1profile/patch",
+          "authorization_authority": "patch_my_business_profile x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:22378"
+    },
+    {
+      "screen_id": "M-131",
+      "canonical_screen_id": "M-131",
+      "node_id": "89:32641",
+      "presentation_id": "89:32642",
+      "area": "Business",
+      "title": "Manage opening hours",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PUT",
+          "path": "/me/businesses/{business_id}/hours",
+          "operation_id": "put_my_business_hours",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1hours/put",
+          "authorization_authority": "put_my_business_hours x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:22496"
+    },
+    {
+      "screen_id": "M-132",
+      "canonical_screen_id": "M-132",
+      "node_id": "89:32703",
+      "presentation_id": "89:32704",
+      "area": "Business",
+      "title": "Profile review status",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses/{business_id}/profile",
+          "operation_id": "get_my_business_profile",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1profile/get",
+          "authorization_authority": "get_my_business_profile x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:22614"
+    },
+    {
+      "screen_id": "M-133",
+      "canonical_screen_id": "M-133",
+      "node_id": "89:32765",
+      "presentation_id": "89:32766",
+      "area": "Business",
+      "title": "Business verification",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/businesses/{business_id}/verification",
+          "operation_id": "post_my_business_verification",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1verification/post",
+          "authorization_authority": "post_my_business_verification x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:23433"
+    },
+    {
+      "screen_id": "M-134",
+      "canonical_screen_id": "M-134",
+      "node_id": "89:32827",
+      "presentation_id": "89:32828",
+      "area": "Business",
+      "title": "Listing status",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses/{business_id}/listing",
+          "operation_id": "get_my_business_listing",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1listing/get",
+          "authorization_authority": "get_my_business_listing x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:23551"
+    },
+    {
+      "screen_id": "M-135",
+      "canonical_screen_id": "M-135",
+      "node_id": "89:32889",
+      "presentation_id": "89:32890",
+      "area": "Business",
+      "title": "Business inbox",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses/{business_id}/inquiries",
+          "operation_id": "get_my_business_inquiries",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1inquiries/get",
+          "authorization_authority": "get_my_business_inquiries x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:23626"
+    },
+    {
+      "screen_id": "M-136",
+      "canonical_screen_id": "M-136",
+      "node_id": "89:32951",
+      "presentation_id": "89:32952",
+      "area": "Business",
+      "title": "Business conversation",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/businesses/{business_id}/inquiries/{thread_id}/messages",
+          "operation_id": "post_my_business_inquiry_reply",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1inquiries~1{thread_id}~1messages/post",
+          "authorization_authority": "post_my_business_inquiry_reply x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:23701"
+    },
+    {
+      "screen_id": "M-137",
+      "canonical_screen_id": "M-137",
+      "node_id": "89:33013",
+      "presentation_id": "89:33014",
+      "area": "Business",
+      "title": "Reviews and responses",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PUT",
+          "path": "/me/businesses/{business_id}/reviews/{review_id}/response",
+          "operation_id": "put_my_business_review_response",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1reviews~1{review_id}~1response/put",
+          "authorization_authority": "put_my_business_review_response x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:23819"
+    },
+    {
+      "screen_id": "M-138",
+      "canonical_screen_id": "M-138",
+      "node_id": "89:33075",
+      "presentation_id": "89:33076",
+      "area": "Business",
+      "title": "Review invitations",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/businesses/{business_id}/review-invitations",
+          "operation_id": "post_my_business_review_invitation",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1review-invitations/post",
+          "authorization_authority": "post_my_business_review_invitation x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:23937"
+    },
+    {
+      "screen_id": "M-139",
+      "canonical_screen_id": "M-139",
+      "node_id": "89:33137",
+      "presentation_id": "89:33138",
+      "area": "Business",
+      "title": "Business team",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/businesses/{business_id}/members/invitations",
+          "operation_id": "post_my_business_staff_invitation",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1members~1invitations/post",
+          "authorization_authority": "post_my_business_staff_invitation x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:24055"
+    },
+    {
+      "screen_id": "M-140",
+      "canonical_screen_id": "M-140",
+      "node_id": "89:33199",
+      "presentation_id": "89:33200",
+      "area": "Business",
+      "title": "Join a business team",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/business-invitations/redeem",
+          "operation_id": "post_business_invitation_redeem",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1business-invitations~1redeem/post",
+          "authorization_authority": "post_business_invitation_redeem x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:24173"
+    },
+    {
+      "screen_id": "M-141",
+      "canonical_screen_id": "M-141",
+      "node_id": "89:33265",
+      "presentation_id": "89:33266",
+      "area": "Business",
+      "title": "Switch business",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses",
+          "operation_id": "get_my_businesses",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses/get",
+          "authorization_authority": "get_my_businesses x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:24291"
+    },
+    {
+      "screen_id": "M-142",
+      "canonical_screen_id": "M-142",
+      "node_id": "89:33327",
+      "presentation_id": "89:33328",
+      "area": "Business",
+      "title": "Business access removed",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses",
+          "operation_id": "get_my_businesses",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses/get",
+          "authorization_authority": "get_my_businesses x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:24366"
+    },
+    {
+      "screen_id": "M-143",
+      "canonical_screen_id": "M-143",
+      "node_id": "89:33384",
+      "presentation_id": "89:33385",
+      "area": "Business",
+      "title": "Leave business",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/businesses/{business_id}/leave",
+          "operation_id": "post_my_business_leave",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}~1leave/post",
+          "authorization_authority": "post_my_business_leave x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:24441"
+    },
+    {
+      "screen_id": "M-144",
+      "canonical_screen_id": "M-144",
+      "node_id": "89:33446",
+      "presentation_id": "89:33447",
+      "area": "Business",
+      "title": "Staff business home",
+      "requirement": "FP-BZ-01..06",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/businesses/{business_id}",
+          "operation_id": "get_my_business",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1businesses~1{business_id}/get",
+          "authorization_authority": "get_my_business x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:24559"
+    },
+    {
+      "screen_id": "M-145",
+      "canonical_screen_id": "M-145",
+      "node_id": "89:35437",
+      "presentation_id": "89:35438",
+      "area": "Events",
+      "title": "Discover events",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/events",
+          "operation_id": "p2_get_events",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events/get",
+          "authorization_authority": "p2_get_events x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25354"
+    },
+    {
+      "screen_id": "M-146",
+      "canonical_screen_id": "M-146",
+      "node_id": "89:35499",
+      "presentation_id": "89:35500",
+      "area": "Events",
+      "title": "Event categories and filters",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/event-categories",
+          "operation_id": "p2_get_event_categories",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1event-categories/get",
+          "authorization_authority": "p2_get_event_categories x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25439"
+    },
+    {
+      "screen_id": "M-147",
+      "canonical_screen_id": "M-147",
+      "node_id": "89:35561",
+      "presentation_id": "89:35562",
+      "area": "Events",
+      "title": "Event detail",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/events/{event}",
+          "operation_id": "p2_get_events_event",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events~1{event}/get",
+          "authorization_authority": "p2_get_events_event x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25524"
+    },
+    {
+      "screen_id": "M-148",
+      "canonical_screen_id": "M-148",
+      "node_id": "89:35620",
+      "presentation_id": "89:35621",
+      "area": "Events",
+      "title": "Ticket types",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/events/{event}/ticket-types",
+          "operation_id": "p2_get_events_event_ticket_types",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events~1{event}~1ticket-types/get",
+          "authorization_authority": "p2_get_events_event_ticket_types x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25609"
+    },
+    {
+      "screen_id": "M-149",
+      "canonical_screen_id": "M-149",
+      "node_id": "89:35684",
+      "presentation_id": "89:35685",
+      "area": "Events",
+      "title": "Reserve tickets",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/events/{event}/reservations",
+          "operation_id": "p2_post_events_event_reservations",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events~1{event}~1reservations/post",
+          "authorization_authority": "p2_post_events_event_reservations x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25694"
+    },
+    {
+      "screen_id": "M-150",
+      "canonical_screen_id": "M-150",
+      "node_id": "89:35743",
+      "presentation_id": "89:35744",
+      "area": "Events",
+      "title": "My reservations",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/reservations/{id}",
+          "operation_id": "p2_get_reservations_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1reservations~1{id}/get",
+          "authorization_authority": "p2_get_reservations_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25822"
+    },
+    {
+      "screen_id": "M-151",
+      "canonical_screen_id": "M-151",
+      "node_id": "89:35805",
+      "presentation_id": "89:35806",
+      "area": "Events",
+      "title": "My orders",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/orders",
+          "operation_id": "p2_get_orders",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders/get",
+          "authorization_authority": "p2_get_orders x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25907"
+    },
+    {
+      "screen_id": "M-152",
+      "canonical_screen_id": "M-152",
+      "node_id": "89:35867",
+      "presentation_id": "89:35868",
+      "area": "Events",
+      "title": "Order status",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/orders/{id}",
+          "operation_id": "p2_get_orders_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders~1{id}/get",
+          "authorization_authority": "p2_get_orders_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:25992"
+    },
+    {
+      "screen_id": "M-153",
+      "canonical_screen_id": "M-153",
+      "node_id": "89:35929",
+      "presentation_id": "89:35930",
+      "area": "Events",
+      "title": "My tickets",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/tickets",
+          "operation_id": "p2_get_tickets",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1tickets/get",
+          "authorization_authority": "p2_get_tickets x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:26077"
+    },
+    {
+      "screen_id": "M-154",
+      "canonical_screen_id": "M-154",
+      "node_id": "89:35991",
+      "presentation_id": "89:35992",
+      "area": "Events",
+      "title": "Ticket detail and QR",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/tickets/{id}/credential",
+          "operation_id": "p2_get_tickets_id_credential",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1tickets~1{id}~1credential/get",
+          "authorization_authority": "p2_get_tickets_id_credential x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:26162"
+    },
+    {
+      "screen_id": "M-155",
+      "canonical_screen_id": "M-155",
+      "node_id": "89:36051",
+      "presentation_id": "89:36052",
+      "area": "Events",
+      "title": "Request a refund",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/orders/{id}/refund-request",
+          "operation_id": "p2_post_orders_id_refund_request",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders~1{id}~1refund-request/post",
+          "authorization_authority": "p2_post_orders_id_refund_request x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:26247"
+    },
+    {
+      "screen_id": "M-156",
+      "canonical_screen_id": "M-156",
+      "node_id": "89:36126",
+      "presentation_id": "89:36127",
+      "area": "Events",
+      "title": "Refund status",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/refunds/{id}",
+          "operation_id": "p2_get_refunds_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1refunds~1{id}/get",
+          "authorization_authority": "p2_get_refunds_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:26375"
+    },
+    {
+      "screen_id": "M-157",
+      "canonical_screen_id": "M-157",
+      "node_id": "89:36197",
+      "presentation_id": "89:36198",
+      "area": "Events",
+      "title": "Ticket dispute",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/tickets/{id}/disputes",
+          "operation_id": "p2_post_tickets_id_disputes",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1tickets~1{id}~1disputes/post",
+          "authorization_authority": "p2_post_tickets_id_disputes x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27132"
+    },
+    {
+      "screen_id": "M-158",
+      "canonical_screen_id": "M-158",
+      "node_id": "89:36259",
+      "presentation_id": "89:36260",
+      "area": "Events",
+      "title": "My organizers",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/organizers/mine",
+          "operation_id": "p2_get_organizers_mine",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1mine/get",
+          "authorization_authority": "p2_get_organizers_mine x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27260"
+    },
+    {
+      "screen_id": "M-159",
+      "canonical_screen_id": "M-159",
+      "node_id": "89:36321",
+      "presentation_id": "89:36322",
+      "area": "Events",
+      "title": "Register organizer",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers",
+          "operation_id": "p2_post_organizers",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers/post",
+          "authorization_authority": "p2_post_organizers x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27345"
+    },
+    {
+      "screen_id": "M-160",
+      "canonical_screen_id": "M-160",
+      "node_id": "89:36387",
+      "presentation_id": "89:36388",
+      "area": "Events",
+      "title": "Organizer verification",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/verification",
+          "operation_id": "p2_post_organizers_id_verification",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1verification/post",
+          "authorization_authority": "p2_post_organizers_id_verification x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27473"
+    },
+    {
+      "screen_id": "M-161",
+      "canonical_screen_id": "M-161",
+      "node_id": "89:36449",
+      "presentation_id": "89:36450",
+      "area": "Events",
+      "title": "Organizer team",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/invitations",
+          "operation_id": "p2_post_organizers_id_invitations",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1invitations/post",
+          "authorization_authority": "p2_post_organizers_id_invitations x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27601"
+    },
+    {
+      "screen_id": "M-162",
+      "canonical_screen_id": "M-162",
+      "node_id": "89:36511",
+      "presentation_id": "89:36512",
+      "area": "Events",
+      "title": "Join organizer team",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/invitations/redeem",
+          "operation_id": "p2_post_organizers_invitations_redeem",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1invitations~1redeem/post",
+          "authorization_authority": "p2_post_organizers_invitations_redeem x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27729"
+    },
+    {
+      "screen_id": "M-163",
+      "canonical_screen_id": "M-163",
+      "node_id": "89:36577",
+      "presentation_id": "89:36578",
+      "area": "Events",
+      "title": "Organizer dashboard",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/organizers/{id}/dashboard",
+          "operation_id": "p2_get_organizers_id_dashboard",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1dashboard/get",
+          "authorization_authority": "p2_get_organizers_id_dashboard x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27857"
+    },
+    {
+      "screen_id": "M-164",
+      "canonical_screen_id": "M-164",
+      "node_id": "89:36639",
+      "presentation_id": "89:36640",
+      "area": "Events",
+      "title": "Manage venues",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/venues",
+          "operation_id": "p2_post_organizers_id_venues",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1venues/post",
+          "authorization_authority": "p2_post_organizers_id_venues x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:27942"
+    },
+    {
+      "screen_id": "M-165",
+      "canonical_screen_id": "M-165",
+      "node_id": "89:36701",
+      "presentation_id": "89:36702",
+      "area": "Events",
+      "title": "My events",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/organizers/{id}/events",
+          "operation_id": "p2_get_organizers_id_events",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events/get",
+          "authorization_authority": "p2_get_organizers_id_events x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:28070"
+    },
+    {
+      "screen_id": "M-166",
+      "canonical_screen_id": "M-166",
+      "node_id": "89:36763",
+      "presentation_id": "89:36764",
+      "area": "Events",
+      "title": "Create an event",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/events",
+          "operation_id": "p2_post_organizers_id_events",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events/post",
+          "authorization_authority": "p2_post_organizers_id_events x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:28155"
+    },
+    {
+      "screen_id": "M-167",
+      "canonical_screen_id": "M-167",
+      "node_id": "89:36831",
+      "presentation_id": "89:36832",
+      "area": "Events",
+      "title": "Edit event revision",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PATCH",
+          "path": "/organizers/{id}/events/{event}",
+          "operation_id": "p2_patch_organizers_id_events_event",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events~1{event}/patch",
+          "authorization_authority": "p2_patch_organizers_id_events_event x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:28283"
+    },
+    {
+      "screen_id": "M-168",
+      "canonical_screen_id": "M-168",
+      "node_id": "89:36897",
+      "presentation_id": "89:36898",
+      "area": "Events",
+      "title": "Event image upload",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/image-assets",
+          "operation_id": "p2_post_me_image_assets",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1image-assets/post",
+          "authorization_authority": "p2_post_me_image_assets x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:28411"
+    },
+    {
+      "screen_id": "M-169",
+      "canonical_screen_id": "M-169",
+      "node_id": "89:36959",
+      "presentation_id": "89:36960",
+      "area": "Events",
+      "title": "Publication review",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/events/{event}/submit",
+          "operation_id": "p2_post_organizers_id_events_event_submit",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events~1{event}~1submit/post",
+          "authorization_authority": "p2_post_organizers_id_events_event_submit x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:29379"
+    },
+    {
+      "screen_id": "M-170",
+      "canonical_screen_id": "M-170",
+      "node_id": "89:37021",
+      "presentation_id": "89:37022",
+      "area": "Events",
+      "title": "Manage ticket inventory",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/events/{event}/ticket-types",
+          "operation_id": "p2_post_organizers_id_events_event_ticket_types",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events~1{event}~1ticket-types/post",
+          "authorization_authority": "p2_post_organizers_id_events_event_ticket_types x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:29507"
+    },
+    {
+      "screen_id": "M-171",
+      "canonical_screen_id": "M-171",
+      "node_id": "89:37083",
+      "presentation_id": "89:37084",
+      "area": "Events",
+      "title": "Sales and order summary",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/organizers/{id}/events/{event}/orders",
+          "operation_id": "p2_get_organizers_id_events_event_orders",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events~1{event}~1orders/get",
+          "authorization_authority": "p2_get_organizers_id_events_event_orders x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:29635"
+    },
+    {
+      "screen_id": "M-172",
+      "canonical_screen_id": "M-172",
+      "node_id": "89:37145",
+      "presentation_id": "89:37146",
+      "area": "Events",
+      "title": "Cancel event",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/events/{event}/cancel",
+          "operation_id": "p2_post_organizers_id_events_event_cancel",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events~1{event}~1cancel/post",
+          "authorization_authority": "p2_post_organizers_id_events_event_cancel x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:29720"
+    },
+    {
+      "screen_id": "M-173",
+      "canonical_screen_id": "M-173",
+      "node_id": "89:37207",
+      "presentation_id": "89:37208",
+      "area": "Events",
+      "title": "Assign check-in staff",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/organizers/{id}/events/{event}/checkin-staff",
+          "operation_id": "p2_post_organizers_id_events_event_checkin_staff",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1organizers~1{id}~1events~1{event}~1checkin-staff/post",
+          "authorization_authority": "p2_post_organizers_id_events_event_checkin_staff x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:29848"
+    },
+    {
+      "screen_id": "M-174",
+      "canonical_screen_id": "M-174",
+      "node_id": "89:37269",
+      "presentation_id": "89:37270",
+      "area": "Events",
+      "title": "Scan ticket",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/events/{event}/checkin",
+          "operation_id": "p2_post_events_event_checkin",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events~1{event}~1checkin/post",
+          "authorization_authority": "p2_post_events_event_checkin x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:29976"
+    },
+    {
+      "screen_id": "M-175",
+      "canonical_screen_id": "M-175",
+      "node_id": "89:37328",
+      "presentation_id": "89:37329",
+      "area": "Events",
+      "title": "Check-in result",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/events/{event}/checkin",
+          "operation_id": "p2_post_events_event_checkin",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events~1{event}~1checkin/post",
+          "authorization_authority": "p2_post_events_event_checkin x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:30104"
+    },
+    {
+      "screen_id": "M-176",
+      "canonical_screen_id": "M-176",
+      "node_id": "89:37390",
+      "presentation_id": "89:37391",
+      "area": "Events",
+      "title": "Check-in summary",
+      "requirement": "EV-R-001..096",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/events/{event}/checkin/summary",
+          "operation_id": "p2_get_events_event_checkin_summary",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events~1{event}~1checkin~1summary/get",
+          "authorization_authority": "p2_get_events_event_checkin_summary x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:30232"
+    },
+    {
+      "screen_id": "M-220",
+      "canonical_screen_id": "M-220",
+      "node_id": "89:33508",
+      "presentation_id": "89:33509",
+      "area": "Advertising",
+      "title": "My advertisers",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/mine",
+          "operation_id": "p2_get_advertisers_mine",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1mine/get",
+          "authorization_authority": "p2_get_advertisers_mine x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:30317"
+    },
+    {
+      "screen_id": "M-221",
+      "canonical_screen_id": "M-221",
+      "node_id": "89:33570",
+      "presentation_id": "89:33571",
+      "area": "Advertising",
+      "title": "Register advertiser",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers",
+          "operation_id": "p2_post_advertisers",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers/post",
+          "authorization_authority": "p2_post_advertisers x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:30402"
+    },
+    {
+      "screen_id": "M-222",
+      "canonical_screen_id": "M-222",
+      "node_id": "89:33636",
+      "presentation_id": "89:33637",
+      "area": "Advertising",
+      "title": "Advertiser verification",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/verification",
+          "operation_id": "p2_post_advertisers_id_verification",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1verification/post",
+          "authorization_authority": "p2_post_advertisers_id_verification x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:30530"
+    },
+    {
+      "screen_id": "M-223",
+      "canonical_screen_id": "M-223",
+      "node_id": "89:33698",
+      "presentation_id": "89:33699",
+      "area": "Advertising",
+      "title": "Link business",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/business-link",
+          "operation_id": "p2_post_advertisers_id_business_link",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1business-link/post",
+          "authorization_authority": "p2_post_advertisers_id_business_link x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:30658"
+    },
+    {
+      "screen_id": "M-224",
+      "canonical_screen_id": "M-224",
+      "node_id": "89:33760",
+      "presentation_id": "89:33761",
+      "area": "Advertising",
+      "title": "Advertiser team",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/invitations",
+          "operation_id": "p2_post_advertisers_id_invitations",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1invitations/post",
+          "authorization_authority": "p2_post_advertisers_id_invitations x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:31626"
+    },
+    {
+      "screen_id": "M-225",
+      "canonical_screen_id": "M-225",
+      "node_id": "89:33822",
+      "presentation_id": "89:33823",
+      "area": "Advertising",
+      "title": "Join advertiser team",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/invitations/redeem",
+          "operation_id": "p2_post_advertisers_invitations_redeem",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1invitations~1redeem/post",
+          "authorization_authority": "p2_post_advertisers_invitations_redeem x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:31754"
+    },
+    {
+      "screen_id": "M-226",
+      "canonical_screen_id": "M-226",
+      "node_id": "89:33888",
+      "presentation_id": "89:33889",
+      "area": "Advertising",
+      "title": "Advertiser dashboard",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/results",
+          "operation_id": "p2_get_advertisers_id_results",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1results/get",
+          "authorization_authority": "p2_get_advertisers_id_results x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:31882"
+    },
+    {
+      "screen_id": "M-227",
+      "canonical_screen_id": "M-227",
+      "node_id": "89:33950",
+      "presentation_id": "89:33951",
+      "area": "Advertising",
+      "title": "Campaigns",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/campaigns",
+          "operation_id": "p2_get_advertisers_id_campaigns",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns/get",
+          "authorization_authority": "p2_get_advertisers_id_campaigns x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:31967"
+    },
+    {
+      "screen_id": "M-228",
+      "canonical_screen_id": "M-228",
+      "node_id": "89:34012",
+      "presentation_id": "89:34013",
+      "area": "Advertising",
+      "title": "Create campaign",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/campaigns",
+          "operation_id": "p2_post_advertisers_id_campaigns",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns/post",
+          "authorization_authority": "p2_post_advertisers_id_campaigns x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32052"
+    },
+    {
+      "screen_id": "M-229",
+      "canonical_screen_id": "M-229",
+      "node_id": "89:34075",
+      "presentation_id": "89:34076",
+      "area": "Advertising",
+      "title": "Campaign schedule and budget",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PATCH",
+          "path": "/advertisers/{id}/campaigns/{campaign}",
+          "operation_id": "p2_patch_advertisers_id_campaigns_campaign",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}/patch",
+          "authorization_authority": "p2_patch_advertisers_id_campaigns_campaign x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32180"
+    },
+    {
+      "screen_id": "M-230",
+      "canonical_screen_id": "M-230",
+      "node_id": "89:34139",
+      "presentation_id": "89:34140",
+      "area": "Advertising",
+      "title": "Campaign detail",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/campaigns/{campaign}",
+          "operation_id": "p2_get_advertisers_id_campaigns_campaign",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}/get",
+          "authorization_authority": "p2_get_advertisers_id_campaigns_campaign x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32308"
+    },
+    {
+      "screen_id": "M-231",
+      "canonical_screen_id": "M-231",
+      "node_id": "89:34201",
+      "presentation_id": "89:34202",
+      "area": "Advertising",
+      "title": "Create creative",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/campaigns/{campaign}/creatives",
+          "operation_id": "p2_post_advertisers_id_campaigns_campaign_creatives",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1creatives/post",
+          "authorization_authority": "p2_post_advertisers_id_campaigns_campaign_creatives x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32393"
+    },
+    {
+      "screen_id": "M-232",
+      "canonical_screen_id": "M-232",
+      "node_id": "89:34267",
+      "presentation_id": "89:34268",
+      "area": "Advertising",
+      "title": "Creative image upload",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/media",
+          "operation_id": "p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_media",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1creatives~1{creative}~1versions~1{version}~1media/post",
+          "authorization_authority": "p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_media x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32521"
+    },
+    {
+      "screen_id": "M-233",
+      "canonical_screen_id": "M-233",
+      "node_id": "89:34329",
+      "presentation_id": "89:34330",
+      "area": "Advertising",
+      "title": "Creative destination",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions",
+          "operation_id": "p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1creatives~1{creative}~1versions/post",
+          "authorization_authority": "p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32649"
+    },
+    {
+      "screen_id": "M-234",
+      "canonical_screen_id": "M-234",
+      "node_id": "89:34391",
+      "presentation_id": "89:34392",
+      "area": "Advertising",
+      "title": "Creative review status",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions",
+          "operation_id": "p2_get_advertisers_id_campaigns_campaign_creatives_creative_versions",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1creatives~1{creative}~1versions/get",
+          "authorization_authority": "p2_get_advertisers_id_campaigns_campaign_creatives_creative_versions x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32777"
+    },
+    {
+      "screen_id": "M-235",
+      "canonical_screen_id": "M-235",
+      "node_id": "89:34453",
+      "presentation_id": "89:34454",
+      "area": "Advertising",
+      "title": "Creative appeal",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/appeal",
+          "operation_id": "p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_appeal",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1creatives~1{creative}~1versions~1{version}~1appeal/post",
+          "authorization_authority": "p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_appeal x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:32862"
+    },
+    {
+      "screen_id": "M-236",
+      "canonical_screen_id": "M-236",
+      "node_id": "89:34515",
+      "presentation_id": "89:34516",
+      "area": "Advertising",
+      "title": "Campaign submission",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/campaigns/{campaign}/submit",
+          "operation_id": "p2_post_advertisers_id_campaigns_campaign_submit",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1submit/post",
+          "authorization_authority": "p2_post_advertisers_id_campaigns_campaign_submit x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:33806"
+    },
+    {
+      "screen_id": "M-237",
+      "canonical_screen_id": "M-237",
+      "node_id": "89:34577",
+      "presentation_id": "89:34578",
+      "area": "Advertising",
+      "title": "Pause or resume campaign",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/advertisers/{id}/campaigns/{campaign}/pause",
+          "operation_id": "p2_post_advertisers_id_campaigns_campaign_pause",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1pause/post",
+          "authorization_authority": "p2_post_advertisers_id_campaigns_campaign_pause x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:33934"
+    },
+    {
+      "screen_id": "M-238",
+      "canonical_screen_id": "M-238",
+      "node_id": "89:34639",
+      "presentation_id": "89:34640",
+      "area": "Advertising",
+      "title": "Campaign results",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/campaigns/{campaign}/results",
+          "operation_id": "p2_get_advertisers_id_campaigns_campaign_results",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1campaigns~1{campaign}~1results/get",
+          "authorization_authority": "p2_get_advertisers_id_campaigns_campaign_results x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34062"
+    },
+    {
+      "screen_id": "M-239",
+      "canonical_screen_id": "M-239",
+      "node_id": "89:34701",
+      "presentation_id": "89:34702",
+      "area": "Advertising",
+      "title": "Advertiser results",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/results",
+          "operation_id": "p2_get_advertisers_id_results",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1results/get",
+          "authorization_authority": "p2_get_advertisers_id_results x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34147"
+    },
+    {
+      "screen_id": "M-240",
+      "canonical_screen_id": "M-240",
+      "node_id": "89:34763",
+      "presentation_id": "89:34764",
+      "area": "Advertising",
+      "title": "Sandbox invoices",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/invoices",
+          "operation_id": "p2_get_advertisers_id_invoices",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1invoices/get",
+          "authorization_authority": "p2_get_advertisers_id_invoices x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34232"
+    },
+    {
+      "screen_id": "M-241",
+      "canonical_screen_id": "M-241",
+      "node_id": "89:34825",
+      "presentation_id": "89:34826",
+      "area": "Advertising",
+      "title": "Invoice detail",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/invoices/{invoice}",
+          "operation_id": "p2_get_advertisers_id_invoices_invoice",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1invoices~1{invoice}/get",
+          "authorization_authority": "p2_get_advertisers_id_invoices_invoice x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34317"
+    },
+    {
+      "screen_id": "M-242",
+      "canonical_screen_id": "M-242",
+      "node_id": "89:34887",
+      "presentation_id": "89:34888",
+      "area": "Advertising",
+      "title": "Why this ad",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/ad-decisions/{id}/why",
+          "operation_id": "p2_get_ad_decisions_id_why",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1ad-decisions~1{id}~1why/get",
+          "authorization_authority": "p2_get_ad_decisions_id_why x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34402"
+    },
+    {
+      "screen_id": "M-243",
+      "canonical_screen_id": "M-243",
+      "node_id": "89:34949",
+      "presentation_id": "89:34950",
+      "area": "Advertising",
+      "title": "Report sponsored content",
+      "requirement": "AD-R-001..075",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/ad-decisions/{id}/report",
+          "operation_id": "p2_post_ad_decisions_id_report",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1ad-decisions~1{id}~1report/post",
+          "authorization_authority": "p2_post_ad_decisions_id_report x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34487"
+    },
+    {
+      "screen_id": "M-300",
+      "canonical_screen_id": "M-300",
+      "node_id": "89:29992",
+      "presentation_id": "89:29993",
+      "area": "Finance",
+      "title": "Earnings overview",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/overview",
+          "operation_id": "p2_get_me_finance_overview",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1overview/get",
+          "authorization_authority": "p2_get_me_finance_overview x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34615"
+    },
+    {
+      "screen_id": "M-301",
+      "canonical_screen_id": "M-301",
+      "node_id": "89:30057",
+      "presentation_id": "89:30058",
+      "area": "Finance",
+      "title": "Revenue history",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/revenue-history",
+          "operation_id": "p2_get_me_finance_revenue_history",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1revenue-history/get",
+          "authorization_authority": "p2_get_me_finance_revenue_history x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34710"
+    },
+    {
+      "screen_id": "M-302",
+      "canonical_screen_id": "M-302",
+      "node_id": "89:30119",
+      "presentation_id": "89:30120",
+      "area": "Finance",
+      "title": "Allocation detail",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/allocations/{id}",
+          "operation_id": "p2_get_me_finance_allocations_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1allocations~1{id}/get",
+          "authorization_authority": "p2_get_me_finance_allocations_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34805"
+    },
+    {
+      "screen_id": "M-303",
+      "canonical_screen_id": "M-303",
+      "node_id": "89:30181",
+      "presentation_id": "89:30182",
+      "area": "Finance",
+      "title": "Financial statements",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/statements",
+          "operation_id": "p2_get_me_finance_statements",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1statements/get",
+          "authorization_authority": "p2_get_me_finance_statements x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:34900"
+    },
+    {
+      "screen_id": "M-304",
+      "canonical_screen_id": "M-304",
+      "node_id": "89:30243",
+      "presentation_id": "89:30244",
+      "area": "Finance",
+      "title": "Statement detail",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/statements/{id}",
+          "operation_id": "p2_get_me_finance_statements_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1statements~1{id}/get",
+          "authorization_authority": "p2_get_me_finance_statements_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:35715"
+    },
+    {
+      "screen_id": "M-305",
+      "canonical_screen_id": "M-305",
+      "node_id": "89:30305",
+      "presentation_id": "89:30306",
+      "area": "Finance",
+      "title": "Payout eligibility",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payout-eligibility",
+          "operation_id": "p2_get_me_finance_payout_eligibility",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payout-eligibility/get",
+          "authorization_authority": "p2_get_me_finance_payout_eligibility x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:35810"
+    },
+    {
+      "screen_id": "M-306",
+      "canonical_screen_id": "M-306",
+      "node_id": "89:30367",
+      "presentation_id": "89:30368",
+      "area": "Finance",
+      "title": "Payout destinations",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payout-destinations",
+          "operation_id": "p2_get_me_finance_payout_destinations",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payout-destinations/get",
+          "authorization_authority": "p2_get_me_finance_payout_destinations x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:35905"
+    },
+    {
+      "screen_id": "M-307",
+      "canonical_screen_id": "M-307",
+      "node_id": "89:30429",
+      "presentation_id": "89:30430",
+      "area": "Finance",
+      "title": "Add payout destination",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/finance/payout-destinations",
+          "operation_id": "p2_post_me_finance_payout_destinations",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payout-destinations/post",
+          "authorization_authority": "p2_post_me_finance_payout_destinations x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36000"
+    },
+    {
+      "screen_id": "M-308",
+      "canonical_screen_id": "M-308",
+      "node_id": "89:30491",
+      "presentation_id": "89:30492",
+      "area": "Finance",
+      "title": "Remove payout destination",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "DELETE",
+          "path": "/me/finance/payout-destinations/{id}",
+          "operation_id": "p2_delete_me_finance_payout_destinations_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payout-destinations~1{id}/delete",
+          "authorization_authority": "p2_delete_me_finance_payout_destinations_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36138"
+    },
+    {
+      "screen_id": "M-309",
+      "canonical_screen_id": "M-309",
+      "node_id": "89:30553",
+      "presentation_id": "89:30554",
+      "area": "Finance",
+      "title": "Request sandbox payout",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/finance/payouts",
+          "operation_id": "p2_post_me_finance_payouts",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payouts/post",
+          "authorization_authority": "p2_post_me_finance_payouts x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36276"
+    },
+    {
+      "screen_id": "M-310",
+      "canonical_screen_id": "M-310",
+      "node_id": "89:30620",
+      "presentation_id": "89:30621",
+      "area": "Finance",
+      "title": "Payout confirmation",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/finance/payouts",
+          "operation_id": "p2_post_me_finance_payouts",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payouts/post",
+          "authorization_authority": "p2_post_me_finance_payouts x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36414"
+    },
+    {
+      "screen_id": "M-311",
+      "canonical_screen_id": "M-311",
+      "node_id": "89:30679",
+      "presentation_id": "89:30680",
+      "area": "Finance",
+      "title": "My payouts",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payouts",
+          "operation_id": "p2_get_me_finance_payouts",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payouts/get",
+          "authorization_authority": "p2_get_me_finance_payouts x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36552"
+    },
+    {
+      "screen_id": "M-312",
+      "canonical_screen_id": "M-312",
+      "node_id": "89:30750",
+      "presentation_id": "89:30751",
+      "area": "Finance",
+      "title": "Payout detail",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payouts/{id}",
+          "operation_id": "p2_get_me_finance_payouts_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payouts~1{id}/get",
+          "authorization_authority": "p2_get_me_finance_payouts_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36647"
+    },
+    {
+      "screen_id": "M-313",
+      "canonical_screen_id": "M-313",
+      "node_id": "89:30821",
+      "presentation_id": "89:30822",
+      "area": "Finance",
+      "title": "Cancel payout request",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/finance/payouts/{id}/cancel",
+          "operation_id": "p2_post_me_finance_payouts_id_cancel",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payouts~1{id}~1cancel/post",
+          "authorization_authority": "p2_post_me_finance_payouts_id_cancel x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36742"
+    },
+    {
+      "screen_id": "M-314",
+      "canonical_screen_id": "M-314",
+      "node_id": "89:30887",
+      "presentation_id": "89:30888",
+      "area": "Finance",
+      "title": "Open financial dispute",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/finance/disputes",
+          "operation_id": "p2_post_me_finance_disputes",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1disputes/post",
+          "authorization_authority": "p2_post_me_finance_disputes x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36880"
+    },
+    {
+      "screen_id": "M-315",
+      "canonical_screen_id": "M-315",
+      "node_id": "89:30949",
+      "presentation_id": "89:30950",
+      "area": "Finance",
+      "title": "My financial disputes",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/disputes",
+          "operation_id": "p2_get_me_finance_disputes",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1disputes/get",
+          "authorization_authority": "p2_get_me_finance_disputes x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:37018"
+    },
+    {
+      "screen_id": "M-316",
+      "canonical_screen_id": "M-316",
+      "node_id": "89:31011",
+      "presentation_id": "89:31012",
+      "area": "Finance",
+      "title": "Financial hold notice",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payout-eligibility",
+          "operation_id": "p2_get_me_finance_payout_eligibility",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payout-eligibility/get",
+          "authorization_authority": "p2_get_me_finance_payout_eligibility x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:37953"
+    },
+    {
+      "screen_id": "M-317",
+      "canonical_screen_id": "M-317",
+      "node_id": "89:31073",
+      "presentation_id": "89:31074",
+      "area": "Finance",
+      "title": "Allocation basis explanation",
+      "requirement": "FN-R-001..084; Decision J",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/allocations/{id}",
+          "operation_id": "p2_get_me_finance_allocations_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1allocations~1{id}/get",
+          "authorization_authority": "p2_get_me_finance_allocations_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38048"
+    },
+    {
+      "screen_id": "M-400",
+      "canonical_screen_id": "M-400",
+      "node_id": "89:27040",
+      "presentation_id": "89:27041",
+      "area": "Comments",
+      "title": "Video comments",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/videos/{video_id}/comments",
+          "operation_id": "p2_get_videos_video_id_comments",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1videos~1{video_id}~1comments/get",
+          "authorization_authority": "p2_get_videos_video_id_comments x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38143"
+    },
+    {
+      "screen_id": "M-401",
+      "canonical_screen_id": "M-401",
+      "node_id": "89:27103",
+      "presentation_id": "89:27104",
+      "area": "Comments",
+      "title": "Comment replies",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/comments/{comment_id}/replies",
+          "operation_id": "p2_get_comments_comment_id_replies",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1comments~1{comment_id}~1replies/get",
+          "authorization_authority": "p2_get_comments_comment_id_replies x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38228"
+    },
+    {
+      "screen_id": "M-402",
+      "canonical_screen_id": "M-402",
+      "node_id": "89:27166",
+      "presentation_id": "89:27167",
+      "area": "Comments",
+      "title": "Posting and retry",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/videos/{video_id}/comments",
+          "operation_id": "p2_post_videos_video_id_comments",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1videos~1{video_id}~1comments/post",
+          "authorization_authority": "p2_post_videos_video_id_comments x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38313"
+    },
+    {
+      "screen_id": "M-403",
+      "canonical_screen_id": "M-403",
+      "node_id": "89:27225",
+      "presentation_id": "89:27226",
+      "area": "Comments",
+      "title": "Edit comment",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PATCH",
+          "path": "/comments/{comment_id}",
+          "operation_id": "p2_patch_comments_comment_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1comments~1{comment_id}/patch",
+          "authorization_authority": "p2_patch_comments_comment_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38441"
+    },
+    {
+      "screen_id": "M-404",
+      "canonical_screen_id": "M-404",
+      "node_id": "89:27288",
+      "presentation_id": "89:27289",
+      "area": "Comments",
+      "title": "Report comment",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/comments/{comment_id}/reports",
+          "operation_id": "p2_post_comments_comment_id_reports",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1comments~1{comment_id}~1reports/post",
+          "authorization_authority": "p2_post_comments_comment_id_reports x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38569"
+    },
+    {
+      "screen_id": "M-405",
+      "canonical_screen_id": "M-405",
+      "node_id": "89:27350",
+      "presentation_id": "89:27351",
+      "area": "Comments",
+      "title": "Comments unavailable or empty",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/videos/{video_id}/comments",
+          "operation_id": "p2_get_videos_video_id_comments",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1videos~1{video_id}~1comments/get",
+          "authorization_authority": "p2_get_videos_video_id_comments x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38697"
+    },
+    {
+      "screen_id": "M-406",
+      "canonical_screen_id": "M-406",
+      "node_id": "89:27407",
+      "presentation_id": "89:27408",
+      "area": "Comments",
+      "title": "Creator comment settings",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PUT",
+          "path": "/creators/me/videos/{video_id}/comment-settings",
+          "operation_id": "p2_put_creators_me_videos_video_id_comment_settings",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1creators~1me~1videos~1{video_id}~1comment-settings/put",
+          "authorization_authority": "p2_put_creators_me_videos_video_id_comment_settings x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "PUT",
+          "path": "/creators/me/comment-settings",
+          "operation_id": "p2_put_creators_me_comment_settings",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1creators~1me~1comment-settings/put",
+          "authorization_authority": "p2_put_creators_me_comment_settings x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "PUT",
+          "path": "/creators/me/videos/{video_id}/pinned-comment",
+          "operation_id": "p2_put_creators_me_videos_video_id_pinned_comment",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1creators~1me~1videos~1{video_id}~1pinned-comment/put",
+          "authorization_authority": "p2_put_creators_me_videos_video_id_pinned_comment x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38782"
+    },
+    {
+      "screen_id": "M-407",
+      "canonical_screen_id": "M-407",
+      "node_id": "89:27469",
+      "presentation_id": "89:27470",
+      "area": "Comments",
+      "title": "Held comments review",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/creators/me/videos/{video_id}/held-comments",
+          "operation_id": "p2_get_creators_me_videos_video_id_held_comments",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1creators~1me~1videos~1{video_id}~1held-comments/get",
+          "authorization_authority": "p2_get_creators_me_videos_video_id_held_comments x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/creators/me/videos/{video_id}/held-comments/{comment_id}/release",
+          "operation_id": "p2_post_creators_me_videos_video_id_held_comments_comment_id_release",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1creators~1me~1videos~1{video_id}~1held-comments~1{comment_id}~1release/post",
+          "authorization_authority": "p2_post_creators_me_videos_video_id_held_comments_comment_id_release x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38910"
+    },
+    {
+      "screen_id": "M-408",
+      "canonical_screen_id": "M-408",
+      "node_id": "89:38831",
+      "presentation_id": "89:38832",
+      "area": "Comments",
+      "title": "Blocked accounts",
+      "requirement": "CM-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/blocks",
+          "operation_id": "p2_get_me_blocks",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1blocks/get",
+          "authorization_authority": "p2_get_me_blocks x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/me/blocks",
+          "operation_id": "p2_post_me_blocks",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1blocks/post",
+          "authorization_authority": "p2_post_me_blocks x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "DELETE",
+          "path": "/me/blocks/{account_id}",
+          "operation_id": "p2_delete_me_blocks_account_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1blocks~1{account_id}/delete",
+          "authorization_authority": "p2_delete_me_blocks_account_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:38995"
+    },
+    {
+      "screen_id": "M-420",
+      "canonical_screen_id": "M-420",
+      "node_id": "89:37940",
+      "presentation_id": "89:37941",
+      "area": "Notifications",
+      "title": "Notifications inbox",
+      "requirement": "NT-R-001..016",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/notifications",
+          "operation_id": "p2_get_me_notifications",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notifications/get",
+          "authorization_authority": "p2_get_me_notifications x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "GET",
+          "path": "/me/notifications/unread-count",
+          "operation_id": "p2_get_me_notifications_unread_count",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notifications~1unread-count/get",
+          "authorization_authority": "p2_get_me_notifications_unread_count x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/me/notifications/{id}/read",
+          "operation_id": "p2_post_me_notifications_id_read",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notifications~1{id}~1read/post",
+          "authorization_authority": "p2_post_me_notifications_id_read x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/me/notifications/read-all",
+          "operation_id": "p2_post_me_notifications_read_all",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notifications~1read-all/post",
+          "authorization_authority": "p2_post_me_notifications_read_all x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "DELETE",
+          "path": "/me/notifications/{id}",
+          "operation_id": "p2_delete_me_notifications_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notifications~1{id}/delete",
+          "authorization_authority": "p2_delete_me_notifications_id x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "GET",
+          "path": "/me/notifications/{id}",
+          "operation_id": "p2_get_me_notifications_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notifications~1{id}/get",
+          "authorization_authority": "p2_get_me_notifications_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:39080"
+    },
+    {
+      "screen_id": "M-421",
+      "canonical_screen_id": "M-421",
+      "node_id": "89:37999",
+      "presentation_id": "89:38000",
+      "area": "Notifications",
+      "title": "Empty and offline inbox",
+      "requirement": "NT-R-001..016",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/notifications",
+          "operation_id": "p2_get_me_notifications",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notifications/get",
+          "authorization_authority": "p2_get_me_notifications x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:39881"
+    },
+    {
+      "screen_id": "M-422",
+      "canonical_screen_id": "M-086",
+      "node_id": "89:37877",
+      "presentation_id": "89:37878",
+      "area": "Notifications",
+      "title": "Notification preferences",
+      "requirement": "NT-R-001..016",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PUT",
+          "path": "/me/notification-preferences",
+          "operation_id": "p2_put_me_notification_preferences",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notification-preferences/put",
+          "authorization_authority": "p2_put_me_notification_preferences x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "GET",
+          "path": "/me/notification-preferences",
+          "operation_id": "p2_get_me_notification_preferences",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notification-preferences/get",
+          "authorization_authority": "p2_get_me_notification_preferences x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:39956"
+    },
+    {
+      "screen_id": "M-423",
+      "canonical_screen_id": "M-423",
+      "node_id": "89:38058",
+      "presentation_id": "89:38059",
+      "area": "Notifications",
+      "title": "Enable notifications",
+      "requirement": "NT-R-001..016",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/devices",
+          "operation_id": "p2_post_me_devices",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1devices/post",
+          "authorization_authority": "p2_post_me_devices x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40074"
+    },
+    {
+      "screen_id": "M-424",
+      "canonical_screen_id": "M-424",
+      "node_id": "89:38120",
+      "presentation_id": "89:38121",
+      "area": "Notifications",
+      "title": "Notification permission denied",
+      "requirement": "NT-R-001..016",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/me/devices",
+          "operation_id": "p2_post_me_devices",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1devices/post",
+          "authorization_authority": "p2_post_me_devices x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40192"
+    },
+    {
+      "screen_id": "M-425",
+      "canonical_screen_id": "M-425",
+      "node_id": "89:38177",
+      "presentation_id": "89:38178",
+      "area": "Notifications",
+      "title": "Quiet hours",
+      "requirement": "NT-R-001..016",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "PUT",
+          "path": "/me/notification-preferences",
+          "operation_id": "p2_put_me_notification_preferences",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1notification-preferences/put",
+          "authorization_authority": "p2_put_me_notification_preferences x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40310"
+    },
+    {
+      "screen_id": "M-440",
+      "canonical_screen_id": "M-440",
+      "node_id": "89:37452",
+      "presentation_id": "89:37453",
+      "area": "Payments",
+      "title": "Checkout summary",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/events/{event}/orders",
+          "operation_id": "p2_post_events_event_orders",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1events~1{event}~1orders/post",
+          "authorization_authority": "p2_post_events_event_orders x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40428"
+    },
+    {
+      "screen_id": "M-441",
+      "canonical_screen_id": "M-441",
+      "node_id": "89:37514",
+      "presentation_id": "89:37515",
+      "area": "Payments",
+      "title": "Secure payment handoff",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/orders/{id}/payment",
+          "operation_id": "p2_post_orders_id_payment",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders~1{id}~1payment/post",
+          "authorization_authority": "p2_post_orders_id_payment x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40566"
+    },
+    {
+      "screen_id": "M-442",
+      "canonical_screen_id": "M-442",
+      "node_id": "89:37576",
+      "presentation_id": "89:37577",
+      "area": "Payments",
+      "title": "Payment processing",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/orders/{id}",
+          "operation_id": "p2_get_orders_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders~1{id}/get",
+          "authorization_authority": "p2_get_orders_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40704"
+    },
+    {
+      "screen_id": "M-443",
+      "canonical_screen_id": "M-443",
+      "node_id": "89:37635",
+      "presentation_id": "89:37636",
+      "area": "Payments",
+      "title": "Payment success",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/orders/{id}",
+          "operation_id": "p2_get_orders_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders~1{id}/get",
+          "authorization_authority": "p2_get_orders_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40799"
+    },
+    {
+      "screen_id": "M-444",
+      "canonical_screen_id": "M-444",
+      "node_id": "89:37694",
+      "presentation_id": "89:37695",
+      "area": "Payments",
+      "title": "Payment failed",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/orders/{id}",
+          "operation_id": "p2_get_orders_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders~1{id}/get",
+          "authorization_authority": "p2_get_orders_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40894"
+    },
+    {
+      "screen_id": "M-445",
+      "canonical_screen_id": "M-445",
+      "node_id": "89:37753",
+      "presentation_id": "89:37754",
+      "area": "Payments",
+      "title": "Receipts",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/payments",
+          "operation_id": "p2_get_me_payments",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1payments/get",
+          "authorization_authority": "p2_get_me_payments x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:40989"
+    },
+    {
+      "screen_id": "M-446",
+      "canonical_screen_id": "M-446",
+      "node_id": "89:37815",
+      "presentation_id": "89:37816",
+      "area": "Payments",
+      "title": "Receipt detail",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/payments/{id}",
+          "operation_id": "p2_get_me_payments_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1payments~1{id}/get",
+          "authorization_authority": "p2_get_me_payments_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:41084"
+    },
+    {
+      "screen_id": "M-447",
+      "canonical_screen_id": "M-155",
+      "node_id": "89:36051",
+      "presentation_id": "89:36052",
+      "area": "Payments",
+      "title": "Refund request",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/orders/{id}/refund-request",
+          "operation_id": "p2_post_orders_id_refund_request",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1orders~1{id}~1refund-request/post",
+          "authorization_authority": "p2_post_orders_id_refund_request x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:26247"
+    },
+    {
+      "screen_id": "M-448",
+      "canonical_screen_id": "M-156",
+      "node_id": "89:36126",
+      "presentation_id": "89:36127",
+      "area": "Payments",
+      "title": "Refund status",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/refunds/{id}",
+          "operation_id": "p2_get_refunds_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1refunds~1{id}/get",
+          "authorization_authority": "p2_get_refunds_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:26375"
+    },
+    {
+      "screen_id": "M-449",
+      "canonical_screen_id": "M-449",
+      "node_id": "89:35011",
+      "presentation_id": "89:35012",
+      "area": "Payments",
+      "title": "Advertiser purchase unavailable",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/advertisers/{id}/invoices",
+          "operation_id": "p2_get_advertisers_id_invoices",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1advertisers~1{id}~1invoices/get",
+          "authorization_authority": "p2_get_advertisers_id_invoices x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:41953"
+    },
+    {
+      "screen_id": "M-450",
+      "canonical_screen_id": "M-450",
+      "node_id": "89:31135",
+      "presentation_id": "89:31136",
+      "area": "Payments",
+      "title": "Payout onboarding",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/creators/me/payout-onboarding",
+          "operation_id": "p2_post_creators_me_payout_onboarding",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1creators~1me~1payout-onboarding/post",
+          "authorization_authority": "p2_post_creators_me_payout_onboarding x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:42048"
+    },
+    {
+      "screen_id": "M-451",
+      "canonical_screen_id": "M-451",
+      "node_id": "89:31197",
+      "presentation_id": "89:31198",
+      "area": "Payments",
+      "title": "Onboarding incomplete",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payout-eligibility",
+          "operation_id": "p2_get_me_finance_payout_eligibility",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payout-eligibility/get",
+          "authorization_authority": "p2_get_me_finance_payout_eligibility x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:42186"
+    },
+    {
+      "screen_id": "M-452",
+      "canonical_screen_id": "M-311",
+      "node_id": "89:30679",
+      "presentation_id": "89:30680",
+      "area": "Payments",
+      "title": "Payout history",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payouts",
+          "operation_id": "p2_get_me_finance_payouts",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payouts/get",
+          "authorization_authority": "p2_get_me_finance_payouts x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36552"
+    },
+    {
+      "screen_id": "M-453",
+      "canonical_screen_id": "M-312",
+      "node_id": "89:30750",
+      "presentation_id": "89:30751",
+      "area": "Payments",
+      "title": "Payout detail",
+      "requirement": "PAY-R-001..020",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/finance/payouts/{id}",
+          "operation_id": "p2_get_me_finance_payouts_id",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1finance~1payouts~1{id}/get",
+          "authorization_authority": "p2_get_me_finance_payouts_id x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:36647"
+    },
+    {
+      "screen_id": "M-460",
+      "canonical_screen_id": "M-460",
+      "node_id": "89:35068",
+      "presentation_id": "89:35069",
+      "area": "Google ads",
+      "title": "Consent form host",
+      "requirement": "GA-R-001..018",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/app/compatibility",
+          "operation_id": "getAppCompatibility",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1app~1compatibility/get",
+          "authorization_authority": "getAppCompatibility x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "Google UMP/Mobile Ads SDK consumes existing app-config extension, no direct-ad decision/measurement calls",
+      "state_index_id": "106:42281"
+    },
+    {
+      "screen_id": "M-461",
+      "canonical_screen_id": "M-461",
+      "node_id": "89:35130",
+      "presentation_id": "89:35131",
+      "area": "Google ads",
+      "title": "Ad privacy choices",
+      "requirement": "GA-R-001..018",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/app/compatibility",
+          "operation_id": "getAppCompatibility",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1app~1compatibility/get",
+          "authorization_authority": "getAppCompatibility x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "Google UMP/Mobile Ads SDK consumes existing app-config extension, no direct-ad decision/measurement calls",
+      "state_index_id": "106:42366"
+    },
+    {
+      "screen_id": "M-462",
+      "canonical_screen_id": "M-462",
+      "node_id": "89:35192",
+      "presentation_id": "89:35193",
+      "area": "Google ads",
+      "title": "Feed banner placement",
+      "requirement": "GA-R-001..018",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/app/compatibility",
+          "operation_id": "getAppCompatibility",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1app~1compatibility/get",
+          "authorization_authority": "getAppCompatibility x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "Google UMP/Mobile Ads SDK consumes existing app-config extension, no direct-ad decision/measurement calls",
+      "state_index_id": "106:42494"
+    },
+    {
+      "screen_id": "M-463",
+      "canonical_screen_id": "M-463",
+      "node_id": "89:35254",
+      "presentation_id": "89:35255",
+      "area": "Google ads",
+      "title": "Feed native placement",
+      "requirement": "GA-R-001..018",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/app/compatibility",
+          "operation_id": "getAppCompatibility",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1app~1compatibility/get",
+          "authorization_authority": "getAppCompatibility x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "Google UMP/Mobile Ads SDK consumes existing app-config extension, no direct-ad decision/measurement calls",
+      "state_index_id": "106:42622"
+    },
+    {
+      "screen_id": "M-464",
+      "canonical_screen_id": "M-464",
+      "node_id": "89:35316",
+      "presentation_id": "89:35317",
+      "area": "Google ads",
+      "title": "Report this ad",
+      "requirement": "GA-R-001..018",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "POST",
+          "path": "/reports",
+          "operation_id": "post__reports",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1reports/post",
+          "authorization_authority": "post__reports x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:42750"
+    },
+    {
+      "screen_id": "M-465",
+      "canonical_screen_id": "M-465",
+      "node_id": "89:35378",
+      "presentation_id": "89:35379",
+      "area": "Google ads",
+      "title": "Ad hidden confirmation",
+      "requirement": "GA-R-001..018",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/me/consents",
+          "operation_id": "p2_get_me_consents",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1me~1consents/get",
+          "authorization_authority": "p2_get_me_consents x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:42878"
+    },
+    {
+      "screen_id": "C-P2-01",
+      "canonical_screen_id": "C-P2-01",
+      "node_id": "89:40004",
+      "presentation_id": "89:40005",
+      "area": "Privileged console",
+      "title": "Business review and access",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/moderation/business-verifications",
+          "operation_id": "get_business_verification_queue",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1moderation~1business-verifications/get",
+          "authorization_authority": "get_business_verification_queue x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/moderation/business-verifications/{case_id}/claim",
+          "operation_id": "post_business_verification_claim",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1moderation~1business-verifications~1{case_id}~1claim/post",
+          "authorization_authority": "post_business_verification_claim x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/moderation/business-verifications/{case_id}/decision",
+          "operation_id": "post_business_verification_decision",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1moderation~1business-verifications~1{case_id}~1decision/post",
+          "authorization_authority": "post_business_verification_decision x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:42963"
+    },
+    {
+      "screen_id": "C-P2-02",
+      "canonical_screen_id": "C-P2-02",
+      "node_id": "89:40047",
+      "presentation_id": "89:40048",
+      "area": "Privileged console",
+      "title": "Organizer verification",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/organizers/verification",
+          "operation_id": "p2_get_admin_organizers_verification",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1organizers~1verification/get",
+          "authorization_authority": "p2_get_admin_organizers_verification x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/organizers/verification/{id}/claim",
+          "operation_id": "p2_post_admin_organizers_verification_id_claim",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1organizers~1verification~1{id}~1claim/post",
+          "authorization_authority": "p2_post_admin_organizers_verification_id_claim x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/organizers/verification/{id}/decision",
+          "operation_id": "p2_post_admin_organizers_verification_id_decision",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1organizers~1verification~1{id}~1decision/post",
+          "authorization_authority": "p2_post_admin_organizers_verification_id_decision x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:43081"
+    },
+    {
+      "screen_id": "C-P2-03",
+      "canonical_screen_id": "C-P2-03",
+      "node_id": "89:40090",
+      "presentation_id": "89:40091",
+      "area": "Privileged console",
+      "title": "Event publication review",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/events/review",
+          "operation_id": "p2_get_admin_events_review",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1events~1review/get",
+          "authorization_authority": "p2_get_admin_events_review x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/events/review/{id}/claim",
+          "operation_id": "p2_post_admin_events_review_id_claim",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1events~1review~1{id}~1claim/post",
+          "authorization_authority": "p2_post_admin_events_review_id_claim x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/events/review/{id}/decision",
+          "operation_id": "p2_post_admin_events_review_id_decision",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1events~1review~1{id}~1decision/post",
+          "authorization_authority": "p2_post_admin_events_review_id_decision x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:43199"
+    },
+    {
+      "screen_id": "C-P2-04",
+      "canonical_screen_id": "C-P2-04",
+      "node_id": "89:40133",
+      "presentation_id": "89:40134",
+      "area": "Privileged console",
+      "title": "Refunds and cancellation progress",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/refunds",
+          "operation_id": "p2_get_admin_refunds",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1refunds/get",
+          "authorization_authority": "p2_get_admin_refunds x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/refunds/{id}/claim",
+          "operation_id": "p2_post_admin_refunds_id_claim",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1refunds~1{id}~1claim/post",
+          "authorization_authority": "p2_post_admin_refunds_id_claim x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/refunds/{id}/decision",
+          "operation_id": "p2_post_admin_refunds_id_decision",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1refunds~1{id}~1decision/post",
+          "authorization_authority": "p2_post_admin_refunds_id_decision x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44131"
+    },
+    {
+      "screen_id": "C-P2-05",
+      "canonical_screen_id": "C-P2-05",
+      "node_id": "89:40176",
+      "presentation_id": "89:40177",
+      "area": "Privileged console",
+      "title": "Advertiser and creative review",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/campaigns/review",
+          "operation_id": "p2_get_admin_campaigns_review",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1campaigns~1review/get",
+          "authorization_authority": "p2_get_admin_campaigns_review x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/campaigns/review/{id}/claim",
+          "operation_id": "p2_post_admin_campaigns_review_id_claim",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1campaigns~1review~1{id}~1claim/post",
+          "authorization_authority": "p2_post_admin_campaigns_review_id_claim x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/campaigns/review/{id}/decision",
+          "operation_id": "p2_post_admin_campaigns_review_id_decision",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1campaigns~1review~1{id}~1decision/post",
+          "authorization_authority": "p2_post_admin_campaigns_review_id_decision x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44249"
+    },
+    {
+      "screen_id": "C-P2-06",
+      "canonical_screen_id": "C-P2-06",
+      "node_id": "89:40219",
+      "presentation_id": "89:40220",
+      "area": "Privileged console",
+      "title": "Ad fraud and billing review",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/ad-billing/corrections",
+          "operation_id": "p2_get_admin_ad_billing_corrections",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1ad-billing~1corrections/get",
+          "authorization_authority": "p2_get_admin_ad_billing_corrections x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/ad-billing/corrections/{id}/claim",
+          "operation_id": "p2_post_admin_ad_billing_corrections_id_claim",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1ad-billing~1corrections~1{id}~1claim/post",
+          "authorization_authority": "p2_post_admin_ad_billing_corrections_id_claim x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/ad-billing/corrections/{id}/decision",
+          "operation_id": "p2_post_admin_ad_billing_corrections_id_decision",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1ad-billing~1corrections~1{id}~1decision/post",
+          "authorization_authority": "p2_post_admin_ad_billing_corrections_id_decision x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44367"
+    },
+    {
+      "screen_id": "C-P2-07",
+      "canonical_screen_id": "C-P2-07",
+      "node_id": "89:40262",
+      "presentation_id": "89:40263",
+      "area": "Privileged console",
+      "title": "Finance policies and reconciliation",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/finance/policies",
+          "operation_id": "p2_get_admin_finance_policies",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1policies/get",
+          "authorization_authority": "p2_get_admin_finance_policies x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/policies",
+          "operation_id": "p2_post_admin_finance_policies",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1policies/post",
+          "authorization_authority": "p2_post_admin_finance_policies x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/policies/{id}/submit",
+          "operation_id": "p2_post_admin_finance_policies_id_submit",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1policies~1{id}~1submit/post",
+          "authorization_authority": "p2_post_admin_finance_policies_id_submit x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/policies/{id}/approval",
+          "operation_id": "p2_post_admin_finance_policies_id_approval",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1policies~1{id}~1approval/post",
+          "authorization_authority": "p2_post_admin_finance_policies_id_approval x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/reconciliation/run",
+          "operation_id": "p2_post_admin_finance_reconciliation_run",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1reconciliation~1run/post",
+          "authorization_authority": "p2_post_admin_finance_reconciliation_run x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44485"
+    },
+    {
+      "screen_id": "C-P2-08",
+      "canonical_screen_id": "C-P2-08",
+      "node_id": "89:40305",
+      "presentation_id": "89:40306",
+      "area": "Privileged console",
+      "title": "Finance payout approvals and release",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/finance/payout-batches",
+          "operation_id": "p2_get_admin_finance_payout_batches",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1payout-batches/get",
+          "authorization_authority": "p2_get_admin_finance_payout_batches x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/payout-batches",
+          "operation_id": "p2_post_admin_finance_payout_batches",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1payout-batches/post",
+          "authorization_authority": "p2_post_admin_finance_payout_batches x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/payout-batches/{id}/approve",
+          "operation_id": "p2_post_admin_finance_payout_batches_id_approve",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1payout-batches~1{id}~1approve/post",
+          "authorization_authority": "p2_post_admin_finance_payout_batches_id_approve x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/payout-batches/{id}/release",
+          "operation_id": "p2_post_admin_finance_payout_batches_id_release",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1payout-batches~1{id}~1release/post",
+          "authorization_authority": "p2_post_admin_finance_payout_batches_id_release x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44603"
+    },
+    {
+      "screen_id": "C-P2-09",
+      "canonical_screen_id": "C-P2-09",
+      "node_id": "89:40348",
+      "presentation_id": "89:40349",
+      "area": "Privileged console",
+      "title": "Finance audit and grants",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/finance/audit/sod-report",
+          "operation_id": "p2_get_admin_finance_audit_sod_report",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1audit~1sod-report/get",
+          "authorization_authority": "p2_get_admin_finance_audit_sod_report x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "GET",
+          "path": "/admin/finance/audit/ledger-verification",
+          "operation_id": "p2_get_admin_finance_audit_ledger_verification",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1audit~1ledger-verification/get",
+          "authorization_authority": "p2_get_admin_finance_audit_ledger_verification x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/admin/finance/grants",
+          "operation_id": "p2_post_admin_finance_grants",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1finance~1grants/post",
+          "authorization_authority": "p2_post_admin_finance_grants x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44721"
+    },
+    {
+      "screen_id": "C-P2-10",
+      "canonical_screen_id": "C-P2-10",
+      "node_id": "89:40391",
+      "presentation_id": "89:40392",
+      "area": "Privileged console",
+      "title": "Notification delivery metrics",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/admin/notifications/metrics",
+          "operation_id": "p2_get_admin_notifications_metrics",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1notifications~1metrics/get",
+          "authorization_authority": "p2_get_admin_notifications_metrics x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "PUT",
+          "path": "/admin/notifications/channels/{key}",
+          "operation_id": "p2_put_admin_notifications_channels_key",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1notifications~1channels~1{key}/put",
+          "authorization_authority": "p2_put_admin_notifications_channels_key x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "PUT",
+          "path": "/admin/notifications/templates/{key}",
+          "operation_id": "p2_put_admin_notifications_templates_key",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1notifications~1templates~1{key}/put",
+          "authorization_authority": "p2_put_admin_notifications_templates_key x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44839"
+    },
+    {
+      "screen_id": "C-P2-11",
+      "canonical_screen_id": "C-P2-11",
+      "node_id": "89:40831",
+      "presentation_id": "89:40832",
+      "area": "Privileged console",
+      "title": "Comment moderation context",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [
+        {
+          "method": "GET",
+          "path": "/moderation/reports",
+          "operation_id": "get__moderation_reports",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1moderation~1reports/get",
+          "authorization_authority": "get__moderation_reports x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "GET",
+          "path": "/moderation/reports/{report_id}/comment-context",
+          "operation_id": "p2_get_moderation_report_comment_context",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1moderation~1reports~1{report_id}~1comment-context/get",
+          "authorization_authority": "p2_get_moderation_report_comment_context x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "POST",
+          "path": "/moderation/reports/{report_id}/decisions",
+          "operation_id": "post__moderation_reports_report_id_decisions",
+          "implementation": "local",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1moderation~1reports~1{report_id}~1decisions/post",
+          "authorization_authority": "post__moderation_reports_report_id_decisions x-operation-policy / shared profiles; existing wire as documented"
+        },
+        {
+          "method": "PUT",
+          "path": "/admin/comments/configuration",
+          "operation_id": "p2_put_admin_comments_configuration",
+          "implementation": "planned",
+          "schema_authority": "docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml#/paths/~1admin~1comments~1configuration/put",
+          "authorization_authority": "p2_put_admin_comments_configuration x-operation-policy / shared profiles; existing wire as documented"
+        }
+      ],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:44957"
+    },
+    {
+      "screen_id": "C-P2-12",
+      "canonical_screen_id": "C-P2-12",
+      "node_id": "89:40434",
+      "presentation_id": "89:40435",
+      "area": "Privileged console",
+      "title": "Distribution readiness",
+      "requirement": "#306; #324; MFA and scoped grants",
+      "owner_approval": "Pending",
+      "contracts": [],
+      "native_boundary": "See screen annotations and canonical operation",
+      "state_index_id": "106:45032"
+    }
+  ]
+}

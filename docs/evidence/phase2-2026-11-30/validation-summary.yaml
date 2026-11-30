@@ -1,0 +1,54 @@
+date: '2026-11-30'
+scope: Phase 2 design/contracts/review preparation; no runtime promotion or signature
+full_script_suite:
+  run: 550
+  passed: 547
+  failed: 0
+  skipped: 3
+  seconds: 96.974
+  log: tests-full-final.txt
+focused_contract_suite:
+  run: 63
+  passed: 63
+  failed: 0
+  seconds: 30.935
+  log: tests-focused-final.txt
+corrective_retest:
+  run: 41
+  passed: 41
+  failed: 0
+  seconds: 9.208
+  log: tests-corrective-retest.txt
+superseded_full_run:
+  run: 550
+  failures: 4
+  errors: 1
+  skipped: 3
+  seconds: 108.284
+  log: tests-full-first-failed.txt
+structure: PASS; 9 built services
+original_mobile_integrity: PASS;108 screens/149 asset hashes/routes
+phase2_register_integrity: PASS;160 requirement rows/156 unique canonical nodes with
+  documented aliases/history
+design_acceptance:
+  status: FAIL
+  exit_code: 1
+  horizontal_overflow_instances: 142
+  confirmed_visual_failure: 200% text clipping in notification header/navigation
+  issue: 306
+documentation:
+  relative_links_checked: 286
+  broken: 0
+  csv_widths: PASS;10 changed CSV files
+ci: NOT RUN at initial publication; see PR checks and subsequent CI evidence
+independent_accounting_security_reviews: NOT RUN; no qualified independent review
+  supplied
+role_research: NOT RUN
+infrastructure_changes: NONE
+phase3_authorized: false
+secret_discovery: PASS; all changed/new artifacts scanned; 0 unrecognized findings;
+  no detector/exception changes
+external_evidence_retest: 6 PASS in1.099s after reconciling PR333 evidence; no new
+  runtime evidence from this task
+staging_dependency: 'PR333 at95e5b8e: B/C/E-edge recorded done; A incomplete, G prepared/unexecuted,
+  D/F not authorized; no duplicated operation'

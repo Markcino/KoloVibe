@@ -1,0 +1,760 @@
+...................................................................NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..........NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.................NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.................PASS: GET/HEAD-only OPA restored; unrelated secret write denied (403)
+..............{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    },
+    {
+      "service": "identity",
+      "service_id": "id-identity",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "ea7bbfc8dde0f0537db11382c4e1022c1279b3a0436a48630bd0a2b378aac4e5",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services identity --confirm-rollback identity",
+        "repin": "python3 kolovibe_cluster.py update --services identity --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+UPDATED: kvtest-audit; run verify-worker before the next service
+UPDATED: kvtest-identity; run verify-worker before the next service
+ROLLBACK PLAN: kvtest-identity ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14
+ROLLBACK PLAN: kvtest-audit ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14
+Schema is NOT rolled back; restore from the approved restore point if migrations must be reversed.
+.{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    },
+    {
+      "service": "identity",
+      "service_id": "id-identity",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "ea7bbfc8dde0f0537db11382c4e1022c1279b3a0436a48630bd0a2b378aac4e5",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services identity --confirm-rollback identity",
+        "repin": "python3 kolovibe_cluster.py update --services identity --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+UPDATED: kvtest-audit; run verify-worker before the next service
+UPDATED: kvtest-identity; run verify-worker before the next service
+ROLLBACK PLAN: kvtest-identity ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14
+ROLLBACK PLAN: kvtest-audit ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14
+Schema is NOT rolled back; restore from the approved restore point if migrations must be reversed.
+DRY RUN: add --confirm-rollback identity,audit to apply
+.{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    },
+    {
+      "service": "identity",
+      "service_id": "id-identity",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "ea7bbfc8dde0f0537db11382c4e1022c1279b3a0436a48630bd0a2b378aac4e5",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services identity --confirm-rollback identity",
+        "repin": "python3 kolovibe_cluster.py update --services identity --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+UPDATED: kvtest-audit; run verify-worker before the next service
+UPDATED: kvtest-identity; run verify-worker before the next service
+ROLLBACK PLAN: kvtest-identity ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14
+ROLLBACK PLAN: kvtest-audit ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14
+Schema is NOT rolled back; restore from the approved restore point if migrations must be reversed.
+ROLLED BACK: kvtest-identity; run verify-worker
+ROLLED BACK: kvtest-audit; run verify-worker
+..{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    },
+    {
+      "service": "identity",
+      "service_id": "id-identity",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "ea7bbfc8dde0f0537db11382c4e1022c1279b3a0436a48630bd0a2b378aac4e5",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services identity --confirm-rollback identity",
+        "repin": "python3 kolovibe_cluster.py update --services identity --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    },
+    {
+      "service": "creators",
+      "service_id": "id-creators",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "8f897841b5d1006aeb5f951f1ab06a8438375d7815666dd9ddcc7d8948a88044",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services creators --confirm-rollback creators",
+        "repin": "python3 kolovibe_cluster.py update --services creators --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+UPDATED: kvtest-audit; run verify-worker before the next service
+.{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+..{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    },
+    {
+      "service": "moderation",
+      "service_id": "id-moderation",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "f4ff266b4f2f27bfc5ddaf93056593fde209992b2d2c42125aa4f80a3152680c",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services moderation --confirm-rollback moderation",
+        "repin": "python3 kolovibe_cluster.py update --services moderation --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+UPDATED: kvtest-audit; run verify-worker before the next service
+UPDATED: kvtest-moderation; run verify-worker before the next service
+.{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": null,
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "gateway",
+      "service_id": "gateway-id",
+      "version_index": 7,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": false,
+      "spec_sha256": "0a55174c2ef1e4aea62fd2a9be10b767d17bde605e34e972c20dec3644928594",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services gateway --confirm-rollback gateway",
+        "repin": "python3 kolovibe_cluster.py update --services gateway --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+.{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "gateway",
+      "service_id": "gateway-id",
+      "version_index": 7,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": false,
+      "spec_sha256": "0a55174c2ef1e4aea62fd2a9be10b767d17bde605e34e972c20dec3644928594",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services gateway --confirm-rollback gateway",
+        "repin": "python3 kolovibe_cluster.py update --services gateway --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+UPDATED: kvtest-gateway; run verify-worker before the next service
+.{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+DRY RUN: add --confirm-image ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa to apply; nothing was changed
+{
+  "api": "1.52",
+  "image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": "cccccccccccccccccccccccccccccccccccccccc",
+  "restore_point_ref": "restore-2026-11-13",
+  "entries": [
+    {
+      "service": "audit",
+      "service_id": "id-audit",
+      "version_index": 3,
+      "current_image": "ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14",
+      "current_revision": "be03dbcced01f1a4f71c643dbc179da2810ffa61",
+      "target_image": "ghcr.io/markcino/kolovibe/services@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "action": "update",
+      "secret_changes": [],
+      "r1_changes": null,
+      "health_gated": true,
+      "spec_sha256": "b31f4d80aa57b5e76abe054deeac8ad4b3b689c9d95131d9d0c42cc129ce6d0f",
+      "previous_spec_available": false,
+      "rollback": {
+        "image_rollback": "python3 kolovibe_cluster.py rollback --services audit --confirm-rollback audit",
+        "repin": "python3 kolovibe_cluster.py update --services audit --release-dir <prior approved release>",
+        "schema": "Forward-only: image rollback never reverses migrations. Restore from the owner-approved restore point and export evidence tables first.",
+        "secrets": "No secret change planned."
+      }
+    }
+  ],
+  "evidence_time": 1
+}
+...................PASS: GET/HEAD-only OPA restored; unrelated secret write denied (403)
+...................NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+...........NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..............NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+.NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+....NOTE: OPA APPROVED-WAIVED-FOR-RESTRICTED-R1-STAGING-20261114; every other guard of this tool still applies
+..............................sss..............Prove that every FFmpeg scanner exception still holds for the built media-worker binary.
+
+`infra/docker/ffmpeg/scan-exceptions.json` lists CVEs whose vulnerable component is not part of the minimal FFmpeg build.
+This script reads what the *built* ffmpeg reports about itself and fails if any listed component is present:
+
+    check_ffmpeg_scan_exceptions.py EXCEPTIONS.json VERSION.txt DECODERS.txt ENCODERS.txt HWACCELS.txt BSFS.txt
+
+where the text files are the outputs of `ffmpeg -hide_banner -version | -decoders | -encoders | -hwaccels | -bsfs`.
+Nothing here trusts the build recipe: it asks the binary. If a component is ever enabled, the exception that relied on its
+absence must be removed and the finding fixed or re-approved, so CI fails instead of keeping a stale exception.
+
+...................................................................................................................Potential secrets require review:
+ - docs/mobile-asset-manifest.json
+Secret scan passed; recognized generated non-secret identifiers: 1
+Secret scan passed; recognized generated non-secret identifiers: 1
+Potential secrets require review:
+ - apps/mobile/.metadata
+Potential secrets require review:
+ - apps/mobile/test/fl_a_account_repository_test.dart
+Potential secrets require review:
+ - services/identity/settings.py
+Secret scan passed; recognized generated non-secret identifiers: 1
+All 29 FFmpeg scan exceptions hold for the built binary
+TLS fixture rejects plaintext and wrong-host certificates
+Operations to perform:
+  Apply all migrations: (none)
+Running migrations:
+  No migrations to apply.
+Operations to perform:
+  Apply all migrations: auth, contenttypes, service
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying service.0001_initial... OK
+  Applying service.0002_loginthrottle_usedrefreshtoken_emailverification_and_more... OK
+  Applying service.0003_internal_nonce... OK
+  Applying service.0004_securityevent_loginsession_authenticated_role_and_more... OK
+  Applying service.0005_security_event_guard... OK
+  Applying service.0006_account_email_verified_at... OK
+  Applying service.0007_passwordreset... OK
+  Applying service.0008_notificationpreferences_privacyrequest... OK
+  Applying service.0009_reauthentication_open_privacy_requests... OK
+  Applying service.0010_six_digit_codes... OK
+  Applying service.0011_moderator_invitations... OK
+  Applying service.0012_step_up_proofs... OK
+  Applying service.0013_legal_acceptance... OK
+  Applying service.0014_privacy_review... OK
+  Applying service.0015_erasure_jobs... OK
+  Applying service.0016_erasure_creator_id... OK
+  Applying service.0017_privacy_completed_under_policy... OK
+  Applying service.0018_access_exports... OK
+Operations to perform:
+  Apply all migrations: service
+Running migrations:
+  Applying service.0001_initial... OK
+  Applying service.0002_internal_nonce... OK
+  Applying service.0003_pilot_creator_application... OK
+  Applying service.0004_creator_profile_fields... OK
+  Applying service.0005_copyright_review_policy... OK
+  Applying service.0006_invitation_revocation_and_events... OK
+  Applying service.0007_audit_evidence... OK
+  Applying service.0008_creator_restrictions... OK
+  Applying service.0009_message_ledgers... OK
+Operations to perform:
+  Apply all migrations: service
+Running migrations:
+  Applying service.0001_initial... OK
+  Applying service.0002_internal_nonce... OK
+  Applying service.0003_stream_upload_reservation... OK
+  Applying service.0004_moderation_receipt... OK
+  Applying service.0005_r2_media_upload... OK
+  Applying service.0005_moderation_revision_default... OK
+  Applying service.0006_merge_r2_revision_default... OK
+  Applying service.0007_video_duration_ms... OK
+  Applying service.0008_video_metadata_and_soft_delete... OK
+  Applying service.0009_automated_screening... OK
+  Applying service.0010_copyright_pipeline... OK
+  Applying service.0011_audit_evidence... OK
+  Applying service.0012_published_edit_review... OK
+  Applying service.0013_message_ledgers... OK
+Operations to perform:
+  Apply all migrations: service
+Running migrations:
+  Applying service.0001_initial... OK
+  Applying service.0002_watch_session... OK
+  Applying service.0003_creator_follow... OK
+  Applying service.0004_watch_video_qualification_index... OK
+  Applying service.0005_discovery_shares_and_qualified_history... OK
+  Applying service.0006_fraud_holds... OK
+Operations to perform:
+  Apply all migrations: service
+Running migrations:
+  Applying service.0001_initial... OK
+  Applying service.0002_append_only_guard... OK
+  Applying service.0003_dailyawardcount... OK
+  Applying service.0004_pointsentry_video_id_qualificationreceipt... OK
+  Applying service.0005_audit_evidence... OK
+  Applying service.0006_review_actor... OK
+Operations to perform:
+  Apply all migrations: service
+Running migrations:
+  Applying service.0001_pilot_moderation... OK
+  Applying service.0002_internal_nonce... OK
+  Applying service.0003_auditevent_moderationaction_creator_id_and_more... OK
+  Applying service.0004_moderator_assignments... OK
+  Applying service.0005_reviewer_preview... OK
+  Applying service.0006_copyright_notices... OK
+  Applying service.0007_edit_decisions... OK
+  Applying service.0008_rights_holders... OK
+  Applying service.0009_message_ledgers... OK
+Operations to perform:
+  Apply all migrations: service
+Running migrations:
+  Applying service.0001_initial... OK
+  Applying service.0002_security_event_guard... OK
+  Applying service.0003_internal_nonce... OK
+  Applying service.0004_securityevent_producer_securityevent_subject_id_and_more... OK
+  Applying service.0005_audit_read_grants... OK
+  Applying service.0006_business_producer... OK
+Operations to perform:
+  Apply all migrations: service
+Running migrations:
+  Applying service.0001_initial... OK
+  Applying service.0002_internal_nonce... OK
+  Applying service.0003_verification... OK
+  Applying service.0004_profiles... OK
+  Applying service.0005_listings... OK
+  Applying service.0006_inquiries... OK
+  Applying service.0007_reviews... OK
+  Applying service.0008_message_ledgers... OK
+..................................................................Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+..Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+........................Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+Job failed; will retry
+...............
+----------------------------------------------------------------------
+Ran 550 tests in 96.974s
+
+OK (skipped=3)

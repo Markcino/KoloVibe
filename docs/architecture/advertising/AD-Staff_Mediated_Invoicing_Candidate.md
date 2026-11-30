@@ -1,0 +1,43 @@
+# Staff-mediated advertising invoicing — review candidate
+
+> DEC-P2-10 (30 November 2026) approves preparation of this staff-mediated design. The purchase channel remains unavailable pending actual store/legal confirmation; no public portal or Flutter steering is permitted. DEC-P2-05 supplies scoped provisional currencies/shares but not advertiser prices/tax/provider terms.
+
+28 November 2026. PAY-D2, mandate sections 3/8, #305/#322. **Design only; purchase channel BLOCKED pending written store/legal decisions.** No public advertiser portal, live provider, mobile purchasing, external-payment steering or sales communication is authorized by this document. DOC-205 remains the sole API authority; this document defines workflow and review questions, not an alternative endpoint list.
+
+## Store-policy evidence and inference
+
+Apple's current guidelines distinguish dedicated cross-media ad-management apps from purchases of ads displayed in the same app. KoloVibe displays ads itself, so the dedicated-management exception cannot be assumed to apply. Physical-event tickets have a separate outside-app service classification. This is an architecture inference requiring written review for the actual product/storefronts, not a compliance determination. [Apple App Review Guidelines 3.1.3(e)/(g)](https://developer.apple.com/app-store/review/guidelines/), checked 28 November 2026.
+
+Google's Payments policy requires Play billing for covered in-app digital purchases, prohibits steering outside that billing flow unless a stated program/exception applies, and separately treats live-event tickets as physical services. No exception/program enrollment or country availability is inferred for KoloVibe. [Google Play Payments policy, sections 2–4/8/9](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en), checked 28 November 2026.
+
+Staff handling an invoice outside the app does **not** by itself resolve same-app digital-ad rules. PAY-D2's written confirmation gate remains. Do not add “contact sales to buy”, payment instructions, payment URLs, QR codes, webviews, redirects, wallet/top-up or bank details to mobile campaigns, invoices, notifications, support copy or store metadata. Mobile can show approved campaign lifecycle and invoice status only after the reviewer confirms that exact passive-management design. M-449 remains unavailable without an external CTA.
+
+## Candidate workflow and authority
+
+| Stage | Authorized actor / owner | Required behavior and evidence |
+| --- | --- | --- |
+| Sales intake | Staff with `ad_billing` grant, MFA; existing privileged console | Record advertiser/campaign identifiers and an externally obtained authorized instruction/reference, never accept a mobile payment command. No public signup/checkout application. Confirm advertiser ownership and current campaign/creative revision |
+| Invoice preparation | Finance `fin_preparer`, MFA | Consume immutable Advertising billable quantities/approved commercial reference; Finance resolves approved price, currency, tax/fee/recognition policies. Draft missing policy stays unavailable. Advertising budgets/estimates are not cash or a journal |
+| Commercial/accounting review | Scoped `ad_billing` and distinct Finance `fin_approver` | Commercial evidence cannot approve its own money posting. Approver reviews line components, period, advertiser identity and terms reference; Finance applies SoD and resource-bound proof. Version/digest change invalidates approval |
+| Issue | Finance command after required approvals | Immutable invoice number/reference, book/environment, advertiser/campaign/version, currency, exact decimal-string line quantities/amounts and policy hashes. Finance owns money result; Advertising receives a scoped status projection. No email/payment link is sent by this task |
+| Payment evidence | Finance-only named provider adapter or controlled bank-statement import | Verify raw signatures/replay identity and server retrieval for providers; bank evidence requires independently reviewed source/import controls. Staff cannot mark “paid” from a screenshot, redirect or arbitrary status field |
+| Reconciliation / funding | Finance reconciler, distinct approval where required | Match source/ledger/cash; unknown, short, excess, duplicate, wrong-currency or reversed receipt opens exception. Serving requires reviewed creative, current consent/age/placement policy and Finance-issued funding authority, never an invoice alone |
+| Correction / refund | Advertising requests operational correction; Finance validates and posts | Immutable original plus credit/contra/replacement references. No balance rewrite, negative invoice shortcut or manual “settled” toggle. Two approvals where accounting design requires; provider settlement stays authoritative |
+| Audit / read | Finance auditor; advertiser owner reads permitted projection | Staff reads/changes audited with actor, grants, reason, version and reference only. Mobile excludes payer bank/contact data and purchase directions. Analysts receive only their approved reporting projection |
+
+States: `draft → submitted → approved → issued → payment_pending → collected → reconciled`; explicit `rejected`, `cancelled_before_issue`, `disputed`, `partially_collected`, `credit_requested`, `credited` paths. These are candidate Finance invoice states, not proof of an implemented service. Posting/recognition may occur at a different policy-defined milestone; accountant decides, with no automatic revenue at issue. Invoice idempotency binds actor, command, advertiser/campaign revision, book and digest. Replayed evidence never issues or funds twice. Cancellation after issue uses a credit/correction; never erase history.
+
+## Exact external confirmations before enabling a channel
+
+1. Owner identifies the contracting legal entity, countries/storefronts, advertiser types and named sales/accounting approvers. Counsel confirms contract, invoicing/tax, refunds, consumer/advertiser classification, data transfers and retention. No period, rate or legal basis is invented.
+2. Obtain a dated written Apple review/support response covering this **combined content/ad-display app**, staff-mediated outside-app invoicing, mobile campaign creation/editing, invoice/status views and the absence of links/steering. Ask whether that exact design requires IAP or another permitted program by storefront. Retain case/reference and reviewed build/screens. Generic ad-management guidance is insufficient.
+3. Obtain the equivalent dated Google Play policy response covering digital ad placements in KoloVibe, passive management, externally arranged staff invoices, listing/notification copy, relevant regions and any required billing/program enrollment. No global exception inferred from a regional rule.
+4. Independent accountant approves invoice/credit/receivable/cash/recognition posting templates, SoD, bank import reconciliation and refund controls (AC-01..11). Owner supplies approved commercial rates/currencies/terms in versioned policy; no hardcoded business values.
+5. Named provider supplies its actual sandbox signature/header/body schema, idempotency and retry semantics, supported entity/country/currency, settlement/return/dispute protocol, fees and onboarding evidence. Freeze the exact reviewed contract before implementing that adapter. Credentials stay outside Git.
+6. Architecture/security reviewers approve the exact Finance/Advertising projection contract, grants and audit/privacy controls. Owner separately authorizes sandbox implementation in the appropriate later phase. Live money/ads and publication require their own explicit authorization.
+
+If the stores reject this design, record the decision and propose a reviewed architecture/product change (such as a compliant store-billing path) while preserving the no-public-portal mandate unless the owner changes it. Do not build a workaround or silently exclude Advertising from full-product delivery.
+
+## Acceptance scenarios — prepared, runtime NOT RUN
+
+Unauthorized staff/mobile invoice mutation denied; scoped sales actor cannot approve/settle; changed line invalidates approval; missing commercial/tax/currency policy blocks issue; duplicate source/changed digest refused; unknown provider result remains pending; under/overpayment and refund become reconciled exceptions; campaign never serves on invoice alone; mobile/notification/store copy contains no payment steering; tenant/status read excludes confidential payer data; correction preserves original invoice/journal and consent revocation stops delivery. Real store confirmation and qualified accounting signatures are **BLOCKED**, not supplied by a schema test.

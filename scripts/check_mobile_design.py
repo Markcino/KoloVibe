@@ -48,7 +48,17 @@ print(f'Mobile design integrity OK: {len(screens)} entries, {len(used)} local as
 frame_register = ROOT / 'docs/design/PHASE-02_Figma_Frame_Register.csv'
 frames = list(csv.DictReader(frame_register.open()))
 assert len({f['screen_id'] for f in frames}) == len(frames), 'Duplicate Phase 2 screen id'
-assert len({f['node_id'] for f in frames}) == len(frames), 'Duplicate Phase 2 Figma node'
+aliases = {'M-422': 'M-086', 'M-447': 'M-155', 'M-448': 'M-156',
+           'M-452': 'M-311', 'M-453': 'M-312'}
+by_screen = {f['screen_id']: f for f in frames}
+by_canonical = {}
+for frame in frames:
+    canonical = aliases.get(frame['screen_id'], frame['screen_id'])
+    assert frame['canonical_screen_id'] == canonical
+    if canonical in by_canonical:
+        assert by_canonical[canonical] == frame['node_id'], 'Conflicting alias destination'
+    by_canonical[canonical] = frame['node_id']
+assert len(set(by_canonical.values())) == len(by_canonical), 'Unexplained duplicate canonical node'
 assert {f'M-{i}' for i in range(109, 145)} <= {f['screen_id'] for f in frames}, 'Business design inventory incomplete'
 for frame in frames:
     assert frame['file_key'] == 'ANaV0jnwjZ0LEcByTc98HP'
@@ -58,4 +68,12 @@ for frame in frames:
 readback = json.loads((ROOT / 'docs/evidence/phase2-2026-11-27/figma-readback.json').read_text())
 assert readback['frame_count'] == len(frames), 'Register differs from recorded Figma read-back'
 assert not readback['unexpected_fonts'] and not readback['root_child_overflow']
-print(f'Phase 2 design register OK: {len(frames)} recorded draft frames; live owner approval remains pending')
+assert len({f['historical_node_id'] for f in frames}) == len(frames), 'Historical roots lost'
+current = json.loads((ROOT / 'docs/evidence/phase2-2026-11-30/figma-readback.json').read_text())
+assert current['frame_count'] == len(frames)
+assert current['canonical_screen_concepts'] + len(current['architecture_frames']) == len(by_canonical)
+assert current['checked_roots'] == 612 and not current['unexpected_fonts']
+assert current['image_filled_nodes'] == 0, 'Flattened design must not replace editable nodes'
+assert current['owner_approval'] == 'Pending'
+print(f'Phase 2 register integrity OK: {len(frames)} requirements / {len(by_canonical)} canonical nodes; '
+      f'design acceptance {current["status"]}, tracked separately on #306')

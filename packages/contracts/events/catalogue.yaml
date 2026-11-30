@@ -1,4 +1,4 @@
-version: 1.1.0-review
+version: 1.2.0-review
 status: 'REVIEW REQUIRED #305/#141/#140'
 canonical_openapi: docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml
 transport:
@@ -21,6 +21,21 @@ transport:
   privacy: Ids-only domain facts; no addresses, text, credentials, tokens, QR payloads or card/bank fields. Existing
     privacy.export_delivered is an explicit sensitive-data exception with restricted Identity queue and per-category
     export allowlists; not an ids-only notification feed.
+  retry_policy:
+    authority: DEC-P2-08
+    maximum_retry_attempts: 10
+    backoff: exponential with full jitter; reviewed base/cap configurable, no broker mutation authorized
+    retryable: transient dependency/unavailable/network timeout only; unknown monetary outcomes reconcile original
+      command before retry
+    terminal: schema/auth/integrity/version/forbidden -> quarantine, alert; no retry storm
+    dlq_proposed_retention_days: 14
+    recovery: Owning PostgreSQL obligation/outbox remains unresolved until durable effect and confirmation; alert
+      oldest obligation and expiry approach. Expiring broker copy never marks financial/audit/privacy obligation
+      complete. Rehydrate same event id/digest from authority, never reconstruct from logs.
+    replay: administrator+MFA+single-use purpose/resource-bound Identity step-up; current authorization and audited
+      reason/change ticket; use original event id/digest; log replay attempt/result, no raw payload
+    critical: durable queues, persistent messages, publisher confirmations; ACK only after durable inbox/effect/outbox
+      commit; finance/audit failure alerts
 schemas:
   qualified_view:
     type: object
@@ -1062,6 +1077,7 @@ schemas:
             - video
             - comment
             - report
+            - google_ad
           outcome: *id007
           policy_version: *id007
         required:
@@ -1512,6 +1528,68 @@ schemas:
         - purpose
         - granted
         - consent_version
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_moderation_report_created_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id: &id008
+        type: string
+        format: uuid
+      producer:
+        const: moderation
+      type:
+        const: kolovibe.moderation.report.created.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id: *id008
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id: *id008
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          report_id: &id009
+            type: string
+            format: uuid
+          target_type:
+            enum:
+            - video
+            - comment
+            - google_ad
+          target_id: *id009
+          distinct_reporter_count:
+            type: integer
+            minimum: 1
+          policy_version:
+            type: string
+            minLength: 1
+            maxLength: 80
+            pattern: ^[a-z][a-z0-9_]*$
+        required:
+        - report_id
+        - target_type
+        - target_id
+        - distinct_reporter_count
+        - policy_version
     required:
     - schema_version
     - event_id
@@ -2286,6 +2364,24 @@ events:
   requirements: GD-06; revoke cached assertions
   authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
     field alone
+- event_type: kolovibe.moderation.report.created.v1
+  producer: moderation
+  consumer: engagement
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_moderation_report_created_v1
+  task: kolovibe.engagement.domain_event.v1
+  queue: kolovibe.engagement
+  exchange: kolovibe.engagement
+  routing_key: kolovibe.engagement
+  effect: 'Engagement applies comment targets only: current policy threshold plus source count may hide pending
+    human review, never final delete. Video/Google-ad targets have no Engagement/Points/Finance effect. Dedupe and
+    monotonic target aggregate version; gaps fetch authoritative count snapshot. Lower count alone cannot restore
+    a platform-hidden comment. No reporter id/text/SDK response id in event.'
+  issue: 305
+  requirements: CM-R-012/013; GA-R-011; FP-GA section 9
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
+    field alone
 audit_http:
   transport: Signed HTTP /internal/security-events, not RabbitMQ
   source: services/audit/service/events.py::PRODUCER_KINDS
@@ -2468,3 +2564,170 @@ legacy_gaps:
   issue: 305
   detail: Non-qualified/non-privacy events loop to own queue; generic foundation handler records receipt. Not a
     domain catalogue authorization.
+notification_resolution:
+  status: Planned, contract review pending; not a running dispatcher
+  authority: Identity owns inbox/preferences/consent/device bindings; source service alone resolves resource entitlement.
+    Event account ids are hints, never authority. Identity checks current account, consent, age, block relationships
+    and channel before each delivery.
+  protocol: Identity authenticates as service, audience target owner, sends event_id/type/aggregate_version and
+    canonical resource id. Owner verifies signed event provenance/inbox and current object visibility. Idempotent
+    read only. Resolve at enqueue and again at delivery; stale or unavailable dependency delays/suppresses, never
+    broadens recipients. No arbitrary callback URLs.
+  dedupe:
+  - producer
+  - event_id
+  - account_id
+  - template_key
+  - channel
+  push: Generic localized template plus opaque notification id; no private text, amounts, names, evidence, QR or
+    deep-link authorization. Open reauthenticates and rechecks target, missing/removed target yields safe unavailable
+    screen.
+  delivery_receipts: kolovibe.identity.notification.delivered.v1 is internal operational telemetry only; never recursively
+    creates a user notification.
+  events:
+    kolovibe.finance.payment.succeeded.v1:
+      owner: finance
+      resource_key: payment_id
+      operation: p2_notification_context_finance
+      recipients: Current payment account owner; no organizer buyer identity
+      category: transactional
+      template_key: NT-EV
+    kolovibe.finance.payment.failed.v1:
+      owner: finance
+      resource_key: payment_id
+      operation: p2_notification_context_finance
+      recipients: Current payment account owner; reason category only
+      category: transactional
+      template_key: NT-EV
+    kolovibe.finance.refund.settled.v1:
+      owner: finance
+      resource_key: refund_id
+      operation: p2_notification_context_finance
+      recipients: Original payer, not ticket transferee or organizer staff
+      category: transactional
+      template_key: NT-EV
+    kolovibe.finance.payout.state_changed.v1:
+      owner: finance
+      resource_key: payout_id
+      operation: p2_notification_context_finance
+      recipients: Recorded payee account, rechecked for live account/hold handling
+      category: transactional
+      template_key: NT-FN
+    kolovibe.finance.statement.available.v1:
+      owner: finance
+      resource_key: statement_id
+      operation: p2_notification_context_finance
+      recipients: Statement payee account only
+      category: transactional
+      template_key: NT-FN
+    kolovibe.events.event.cancelled.v1:
+      owner: events
+      resource_key: cancellation_id
+      operation: p2_notification_context_events
+      recipients: Snapshot of affected active order owners, paged; one recipient per account; exclude refunded/no-interest
+        orders
+      category: transactional
+      template_key: NT-EV
+    kolovibe.events.ticket.issued.v1:
+      owner: events
+      resource_key: ticket_id
+      operation: p2_notification_context_events
+      recipients: Current order owner only; never include credential
+      category: transactional
+      template_key: NT-EV
+    kolovibe.advertising.review.decided.v1:
+      owner: advertising
+      resource_key: decision_id
+      operation: p2_notification_context_advertising
+      recipients: Active advertiser owner/manager with review visibility; analyst excluded from private evidence
+      category: transactional
+      template_key: NT-AD
+    kolovibe.engagement.comment.created.v1:
+      owner: engagement
+      resource_key: comment_id
+      operation: p2_notification_context_engagement
+      recipients: Union of current video creator and visible top-level parent author for a reply; creator for a
+        top-level comment. Dedupe same account, suppress self/blocked pairs/held/deleted text/disabled activity
+        channels; resolve ownership and visibility at delivery.
+      category: activity
+      template_key: NT-CM
+    kolovibe.engagement.comment.removed.v1:
+      owner: engagement
+      resource_key: comment_id
+      operation: p2_notification_context_engagement
+      recipients: Affected author only; decision and appeal link, never comment text
+      category: activity
+      template_key: NT-CM
+    kolovibe.moderation.decision.applied.v1:
+      owner: moderation
+      resource_key: decision_id
+      operation: p2_notification_context_moderation
+      recipients: Affected subject owner and own-report disposition recipient in separate generic notifications;
+        never disclose reporter identity
+      category: account_safety
+      template_key: NT-MOD-OUTCOME
+    kolovibe.content.video.state_changed.v1:
+      owner: content
+      resource_key: video_id
+      operation: p2_notification_context_content
+      recipients: Video creator account only, rechecked against immutable creator relationship
+      category: activity
+      template_key: NT-CR-UPLOAD
+    kolovibe.creators.measure.changed.v1:
+      owner: creators
+      resource_key: measure_id
+      operation: p2_notification_context_creators
+      recipients: Affected creator account only
+      category: account_safety
+      template_key: NT-CR-MEASURE
+    kolovibe.engagement.follow.created.v1:
+      owner: engagement
+      resource_key: creator_id
+      operation: p2_notification_context_engagement
+      recipients: Followed creator only; suppress self, block and removed relationship
+      category: activity
+      template_key: NT-EN-FOLLOW
+    kolovibe.business.inquiry.created.v1:
+      owner: business
+      resource_key: inquiry_id
+      operation: p2_notification_context_business
+      recipients: Active business owner/staff authorized for that inbox, resolved at send time; no inquiry text
+        in push
+      category: activity
+      template_key: NT-BZ
+    kolovibe.business.review.responded.v1:
+      owner: business
+      resource_key: review_id
+      operation: p2_notification_context_business
+      recipients: Original reviewer only if response remains publicly visible
+      category: activity
+      template_key: NT-BZ
+    kolovibe.business.verification.decided.v1:
+      owner: business
+      resource_key: decision_id
+      operation: p2_notification_context_business
+      recipients: Current business owner only, no staff evidence disclosure
+      category: activity
+      template_key: NT-BZ
+    kolovibe.identity.security.changed.v1:
+      owner: identity
+      resource_key: account_id
+      operation: p2_notification_context_identity
+      recipients: Affected account from authenticated security record; alternate verified channel only under approved
+        recovery policy
+      category: security
+      template_key: NT-SEC
+    kolovibe.identity.privacy.state_changed.v1:
+      owner: identity
+      resource_key: request_id
+      operation: p2_notification_context_identity
+      recipients: Privacy request subject only; suppression after erasure uses approved completion mechanism, not
+        recreated account
+      category: account_safety
+      template_key: NT-PV-REQUEST
+  consumer_filter: Engagement applies only comment moderation targets; unrelated video/report/google_ad outcomes
+    are ignored, never a comment mutation. Identity resolves own reporter disposition/affected owner under current
+    visibility; no reporter identity exposed.
+  target_contract: 'DOC-205 P2NotificationTarget: source resolves typed target plus necessary parent ids. Push carries
+    notice id only; GET /me/notifications/{id} rechecks own recipient and current target entitlement. Unknown/removed
+    target never opens a URL or reveals cached private context.'

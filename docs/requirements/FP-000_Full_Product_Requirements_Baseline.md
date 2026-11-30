@@ -1,5 +1,7 @@
 # FP-000 Full-product requirements baseline (PRD and SRS index)
 
+> **Current authority — 30 November 2026:** [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) approves scoped engineering decisions and provisional sandbox defaults; [derived policy](../architecture/PHASE-02_Provisional_Policy.yaml) is canonical for those values. Older statements that every value/provider direction is unset are historical where superseded. No blanket detailed-section approval, completed research, legal/accounting assurance, live activation or Phase 3 authorization is inferred.
+
 **Status: ACTIVE INDEX, established in Phase 1 on 27 November 2026 at `1c706ce`.** It defines which requirement sets make up the full product and the state of approval of each. It links to the detailed requirements and does not copy them. The [full application mandate](../governance/Full_Application_Mandate_2026-11-27.md) is the authority for scope; this file is the authority for **which requirement document governs each area**.
 
 Approval of a requirement set and authorization to build or activate it are separate. Owner decisions A to J ([record](../planning/Owner_Decisions_A-J_2026-11-25.md)) approve development scope for Business, Events, Advertising and Finance. They do not approve live money movement, live advertising, provider credentials or production publication.

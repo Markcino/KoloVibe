@@ -1,0 +1,1370 @@
+{
+  "source": "Figma developer handoff spec 89:54582, read 2026-11-28; not owner approval",
+  "rows": [
+    [
+      "M-001",
+      "89:24949",
+      "Splash Screen  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-002",
+      "89:24971",
+      "Welcome Screen  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-003",
+      "89:24998",
+      "A world of original voices  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-004",
+      "89:25035",
+      "Sign in  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-005",
+      "89:25075",
+      "Create an account  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-006",
+      "89:25117",
+      "Verify your email  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-007",
+      "89:25162",
+      "Resend verification  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-008",
+      "89:25198",
+      "Verification expired  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-009",
+      "89:25233",
+      "Forgot password  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-010",
+      "89:25267",
+      "Reset password  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-011",
+      "89:25307",
+      "Password reset  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-012",
+      "89:25340",
+      "Account already exists  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-013",
+      "89:25375",
+      "Make it yours  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-014",
+      "89:25413",
+      "Your voice belongs here  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-015",
+      "89:25450",
+      "Sign-in problem  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-016",
+      "89:25491",
+      "Confirm it’s you  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-101",
+      "89:25530",
+      "Session expired  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-017",
+      "89:25566",
+      "Multi-Service Home Dashboard  /  ORIGINAL + PENDING EXTENSION"
+    ],
+    [
+      "M-018",
+      "89:25656",
+      "Following Video Feed  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-019",
+      "89:25721",
+      "Explore & Discover  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-020",
+      "89:25808",
+      "Trending originals  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-021",
+      "89:25880",
+      "Search  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-022",
+      "89:25990",
+      "Search results  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-023",
+      "89:26073",
+      "Search filters  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-024",
+      "89:26154",
+      "Full-Screen Vertical Video Feed / Player  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-025",
+      "89:26219",
+      "Video Details  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-029",
+      "89:26307",
+      "Like / Unlike State  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-030",
+      "89:26374",
+      "Native Share State  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-031",
+      "89:26464",
+      "Video unavailable  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-032",
+      "89:26516",
+      "Video Buffering  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-033",
+      "89:26585",
+      "Video Playback Error  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-034",
+      "89:26658",
+      "Low-Bandwidth Playback  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-035",
+      "89:26742",
+      "Restricted video  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-095",
+      "89:26789",
+      "No Internet Connection  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-096",
+      "89:26844",
+      "Slow Connection  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-097",
+      "89:26909",
+      "Loading Skeleton  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-098",
+      "89:26975",
+      "No search results  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-400",
+      "89:27040",
+      "Video comments  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-401",
+      "89:27103",
+      "Comment replies  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-402",
+      "89:27166",
+      "Posting and retry  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-403",
+      "89:27225",
+      "Edit comment  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-404",
+      "89:27288",
+      "Report comment  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-405",
+      "89:27350",
+      "Comments unavailable or empty  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-406",
+      "89:27407",
+      "Creator comment settings  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-407",
+      "89:27469",
+      "Held comments review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-026",
+      "89:27531",
+      "Ama Kollie  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-027",
+      "89:27597",
+      "Ama’s published videos  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-028",
+      "89:27661",
+      "Follow / Unfollow State  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-038",
+      "89:27721",
+      "Creator profile  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-039",
+      "89:27782",
+      "Edit creator profile  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-079",
+      "89:27839",
+      "My account  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-080",
+      "89:27916",
+      "Edit personal profile  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-036",
+      "89:27969",
+      "Become a creator  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-037",
+      "89:28022",
+      "Creator Studio  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-040",
+      "89:28103",
+      "My video library  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-041",
+      "89:28186",
+      "Create an original  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-042",
+      "89:28241",
+      "Select a video  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-043",
+      "89:28281",
+      "Check your file  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-044",
+      "89:28340",
+      "Tell the story  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-045",
+      "89:28407",
+      "Choose a cover  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-046",
+      "89:28465",
+      "Uploading your original  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-047",
+      "89:28529",
+      "Upload interrupted  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-048",
+      "89:28585",
+      "Upload failed  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-049",
+      "89:28638",
+      "Preparing your video  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-050",
+      "89:28700",
+      "Pending moderation  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-051",
+      "89:28753",
+      "Your original is published  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-052",
+      "89:28808",
+      "Video rejected  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-053",
+      "89:28862",
+      "Manage video  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-054",
+      "89:28940",
+      "Edit video details  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-055",
+      "89:29002",
+      "Unpublish confirmation  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-056",
+      "89:29073",
+      "Delete video confirmation  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-057",
+      "89:29145",
+      "Content status notice  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-058",
+      "89:29199",
+      "Creator analytics  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-059",
+      "89:29285",
+      "Video analytics  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-060",
+      "89:29371",
+      "Creator Analytics — Empty / Unavailable  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-061",
+      "89:29424",
+      "Lone Stars  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-062",
+      "89:29498",
+      "Confirmed Lone Stars  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-063",
+      "89:29560",
+      "Pending Lone Stars  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-064",
+      "89:29620",
+      "Transaction history  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-065",
+      "89:29712",
+      "Transaction details  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-066",
+      "89:29774",
+      "Withheld points  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-067",
+      "89:29828",
+      "Reversed points  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-068",
+      "89:29884",
+      "Engagement eligibility  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-069",
+      "89:29945",
+      "No points activity  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-300",
+      "89:29992",
+      "Earnings overview  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-301",
+      "89:30057",
+      "Revenue history  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-302",
+      "89:30119",
+      "Allocation detail  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-303",
+      "89:30181",
+      "Financial statements  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-304",
+      "89:30243",
+      "Statement detail  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-305",
+      "89:30305",
+      "Payout eligibility  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-306",
+      "89:30367",
+      "Payout destinations  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-307",
+      "89:30429",
+      "Add payout destination  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-308",
+      "89:30491",
+      "Remove payout destination  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-309",
+      "89:30553",
+      "Request sandbox payout  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-310",
+      "89:30620",
+      "Payout confirmation  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-311",
+      "89:30679",
+      "My payouts + M-452  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-312",
+      "89:30750",
+      "Payout detail + M-453  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-313",
+      "89:30821",
+      "Cancel payout request  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-314",
+      "89:30887",
+      "Open financial dispute  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-315",
+      "89:30949",
+      "My financial disputes  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-316",
+      "89:31011",
+      "Financial hold notice  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-317",
+      "89:31073",
+      "Allocation basis explanation  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-450",
+      "89:31135",
+      "Payout onboarding  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-451",
+      "89:31197",
+      "Onboarding incomplete  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-109",
+      "89:31256",
+      "Local businesses  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-110",
+      "89:31324",
+      "Business categories  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-111",
+      "89:31386",
+      "Business search results  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-112",
+      "89:31448",
+      "Business filters  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-113",
+      "89:31510",
+      "Business detail  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-114",
+      "89:31572",
+      "Opening hours  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-115",
+      "89:31634",
+      "Contact a business  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-116",
+      "89:31696",
+      "Business reviews  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-117",
+      "89:31758",
+      "What others can see  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-118",
+      "89:31820",
+      "Ask a business  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-119",
+      "89:31882",
+      "My inquiries  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-120",
+      "89:31944",
+      "Inquiry conversation  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-121",
+      "89:32006",
+      "Write a review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-122",
+      "89:32066",
+      "My reviews  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-123",
+      "89:32128",
+      "Edit my review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-124",
+      "89:32194",
+      "Withdraw my review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-125",
+      "89:32256",
+      "Report a business interaction  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-126",
+      "89:32318",
+      "My businesses  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-127",
+      "89:32380",
+      "Register a business  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-128",
+      "89:32448",
+      "Manage business  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-129",
+      "89:32513",
+      "Edit business profile  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-130",
+      "89:32579",
+      "Business contacts  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-131",
+      "89:32641",
+      "Manage opening hours  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-132",
+      "89:32703",
+      "Profile review status  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-133",
+      "89:32765",
+      "Business verification  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-134",
+      "89:32827",
+      "Listing status  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-135",
+      "89:32889",
+      "Business inbox  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-136",
+      "89:32951",
+      "Business conversation  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-137",
+      "89:33013",
+      "Reviews and responses  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-138",
+      "89:33075",
+      "Review invitations  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-139",
+      "89:33137",
+      "Business team  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-140",
+      "89:33199",
+      "Join a business team  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-141",
+      "89:33265",
+      "Switch business  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-142",
+      "89:33327",
+      "Business access removed  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-143",
+      "89:33384",
+      "Leave business  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-144",
+      "89:33446",
+      "Staff business home  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-220",
+      "89:33508",
+      "My advertisers  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-221",
+      "89:33570",
+      "Register advertiser  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-222",
+      "89:33636",
+      "Advertiser verification  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-223",
+      "89:33698",
+      "Link business  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-224",
+      "89:33760",
+      "Advertiser team  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-225",
+      "89:33822",
+      "Join advertiser team  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-226",
+      "89:33888",
+      "Advertiser dashboard  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-227",
+      "89:33950",
+      "Campaigns  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-228",
+      "89:34012",
+      "Create campaign  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-229",
+      "89:34075",
+      "Campaign schedule and budget  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-230",
+      "89:34139",
+      "Campaign detail  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-231",
+      "89:34201",
+      "Create creative  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-232",
+      "89:34267",
+      "Creative image upload  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-233",
+      "89:34329",
+      "Creative destination  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-234",
+      "89:34391",
+      "Creative review status  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-235",
+      "89:34453",
+      "Creative appeal  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-236",
+      "89:34515",
+      "Campaign submission  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-237",
+      "89:34577",
+      "Pause or resume campaign  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-238",
+      "89:34639",
+      "Campaign results  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-239",
+      "89:34701",
+      "Advertiser results  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-240",
+      "89:34763",
+      "Sandbox invoices  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-241",
+      "89:34825",
+      "Invoice detail  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-242",
+      "89:34887",
+      "Why this ad  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-243",
+      "89:34949",
+      "Report sponsored content  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-449",
+      "89:35011",
+      "Advertiser purchase unavailable  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-460",
+      "89:35068",
+      "Consent form host  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-461",
+      "89:35130",
+      "Ad privacy choices  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-462",
+      "89:35192",
+      "Feed banner placement  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-463",
+      "89:35254",
+      "Feed native placement  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-464",
+      "89:35316",
+      "Report this ad  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-465",
+      "89:35378",
+      "Ad hidden confirmation  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-145",
+      "89:35437",
+      "Discover events  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-146",
+      "89:35499",
+      "Event categories and filters  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-147",
+      "89:35561",
+      "Event detail  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-148",
+      "89:35620",
+      "Ticket types  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-149",
+      "89:35684",
+      "Reserve tickets  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-150",
+      "89:35743",
+      "My reservations  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-151",
+      "89:35805",
+      "My orders  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-152",
+      "89:35867",
+      "Order status  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-153",
+      "89:35929",
+      "My tickets  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-154",
+      "89:35991",
+      "Ticket detail and QR  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-155",
+      "89:36051",
+      "Request a refund + M-447  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-156",
+      "89:36126",
+      "Refund status + M-448  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-157",
+      "89:36197",
+      "Ticket dispute  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-158",
+      "89:36259",
+      "My organizers  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-159",
+      "89:36321",
+      "Register organizer  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-160",
+      "89:36387",
+      "Organizer verification  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-161",
+      "89:36449",
+      "Organizer team  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-162",
+      "89:36511",
+      "Join organizer team  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-163",
+      "89:36577",
+      "Organizer dashboard  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-164",
+      "89:36639",
+      "Manage venues  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-165",
+      "89:36701",
+      "My events  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-166",
+      "89:36763",
+      "Create an event  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-167",
+      "89:36831",
+      "Edit event revision  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-168",
+      "89:36897",
+      "Event image upload  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-169",
+      "89:36959",
+      "Publication review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-170",
+      "89:37021",
+      "Manage ticket inventory  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-171",
+      "89:37083",
+      "Sales and order summary  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-172",
+      "89:37145",
+      "Cancel event  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-173",
+      "89:37207",
+      "Assign check-in staff  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-174",
+      "89:37269",
+      "Scan ticket  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-175",
+      "89:37328",
+      "Check-in result  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-176",
+      "89:37390",
+      "Check-in summary  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-440",
+      "89:37452",
+      "Checkout summary  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-441",
+      "89:37514",
+      "Secure payment handoff  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-442",
+      "89:37576",
+      "Payment processing  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-443",
+      "89:37635",
+      "Payment success  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-444",
+      "89:37694",
+      "Payment failed  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-445",
+      "89:37753",
+      "Receipts  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-446",
+      "89:37815",
+      "Receipt detail  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-086",
+      "89:37877",
+      "Notification preferences + M-422  /  ORIGINAL + PENDING EXTENSION"
+    ],
+    [
+      "M-420",
+      "89:37940",
+      "Notifications inbox  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-421",
+      "89:37999",
+      "Empty and offline inbox  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-423",
+      "89:38058",
+      "Enable notifications  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-424",
+      "89:38120",
+      "Notification permission denied  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-425",
+      "89:38177",
+      "Quiet hours  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-081",
+      "89:38239",
+      "Account settings  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-082",
+      "89:38320",
+      "Change password  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-083",
+      "89:38365",
+      "Active sessions  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-084",
+      "89:38413",
+      "Privacy settings  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-085",
+      "89:38477",
+      "Security settings  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-088",
+      "89:38538",
+      "Terms & Privacy  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-090",
+      "89:38602",
+      "Logout confirmation  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-091",
+      "89:38677",
+      "Delete account request  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-092",
+      "89:38719",
+      "Confirm account deletion  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-093",
+      "89:38755",
+      "Deletion request received  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-094",
+      "89:38792",
+      "Privacy request received  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-408",
+      "89:38831",
+      "Blocked accounts  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "M-070",
+      "89:38893",
+      "Report Video Entry  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-071",
+      "89:38974",
+      "Report a video  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-072",
+      "89:39049",
+      "Report details  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-073",
+      "89:39102",
+      "Report submitted  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-074",
+      "89:39156",
+      "Report submission error  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-075",
+      "89:39211",
+      "Already reported  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-076",
+      "89:39265",
+      "Content restriction notice  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-077",
+      "89:39319",
+      "Account status  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-078",
+      "89:39355",
+      "Appeal / Review Request  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-087",
+      "89:39395",
+      "Community guidelines  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-089",
+      "89:39457",
+      "Help & Support  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-099",
+      "89:39527",
+      "Application error  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-100",
+      "89:39584",
+      "Access denied  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-102",
+      "89:39631",
+      "Service unavailable  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-103",
+      "89:39663",
+      "Rate limit exceeded  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-104",
+      "89:39716",
+      "Media permission  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-105",
+      "89:39770",
+      "Unsaved Changes Warning  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-106",
+      "89:39833",
+      "Destructive-Action Confirmation  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-107",
+      "89:39894",
+      "Success Notification  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "M-108",
+      "89:39963",
+      "Application Update / Compatibility Notice  /  ORIGINAL FOUNDATION"
+    ],
+    [
+      "C-P2-01",
+      "89:40004",
+      "Business review and access  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-02",
+      "89:40047",
+      "Organizer verification  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-03",
+      "89:40090",
+      "Event publication review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-04",
+      "89:40133",
+      "Refunds and cancellation progress  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-05",
+      "89:40176",
+      "Advertiser and creative review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-06",
+      "89:40219",
+      "Ad fraud and billing review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-07",
+      "89:40262",
+      "Finance policies and reconciliation  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-08",
+      "89:40305",
+      "Finance payout approvals and release  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-09",
+      "89:40348",
+      "Finance audit and grants  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-10",
+      "89:40391",
+      "Notification delivery metrics  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-12",
+      "89:40434",
+      "Distribution readiness  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-001",
+      "89:40477",
+      "Staff sign in  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-002",
+      "89:40513",
+      "Staff multi-factor authentication  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-003",
+      "89:40545",
+      "Administration overview  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-004",
+      "89:40588",
+      "Users and creators  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-005",
+      "89:40631",
+      "Audit log  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-006",
+      "89:40674",
+      "Roles and access grants  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-007",
+      "89:40717",
+      "Security monitoring  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-008",
+      "89:40760",
+      "Operational reporting  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "A-009",
+      "89:40803",
+      "Access denied  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "C-P2-11",
+      "89:40831",
+      "Comment moderation context  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "W-001",
+      "89:40874",
+      "Reports queue  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "W-002",
+      "89:40917",
+      "Appeal review  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "W-003",
+      "89:40960",
+      "Copyright claims  /  OWNER REVIEW PENDING"
+    ],
+    [
+      "W-004",
+      "89:41003",
+      "Counter-notification review  /  OWNER REVIEW PENDING"
+    ]
+  ]
+}

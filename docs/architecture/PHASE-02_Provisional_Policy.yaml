@@ -1,0 +1,112 @@
+status: Owner-approved provisional engineering defaults; NOT production policy or
+  deployed configuration
+decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md
+version: 1
+scope:
+- requirements
+- architecture
+- design
+- sandbox
+production_enforcement: false
+retention:
+  unverified_accounts_days: 30
+  abandoned_uploads_hours: 24
+  failed_uploads_days: 7
+  deleted_media_purge_within_days: 30
+  account_deletion_recovery_days: 30
+  account_deletion_processing_within_days: 30
+  application_logs_days: 30
+  security_logs_days: 180
+  moderation_appeals_months_after_closure: 12
+  operational_audit_months: 12
+  backup_days: 30
+  financial_records_proposed_years: 7
+  legal_holds: until formally released
+  exceptions: lawful exceptions require recorded basis, scope, owner and review date;
+    no indefinite undocumented exception
+finance:
+  creator_share_basis_points: 4000
+  platform_share_basis_points: 6000
+  allocation_period: calendar_month
+  minimum_payout:
+    USD: '20.00'
+    LRD: null
+  currencies:
+  - USD
+  - LRD
+  earnings_dispute_days: 30
+  historical_points_auto_expire: false
+  eligibility_snapshot: finalized_monthly
+  minimum_financial_age_years: 18
+  verified_user_required: true
+  rounding_mode: null
+  tax_policy: null
+  fx_source_and_rate: null
+  reserve_policy: null
+  net_revenue_policy: See FIN accounting design; candidate exclusions and source pools
+    require accounting review
+events:
+  reservation_seconds: 600
+  commission_basis_points: 500
+  commission_basis: ticket face value; tax/fee treatment pending legal/accounting
+    review
+  settlement_days_after_completion: 7
+  settlement_conditions:
+  - no unresolved dispute
+  - reconciled verified funds
+  - approved legal/accounting terms
+  cancelled_event_refund: full ticket value under approved terms; no unsupported claim
+    about external provider fees
+advertising:
+  mode: test
+  formats:
+  - native
+  - banner
+  rewarded_enabled: false
+  forced_interstitial_enabled: false
+  minors_enabled: false
+  unknown_age_enabled: false
+  organic_items_per_sponsored_placement: 10
+  personalization: applicable eligibility and consent; initial existing no-IDFA configuration
+    preserved
+  purchase_channel: staff-mediated invoicing design; store/legal confirmation required;
+    no Flutter steering
+notifications:
+  channels:
+  - in_app
+  - fcm_android
+  - fcm_ios
+  - transactional_email
+  marketing: explicit opt-in; delivery remains release/policy gated
+  paid_sms_required: false
+operations:
+  staging_vm_count: 2
+  minimum_peak_cpu_headroom_percent: 25
+  minimum_peak_memory_headroom_percent: 25
+  proposed_monthly_availability_percent: '99.9'
+  rpo_minutes: 15
+  rto_hours: 4
+  encrypted_database_backup: daily
+  wal_archiving: continuous
+  restore_verification: monthly
+  backup_retention_days: 30
+  secret_rotation_days_where_supported: 90
+  suspected_compromise_rotation: immediate
+rabbitmq:
+  maximum_retry_attempts: 10
+  backoff: exponential with full jitter; base and cap require reviewed resource/latency
+    policy
+  dead_letter_proposed_retention_days: 14
+  replay: administrator-only, one-use Identity step-up, audited, idempotent; revalidate
+    current object access
+  durable_critical_queues: true
+  publisher_confirms: true
+  ack_after_durable_processing: true
+  recovery_record: PostgreSQL authoritative outbox/inbox obligation persists until
+    resolved; DLQ expiry never closes obligation
+remaining_approval_gates:
+- legal production policy
+- independent qualified accounting/security assurance where required
+- provider protocols and agreements
+- store purchase confirmation
+- explicit live activation and production authorization

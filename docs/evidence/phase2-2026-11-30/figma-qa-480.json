@@ -1,0 +1,1210 @@
+{
+  "roots": [
+    {
+      "screen": "M-317",
+      "id": "112:40545",
+      "kind": "responsive",
+      "count": 75,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 16,
+        "RECTANGLE": 1,
+        "TEXT": 34,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-317",
+      "id": "112:40547",
+      "kind": "responsive",
+      "count": 75,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 16,
+        "RECTANGLE": 1,
+        "TEXT": 34,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-317",
+      "id": "112:40549",
+      "kind": "responsive",
+      "count": 75,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 16,
+        "RECTANGLE": 1,
+        "TEXT": 34,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-400",
+      "id": "112:40551",
+      "kind": "responsive",
+      "count": 50,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 9,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 5
+    },
+    {
+      "screen": "M-400",
+      "id": "112:40553",
+      "kind": "responsive",
+      "count": 50,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 9,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 5
+    },
+    {
+      "screen": "M-400",
+      "id": "112:40555",
+      "kind": "responsive",
+      "count": 50,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 9,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 5
+    },
+    {
+      "screen": "M-401",
+      "id": "112:40557",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-401",
+      "id": "112:40559",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-401",
+      "id": "112:40561",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-402",
+      "id": "112:40563",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-402",
+      "id": "112:40565",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-402",
+      "id": "112:40567",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-403",
+      "id": "112:40569",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-403",
+      "id": "112:40571",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-403",
+      "id": "112:40573",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-404",
+      "id": "112:40575",
+      "kind": "responsive",
+      "count": 50,
+      "types": {
+        "FRAME": 17,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-404",
+      "id": "112:40577",
+      "kind": "responsive",
+      "count": 50,
+      "types": {
+        "FRAME": 17,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-404",
+      "id": "112:40579",
+      "kind": "responsive",
+      "count": 50,
+      "types": {
+        "FRAME": 17,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-405",
+      "id": "112:40581",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-405",
+      "id": "112:40583",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-405",
+      "id": "112:40585",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-406",
+      "id": "112:40587",
+      "kind": "responsive",
+      "count": 70,
+      "types": {
+        "FRAME": 21,
+        "INSTANCE": 12,
+        "RECTANGLE": 1,
+        "TEXT": 27,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-406",
+      "id": "112:40589",
+      "kind": "responsive",
+      "count": 70,
+      "types": {
+        "FRAME": 21,
+        "INSTANCE": 12,
+        "RECTANGLE": 1,
+        "TEXT": 27,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-406",
+      "id": "112:40591",
+      "kind": "responsive",
+      "count": 70,
+      "types": {
+        "FRAME": 21,
+        "INSTANCE": 12,
+        "RECTANGLE": 1,
+        "TEXT": 27,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-407",
+      "id": "112:40593",
+      "kind": "responsive",
+      "count": 47,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 15,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-407",
+      "id": "112:40595",
+      "kind": "responsive",
+      "count": 47,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 15,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-407",
+      "id": "112:40597",
+      "kind": "responsive",
+      "count": 47,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 15,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-408",
+      "id": "112:40599",
+      "kind": "responsive",
+      "count": 53,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 8,
+        "RECTANGLE": 1,
+        "TEXT": 19,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-408",
+      "id": "112:40601",
+      "kind": "responsive",
+      "count": 53,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 8,
+        "RECTANGLE": 1,
+        "TEXT": 19,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-408",
+      "id": "112:40603",
+      "kind": "responsive",
+      "count": 53,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 8,
+        "RECTANGLE": 1,
+        "TEXT": 19,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-420",
+      "id": "112:40605",
+      "kind": "responsive",
+      "count": 49,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 8,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-420",
+      "id": "112:40607",
+      "kind": "responsive",
+      "count": 49,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 8,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-420",
+      "id": "112:40609",
+      "kind": "responsive",
+      "count": 49,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 8,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-421",
+      "id": "112:42270",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-421",
+      "id": "112:42272",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-421",
+      "id": "112:42274",
+      "kind": "responsive",
+      "count": 42,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 5,
+        "RECTANGLE": 1,
+        "TEXT": 12,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-423",
+      "id": "112:42276",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-423",
+      "id": "112:42278",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-423",
+      "id": "112:42280",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-424",
+      "id": "112:42282",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-424",
+      "id": "112:42284",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-424",
+      "id": "112:42286",
+      "kind": "responsive",
+      "count": 46,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 14,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 3
+    },
+    {
+      "screen": "M-425",
+      "id": "112:42288",
+      "kind": "responsive",
+      "count": 54,
+      "types": {
+        "FRAME": 19,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 17,
+        "VECTOR": 9,
+        "ELLIPSE": 1
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-425",
+      "id": "112:42290",
+      "kind": "responsive",
+      "count": 54,
+      "types": {
+        "FRAME": 19,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 17,
+        "VECTOR": 9,
+        "ELLIPSE": 1
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-425",
+      "id": "112:42292",
+      "kind": "responsive",
+      "count": 54,
+      "types": {
+        "FRAME": 19,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 17,
+        "VECTOR": 9,
+        "ELLIPSE": 1
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-440",
+      "id": "112:42294",
+      "kind": "responsive",
+      "count": 49,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-440",
+      "id": "112:42296",
+      "kind": "responsive",
+      "count": 49,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-440",
+      "id": "112:42298",
+      "kind": "responsive",
+      "count": 49,
+      "types": {
+        "FRAME": 16,
+        "INSTANCE": 7,
+        "RECTANGLE": 1,
+        "TEXT": 16,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-441",
+      "id": "112:42300",
+      "kind": "responsive",
+      "count": 44,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 13,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-441",
+      "id": "112:42302",
+      "kind": "responsive",
+      "count": 44,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 13,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-441",
+      "id": "112:42304",
+      "kind": "responsive",
+      "count": 44,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 6,
+        "RECTANGLE": 1,
+        "TEXT": 13,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-442",
+      "id": "112:42306",
+      "kind": "responsive",
+      "count": 72,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 15,
+        "RECTANGLE": 1,
+        "TEXT": 32,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-442",
+      "id": "112:42308",
+      "kind": "responsive",
+      "count": 72,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 15,
+        "RECTANGLE": 1,
+        "TEXT": 32,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-442",
+      "id": "112:42310",
+      "kind": "responsive",
+      "count": 72,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 15,
+        "RECTANGLE": 1,
+        "TEXT": 32,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-443",
+      "id": "112:42312",
+      "kind": "responsive",
+      "count": 74,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 16,
+        "RECTANGLE": 1,
+        "TEXT": 33,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-443",
+      "id": "112:42314",
+      "kind": "responsive",
+      "count": 74,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 16,
+        "RECTANGLE": 1,
+        "TEXT": 33,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-443",
+      "id": "112:42316",
+      "kind": "responsive",
+      "count": 74,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 16,
+        "RECTANGLE": 1,
+        "TEXT": 33,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 2
+    },
+    {
+      "screen": "M-444",
+      "id": "112:42318",
+      "kind": "responsive",
+      "count": 72,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 15,
+        "RECTANGLE": 1,
+        "TEXT": 32,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-444",
+      "id": "112:42320",
+      "kind": "responsive",
+      "count": 72,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 15,
+        "RECTANGLE": 1,
+        "TEXT": 32,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    },
+    {
+      "screen": "M-444",
+      "id": "112:42322",
+      "kind": "responsive",
+      "count": 72,
+      "types": {
+        "FRAME": 15,
+        "INSTANCE": 15,
+        "RECTANGLE": 1,
+        "TEXT": 32,
+        "VECTOR": 9
+      },
+      "fonts": [
+        "Inter",
+        "Plus Jakarta Sans"
+      ],
+      "images": 0,
+      "horizontal_overflow": 0,
+      "targets": 1
+    }
+  ],
+  "issue_count": 0,
+  "issues": [],
+  "issue_groups": {}
+}

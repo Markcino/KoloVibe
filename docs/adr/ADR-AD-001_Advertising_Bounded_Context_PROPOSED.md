@@ -1,5 +1,7 @@
 # ADR-AD-001 — Advertising bounded context, measurement trust model and billing boundary
 
+> **30 November 2026:** DEC-P2-02 confirms these service boundaries. [DEC-P2-01..15](../governance/Owner_Decisions_Phase2_2026-11-30.md) and the [canonical provisional policy](../architecture/PHASE-02_Provisional_Policy.yaml) supersede historical unset-value statements only within their sandbox scope. No actual detailed review, independent assurance, deployment or live activation is inferred.
+
 **Current decision — structural design APPROVED by GD-02 and GD-04, 27 November 2026, 11:31 UTC.** Decisions I, J, GD-05/GD-06 and approved FP-GA/FP-PAY govern over the historical proposal below. Policy values and detail approval remain open (#304, #141).
 
 - Canonical service name is **`advertising`**, not historical `ads`; Django without DRF. Schema `advertising`, migration owner `advertising_owner`, runtime `advertising_rt`, broker account `advertising`. Existing `ads.*` proposal event names are historical aliases, not parallel producers. No thirteenth service.

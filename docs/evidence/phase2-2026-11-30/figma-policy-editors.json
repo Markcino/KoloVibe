@@ -1,0 +1,115 @@
+{
+  "policy_selector": "132:58165",
+  "draft_incomplete": "132:58186",
+  "editors": [
+    {
+      "kind": "sharing",
+      "schema": "P2PolicySharingValues",
+      "node": "132:58191",
+      "fields": [
+        "shareable_classes",
+        "recognition_policy_ids",
+        "clawback_window_seconds",
+        "period_definition_ref",
+        "close_lag_seconds",
+        "pool_fraction",
+        "cost_deduction_rule_ref",
+        "reserve_fraction",
+        "allocation_basis",
+        "eligibility_policy_id",
+        "hold_policy_id",
+        "rounding_policy_id",
+        "minimum_allocation",
+        "currency_registry_ref"
+      ]
+    },
+    {
+      "kind": "recognition",
+      "schema": "P2PolicyRecognitionValues",
+      "node": "132:58253",
+      "fields": [
+        "class_rules",
+        "currency_registry_ref",
+        "reconciliation_policy_ref"
+      ]
+    },
+    {
+      "kind": "eligibility",
+      "schema": "P2PolicyEligibilityValues",
+      "node": "132:58272",
+      "fields": [
+        "definition_ref",
+        "minimum_age_years",
+        "verified_identity_required",
+        "allowed_payee_kinds",
+        "creator_standing_rule_ref",
+        "business_eligibility_rule_ref",
+        "snapshot_rule_ref"
+      ]
+    },
+    {
+      "kind": "holds",
+      "schema": "P2PolicyHoldsValues",
+      "node": "132:58306",
+      "fields": [
+        "rules",
+        "release_rule_ref",
+        "release_approval_count"
+      ]
+    },
+    {
+      "kind": "payout",
+      "schema": "P2PolicyPayoutValues",
+      "node": "132:58325",
+      "fields": [
+        "provider_protocol_ref",
+        "currency_registry_ref",
+        "minimum_payout",
+        "maximum_payout",
+        "maximum_batch_count",
+        "fee_rule_ref",
+        "unknown_outcome_rule_ref",
+        "in_flight_review_seconds",
+        "return_rule_ref"
+      ]
+    },
+    {
+      "kind": "adjustment_authority",
+      "schema": "P2PolicyAdjustmentAuthorityValues",
+      "node": "132:58368",
+      "fields": [
+        "reason_template_refs",
+        "approval_count",
+        "exclude_preparer_and_payee",
+        "closed_period_treatment",
+        "clawback_after_payout_rule_ref"
+      ]
+    },
+    {
+      "kind": "rounding",
+      "schema": "P2PolicyRoundingValues",
+      "node": "132:58392",
+      "fields": [
+        "currency_registry_ref",
+        "decimal_precision",
+        "minor_unit_rounding",
+        "allocation_remainder",
+        "remainder_tie_break",
+        "fx_policy_ref"
+      ]
+    },
+    {
+      "kind": "statements",
+      "schema": "P2PolicyStatementsValues",
+      "node": "132:58420",
+      "fields": [
+        "period_definition_ref",
+        "issue_rule_ref",
+        "delivery",
+        "include_policy_and_snapshot_refs",
+        "retention_policy_ref"
+      ]
+    }
+  ],
+  "author_entries": 2
+}

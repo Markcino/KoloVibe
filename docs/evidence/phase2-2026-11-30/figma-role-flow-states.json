@@ -1,0 +1,76 @@
+{
+  "role_states": [
+    {
+      "screen": "C-P2-07",
+      "role": "Policy author",
+      "view": "130:57314",
+      "review": "131:57992",
+      "pending": "131:58002"
+    },
+    {
+      "screen": "C-P2-07",
+      "role": "Policy approver",
+      "view": "130:57316",
+      "review": "131:58012",
+      "pending": "131:58022"
+    },
+    {
+      "screen": "C-P2-07",
+      "role": "Reconciler",
+      "view": "130:57318",
+      "review": "131:58032",
+      "pending": "131:58042"
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Batch preparer",
+      "view": "130:57322",
+      "review": "131:58052",
+      "pending": "131:58062"
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Approver 1",
+      "view": "130:57324",
+      "review": "131:58072",
+      "pending": "131:58082"
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Approver 2 · distinct account",
+      "view": "130:57326",
+      "review": "131:58092",
+      "pending": "131:58102"
+    },
+    {
+      "screen": "C-P2-08",
+      "role": "Releaser · distinct account",
+      "view": "130:57328",
+      "review": "131:58112",
+      "pending": "131:58122"
+    },
+    {
+      "screen": "C-P2-09",
+      "role": "Access administrator",
+      "view": "130:57334",
+      "review": "131:58132",
+      "pending": "131:58142"
+    },
+    {
+      "screen": "C-P2-11",
+      "role": "Assigned moderator",
+      "view": "130:57336",
+      "review": "131:58152",
+      "pending": "131:58162"
+    },
+    {
+      "screen": "C-P2-11",
+      "role": "Configuration administrator",
+      "view": "130:57338",
+      "review": "131:58172",
+      "pending": "131:58182"
+    }
+  ],
+  "gallery": "117:56199",
+  "role_links": 13
+}

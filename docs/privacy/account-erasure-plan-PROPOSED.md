@@ -1,5 +1,7 @@
 # Account erasure plan (Decision C, PROPOSED)
 
+> **30 November 2026:** DEC-P2-04 now supplies configurable provisional retention/recovery/processing defaults; see [owner record](../governance/Owner_Decisions_Phase2_2026-11-30.md) and [derived policy](../architecture/PHASE-02_Provisional_Policy.yaml). Existing mechanism evidence is retained; export, deletion/anonymization, session revocation, holds, enforcement and restore-safe deletion remain full-application requirements. Legal production enforcement and destructive staging/production execution are not authorized.
+
 Status: **proposed**, 26 November 2026. It is not legal advice and not an approved retention schedule. Every period and every "keep" below needs the owner's and counsel's approval (ADR-020). Until then the mechanism runs only with the sandbox fixture policy in this repository.
 
 ## What already exists

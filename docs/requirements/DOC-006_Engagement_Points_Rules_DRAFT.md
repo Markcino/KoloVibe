@@ -103,3 +103,7 @@ Acceptance tests
    Creator cannot alter points by API parameter manipulation.
    Reversal produces a new adjustment record and preserves original entry.
    Held event does not appear as settled/eligible points.
+
+## Current full-product direction — 30 November 2026
+
+DEC-P2-05 approves historical engagement Points with no automatic expiration and finalized eligible monthly snapshots as allocation weights only; no redemption/cash promise. Earnings disputes use a configurable30-day sandbox window in Finance, separate from qualification/Points correction disputes. DEC-P2-10 excludes all ad interactions; fraud and artificial self-views are excluded. The approved pilot qualification formula is not automatically the general-release formula. General-release qualification/correction parameters require their own reviewed policy. See the [owner decisions](../governance/Owner_Decisions_Phase2_2026-11-30.md) and [canonical provisional values](../architecture/PHASE-02_Provisional_Policy.yaml). No live commercial terms are approved.

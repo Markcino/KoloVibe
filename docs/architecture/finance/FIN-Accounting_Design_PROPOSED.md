@@ -13,7 +13,7 @@
 5. **Policy-driven.** Every rule that has a value comes from an immutable, approved, versioned policy. Every calculation records the policy version ids and content hashes it used.
 6. **Deterministic and reproducible.** The same inputs and policy produce byte-identical outputs; each run carries a hash that a re-run must reproduce.
 7. **Events, not shared tables.** Producers emit signed business events; Finance consumes them through an idempotent inbox. Finance does not read other services' tables and they do not read Finance's.
-8. **Points are not money.** No input, rate, join or event from Points exists.
+8. **Points are not money.** Decision J requires a period-final, immutable eligible-Points snapshot as relative weights. Finance validates its source, period, version and hash through the canonical event/read contract. No cash conversion rate, redemption, cross-service SQL join or Points monetary posting exists.
 9. **Sandbox and live are different books.** Nothing moves between them.
 
 ## 2. Currency and numeric representation
@@ -22,7 +22,7 @@
 | --- | --- |
 | Currency | ISO 4217 code on every account, journal and posting; a currency table records the minor-unit exponent. Only currencies approved by DR-FIN-10 exist |
 | Stored amounts | `amount_minor` as signed 64-bit integer in the currency's minor unit; postings are always positive with an explicit debit or credit side |
-| Inputs with fractions | Producers send amounts as **decimal strings** or integer minor units; never JSON floats (a JSON number with a fractional part or exponent is rejected). Per-impression micro-costs (Ads) are carried as an integer count of micro-minor units and rounded **once** per invoice line by the producer; Finance receives only whole minor units |
+| Inputs with fractions | Producers send decimal strings or integer operational units, never fractional JSON numbers. Advertising supplies immutable billable quantities and pricing-policy references; Finance alone validates pricing, currency exponent and invoice rounding under the approved policy. Operational estimates are not monetary authority |
 | Calculation | Python `Decimal` with a fixed context (precision 38; invalid-operation, overflow and division-by-zero traps enabled) and PostgreSQL `NUMERIC`; the rounding mode is a **policy parameter** (`rounding_rule`), never a default |
 | API and client | Amounts are decimal strings plus a currency code. The Flutter app parses them into an integer-backed `Money` type; `double` is forbidden for money by a lint and a test |
 | Mixed currency | A journal has exactly one currency per posting group and must balance within each; a posting whose currency differs from its account's is refused |
@@ -60,7 +60,7 @@ Account creation and changes need the independent approver. A payee, advertiser,
 | **Recorded** | A revenue record exists from a verified source (a provider statement line or a signed business event) with a provider reference |
 | **Recognized** | The recognition rule for its class (a policy parameter, from the independent accountant) is satisfied, and the receivable and revenue postings are made |
 | **Collected** | Cash is matched to it (a bank or provider settlement line) |
-| **Reconciled** | Source statement, ledger and cash agree within the policy tolerance (an approved parameter; the default tolerance is zero) |
+| **Reconciled** | Source statement, ledger and cash agree under the explicitly approved tolerance; no default tolerance is invented. Missing policy blocks reconciliation closure |
 | **Shareable** | Recognized **and** collected **and** reconciled **and** its class flagged shareable **and** past any clawback window the policy sets. Only shareable revenue can enter a pool. This restates the approved principle (BR-010): no pool from estimates or impressions |
 
 `ticket_face_value` is a liability to organizers and is **structurally unshareable**: the posting template credits 2200, not a revenue account. Whether any other class is shareable is DR-FIN-11.
@@ -105,13 +105,15 @@ D = debit, C = credit; each balances per currency. Needs independent sign-off.
 | --- | --- | --- |
 | T1 Revenue recognized | verified source line meets recognition rule | D 1200 source receivable; C 4xxx revenue (by class) |
 | T2 Cash collected | bank or settlement line matched | D 1100 bank; C 1200 receivable |
-| T3 Ticket capture (event from Events) | `payment_captured` | D 1300 processor receivable (gross); C 2200 proceeds payable (face value); C 4400 fee revenue (fee) |
-| T4 Refund settled | `refund_settled` | reverses T3 proportionally; D 2400 or 1300 as the template fixes |
-| T5 Allocation posted | approved run | D 5100 revenue-share expense; C 2100 payable (released portions); C 2150 payable held (held portions); C 2300 reserve (reserve amount) |
+| T3 Ticket capture | Finance-verified provider capture and retrieve agreement; Events supplies authoritative order/pricing references only | For face value F and approved platform fee V: D 1300 F+V; C 2200 F; C 4400 V. Fee recognition timing remains an accountant decision; if not earned, use an accountant-approved deferred-revenue account rather than 4400 |
+| T4a Refund obligation | Authorized partial/full refund under the captured policy, locked against original capture and all pending/settled refunds | D 2200 refundable face portion; D original fee revenue/deferred account for refundable fee portion; C 2400 total refund obligation. Non-refundable fees are not silently reversed; source policy must identify each component |
+| T4b Refund cash settlement | Finance-verified provider outcome and matched source statement | D 2400 refund obligation; C 1300 if the provider offsets unsettled receivable, or C 1100 if verified cash was debited. Exactly one funding source, chosen from actual settlement evidence; ambiguity enters reconciliation exception |
+| T5 Allocation posted | approved run | D 5100 total approved pool expense; C 2100 released; C 2150 held; C 2300 reserve. Released + held = distributable D; D + reserve = pool expense. Accountant must approve reserve liability classification and expense recognition |
 | T6 Hold released | approved release | D 2150; C 2100 |
 | T7 Payout submitted | provider accepted | D 2100 payable; C 2900 clearing |
 | T8 Payout settled | verified provider settlement | D 2900; C 1100 bank |
-| T9 Payout failed or returned | verified failure | D 2900; C 2100 (payable restored) |
+| T9a Submitted payout fails before cash settlement | Verified provider failure, original T7 clearing still outstanding | D 2900; C 2100 restores payable, once. An unknown/timeout result never restores payable speculatively |
+| T9b Settled payout cash is returned | Verified bank/provider return after T8 and reconciliation | D 1100 returned cash; C 2100 restored payable, once. Fees/losses use separate approved components; never debit an already-cleared 2900 balance |
 | T10 Adjustment | two approvers | D/C per reason template; always includes 5900 or the corrected account |
 | T11 Reversal | any journal | exact contra; links `reverses_journal_id`; unique per original |
 
@@ -151,10 +153,10 @@ Differences become **exception records** with an owner; they are resolved only t
 | --- | --- | --- |
 | `RevenueStatementSource` | `fetch(period)`, `verify_notification(raw, headers)` | Deterministic statements with injectable duplicates, mismatches and late lines |
 | `PayoutProvider` | `create(payout_id, destination_ref, amount, currency, key)`, `retrieve(payout_id)`, `verify_notification(raw, headers)`, `cancel(payout_id)` | In-process simulator that signs notifications; modes: success, delayed, failed, returned, duplicate notification, out-of-order, forged signature, amount mismatch, unknown id |
-| `BasisProvider` | `finalized(period)` → rows and hash | Fixture provider; the real one is an additive Engagement or Content change needing approval |
+| `BasisProvider` | `finalized(period)` → rows and hash | Points finalized eligible snapshot under Decision J; canonical `/internal/points/eligible-snapshots/{id}` plus its versioned event; fixture provider is sandbox-only |
 | `EligibilityProvider` | `snapshot(period)` → signed rows and hash | Fixture provider; real ones are additive reads on Creators and Business |
 
-A guard test fails the build if any non-sandbox adapter is registered without an approval constant, and the service refuses to start a `live` book without it.
+Required future guard: reject a non-sandbox adapter without recorded provider/live approval and refuse a live book until approved policies exist. **Finance is not implemented; this paragraph specifies a required test, not an executed guard.**
 
 ## 11. Financial audit controls
 
@@ -168,3 +170,39 @@ A guard test fails the build if any non-sandbox adapter is registered without an
 | Platform audit | Id-only events also reach the Audit service through the existing outbox pattern |
 | Reports | Console audit reports from the hash-chained store: who created, approved, released what, and any conflicting-role attempt |
 | Separation | Grants are mutually exclusive per account; conflicts are refused in code and detectable by a report |
+
+## 12. Independent accounting review workpaper — unsigned, 28 November 2026
+
+DR-FIN-04 requires a qualified independent accountant **before implementation**. Mark Allen Gbalazeh is the assigned review contact/coordinator; qualification and independence have not been established. This desk package neither signs nor substitutes that review. Review the exact PR revision, this accounting design, Finance ERD/state machines, canonical DOC-205/event catalogue, decision J and Finance control matrix. No real rates, tax rules, retention periods or materiality thresholds are proposed here.
+
+| Workpaper | Reviewer procedure and required conclusion | Required acceptance evidence / engineering scenario |
+| --- | --- | --- |
+| AC-01 Ledger/book boundary | Confirm Finance-only books, separate sandbox/live, chart and organization/payee subledger keys; decide legal entity/book/currency approval | No journal from Events/Advertising/Points; per-book/per-currency debit=credit; prohibit cross-book posting; qualified review statement |
+| AC-02 Capture/recognition | Decide principal/agent treatment, ticket liability and fee recognition timing; approve T1/T2/T3 and deferred account if needed | Captured gross = face liability + approved fee; settled cash/processor fees separately reconciled; estimates/impressions never fund pool |
+| AC-03 Refunds/chargebacks | Approve T4a/T4b component allocation, fee/tax treatment and chargeback policy; distinguish request, obligation and settlement | Two simultaneous partial refunds cannot exceed refundable capture components including pending obligations; same provider event posts once; late capture after expired inventory enters refund/exception saga |
+| AC-04 Currency/rounding | Approve currencies/exponents, precision/overflow bounds, rounding boundary/tie rule, residual ownership and any FX policy | Reject float/exponent/unknown currency; integer-minor storage bounds; shuffled eligible weights reproduce output; allocations + reserve conserve pool; zero-weight/missing policy refuses computation |
+| AC-05 Allocation/holds | Approve expense/reserve classification, shareable classes and T5/T6; confirm Points snapshot is only a relative non-cash basis | Frozen snapshot hash, eligibility snapshot and ledger cutoff; no redemption or fixed cash/view; holds change classification without minting liability; failed eligibility gets bounded reason |
+| AC-06 Payout outcomes | Approve T7/T8/T9a/T9b and handling of unknown, partially settled, failed and returned funds | Timeout does not mark failed or restore payable; provider retrieve and statement agree; return after settlement restores from actual returned cash; distinct dedupe identities for capture/refund/return |
+| AC-07 Reversal/correction | Approve exact contra plus replacement in current open period and treatment of source clawback after payout | Original immutable; full reversal unique per original journal; partial component corrections have their own source identity and cumulative bounds; no reopening/rewriting closed period |
+| AC-08 Reconciliation/close | Approve source completeness, cutoffs, exception classifications, tolerances and close authority | Three-way source/ledger/cash, duplicate/missing/mismatch fixtures; no auto-correction; unresolved discrepancy prevents close unless exact authorized exception recorded; no fabricated tolerance |
+| AC-09 SoD/grants | Confirm maker, two approvers, releaser and payee exclusions; independent policy approval and two-administrator grant change | Current grants/session/MFA/proof checked at commit and replay; altered beneficiary invalidates approvals; no actor counts twice; grant revoke/freeze between approve and release refuses |
+| AC-10 Duplicate/concurrency/crash | Inspect unique constraints and transaction boundaries in target ERD; require implementation proof before runtime acceptance | Unique source+event+digest, journal command key, allocation run and provider event; crash before/after commit/delivery and 100 concurrent duplicates; altered digest is integrity incident; inbox/effect/outbox atomic |
+| AC-11 Audit/evidence/privacy | Confirm accountable access, independently anchored journal hashes and legally justified retention/holds | Staff reads audited; destination mask only; no bank/card/token in logs/events; erasure retains only legally approved minimum with restricted linkage; restore does not resurrect erased identity |
+
+Reviewer response must identify name, professional qualification, independence/conflicts, reviewed revision/document hashes, actual date, conclusion for AC-01..11, findings with severity and owner, specific policy decisions/conditions and explicit signature/reference. Blank is **NOT RUN**, not acceptance. Implementation/runtime scenarios above remain NOT RUN in this Phase 2 design task; contract/schema tests cover only their input and authority boundaries. No production, provider or database operation follows from reviewing this package.
+
+## Current provisional policy application — DEC-P2-05/11 (30 November 2026)
+
+The owner now approves configurable **sandbox** creator40/platform60, monthly allocation, USD20 minimum or an approved LRD equivalent, USD/LRD, earnings disputes30 days and verified financial users18+. The [derived policy](../PHASE-02_Provisional_Policy.yaml) is the canonical value record. This supersedes historical statements that all those values are unset; it does not approve rounding/tax/FX/reserve/legal treatment or replace independent accounting review. Financial eligibility age is not a determination of every regional advertising consent rule.
+
+**Proposed explicit net-pool definition for accountant/owner review:** For each book/currency/month/source-policy, start with externally verified settled proceeds attributable to completed eligible creator-monetization services. Exclude sales/withholding taxes collected for authorities, provider processing fees attributable to that source, refunds, chargebacks and supported reversals. Separate customer advances/deferred revenue until the recognition condition is met. Do not subtract arbitrary operating costs or move revenue between sources to change the pool. A versioned eligibility policy must enumerate allowed source classes and evidence. Recommend direct creator-monetization sponsorship and verified network remittances only where the commercial agreement permits the share; **ticket face value/organizer liabilities, ticket commission, unrelated Business revenue, deposits and unverified ad impressions/clicks are excluded pending an explicit reviewed source decision**. Google SDK callbacks never become a financial source. Bank/provider statement and contract reconciliation is required for any network revenue input.
+
+Compute creator gross pool = eligible net source amount × approved creator basis points; platform share is the complement. Reserve/hold policy partitions payable versus held amounts transparently and cannot alter the declared share. Creator weights come from the entire finalized eligible monthly Points snapshot, after fraud/artificial self-view/ad exclusions, never individual client counters. Zero total eligible weight leaves the pool unallocated/held with a reviewed disposition; no divide-by-zero or invented beneficiary. Negative net corrections never silently produce a negative payout or unapproved seizure of prior earnings; record a contra-journal and reviewed correction/hold/dispute path linked to original period and policy. Closed statements remain immutable with separately visible corrections.
+
+**Rounding recommendation (pending accountant approval):** calculate exact integer-minor-unit numerators with sufficient precision, allocate floor shares and distribute remaining minor units by largest fractional remainder with stable payee-UUID tie order. The final sum must equal the approved distributable pool per currency/book; persist numerator, denominator, rank and rounding adjustment. Do not use binary floating point or silently round each line independently. Currency exponent and legal rounding mode require reviewed policy; no rate is guessed. Taxes/withholding have separate configured jurisdiction/effective-date/legal-basis and explicit invoice/statement lines; no assumed zero-tax rate when policy is missing.
+
+**FX:** keep USD and LRD balances/journals/pools separate. No automatic conversion of the USD minimum. An approved LRD equivalent or a dated verified FX quote with source, direction, exact decimal rate, validity, fees, approver and customer disclosure is required. Record both original and converted amounts plus rate evidence; balance each currency with explicit FX-clearing entries and preserve any realized difference. Missing/stale rate disables conversion/payout rather than guessing a market rate. Provider currency support/settlement and applicable exchange rules require confirmation.
+
+**Events:** reservation600s, commission500bp of ticket value, settlement7 days after event completion are sandbox inputs, conditional on verified funds/reconciliation/no unresolved disputes. Cancelled events require full ticket-value refund under approved terms. Propose commission reversal on cancelled ticket value so retained platform commission cannot reduce that refund; treatment of taxes/external provider fees and reserve funding requires legal/accounting approval. Reservation expiry and settlement eligibility are different clocks; a late payment cannot automatically re-create inventory. Event cancellation first freezes issuance/settlement and records every refund obligation before asynchronous processing.
+
+**Not yet approved:** the net source allowlist/recognition treatment above, rounding mode, tax policies, reserve amounts, FX source/rate/LRD minimum and exact commercial terms. These are consolidated review questions, not a request to approve the already granted40/60, USD20, currencies, age or schedules again. AC-01..11 remain unsigned independent accounting workpapers.

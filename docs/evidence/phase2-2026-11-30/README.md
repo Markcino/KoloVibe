@@ -1,0 +1,5 @@
+# Current Phase 2 evidence — 30 November 2026
+
+Validation summary and test logs describe this review candidate; superseded attempts remain separate. Figma read-back, eleven QA chunks and state read-back record actual source/variant reads and known failures. State/role/policy indices reference actual Figma nodes, not approval or runtime implementation. The27 November folder is historical PR #332 evidence, not a checksum of current files; its unmodified manifest remains tied to that historical candidate. The28 November folder records this task’s discovered/reconciled canonical index and generated state/responsive ids, with later additions included explicitly.
+
+Current gate is FAIL for design acceptance with additional BLOCKED approvals. See the canonical report and packet. No provider/device/runtime/security/accounting/research acceptance or Phase 3 authorization is inferred. Current artifact checksums cover review artifacts other than the manifest itself; exact publication head remains on the PR.

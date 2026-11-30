@@ -1,5 +1,7 @@
 # Revenue accounting, sharing and sandbox payouts (Phase 9) — exact owner decisions and approvals required
 
+> **Current authority —30 November 2026:** [DEC-P2-01..15](../../governance/Owner_Decisions_Phase2_2026-11-30.md) and [canonical provisional policy](../PHASE-02_Provisional_Policy.yaml) supersede scoped unresolved-direction/default statements below. Already granted choices are not requested again. DOC-209 is the current decision register; the consolidated review packet names remaining actual reviews/policy/provider/legal evidence. Older numbered-phase proposals and numerical recommendations below remain historical candidates unless explicitly approved. No live activation or next phase is authorized.
+
 ## Current reconciliation — 27 November 2026
 
 This table records existing approvals, not new owner choices. [Phase 1 gate register](../../governance/phase1/PHASE-01_Governance_Gate_Register.md) and [Decisions A to J](../../planning/Owner_Decisions_A-J_2026-11-25.md) remain the approval evidence; current ADR headers and DOC-205 govern over conflicting proposals below.
