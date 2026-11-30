@@ -60,11 +60,13 @@ for frame in frames:
     by_canonical[canonical] = frame['node_id']
 assert len(set(by_canonical.values())) == len(by_canonical), 'Unexplained duplicate canonical node'
 assert {f'M-{i}' for i in range(109, 145)} <= {f['screen_id'] for f in frames}, 'Business design inventory incomplete'
+APPROVED = 'Approved DEC-P2-16 2026-11-30'
 for frame in frames:
     assert frame['file_key'] == 'ANaV0jnwjZ0LEcByTc98HP'
     assert re.fullmatch(r'\d+:\d+', frame['node_id']), frame
     assert frame['requirement'] and frame['design_status']
-    assert frame['owner_approval'] == 'Pending', 'Owner approval requires a dated decision reference and gate review'
+    # Approval needs a dated owner decision reference; DEC-P2-16 is the only one recorded.
+    assert frame['owner_approval'] in ('Pending', APPROVED), 'Owner approval requires a dated decision reference and gate review'
 readback = json.loads((ROOT / 'docs/evidence/phase2-2026-11-27/figma-readback.json').read_text())
 assert readback['frame_count'] == len(frames), 'Register differs from recorded Figma read-back'
 assert not readback['unexpected_fonts'] and not readback['root_child_overflow']
@@ -77,6 +79,7 @@ assert current['image_filled_nodes'] == 0, 'Flattened design must not replace ed
 assert current['owner_approval'] == 'Pending'
 repair = json.loads((ROOT / 'docs/evidence/phase2-2026-11-30-p2e12-repair/figma-readback.json').read_text())
 assert repair['checked_roots'] == current['checked_roots'] and repair['image_filled_nodes'] == 0
-assert repair['owner_approval'] == 'Pending'
+assert repair['owner_approval']['value'] == APPROVED and repair['owner_approval']['decision'] == 'DEC-P2-16'
+assert {f['owner_approval'] for f in frames} == {APPROVED}, 'Approval must cover the whole recorded design baseline'
 print(f'Phase 2 register integrity OK: {len(frames)} requirements / {len(by_canonical)} canonical nodes; '
       f'design acceptance {repair["status"]} (pre-repair {current["status"]}), tracked separately on #306')
