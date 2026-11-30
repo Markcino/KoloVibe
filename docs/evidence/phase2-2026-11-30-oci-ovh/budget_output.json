@@ -1,6 +1,50 @@
 {
   "as_of": "2026-11-30",
+  "decision_reference": "DEC-P2-20",
   "currency": "USD",
+  "separately_funded_staging": {
+    "known_lines_usd": {
+      "AWS staging reported monthly base annualized": 1200.0
+    },
+    "known_total_usd": 1200.0,
+    "unpriced_lines": [
+      "Staging invoice coverage and charges outside reported monthly base"
+    ],
+    "funding_reference": "DEC-P2-20; separately funded; unchanged"
+  },
+  "release_and_assurance": {
+    "recurring": {
+      "known_lines_usd": {
+        "Apple Developer Program annual membership": 90.0
+      },
+      "known_total_usd": 90.0,
+      "unpriced_lines": [
+        "CI registry distribution build runner and signing costs beyond existing allowance",
+        "Live payment advertising store commission and financial operating charges"
+      ]
+    },
+    "one_time": {
+      "known_lines_usd": {
+        "Google Play registration (first year assumption)": 25.0
+      },
+      "known_total_usd": 25.0,
+      "unpriced_lines": [
+        "Qualified independent security review penetration test and remediation retest",
+        "Qualified independent accounting design assurance",
+        "Legal privacy residency and store purchase-channel review"
+      ]
+    },
+    "known_included_in_production_planning_usd": 115.0,
+    "known_requiring_separate_project_funding_usd": 0.0,
+    "unpriced_requiring_separate_project_funding": [
+      "CI registry distribution build runner and signing costs beyond existing allowance",
+      "Live payment advertising store commission and financial operating charges",
+      "Qualified independent security review penetration test and remediation retest",
+      "Qualified independent accounting design assurance",
+      "Legal privacy residency and store purchase-channel review"
+    ],
+    "funding_status": "NOT_APPROVED_FOR_UNPRICED_RELEASE_AND_ASSURANCE"
+  },
   "scenarios": {
     "Economy": {
       "ceiling_usd": 500.0,
@@ -15,40 +59,35 @@
         "Cloudflare R2 Class B operations": 0.0,
         "Independent OCI Standard encrypted backup storage": 15.3,
         "OCI backup requests above 50000 monthly": 0.2,
-        "Apple Developer Program annual membership": 90.0,
         "PostgreSQL and RabbitMQ license fees; resources included in hosts": 0.0,
         "FFmpeg license fees; processing resources included in hosts": 0.0,
         "Self-hosted telemetry software license; resources included in hosts": 0.0,
         "Baseline provider network transfer within included allowances": 0.0,
-        "Domain renewal including registrar charges": 10.0,
-        "Existing AWS staging owner-reported base; invoice coverage unverified": 1200.0
+        "Domain renewal including registrar charges": 10.0
       },
-      "one_time_lines_usd": {
-        "Google Play registration (first year assumption)": 25.0
-      },
-      "known_annual_recurring_usd": 1581.54,
-      "known_one_time_usd": 25.0,
-      "contingency_on_known_costs_only_usd": 160.65,
-      "known_first_year_with_contingency_usd": 1767.19,
-      "remaining_for_unpriced_costs_and_their_contingency_usd": -1267.19,
+      "one_time_lines_usd": {},
+      "known_annual_recurring_usd": 291.54,
+      "known_one_time_usd": 0.0,
+      "known_release_costs_in_production_planning_usd": 115.0,
+      "known_production_contingency_base_usd": 406.54,
+      "contingency_on_known_costs_only_usd": 40.65,
+      "known_first_year_with_contingency_usd": 447.19,
+      "remaining_for_unpriced_costs_and_their_contingency_usd": 52.81,
       "unpriced_mandatory_lines": [
         "Transactional email and operational alert delivery",
         "External monitoring and log retention beyond included capacity",
         "Required security services or paid Cloudflare features after control review",
         "Provider snapshot options if required beyond independent backups",
         "Backup media duplication WAL growth restore compute and transfer over baseline",
-        "CI registry distribution build runner and signing costs beyond existing allowance",
         "Ongoing SRE DBA incident response and independent re-review",
-        "Live payment advertising store commission and financial operating charges",
         "Taxes foreign exchange card and payment processing charges",
-        "Qualified independent security review penetration test and remediation retest",
-        "Qualified independent accounting design assurance",
-        "Legal privacy residency and store purchase-channel review",
         "Initial setup migration recovery drill and organization verification charges"
       ],
       "quote_indicative": true,
-      "budget_status": "OVER_BUDGET",
-      "limit": "Not an all-in total or architecture acceptance. Unknowns, usage, tax and renewal terms require evidence."
+      "budget_status": "BLOCKED",
+      "overall_project_known_first_year_exposure_usd": 1647.19,
+      "overall_project_exposure_status": "PARTIAL_UNPRICED",
+      "limit": "Not an all-in total or architecture acceptance. Production excludes separately funded staging; mandatory unpriced production/release costs and renewal evidence remain."
     },
     "Balanced": {
       "ceiling_usd": 750.0,
@@ -63,40 +102,35 @@
         "Cloudflare R2 Class B operations": 0.0,
         "Independent OCI Standard encrypted backup storage": 30.6,
         "OCI backup requests above 50000 monthly": 0.2,
-        "Apple Developer Program annual membership": 90.0,
         "PostgreSQL and RabbitMQ license fees; resources included in hosts": 0.0,
         "FFmpeg license fees; processing resources included in hosts": 0.0,
         "Self-hosted telemetry software license; resources included in hosts": 0.0,
         "Baseline provider network transfer within included allowances": 0.0,
-        "Domain renewal including registrar charges": 10.0,
-        "Existing AWS staging owner-reported base; invoice coverage unverified": 1200.0
+        "Domain renewal including registrar charges": 10.0
       },
-      "one_time_lines_usd": {
-        "Google Play registration (first year assumption)": 25.0
-      },
-      "known_annual_recurring_usd": 1756.44,
-      "known_one_time_usd": 25.0,
-      "contingency_on_known_costs_only_usd": 178.14,
-      "known_first_year_with_contingency_usd": 1959.58,
-      "remaining_for_unpriced_costs_and_their_contingency_usd": -1209.58,
+      "one_time_lines_usd": {},
+      "known_annual_recurring_usd": 466.44,
+      "known_one_time_usd": 0.0,
+      "known_release_costs_in_production_planning_usd": 115.0,
+      "known_production_contingency_base_usd": 581.44,
+      "contingency_on_known_costs_only_usd": 58.14,
+      "known_first_year_with_contingency_usd": 639.58,
+      "remaining_for_unpriced_costs_and_their_contingency_usd": 110.42,
       "unpriced_mandatory_lines": [
         "Transactional email and operational alert delivery",
         "External monitoring and log retention beyond included capacity",
         "Required security services or paid Cloudflare features after control review",
         "Provider snapshot options if required beyond independent backups",
         "Backup media duplication WAL growth restore compute and transfer over baseline",
-        "CI registry distribution build runner and signing costs beyond existing allowance",
         "Ongoing SRE DBA incident response and independent re-review",
-        "Live payment advertising store commission and financial operating charges",
         "Taxes foreign exchange card and payment processing charges",
-        "Qualified independent security review penetration test and remediation retest",
-        "Qualified independent accounting design assurance",
-        "Legal privacy residency and store purchase-channel review",
         "Initial setup migration recovery drill and organization verification charges"
       ],
       "quote_indicative": true,
-      "budget_status": "OVER_BUDGET",
-      "limit": "Not an all-in total or architecture acceptance. Unknowns, usage, tax and renewal terms require evidence."
+      "budget_status": "BLOCKED",
+      "overall_project_known_first_year_exposure_usd": 1839.58,
+      "overall_project_exposure_status": "PARTIAL_UNPRICED",
+      "limit": "Not an all-in total or architecture acceptance. Production excludes separately funded staging; mandatory unpriced production/release costs and renewal evidence remain."
     },
     "Recommended": {
       "ceiling_usd": 1000.0,
@@ -112,40 +146,35 @@
         "Cloudflare R2 Class B operations": 0.0,
         "Independent OCI Standard encrypted backup storage": 61.2,
         "OCI backup requests above 50000 monthly": 0.2,
-        "Apple Developer Program annual membership": 90.0,
         "PostgreSQL and RabbitMQ license fees; resources included in hosts": 0.0,
         "FFmpeg license fees; processing resources included in hosts": 0.0,
         "Self-hosted telemetry software license; resources included in hosts": 0.0,
         "Baseline provider network transfer within included allowances": 0.0,
-        "Domain renewal including registrar charges": 10.0,
-        "Existing AWS staging owner-reported base; invoice coverage unverified": 1200.0
+        "Domain renewal including registrar charges": 10.0
       },
-      "one_time_lines_usd": {
-        "Google Play registration (first year assumption)": 25.0
-      },
-      "known_annual_recurring_usd": 1893.12,
-      "known_one_time_usd": 25.0,
-      "contingency_on_known_costs_only_usd": 191.81,
-      "known_first_year_with_contingency_usd": 2109.93,
-      "remaining_for_unpriced_costs_and_their_contingency_usd": -1109.93,
+      "one_time_lines_usd": {},
+      "known_annual_recurring_usd": 603.12,
+      "known_one_time_usd": 0.0,
+      "known_release_costs_in_production_planning_usd": 115.0,
+      "known_production_contingency_base_usd": 718.12,
+      "contingency_on_known_costs_only_usd": 71.81,
+      "known_first_year_with_contingency_usd": 789.93,
+      "remaining_for_unpriced_costs_and_their_contingency_usd": 210.07,
       "unpriced_mandatory_lines": [
         "Transactional email and operational alert delivery",
         "External monitoring and log retention beyond included capacity",
         "Required security services or paid Cloudflare features after control review",
         "Provider snapshot options if required beyond independent backups",
         "Backup media duplication WAL growth restore compute and transfer over baseline",
-        "CI registry distribution build runner and signing costs beyond existing allowance",
         "Ongoing SRE DBA incident response and independent re-review",
-        "Live payment advertising store commission and financial operating charges",
         "Taxes foreign exchange card and payment processing charges",
-        "Qualified independent security review penetration test and remediation retest",
-        "Qualified independent accounting design assurance",
-        "Legal privacy residency and store purchase-channel review",
         "Initial setup migration recovery drill and organization verification charges"
       ],
       "quote_indicative": true,
-      "budget_status": "OVER_BUDGET",
-      "limit": "Not an all-in total or architecture acceptance. Unknowns, usage, tax and renewal terms require evidence."
+      "budget_status": "BLOCKED",
+      "overall_project_known_first_year_exposure_usd": 1989.93,
+      "overall_project_exposure_status": "PARTIAL_UNPRICED",
+      "limit": "Not an all-in total or architecture acceptance. Production excludes separately funded staging; mandatory unpriced production/release costs and renewal evidence remain."
     }
   },
   "oci_gross_hosting": {

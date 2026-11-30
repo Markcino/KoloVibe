@@ -1,7 +1,6 @@
 {
   "as_of": "2026-11-30",
   "currency": "USD",
-  "annual_project_ceiling": 1000,
   "ovh_price_status": "INDICATIVE_FROM_PRICE_NOT_RENEWAL_QUOTE",
   "ovh_source": "https://www.ovhcloud.com/en/vps/",
   "ovh_monthly": {
@@ -17,8 +16,6 @@
   "r2_free_b": 10000000,
   "oci_backup_gb_month": 0.0255,
   "oci_backup_requests_per_10000": 0.0034,
-  "apple_annual": 90,
-  "google_registration_once": 25,
   "contingency_fraction_proposed": 0.1,
   "scenarios": {
     "Economy": {
@@ -59,25 +56,6 @@
       "backup_requests": 100000
     }
   },
-  "unpriced_annual_usd": {
-    "Domain renewal including registrar charges": 10,
-    "Transactional email and operational alert delivery": null,
-    "External monitoring and log retention beyond included capacity": null,
-    "Required security services or paid Cloudflare features after control review": null,
-    "Provider snapshot options if required beyond independent backups": null,
-    "Backup media duplication WAL growth restore compute and transfer over baseline": null,
-    "CI registry distribution build runner and signing costs beyond existing allowance": null,
-    "Ongoing SRE DBA incident response and independent re-review": null,
-    "Live payment advertising store commission and financial operating charges": null,
-    "Taxes foreign exchange card and payment processing charges": null,
-    "Existing AWS staging owner-reported base; invoice coverage unverified": 1200
-  },
-  "unpriced_one_time_usd": {
-    "Qualified independent security review penetration test and remediation retest": null,
-    "Qualified independent accounting design assurance": null,
-    "Legal privacy residency and store purchase-channel review": null,
-    "Initial setup migration recovery drill and organization verification charges": null
-  },
   "owner_reported_inputs": {
     "source": "Owner replies in active task, 30 November 2026; AWS period explicitly confirmed as monthly",
     "aws_staging_monthly_usd": 100,
@@ -87,5 +65,45 @@
     "google_account_usd": 25,
     "google_period": "one-time registration; payment/coverage already paid not inferred",
     "invoice_coverage": "Owner-reported amounts; detailed taxes and renewal documentation not supplied"
-  }
+  },
+  "decision_reference": "DEC-P2-20",
+  "annual_production_ceiling": 1000,
+  "production_recurring_inputs_usd": {
+    "Domain renewal including registrar charges": 10,
+    "Transactional email and operational alert delivery": null,
+    "External monitoring and log retention beyond included capacity": null,
+    "Required security services or paid Cloudflare features after control review": null,
+    "Provider snapshot options if required beyond independent backups": null,
+    "Backup media duplication WAL growth restore compute and transfer over baseline": null,
+    "Ongoing SRE DBA incident response and independent re-review": null,
+    "Taxes foreign exchange card and payment processing charges": null
+  },
+  "production_one_time_inputs_usd": {
+    "Initial setup migration recovery drill and organization verification charges": null
+  },
+  "release_assurance_recurring_inputs_usd": {
+    "Apple Developer Program annual membership": 90,
+    "CI registry distribution build runner and signing costs beyond existing allowance": null,
+    "Live payment advertising store commission and financial operating charges": null
+  },
+  "release_assurance_one_time_inputs_usd": {
+    "Google Play registration (first year assumption)": 25,
+    "Qualified independent security review penetration test and remediation retest": null,
+    "Qualified independent accounting design assurance": null,
+    "Legal privacy residency and store purchase-channel review": null
+  },
+  "release_lines_in_production_planning": [
+    "Apple Developer Program annual membership",
+    "Google Play registration (first year assumption)"
+  ],
+  "release_project_funding_status": "NOT_APPROVED_FOR_UNPRICED_RELEASE_AND_ASSURANCE",
+  "separately_funded_staging": {
+    "monthly_base_usd": 100,
+    "months": 12,
+    "additional_annual_inputs_usd": {
+      "Staging invoice coverage and charges outside reported monthly base": null
+    },
+    "funding_reference": "DEC-P2-20; separately funded; unchanged"
+  },
+  "funding_classification_note": "Known Apple/Google fees remain inside the conservative production planning sensitivity to reproduce the owner expected totals; their release category is also shown without double counting. Unpriced release/accounting/security/legal/CI/commercial operating lines require separate project funding approval; no release gate is waived and any infrastructure-specific portions must be included in production quotes. No amount is authorized to spend."
 }

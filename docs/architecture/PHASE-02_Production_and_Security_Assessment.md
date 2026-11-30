@@ -1,5 +1,7 @@
 # Production, recovery and security assessment
 
+> DEC-P2-20 conditionally prefers three OVH VPS-3 managers with workloads, PostgreSQL primary/standby and three RabbitMQ quorum members; OCI paid fallback. Production-onlyUSD1000/year ceiling, AWS staging separately funded/unchanged. [Canonical design/cost/private-network gates](PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md) govern; targets/controls below remain mandatory and unproven.
+
 30 November 2026; DEC-P2-02/06/07/08. **Design recommendation, not infrastructure approval or measured service guarantee.** Two staging VMs remain unchanged. No SSH or staging writes were performed by this task. Latest [PR #333](https://github.com/Markcino/KoloVibe/pull/333) records completed B/C/E-edge, incomplete A (101 samples/about 1.7h, no reservation change), prepared/unexecuted G and30 November SSH timeout. Gateway per-client configuration still requires unauthorized Plan D; #271/#274 remain open. Existing eight-service DB-role verification remains valid. No staging action is duplicated; root-only artifacts/credentials stay with that session.
 
 ## HMAC and mTLS
