@@ -445,6 +445,35 @@ class PrivacyFanOutTests(unittest.TestCase):
         self.assertIn('| Points | Ledger entries, receipts, daily counts | Retain (append-only ledger; non-cash)', plan)
 
 
+class OwnerReviewSessionPackTests(unittest.TestCase):
+    PACK = ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E05_E06.md'
+
+    def test_pack_is_unsigned_and_names_the_exact_sources(self):
+        text = self.PACK.read_text()
+        self.assertIn('`896a56114b541fd00795510e3d5e5b4bf2f06b99`', text)
+        self.assertIn('This is a **preparation pack**, not a review', text)
+        record = text.split('## 5. Your decision record')[1]
+        for line in record.splitlines():
+            if line.startswith('| ') and not line.startswith(('| Field', '| ---')):
+                self.assertTrue(line.endswith('| | |'), line)
+        self.assertEqual(text.count('- [x]'), 0)
+        for item in [f'E05-{n}' for n in range(1, 12)] + [f'E06-{n}' for n in range(1, 11)]:
+            self.assertIn(f'| {item} |', text)
+
+    def test_pack_counts_match_the_canonical_sources(self):
+        text = self.PACK.read_text()
+        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        routes = catalogue['events']
+        self.assertIn(f"{len(routes)} producer-to-consumer routes over {len({e['event_type'] for e in routes})} event types",
+                      text)
+        self.assertEqual(sum(e['status'] == 'planned' for e in routes), 47)
+        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        planned = [op for item in api['paths'].values() for method, op in item.items()
+                   if method in ('get', 'post', 'put', 'patch', 'delete') and op.get('x-implementation') == 'planned']
+        self.assertEqual(len(planned), 293)
+        self.assertIn('All 134 planned reads', text)
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 
