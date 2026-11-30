@@ -654,6 +654,34 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
                 self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
 
 
+class OwnerReviewSessionE04PackTests(unittest.TestCase):
+    PACK = ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E04.md'
+
+    def test_pack_is_unsigned_counts_match_and_hashes_pin_sources(self):
+        text = self.PACK.read_text()
+        self.assertIn('This is a **preparation pack**, not a review', text)
+        record = text.split('## 5. Your decision record')[1].split('## 6. ')[0]
+        rows = [line for line in record.splitlines() if line.startswith('| ') and not line.startswith(('| Field', '| ---'))]
+        self.assertEqual(len(rows), 9)
+        self.assertTrue(all(line.endswith('| |') for line in rows))
+        self.assertEqual(text.count('- [x]'), 0)
+        for item in [f'E04-{n}' for n in range(1, 13)] + ['F-E04-1', 'F-E04-2', 'O-E04-1', 'O-E04-2', 'O-E04-3']:
+            self.assertIn(f'| {item} |', text)
+        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        ops = [o for item in api['paths'].values() for m, o in item.items()
+               if m in METHODS and 'Notifications' in (o.get('tags') or [])]
+        contexts = [p for p in api['paths'] if p.endswith('/notification-context/{resource_id}')]
+        self.assertIn(f'{len(ops)} Notifications operations in DOC-205, all `planned`', text)
+        self.assertTrue(all(o.get('x-implementation') == 'planned' for o in ops))
+        self.assertIn(f'{len(contexts)} internal `notification-context` reads', text)
+        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        self.assertIn(f"{len(catalogue['notification_resolution']['events'])} recipient rules", text)
+        for line in text.split('## 6. ')[1].splitlines():
+            if line.startswith('| ') and '`' in line:
+                path = line.split('`')[1]
+                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 
