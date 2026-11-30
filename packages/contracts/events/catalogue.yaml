@@ -1601,6 +1601,590 @@ schemas:
     - correlation_id
     - payload_hash
     - data
+  kolovibe_identity_privacy_erasure_requested_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: identity
+      type:
+        const: kolovibe.identity.privacy.erasure_requested.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            enum:
+            - finance
+            - events
+            - advertising
+        required:
+        - request_id
+        - account_id
+        - service
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_identity_privacy_export_requested_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: identity
+      type:
+        const: kolovibe.identity.privacy.export_requested.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            enum:
+            - finance
+            - events
+            - advertising
+        required:
+        - request_id
+        - account_id
+        - service
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_finance_privacy_erasure_confirmed_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: finance
+      type:
+        const: kolovibe.finance.privacy.erasure_confirmed.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: finance
+          counts:
+            type: object
+            maxProperties: 20
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: integer
+              minimum: 0
+          retained:
+            type: array
+            maxItems: 20
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - counts
+        - retained
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_finance_privacy_export_delivered_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: finance
+      type:
+        const: kolovibe.finance.privacy.export_delivered.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: finance
+          data:
+            type: object
+            maxProperties: 40
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: array
+              maxItems: 1000
+              items:
+                type: object
+          withheld:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+          truncated:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - data
+        - withheld
+        - truncated
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_events_privacy_erasure_confirmed_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: events
+      type:
+        const: kolovibe.events.privacy.erasure_confirmed.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: events
+          counts:
+            type: object
+            maxProperties: 20
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: integer
+              minimum: 0
+          retained:
+            type: array
+            maxItems: 20
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - counts
+        - retained
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_events_privacy_export_delivered_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: events
+      type:
+        const: kolovibe.events.privacy.export_delivered.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: events
+          data:
+            type: object
+            maxProperties: 40
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: array
+              maxItems: 1000
+              items:
+                type: object
+          withheld:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+          truncated:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - data
+        - withheld
+        - truncated
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_advertising_privacy_erasure_confirmed_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: advertising
+      type:
+        const: kolovibe.advertising.privacy.erasure_confirmed.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: advertising
+          counts:
+            type: object
+            maxProperties: 20
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: integer
+              minimum: 0
+          retained:
+            type: array
+            maxItems: 20
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - counts
+        - retained
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_advertising_privacy_export_delivered_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: advertising
+      type:
+        const: kolovibe.advertising.privacy.export_delivered.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: advertising
+          data:
+            type: object
+            maxProperties: 40
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: array
+              maxItems: 1000
+              items:
+                type: object
+          withheld:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+          truncated:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - data
+        - withheld
+        - truncated
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
 events:
 - event_type: dec003.qualified_view
   producer: engagement
@@ -2382,6 +2966,189 @@ events:
   requirements: CM-R-012/013; GA-R-011; FP-GA section 9
   authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
     field alone
+- event_type: kolovibe.identity.privacy.erasure_requested.v1
+  producer: identity
+  consumer: finance
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_erasure_requested_v1
+  task: kolovibe.finance.domain_event.v1
+  queue: kolovibe.finance
+  exchange: kolovibe.finance
+  routing_key: kolovibe.finance
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 erasure clauses
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.identity.privacy.erasure_requested.v1
+  producer: identity
+  consumer: events
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_erasure_requested_v1
+  task: kolovibe.events.domain_event.v1
+  queue: kolovibe.events
+  exchange: kolovibe.events
+  routing_key: kolovibe.events
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 erasure clauses
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.identity.privacy.erasure_requested.v1
+  producer: identity
+  consumer: advertising
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_erasure_requested_v1
+  task: kolovibe.advertising.domain_event.v1
+  queue: kolovibe.advertising
+  exchange: kolovibe.advertising
+  routing_key: kolovibe.advertising
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 erasure clauses
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.identity.privacy.export_requested.v1
+  producer: identity
+  consumer: finance
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_export_requested_v1
+  task: kolovibe.finance.domain_event.v1
+  queue: kolovibe.finance
+  exchange: kolovibe.finance
+  routing_key: kolovibe.finance
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 erasure clauses
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.identity.privacy.export_requested.v1
+  producer: identity
+  consumer: events
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_export_requested_v1
+  task: kolovibe.events.domain_event.v1
+  queue: kolovibe.events
+  exchange: kolovibe.events
+  routing_key: kolovibe.events
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 erasure clauses
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.identity.privacy.export_requested.v1
+  producer: identity
+  consumer: advertising
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_export_requested_v1
+  task: kolovibe.advertising.domain_event.v1
+  queue: kolovibe.advertising
+  exchange: kolovibe.advertising
+  routing_key: kolovibe.advertising
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 erasure clauses
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.finance.privacy.erasure_confirmed.v1
+  producer: finance
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_finance_privacy_erasure_confirmed_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; retained names pseudonymised financial-evidence or legal-hold categories only
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.finance.privacy.export_delivered.v1
+  producer: finance
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_finance_privacy_export_delivered_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: 'DEC-P2-18; same sensitive-data exception as privacy.export_delivered: restricted Identity privacy queue,
+    per-category allowlist, never other payees, buyers or counterparties'
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.events.privacy.erasure_confirmed.v1
+  producer: events
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_events_privacy_erasure_confirmed_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; retained names pseudonymised financial-evidence or legal-hold categories only
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.events.privacy.export_delivered.v1
+  producer: events
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_events_privacy_export_delivered_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: 'DEC-P2-18; same sensitive-data exception as privacy.export_delivered: restricted Identity privacy queue,
+    per-category allowlist, never other payees, buyers or counterparties'
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.advertising.privacy.erasure_confirmed.v1
+  producer: advertising
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_advertising_privacy_erasure_confirmed_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: DEC-P2-18; retained names pseudonymised financial-evidence or legal-hold categories only
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.advertising.privacy.export_delivered.v1
+  producer: advertising
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_advertising_privacy_export_delivered_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Consumer owns mutation; inbox and mutation in one transaction
+  issue: 305
+  requirements: 'DEC-P2-18; same sensitive-data exception as privacy.export_delivered: restricted Identity privacy queue,
+    per-category allowlist, never other payees, buyers or counterparties'
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
 audit_http:
   transport: Signed HTTP /internal/security-events, not RabbitMQ
   source: services/audit/service/events.py::PRODUCER_KINDS
@@ -2551,6 +3318,12 @@ consumer_sources:
 - services/business/service/celery_app.py
 - services/content/service/media_tasks.py
 legacy_gaps:
+- source: services/identity/service/events.py
+  issue: 305
+  detail: ERASURE_SERVICES lists the five built participants only. The release that first deploys Finance, Events or
+    Advertising must add that service in the same change, or Identity would report erasure complete before it confirms
+    (DEC-P2-18). Points retains its non-cash ledger under the erasure plan; pseudonymisation remains an open retention
+    decision.
 - source: services/points/service/events.py
   issue: 305
   detail: Generic local/foundation events publish via default Celery exchange; not an approved cross-service domain

@@ -4,7 +4,7 @@
 
 ## The conflict
 
-Suppose both clocks start when the request is made (T0). A person can then cancel the deletion until T0+30 days, so no irreversible erasure can start before T0+30 days. Erasure must fan out to every service that holds the person's data (Identity, Creators, Content, Engagement, Points, Moderation, Business, and later Finance, Events, Advertising and Notifications), and each must confirm. So the irreversible work cannot also be *completed* by T0+30 days. One of the two values has to change meaning. A zero-latency erasure would be invented, and the owner ruled out silently shortening the recovery right or extending the deadline.
+Suppose both clocks start when the request is made (T0). A person can then cancel the deletion until T0+30 days, so no irreversible erasure can start before T0+30 days. Erasure must fan out to every service that holds the person's data (Creators, Content, Engagement, Moderation and Business today, Finance, Events and Advertising when built, with Identity and its notifications handled by Identity itself), and each must confirm. Points keeps its append-only non-cash ledger under the [erasure plan](../privacy/account-erasure-plan-PROPOSED.md); whether a closed account's ledger is pseudonymised is still an open retention decision. *Corrected 30 November 2026: this sentence first listed Points as an erasure participant, which the erasure plan does not provide.* So the irreversible work cannot also be *completed* by T0+30 days. One of the two values has to change meaning. A zero-latency erasure would be invented, and the owner ruled out silently shortening the recovery right or extending the deadline.
 
 ## Recommended schedule (option A)
 
