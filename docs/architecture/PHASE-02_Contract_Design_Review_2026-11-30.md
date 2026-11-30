@@ -22,3 +22,12 @@ Performed under DEC-P2-17 section 2, against DOC-205 1.2.0-review (`docs/archite
 The new checks are encoded in `scripts/test_phase2_closure_contracts.py` (`SecurityDesignReviewTests`), so drift fails CI.
 
 **Still required:** the owner's architecture-review decision on this revision (DEC-P2-01 names Mark Allen Gbalazeh as architecture reviewer), qualified independent security assurance (#140), and the later runtime gates under DEC-P2-15-A. Provider wire formats stay BLOCKED until a provider is named.
+
+## Correction and defect found on re-review (30 November 2026, Phase 2 closure pass)
+
+- **Count wording corrected.** The "56 catalogued events" in the table above are 56 producer-to-consumer **routes** over 33 distinct event types. The checks themselves were per route and still hold.
+- **Design defect found and corrected: privacy fan-out missing for planned services.** ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 each require erasure (pseudonymise or anonymise, subject to legal holds) and access export. However, the canonical catalogue routed `privacy.erasure_requested` and `privacy.export_requested` only to the five built services. Under DEC-P2-18 that gap would let Identity report an erasure complete before Finance, Events or Advertising had acted. The catalogue now adds 12 planned domain-v1 routes:
+  - `kolovibe.identity.privacy.erasure_requested.v1` and `.export_requested.v1`, sent to each of the three services;
+  - `kolovibe.<service>.privacy.erasure_confirmed.v1` and `.export_delivered.v1`, sent back to Identity's restricted privacy queue.
+  
+  The new routes have strict schemas and are kept separate from notification resolution. A `legacy_gaps` entry requires each service to be added to Identity's participant list in the same release that first deploys it. Points stays a deliberate retain decision under the erasure plan, not a silent gap. After the change the catalogue holds 68 routes. `PrivacyFanOutTests` in `scripts/test_phase2_closure_contracts.py` encodes this.

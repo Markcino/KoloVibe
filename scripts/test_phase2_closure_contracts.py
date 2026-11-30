@@ -199,7 +199,12 @@ class ClosureContractTests(unittest.TestCase):
 
     def test_every_user_notification_fact_has_resolution_and_delivery_does_not_recurse(self):
         incoming = {v['event_type'] for v in self.events['events']
-                    if v['status'] == 'planned' and v['consumer'] == 'identity'}
+                    if v['status'] == 'planned' and v['consumer'] == 'identity'
+                    and v['queue'] == 'kolovibe.identity.notify'}
+        privacy = {v['event_type'] for v in self.events['events']
+                   if v['status'] == 'planned' and v['consumer'] == 'identity' and v['queue'] != 'kolovibe.identity.notify'}
+        self.assertTrue(all('.privacy.' in kind for kind in privacy), privacy)
+        self.assertFalse(privacy & set(self.events['notification_resolution']['events']))
         telemetry = 'kolovibe.identity.notification.delivered.v1'
         self.assertEqual(incoming - {telemetry}, set(self.events['notification_resolution']['events']))
         self.assertNotIn(telemetry, self.events['notification_resolution']['events'])
@@ -411,6 +416,51 @@ class SecurityDesignReviewTests(unittest.TestCase):
         review = (ROOT / 'docs/architecture/PHASE-02_STRIDE_Design_Review_2026-11-30.md').read_text()
         self.assertEqual(review.count('\n| TM-'), 49)
         self.assertIn('not independent security assurance', review)
+
+
+class PrivacyFanOutTests(unittest.TestCase):
+    """DEC-P2-18: erasure completes only when every service that holds the person's data confirms."""
+
+    def test_every_personal_data_service_is_in_the_erasure_and_export_fan_out(self):
+        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        routes = {(e['event_type'], e['producer'], e['consumer']) for e in catalogue['events']}
+        built = ['engagement', 'creators', 'moderation', 'content', 'business']
+        for service in built:
+            for kind in ('privacy.erasure_requested', 'privacy.export_requested'):
+                self.assertIn((kind, 'identity', service), routes)
+            for kind in ('privacy.erasure_confirmed', 'privacy.export_delivered'):
+                self.assertIn((kind, service, 'identity'), routes)
+        for service in ('finance', 'events', 'advertising'):
+            for kind in ('erasure_requested', 'export_requested'):
+                self.assertIn((f'kolovibe.identity.privacy.{kind}.v1', 'identity', service), routes)
+            for kind in ('erasure_confirmed', 'export_delivered'):
+                self.assertIn((f'kolovibe.{service}.privacy.{kind}.v1', service, 'identity'), routes)
+                event = next(e for e in catalogue['events'] if e['event_type'] == f'kolovibe.{service}.privacy.{kind}.v1')
+                self.assertEqual(event['queue'], 'kolovibe.identity')
+        request = catalogue['schemas']['kolovibe_identity_privacy_erasure_requested_v1']['properties']['data']
+        self.assertEqual(request['properties']['service'], {'enum': ['finance', 'events', 'advertising']})
+
+    def test_points_retention_is_an_explicit_decision_not_a_silent_gap(self):
+        plan = (ROOT / 'docs/privacy/account-erasure-plan-PROPOSED.md').read_text()
+        self.assertIn('| Points | Ledger entries, receipts, daily counts | Retain (append-only ledger; non-cash)', plan)
+
+
+class ClosurePackageTests(unittest.TestCase):
+    PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
+
+    def test_package_lists_every_blocked_criterion_once_and_authorizes_nothing(self):
+        text = self.PACKAGE.read_text()
+        blocked = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E13', 'E14', 'E15', 'E16', 'E17', 'E18', 'E19', 'E20',
+                   'E21', 'E22']
+        for criterion in blocked:
+            self.assertEqual(text.count(f'\n| {criterion} '), 1, criterion)
+        self.assertIn('**BLOCKED. 7 PASS / 16 BLOCKED / 0 FAIL / 0 NOT RUN**', text)
+        self.assertIn('| Next phase authorized | **No** |', text)
+        self.assertIn('No waiver is proposed', text)
+        report = (ROOT / 'docs/governance/phases/PHASE-02_Completion_Report.md').read_text()
+        verdicts = [line.rsplit('|', 2)[-2].strip() for line in report.splitlines() if line.startswith('| P2-E')]
+        self.assertEqual(len(verdicts), 23)
+        self.assertEqual(sum(v == 'BLOCKED' for v in verdicts), 16)
 
 
 class ProductionInfrastructureProposalTests(unittest.TestCase):
