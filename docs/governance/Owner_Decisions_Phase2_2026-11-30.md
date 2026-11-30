@@ -30,3 +30,27 @@ Execution restrictions: complete Phase 2 engineering/review preparation; reconci
 On 30 November 2026 the owner answered the explicit gate question: **“Approve all 16 amendments as written”**. The question linked the exact proposal at commit `339e8c8e8f0c62cdf4952b5a54a9ec8ab4daeb45`. This records an actual owner governance approval, not a professional review, design acceptance or research waiver.
 
 Approved exact criteria: P2-E01, E02, E03, E04, E05, E06, E12, E14, E15, E16, E17, E18, E19, E20, E21 and E22. The full table in PHASE-02_Gate_Amendments_PROPOSED.md is unchanged apart from its status/history; the stable filename preserves the original approval link. Every required current design artifact, actual dated review, research/signature requirement, later mandatory verification owner/gate, compensating control and release block is retained. P2-E07..11, E13 and E23 are unchanged. No unresolved critical/high design risk, current Figma failure, qualification/independence, production/live activation, merge or Phase 3 authorization is approved by this response.
+
+
+## DEC-P2-16 — Owner visual approval of the corrected Phase 2 Figma design baseline (P2-E12, #306)
+
+On 30 November 2026 at 08:37 UTC the owner, Mark Allen Gbalazeh, wrote in the project thread (verbatim):
+
+> I approve the corrected KoloVibe Phase 2 Figma design baseline for P2-E12 and issue #306, based on the verified repair evidence in PR #335 and my visual review of the corrected screens.
+>
+> This approval is limited to the Phase 2 design baseline. The 320 px / 200% text-scaling case, broader resource-state visual coverage and real-device Flutter accessibility tests remain mandatory at their appropriate later acceptance gates.
+>
+> Record the approval against the exact verified Figma revision and merge commit `19e4309`. Verify the completed CI results, update #306 and the Phase 2 report, and re-evaluate all 23 criteria.
+>
+> This does not approve Phase 3, staging deployment, production release or any unresolved Stage 1/2, security, accounting, research or legal gates.
+
+Recorded against:
+
+| Item | Value |
+| --- | --- |
+| Figma file | `ANaV0jnwjZ0LEcByTc98HP` (KoloVibe) |
+| Verified revision | Live state read back at 2026-11-30T08:23:56Z ([final QA](../evidence/phase2-2026-11-30-p2e12-repair/figma-layout-qa-final.json)) and re-confirmed unchanged at 2026-11-30T08:38:51Z after the approval (612 roots, 35,333 visible descendants, 0 overflow/clipping/overlap/truncation). The Figma tool cannot create a named version (`saveVersionHistoryAsync` is unsupported), so the revision is identified by these read-back times. |
+| Repository evidence | Merge commit `19e43099c2e62e3a768bcb379990de2e31f81119` (PR #335) |
+| CI | PR head `7e9772d`: run 46382278985, 16 success, 5 skipped, 0 failed. Merge commit `19e4309`: run 46382422739, 15 success, 4 skipped, 0 failed; the post-merge "Publish verified shared and media worker images" job was still in progress when recorded |
+
+Scope: P2-E12 Phase 2 design baseline only. Carried to later acceptance gates as mandatory: 320 px at 200% text scaling, broader resource-state visual coverage, and real-device Flutter accessibility tests. Not approved: Phase 3, staging deployment, production release, and any unresolved Stage 1/2, security, accounting, research or legal gate.

@@ -1,5 +1,5 @@
 {
- "status": "STRUCTURAL_AND_SAMPLED_VISUAL_PASS_OWNER_APPROVAL_PENDING",
+ "status": "PASS_OWNER_APPROVED_DESIGN_BASELINE",
  "date": "2026-11-30",
  "checked_at": "2026-11-30T08:23:56.263Z",
  "file_key": "ANaV0jnwjZ0LEcByTc98HP",
@@ -37,7 +37,32 @@
   "Resource state frames are instances of the repaired canonical screens and inherit the fixes, but were not separately enumerated in this run.",
   "Device/runtime accessibility (real Flutter text scaling) is NOT RUN."
  ],
- "owner_approval": "Pending",
+ "owner_approval": {
+  "decision": "DEC-P2-16",
+  "value": "Approved DEC-P2-16 2026-11-30",
+  "by": "Mark Allen Gbalazeh (owner)",
+  "at": "2026-11-30T08:37:35Z",
+  "scope": "P2-E12 Phase 2 design baseline only",
+  "merge_commit": "19e43099c2e62e3a768bcb379990de2e31f81119",
+  "record": "docs/governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-16"
+ },
  "issue": 306,
- "criterion": "P2-E12"
+ "criterion": "P2-E12",
+ "post_approval_reconfirmation": {
+  "checked_at": "2026-11-30T08:38:51.581Z",
+  "roots": 612,
+  "missing_roots": [],
+  "descendant_visits": 35333,
+  "horizontal_overflow": 0,
+  "vertical_clipping_non_scroll": 0,
+  "sibling_overlap": 0,
+  "text_truncation": 0,
+  "result": "unchanged from approved read-back"
+ },
+ "mandatory_later_gate_checks": [
+  "320 px at 200% text scaling",
+  "broader resource-state visual coverage",
+  "real-device Flutter accessibility tests"
+ ],
+ "pending_before_approval": "Owner approval was Pending at the 08:23:56Z read-back; recorded 08:37:35Z as DEC-P2-16"
 }
