@@ -323,8 +323,8 @@ class ReviewWorkpaperTests(unittest.TestCase):
         self.assertFalse(finance['historical_points_auto_expire'])
         for field in ['rounding_mode', 'tax_policy', 'fx_source_and_rate', 'reserve_policy']:
             self.assertIsNone(finance[field])
-        self.assertEqual(policy['rabbitmq']['maximum_retry_attempts'], 10)
-        self.assertEqual(policy['rabbitmq']['dead_letter_proposed_retention_days'], 14)
+        self.assertEqual(policy['rabbitmq']['maximum_delivery_attempts'], 10)
+        self.assertEqual(policy['rabbitmq']['dead_letter_retention_days'], 14)
         self.assertEqual(policy['events']['reservation_seconds'], 600)
         self.assertEqual(policy['events']['commission_basis_points'], 500)
         self.assertEqual(policy['advertising']['organic_items_per_sponsored_placement'], 10)
@@ -452,7 +452,7 @@ class OwnerReviewSessionPackTests(unittest.TestCase):
         text = self.PACK.read_text()
         self.assertIn('`896a56114b541fd00795510e3d5e5b4bf2f06b99`', text)
         self.assertIn('This is a **preparation pack**, not a review', text)
-        record = text.split('## 5. Your decision record')[1]
+        record = text.split('## 5. Your decision record')[1].split('## 6. ')[0]
         for line in record.splitlines():
             if line.startswith('| ') and not line.startswith(('| Field', '| ---')):
                 self.assertTrue(line.endswith('| | |'), line)
@@ -472,6 +472,75 @@ class OwnerReviewSessionPackTests(unittest.TestCase):
                    if method in ('get', 'post', 'put', 'patch', 'delete') and op.get('x-implementation') == 'planned']
         self.assertEqual(len(planned), 293)
         self.assertIn('All 134 planned reads', text)
+
+
+class DecisionP2_21Tests(unittest.TestCase):
+    """DEC-P2-21 applies O-1..O-5 as design rules. It is not an E05/E06 verdict."""
+
+    def setUp(self):
+        load = lambda path: yaml.load((ROOT / path).read_text(), Loader=yaml.CSafeLoader)
+        self.catalogue = load('packages/contracts/events/catalogue.yaml')
+        self.api = load('docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
+        self.policy = load('docs/architecture/PHASE-02_Provisional_Policy.yaml')
+
+    def test_retry_counts_initial_delivery_and_worst_case_is_recomputed(self):
+        retry = self.catalogue['transport']['retry_policy']
+        self.assertEqual(retry['maximum_delivery_attempts'], 10)
+        self.assertEqual(retry['maximum_redeliveries'], retry['maximum_delivery_attempts'] - 1)
+        self.assertIn('initial delivery is attempt 1', retry['attempt_counting'])
+        base, cap = retry['backoff_base_seconds'], retry['backoff_cap_seconds']
+        self.assertEqual((base, cap), (2, 900))
+        bounds = [min(cap, base * 2 ** (n - 1)) for n in range(1, retry['maximum_redeliveries'] + 1)]
+        self.assertEqual(sum(bounds), 1022)
+        self.assertIn('1022 seconds', retry['backoff'])
+        rabbit = self.policy['rabbitmq']
+        self.assertTrue(rabbit['initial_delivery_counts'])
+        self.assertEqual(rabbit['worst_case_cumulative_backoff_seconds'], sum(bounds))
+        self.assertEqual((rabbit['backoff_base_seconds'], rabbit['backoff_cap_seconds']), (base, cap))
+        self.assertFalse(rabbit['failure_injection_verified'])
+        self.assertIn('Not run', retry['verification_required'])
+
+    def test_dead_letters_hold_no_export_payload_and_obligations_outlive_expiry(self):
+        transport = self.catalogue['transport']
+        retry = transport['retry_policy']
+        self.assertEqual(retry['dlq_retention_days'], 14)
+        self.assertNotIn('dlq_proposed_retention_days', retry)
+        self.assertIn('never stored in dead-letter records', retry['dlq_content'])
+        self.assertIn('never closes', retry['dlq_expiry'])
+        self.assertIn('never replayed from a', transport['privacy_export_recovery'])
+        self.assertIn('current at the time of recovery', transport['privacy_export_recovery'])
+
+    def test_signing_migration_covers_exactly_the_unsigned_built_routes(self):
+        migration = self.catalogue['transport']['legacy_signing_migration']
+        legacy = [e for e in self.catalogue['events'] if e['envelope'] == 'legacy']
+        self.assertTrue(all(e['status'] == 'built' for e in legacy))
+        self.assertIn(f'The {len(legacy)} built routes', migration['scope'])
+        self.assertEqual(len(legacy), 21)
+        self.assertEqual(migration['status'], 'PLANNED, not built')
+        self.assertTrue(any('removal of unsigned acceptance' in r for r in migration['requirements']))
+
+    def test_idempotency_retention_fails_closed_until_per_capability_expiry_exists(self):
+        retention = self.api['x-governance']['idempotency-retention']
+        self.assertEqual(retention['nonfinancial_minimum_hours'], 24)
+        for term in ['dispute', 'refund', 'payout', 'reconciliation', 'recordkeeping']:
+            self.assertIn(term, retention['financial'])
+        self.assertIn('fail closed', retention['per_capability_expiry'])
+        self.assertIsNone(self.policy['idempotency']['per_capability_expiry'])
+        self.assertEqual(self.policy['idempotency']['nonfinancial_minimum_hours'], 24)
+
+    def test_decision_is_recorded_without_a_verdict_and_pack_hashes_match(self):
+        record = (ROOT / 'docs/governance/Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        section = record.split('## DEC-P2-21 —')[1]
+        self.assertIn("It is not the owner's E05 or E06 review verdict", section)
+        self.assertIn('remain **BLOCKED**', section)
+        pack = OwnerReviewSessionPackTests.PACK.read_text().split('## 6. ')[1]
+        for path in ['docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml', 'packages/contracts/events/catalogue.yaml',
+                     'docs/architecture/PHASE-02_Provisional_Policy.yaml', 'packages/contracts/README.md',
+                     'docs/architecture/PHASE-02_Contract_Design_Review_2026-11-30.md']:
+            digest = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+            self.assertIn(f'`{path}`', pack)
+            self.assertIn(digest, pack, path)
+        self.assertIn('stay **BLOCKED**', pack)
 
 
 class ClosurePackageTests(unittest.TestCase):

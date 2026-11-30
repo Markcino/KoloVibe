@@ -1,4 +1,4 @@
-version: 1.2.0-review
+version: 1.3.0-review
 status: 'REVIEW REQUIRED #305/#141/#140'
 canonical_openapi: docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml
 transport:
@@ -21,14 +21,42 @@ transport:
   privacy: Ids-only domain facts; no addresses, text, credentials, tokens, QR payloads or card/bank fields. Existing
     privacy.export_delivered is an explicit sensitive-data exception with restricted Identity queue and per-category
     export allowlists; not an ids-only notification feed.
+  privacy_export_recovery: 'DEC-P2-21: a dead-lettered export request or export delivery is never replayed from a
+    stored payload. Recovery re-requests the export from the owning service with the original request id, under the
+    authorization, privacy and retention rules current at the time of recovery.'
+  legacy_signing_migration:
+    authority: DEC-P2-21
+    scope: The 21 built routes that use the unsigned legacy Celery envelope
+    phase: 'Phase 3 (issue 305); design and planning only until Phase 3 is authorized'
+    requirements:
+    - Documented compatibility strategy with a bounded dual-acceptance period
+    - Migration tests covering signed acceptance, unsigned rejection after cut-over, replay and key rotation
+    - Explicit removal of unsigned acceptance, recorded per route
+    status: PLANNED, not built
   retry_policy:
-    authority: DEC-P2-08
-    maximum_retry_attempts: 10
-    backoff: exponential with full jitter; reviewed base/cap configurable, no broker mutation authorized
+    authority: DEC-P2-08 as clarified by DEC-P2-21
+    maximum_delivery_attempts: 10
+    attempt_counting: The initial delivery is attempt 1 and counts toward the limit, so at most 9 redeliveries follow.
+      After attempt 10 fails transiently the message is dead-lettered.
+    maximum_redeliveries: 9
+    backoff_base_seconds: 2
+    backoff_cap_seconds: 900
+    backoff: 'Exponential with full jitter: before redelivery n (1..9) wait uniform(0, min(900, 2 * 2^(n-1))) seconds.
+      Upper bounds are 2, 4, 8 ... 512 seconds, so the 900-second cap is enforced but not reached at this attempt limit.
+      Worst-case cumulative backoff is 1022 seconds (about 17 minutes), expected about 511 seconds, excluding handler
+      run time and timeouts. Values are configuration, not a broker change; no broker mutation is authorized.'
+    verification_required: 'Failure-injection tests must show the attempt count, delay bounds, jitter, terminal
+      quarantine without retry and dead-lettering after attempt 10 before activation (Phase 3, issue 311). Not run.'
     retryable: transient dependency/unavailable/network timeout only; unknown monetary outcomes reconcile original
       command before retry
     terminal: schema/auth/integrity/version/forbidden -> quarantine, alert; no retry storm
-    dlq_proposed_retention_days: 14
+    dlq_retention_days: 14
+    dlq_retention_authority: DEC-P2-08 approved policy, retained by DEC-P2-21
+    dlq_content: Dead-letter records hold opaque identifiers and integrity metadata only (event id, type, version,
+      producer, route, body digest, attempt count, failure class, timestamps). Personal export payloads and other
+      sensitive fields are never stored in dead-letter records.
+    dlq_expiry: Broker DLQ expiry never closes an authoritative financial, audit or privacy obligation; the owning
+      PostgreSQL record survives until resolved.
     recovery: Owning PostgreSQL obligation/outbox remains unresolved until durable effect and confirmation; alert
       oldest obligation and expiry approach. Expiring broker copy never marks financial/audit/privacy obligation
       complete. Rehydrate same event id/digest from authority, never reconstruct from logs.

@@ -78,7 +78,7 @@ Every planned operation carries an `x-operation-policy` with the same 13 keys. A
 | # | Choice | Options | Recommendation |
 | --- | --- | --- | --- |
 | O-1 | **Idempotency record retention.** It is currently unset, so planned writes stay unavailable (fail closed) | (a) Set a value now; (b) keep it unset until each capability is promoted | **(a), with this rule:** for financial operations, at least the longest open workflow the record protects (payment, refund, dispute or payout); for other writes, 24 hours. Record the exact numbers per capability at promotion |
-| O-2 | **Retry backoff base and cap** | (a) Set starting values now; (b) leave configurable until Phase 3 measurement | **(a) Starting values of base 2 seconds and cap 15 minutes, configurable and re-measured in Phase 3.** With 10 attempts the longest schedule is 2, 4 … 512 seconds, then 900, about 32 minutes in total before dead-lettering (full jitter makes the typical wait shorter) |
+| O-2 | **Retry backoff base and cap** | (a) Set starting values now; (b) leave configurable until Phase 3 measurement | **(a) Starting values of base 2 seconds and cap 15 minutes, configurable and re-measured in Phase 3.** ~~With 10 attempts the longest schedule is 2, 4 … 512 seconds, then 900, about 32 minutes in total before dead-lettering~~ [Correction under DEC-P2-21: that counted 10 redeliveries. With 10 total deliveries, including the first, there are 9 delays of at most 2, 4 … 512 seconds, so the worst case is 1,022 seconds, about 17 minutes, and the 900-second cap is not reached.] |
 | O-3 | **Dead-letter copies of `export_delivered`** | (a) Keep full copies for the 14-day DLQ period; (b) dead-letter ids and digest only, and re-request the export from the owning service | **(b).** It keeps personal export data out of a 14-day side store. Recovery is still possible, because the catalogue already says to rehydrate from the authority |
 | O-4 | **Legacy unsigned envelope on the built routes** | (a) Keep the legacy envelope with TLS and ACLs indefinitely; (b) migrate the built privacy and qualified-view routes to signed `domain-v1` in Phase 3, with a compatibility period | **(b).** Until then, the two envelopes coexist within the privacy workflow, which Identity must accept. Record it as Phase 3 work under #305 |
 | O-5 | **DLQ retention of 14 days** | Already approved as "proposed" in DEC-P2-08 | No new decision. Confirm it stays as approved, subject to O-3 |
@@ -129,3 +129,29 @@ Tick only what you have personally checked on the revision above.
 | Signature or decision reference | | |
 
 Once you send your decision in words, it will be recorded as a DEC-P2 entry, any accepted open choice will be applied to the canonical sources, and only then will the criterion verdicts be re-evaluated. If a source changes as a result, the hashes above change, and the record will name the post-change revision as well.
+
+## 6. Revision for your verdict after DEC-P2-21
+
+You decided O-1 to O-5 on 30 November 2026 at 12:13 UTC. That direction is recorded as [DEC-P2-21](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-21--owner-decision-on-the-ee06-open-design-choices-o-1-to-o-5) and applied to the sources below. It is not your verdict: section 5 stays empty, and P2-E05 and P2-E06 stay **BLOCKED** until you record a verdict against this revision.
+
+Because the sources changed, the section "Revision under review" no longer matches. Review these files instead. The repository commit is the merge commit of the pull request that applies DEC-P2-21; its SHA is known only after merge, so name it in your verdict. The file hashes below identify the content whatever the commit.
+
+| Item | Path | SHA-256 |
+| --- | --- | --- |
+| Canonical OpenAPI, version 1.3.0-review | `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` | `161a9a4c754e2f6abb06481d672b33078af688755ca98ba2292a70a5ba89c357` |
+| Canonical event catalogue, version 1.3.0-review | `packages/contracts/events/catalogue.yaml` | `aae04553c05a555aaf77d768988dcf44110516ba919206278e36cacd94339ef1` |
+| Provisional policy | `docs/architecture/PHASE-02_Provisional_Policy.yaml` | `827eaac34b8c0b4ace0e93a50a527b2720591057262b22fd7ed65f945672f47b` |
+| Contract reconciliation | `packages/contracts/README.md` | `3e6495df725493dae59dabbf9e3475540ff738f21de885f33f9de6a43746267a` |
+| Supporting contract design review (unchanged) | `docs/architecture/PHASE-02_Contract_Design_Review_2026-11-30.md` | `5535d4043156479796678c5fdc9df26df8142f7114de2dcc7754aa7c593b7208` |
+
+**What changed, by open choice:**
+
+| Choice | Where | Change |
+| --- | --- | --- |
+| O-1 | DOC-205 `x-governance.idempotency-retention`; policy `idempotency` | At least 24 hours for nonfinancial writes. Financial records persist through the longest unresolved workflow, dispute, refund, payout, reconciliation and recordkeeping period. Per-capability expiry is unset, so those writes stay unavailable until it is documented |
+| O-2 | catalogue `transport.retry_policy`; policy `rabbitmq` | 10 total delivery attempts, counting the initial delivery, so at most 9 redeliveries. Base 2 s, cap 900 s, full jitter. Corrected worst case is 1,022 s (about 17 minutes). Failure injection is required in Phase 3 #311 and is NOT RUN |
+| O-3 | catalogue `transport.retry_policy.dlq_content`, `transport.privacy_export_recovery` | Dead-letter records hold opaque ids and integrity metadata only. Export recovery re-requests from the owning service under current rules |
+| O-4 | catalogue `transport.legacy_signing_migration` | The 21 unsigned built routes migrate to signed domain-v1 in Phase 3, with a compatibility strategy, migration tests and explicit removal of unsigned acceptance. PLANNED, not built |
+| O-5 | catalogue `transport.retry_policy.dlq_retention_days`; policy `rabbitmq.dead_letter_retention_days` | 14 days, approved; broker expiry never closes an authoritative obligation |
+
+No route, operation, role, MFA rule, public projection or financial-integrity rule changed. Counts in sections 1 and 2 are unchanged.
