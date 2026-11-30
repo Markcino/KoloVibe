@@ -202,7 +202,7 @@ P2-E05 and P2-E06 **PASS at the architecture-design level only**. The Phase 2 co
 
 ## DEC-P2-23 — Organizer and advertiser membership roles follow their requirements (F-E02-1)
 
-**Status: PROPOSED for owner approval.** On 30 November 2026 at 12:48 UTC the owner chose "Merge #346, fix in a follow-up" on the question of whether to hold PR #346 for this defect. The option read: "A separate PR adds organizer- and advertiser-specific role lists under a new DEC for your approval, without reopening E05." DEC-P2-23 was the next unused identifier at inspection. **The owner approves this decision by approving the merge of the pull request that records it.** Until then, it has no effect.
+**Status: PROPOSED; effective when the owner approves the merge of PR #347.** On 30 November 2026 at 12:48 UTC the owner chose "Merge #346, fix in a follow-up" on the question of whether to hold PR #346 for this defect. The option read: "A separate PR adds organizer- and advertiser-specific role lists under a new DEC for your approval, without reopening E05." DEC-P2-23 was the next unused identifier at inspection. **The owner approves this decision by approving the merge of the pull request that records it.** Until then, it has no effect.
 
 **Defect (F-E02-1).** DOC-205 1.3.0-review used one shared set of invitation and member schemas (`P2Invite`, `P2Member`, `P2MemberView`, `P2InvitationReceipt`, `P2MemberViewList`) for both organizers and advertisers. This let an organizer hold `analyst`, which EV-R-005 does not approve; five organizer reads granted it, and `P2OrganizerView` could not represent it. It also let an advertiser hold `checkin`, which AD-R-005 does not approve; no operation granted that role.
 

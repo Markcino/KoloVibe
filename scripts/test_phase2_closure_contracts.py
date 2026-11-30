@@ -711,6 +711,51 @@ class OwnerReviewSessionE21PackTests(unittest.TestCase):
                 self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
 
 
+class RemainingOwnerReviewPackTests(unittest.TestCase):
+    """E17, E18 and E14 packs are unsigned, complete and pinned to their sources."""
+    ITEMS = {'E17': [f'E17-{n}' for n in range(1, 11)] + ['F-E17-1', 'F-E17-2', 'O-E17-1', 'O-E17-2', 'O-E17-3'],
+             'E18': [f'E18-{n}' for n in range(1, 8)] + ['F-E18-1'],
+             'E14': [f'E14-{n}' for n in range(1, 8)] + ['O-E14-1']}
+
+    def test_packs(self):
+        for name, items in self.ITEMS.items():
+            with self.subTest(pack=name):
+                text = (ROOT / f'docs/governance/phases/PHASE-02_Owner_Review_Session_{name}.md').read_text()
+                self.assertIn('This is a **preparation pack**, not a', text)
+                record = text.split('## 5. Your decision record')[1].split('## 6. ')[0]
+                rows = [line for line in record.splitlines()
+                        if line.startswith('| ') and not line.startswith(('| Field', '| ---'))]
+                self.assertGreaterEqual(len(rows), 8)
+                self.assertTrue(all(line.endswith('| |') for line in rows))
+                self.assertEqual(text.count('- [x]'), 0)
+                for item in items:
+                    self.assertIn(f'| {item} |', text)
+                for line in text.split('## 6. ')[1].splitlines():
+                    if line.startswith('| ') and '`' in line:
+                        path = line.split('`')[1]
+                        self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+        signoff = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
+        signoff = signoff.split('## 3. Sign-off by role')[1].split('## 4. ')[0]
+        for role in ['Product owner', 'Technical reviewer', 'Security reviewer (internal)']:
+            self.assertIn(f'| {role} | | | | | |', signoff)
+
+    def test_traceability_matrix_rows_are_well_formed_and_counted(self):
+        rows = list(csv.reader(io.StringIO(
+            (ROOT / 'docs/governance/phase1/PHASE-01_Feature_Traceability_Matrix.csv').read_text(encoding='utf-8'))))
+        header, body = rows[0], rows[1:]
+        self.assertEqual({len(row) for row in body}, {len(header)})
+        self.assertEqual(len(body), 71)
+        records = [dict(zip(header, row)) for row in body]
+        for key in ['User role', 'Design risk trace', 'Accountable review owner', 'Later mandatory verification']:
+            self.assertTrue(all(r[key].strip() for r in records), key)
+        self.assertFalse(any(r['Design risk trace'].startswith('Mark Allen') for r in records))
+        untested = sorted(r['Requirement ID'] for r in records if r['Automated test'].strip() == 'None')
+        self.assertEqual(untested, ['FP-EN-05', 'FP-GA-01', 'FP-MB-02', 'FP-OP-02', 'FP-OP-06', 'FP-PV-04'])
+        text = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
+        self.assertIn(f'{len(body)} feature rows', text)
+        self.assertIn(f'{len(body) - len(untested)} rows name an existing automated test', text)
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 

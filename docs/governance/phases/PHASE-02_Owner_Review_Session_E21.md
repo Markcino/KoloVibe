@@ -81,7 +81,7 @@ This review is the owner's architecture review. It is not the independent securi
 
 | Item | Path | SHA-256 |
 | --- | --- | --- |
-| ADR register | `docs/architecture/DOC-207_ADR_Register.csv` | `1c362e961c62e5ce92547d5af381f0227a08235c7691596dfa1fe8d70cb2462f` |
+| ADR register | `docs/architecture/DOC-207_ADR_Register.csv` | `f3f2ab2b338ee5973467a4ecf143039c09715d76cae356b76f97c80a4e00dd40` |
 | Consolidated open decisions | `docs/architecture/DOC-209_Consolidated_Open_Decisions.csv` | `1f50d8d70c363515991ff92ea20a09bf376c05634f1551cc262a130932a7ad08` |
 | Production OCI/OVH architecture (ADR-023) | `docs/architecture/PHASE-02_Production_OCI_OVH_Architecture_PROPOSED.md` | `8764e63a60b893c73f3fc49e7890a9197afd0fc7e03088a0184a741ad1451920` |
 | Production and security assessment | `docs/architecture/PHASE-02_Production_and_Security_Assessment.md` | `5ffba73753de829cfb0f14f1623078eea34f60b9d39cd0e012a6da3aa6a8c4b2` |
