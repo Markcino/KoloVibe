@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: KoloVibe full-application API
-  version: 1.2.0-review
+  version: 1.3.0-review
   description: 'Canonical API design and implementation inventory. Existing operations retain their implementation
     status. x-implementation: planned operations are design-only, not available on Gateway or staging. Phase 2 contract
     approval and technical/security sign-off remain pending (#305, #140, #141). Paths are relative to /api/v1 except
@@ -48300,6 +48300,13 @@ x-governance:
   idempotency: Actor+operation+resource+Idempotency-Key scope, hash canonical request; same key/different body 409;
     reserve record and effect atomically; retry returns stored status/body. Retention is approved policy, never
     shorter than outstanding financial workflow.
+  idempotency-retention:
+    authority: DEC-P2-21
+    nonfinancial_minimum_hours: 24
+    financial: Financial idempotency and deduplication records persist through the longest applicable unresolved
+      workflow, dispute, refund, payout, reconciliation and legally required recordkeeping period, whichever ends last.
+    per_capability_expiry: Exact expiry for each capability is documented before that capability is activated. Until
+      it is documented the capability's writes stay unavailable (fail closed). No per-capability value is set yet.
   financial-integrity: Finance-only providers and ledger; sandbox only; signed raw callback plus server retrieve;
     inbox+journal+outbox transaction. Events/Advertising keep operational facts only. Points snapshot is allocation
     weight, never redemption.
@@ -48460,8 +48467,8 @@ x-operation-policy-profiles:
     - key
     digest: Canonical request body plus method/path; same scope/key different digest -> 409 idempotency_conflict.
       Reauthorize on replay. Original response stored atomically with domain effect/outbox; never replay one-time
-      secrets. Provider request uses stable domain command id, not a fresh retry id. Retention must cover delivery/dispute
-      windows under approved policy; unset -> writes unavailable.
+      secrets. Provider request uses stable domain command id, not a fresh retry id. Retention follows
+      x-governance.idempotency-retention (DEC-P2-21); a capability without documented expiry -> writes unavailable.
     delete: Repeated authorized delete is 204 without revealing prior existence; preserve minimal dedupe evidence
       under privacy policy.
   errors:

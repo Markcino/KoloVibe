@@ -107,10 +107,17 @@ operations:
   secret_rotation_days_where_supported: 90
   suspected_compromise_rotation: immediate
 rabbitmq:
-  maximum_retry_attempts: 10
-  backoff: exponential with full jitter; base and cap require reviewed resource/latency
-    policy
-  dead_letter_proposed_retention_days: 14
+  decision_reference: DEC-P2-08 as clarified by DEC-P2-21
+  maximum_delivery_attempts: 10
+  initial_delivery_counts: true
+  maximum_redeliveries: 9
+  backoff: exponential with full jitter
+  backoff_base_seconds: 2
+  backoff_cap_seconds: 900
+  worst_case_cumulative_backoff_seconds: 1022
+  dead_letter_retention_days: 14
+  dead_letter_content: opaque identifiers and integrity metadata only; no personal export payloads
+  failure_injection_verified: false
   replay: administrator-only, one-use Identity step-up, audited, idempotent; revalidate
     current object access
   durable_critical_queues: true
@@ -118,6 +125,12 @@ rabbitmq:
   ack_after_durable_processing: true
   recovery_record: PostgreSQL authoritative outbox/inbox obligation persists until
     resolved; DLQ expiry never closes obligation
+idempotency:
+  decision_reference: DEC-P2-21
+  nonfinancial_minimum_hours: 24
+  financial: longest applicable unresolved workflow, dispute, refund, payout, reconciliation
+    and legally required recordkeeping period
+  per_capability_expiry: null
 shared_images:
   decision_reference: DEC-P2-17 section 5 (provisional engineering limits for benchmarking)
   max_input_bytes:
