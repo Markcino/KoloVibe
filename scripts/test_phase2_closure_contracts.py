@@ -682,6 +682,35 @@ class OwnerReviewSessionE04PackTests(unittest.TestCase):
                 self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
 
 
+class OwnerReviewSessionE21PackTests(unittest.TestCase):
+    PACK = ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E21.md'
+
+    def test_pack_covers_every_adr_keeps_unapproved_items_explicit_and_pins_sources(self):
+        text = self.PACK.read_text()
+        self.assertIn('This is a **preparation pack**, not a review', text)
+        record = text.split('## 5. Your decision record')[1].split('## 6. ')[0]
+        rows = [line for line in record.splitlines() if line.startswith('| ') and not line.startswith(('| Field', '| ---'))]
+        self.assertEqual(len(rows), 9)
+        self.assertTrue(all(line.endswith('| |') for line in rows))
+        self.assertEqual(text.count('- [x]'), 0)
+        table = text.split('## 1. ')[1].split('## 2. ')[0]
+        for n in range(11, 24):
+            row = next(line for line in table.splitlines() if line.startswith(f'| ADR-{n:03} '))
+            self.assertGreaterEqual(row.count(' | '), 5, n)
+        for explicit in ['Production mTLS rollout', 'Exact plans, counts and quotes', 'Provider and region',
+                         'Purchase, region, exact plan and the full production budget']:
+            self.assertIn(explicit, table)
+        adr = {r['ID']: r for r in csv.DictReader(io.StringIO(
+            (ROOT / 'docs/architecture/DOC-207_ADR_Register.csv').read_text(encoding='utf-8')))}
+        self.assertNotIn('for owner review', adr['ADR-016']['Decision'])
+        self.assertNotIn('approval pending #305/#141', adr['ADR-022']['Mitigations_and_followups'])
+        self.assertIn('not yet approved', adr['ADR-012']['Decision'])
+        for line in text.split('## 6. ')[1].splitlines():
+            if line.startswith('| ') and '`' in line:
+                path = line.split('`')[1]
+                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 
