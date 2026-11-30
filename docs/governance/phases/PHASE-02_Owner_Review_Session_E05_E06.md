@@ -1,5 +1,7 @@
 # Owner architecture review session: P2-E05 and P2-E06
 
+> **Status after DEC-P2-22 (30 November 2026, 12:40 UTC).** The owner reviewed merge commit `9d678135e91249faef01e60ca367a6e18d54fd92` (contract version 1.3.0-review) and gave his dispositions, recorded verbatim as [DEC-P2-22](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-22--owner-architecture-decision-on-p2-e05-and-p2-e06). Section 5 now holds the review record. P2-E05 and P2-E06 pass at the architecture-design level only once the owner confirms this record by approving the merge that adds it. The preparation text below is kept as it was reviewed.
+
 **Prepared 30 November 2026 for Mark Allen Gbalazeh**, acting as architecture reviewer under DEC-P2-01. This is a **preparation pack**, not a review. It contains no signature or finding of yours, and it does not change any verdict. P2-E05 and P2-E06 stay **BLOCKED**, and the gate count stays **7 PASS / 16 BLOCKED / 0 FAIL**, until you review the exact revision below and record your decision. Phase 3, staging and production are unchanged.
 
 ## Revision under review
@@ -114,19 +116,19 @@ Tick only what you have personally checked on the revision above.
 - [ ] E06-10 legacy gaps
 - [ ] Later-runtime obligations correctly placed (DEC-P2-15-A)
 
-## 5. Your decision record (empty until you supply it)
+## 5. Your decision record (recorded from DEC-P2-22)
 
 | Field | E05 | E06 |
 | --- | --- | --- |
-| Reviewer and role | | |
-| Exact commit and file hashes reviewed | | |
-| Review date (UTC) | | |
-| Verdict (PASS / FAIL / BLOCKED) | | |
-| Items accepted, conditioned or rejected | | |
-| Open choices O-1 to O-5 | | |
-| Findings and severity | | |
-| Conditions and due gate | | |
-| Signature or decision reference | | |
+| Reviewer and role | Mark Allen Gbalazeh, product owner and architecture reviewer (DEC-P2-01). Not independent assurance | Same |
+| Exact commit and file hashes reviewed | `9d678135e91249faef01e60ca367a6e18d54fd92`; DOC-205 1.3.0-review `161a9a4c…c357`; policy `827eaac3…f47b`; contracts README `3e6495df…267a`; contract design review `5535d404…7208` (full hashes in section 6 and DEC-P2-22) | `9d678135e91249faef01e60ca367a6e18d54fd92`; catalogue 1.3.0-review `aae04553…9ef1`; policy `827eaac3…f47b` (full hashes in section 6 and DEC-P2-22) |
+| Review date (UTC) | 2026-11-30 12:40 | 2026-11-30 12:40 |
+| Verdict (PASS / FAIL / BLOCKED) | PASS at the architecture-design level, effective on the owner's confirmation of this record (merge approval) | PASS at the architecture-design level, effective on the owner's confirmation of this record (merge approval) |
+| Items accepted, conditioned or rejected | ACCEPT: E05-1, 2, 4, 5, 9, 10. ACCEPT WITH CONDITION: E05-3, E05-6. ACCEPT under DEC-P2-21: E05-7. ACCEPT technical design, accounting approval mandatory: E05-8. ACCEPT documented exception: E05-11. None rejected | ACCEPT: E06-1, 2, 7, 8, 9. ACCEPT preserving E19: E06-3. ACCEPT WITH CONDITION: E06-4 (DEC-P2-21), E06-5. ACCEPT under DEC-P2-21: E06-6. ACCEPT as tracked debt: E06-10. None rejected |
+| Open choices O-1 to O-5 | Decided by DEC-P2-21 (O-1) | Decided by DEC-P2-21 (O-2 to O-5) |
+| Findings and severity | No defect recorded by the owner | No defect recorded by the owner |
+| Conditions and due gate | E05-3 public projection, rate limit, no sensitive inventory or purchaser data (Events implementation); E05-6 Finance sole monetary authority, order and payout safeguards verified (runtime); E05-7 per-capability expiry before activation; E05-8 independent accounting (E01/E16, #141); E05-11 provider wire BLOCKED until a provider is named; all DEC-P2-15-A runtime gates | E06-3 Points privacy decision under E19; E06-4/E06-6 DEC-P2-21, failure injection in Phase 3 (#311); E06-5 signed-envelope migration in Phase 3 (#305); E06-10 remediation at the assigned gate; all DEC-P2-15-A runtime gates |
+| Signature or decision reference | DEC-P2-22 (owner decision in words; no signature inserted) | DEC-P2-22 (owner decision in words; no signature inserted) |
 
 Once you send your decision in words, it will be recorded as a DEC-P2 entry, any accepted open choice will be applied to the canonical sources, and only then will the criterion verdicts be re-evaluated. If a source changes as a result, the hashes above change, and the record will name the post-change revision as well.
 
