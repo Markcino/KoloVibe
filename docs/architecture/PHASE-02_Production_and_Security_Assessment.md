@@ -10,6 +10,8 @@ Retain distinct keys per caller and audience, verified TLS, canonical method/pat
 
 ## Separate production recommendation
 
+> **Superseded in detail on 30 November 2026** by the costed [production AWS architecture proposal](PHASE-02_Production_AWS_Architecture_PROPOSED.md) (DEC-P2-17 section 7). The principles below still apply.
+
 Recommend three failure domains with a quorum of three Swarm managers and at least enough independent workers to survive loss of one failure domain while retaining 25% CPU/memory headroom at measured peak. Three is a proposed HA design, not authorized new VMs. Host Nginx remains on managers, fronted by a reviewed health-checked ingress arrangement behind Cloudflare. Origin authentication/allowlists, correct trusted-header handling and encrypted private upstreams are mandatory. A single manager/Nginx/DB/broker is a single point of failure and cannot be represented as 99.9% HA.
 
 Prefer managed PostgreSQL Multi-AZ with PITR where region/legal/cost allow, otherwise separately staffed primary/standby/fencing/quorum operations with independent backup storage. Broker critical queues use a reviewed three-node quorum design on separate failure domains, confirms and durable post-commit ACK. R2 keeps private media and derivatives; FFmpeg workers have bounded CPU/memory/input budgets. No cross-service SQL access. Finance journal roles cannot update/delete posted lines; reconciliation/admin reads are audited.

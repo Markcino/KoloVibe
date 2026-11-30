@@ -1,0 +1,532 @@
+{
+ "assumptions": {
+  "managers": {
+   "count": 3,
+   "type": "m7i.large",
+   "ebs_gb": 60
+  },
+  "workers": {
+   "count": 3,
+   "type": "m7i.xlarge",
+   "ebs_gb": 100
+  },
+  "monitoring": {
+   "count": 1,
+   "type": "m7i.large",
+   "ebs_gb": 200
+  },
+  "rds": {
+   "type": "db.m8g.large",
+   "storage_gb": 100,
+   "backup_excess_gb": 100
+  },
+  "selfpg": {
+   "count": 2,
+   "type": "m7i.large",
+   "ebs_gb": 200,
+   "s3_repo_gb": 400
+  },
+  "nat_gateways": 3,
+  "public_ipv4": 6,
+  "ebs_snapshot_gb": 300,
+  "egress_internet_gb": 800,
+  "nat_processed_gb": 550,
+  "inter_az_gb": 500,
+  "backup_copy_gb": 300,
+  "backup_region_s3_gb": 500,
+  "kms_keys": 6
+ },
+ "hours_per_month": 730,
+ "results": {
+  "af-south-1": {
+   "A_rds": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 292.04,
+      "Swarm managers EBS gp3": 18.85,
+      "Swarm workers": 584.07,
+      "Swarm workers EBS gp3": 31.41,
+      "Monitoring node": 97.35,
+      "Monitoring node EBS gp3": 20.94,
+      "RDS PostgreSQL Multi-AZ instance": 324.12,
+      "RDS Multi-AZ gp3 storage": 30.2,
+      "RDS backup storage beyond free allocation": 11.3,
+      "NAT gateways (hours)": 124.83,
+      "NAT data processed": 31.35,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 17.85,
+      "Internet data transfer out": 107.8,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 44.1,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1785.61
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 183.98,
+      "Swarm managers EBS gp3": 18.85,
+      "Swarm workers": 367.96,
+      "Swarm workers EBS gp3": 31.41,
+      "Monitoring node": 61.33,
+      "Monitoring node EBS gp3": 20.94,
+      "RDS PostgreSQL Multi-AZ instance": 324.12,
+      "RDS Multi-AZ gp3 storage": 30.2,
+      "RDS backup storage beyond free allocation": 11.3,
+      "NAT gateways (hours)": 124.83,
+      "NAT data processed": 31.35,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 17.85,
+      "Internet data transfer out": 107.8,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 44.1,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1425.42
+    }
+   },
+   "B_self_managed": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 292.04,
+      "Swarm managers EBS gp3": 18.85,
+      "Swarm workers": 584.07,
+      "Swarm workers EBS gp3": 31.41,
+      "Monitoring node": 97.35,
+      "Monitoring node EBS gp3": 20.94,
+      "PostgreSQL nodes (Patroni)": 194.69,
+      "PostgreSQL nodes (Patroni) EBS gp3": 41.88,
+      "pgBackRest repository in S3 (same region)": 10.96,
+      "NAT gateways (hours)": 124.83,
+      "NAT data processed": 31.35,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 17.85,
+      "Internet data transfer out": 107.8,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 44.1,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1667.52
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 183.98,
+      "Swarm managers EBS gp3": 18.85,
+      "Swarm workers": 367.96,
+      "Swarm workers EBS gp3": 31.41,
+      "Monitoring node": 61.33,
+      "Monitoring node EBS gp3": 20.94,
+      "PostgreSQL nodes (Patroni)": 122.65,
+      "PostgreSQL nodes (Patroni) EBS gp3": 41.88,
+      "pgBackRest repository in S3 (same region)": 10.96,
+      "NAT gateways (hours)": 124.83,
+      "NAT data processed": 31.35,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 17.85,
+      "Internet data transfer out": 107.8,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 44.1,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1235.29
+    }
+   }
+  },
+  "eu-west-1": {
+   "A_rds": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 246.05,
+      "Swarm managers EBS gp3": 15.84,
+      "Swarm workers": 492.09,
+      "Swarm workers EBS gp3": 26.4,
+      "Monitoring node": 82.02,
+      "Monitoring node EBS gp3": 17.6,
+      "RDS PostgreSQL Multi-AZ instance": 271.56,
+      "RDS Multi-AZ gp3 storage": 25.4,
+      "RDS backup storage beyond free allocation": 9.5,
+      "NAT gateways (hours)": 105.12,
+      "NAT data processed": 26.4,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 12.25,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1452.13
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 162.76,
+      "Swarm managers EBS gp3": 15.84,
+      "Swarm workers": 325.52,
+      "Swarm workers EBS gp3": 26.4,
+      "Monitoring node": 54.25,
+      "Monitoring node EBS gp3": 17.6,
+      "RDS PostgreSQL Multi-AZ instance": 271.56,
+      "RDS Multi-AZ gp3 storage": 25.4,
+      "RDS backup storage beyond free allocation": 9.5,
+      "NAT gateways (hours)": 105.12,
+      "NAT data processed": 26.4,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 12.25,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1174.5
+    }
+   },
+   "B_self_managed": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 246.05,
+      "Swarm managers EBS gp3": 15.84,
+      "Swarm workers": 492.09,
+      "Swarm workers EBS gp3": 26.4,
+      "Monitoring node": 82.02,
+      "Monitoring node EBS gp3": 17.6,
+      "PostgreSQL nodes (Patroni)": 164.03,
+      "PostgreSQL nodes (Patroni) EBS gp3": 35.2,
+      "pgBackRest repository in S3 (same region)": 9.2,
+      "NAT gateways (hours)": 105.12,
+      "NAT data processed": 26.4,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 12.25,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1354.1
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 162.76,
+      "Swarm managers EBS gp3": 15.84,
+      "Swarm workers": 325.52,
+      "Swarm workers EBS gp3": 26.4,
+      "Monitoring node": 54.25,
+      "Monitoring node EBS gp3": 17.6,
+      "PostgreSQL nodes (Patroni)": 108.51,
+      "PostgreSQL nodes (Patroni) EBS gp3": 35.2,
+      "pgBackRest repository in S3 (same region)": 9.2,
+      "NAT gateways (hours)": 105.12,
+      "NAT data processed": 26.4,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 12.25,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1020.95
+    }
+   }
+  },
+  "eu-west-3": {
+   "A_rds": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 257.54,
+      "Swarm managers EBS gp3": 16.7,
+      "Swarm workers": 515.09,
+      "Swarm workers EBS gp3": 27.84,
+      "Monitoring node": 85.85,
+      "Monitoring node EBS gp3": 18.56,
+      "RDS PostgreSQL Multi-AZ instance": 284.7,
+      "RDS Multi-AZ gp3 storage": 26.6,
+      "RDS backup storage beyond free allocation": 10.0,
+      "NAT gateways (hours)": 109.5,
+      "NAT data processed": 27.5,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.9,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1514.18
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 169.86,
+      "Swarm managers EBS gp3": 16.7,
+      "Swarm workers": 339.71,
+      "Swarm workers EBS gp3": 27.84,
+      "Monitoring node": 56.62,
+      "Monitoring node EBS gp3": 18.56,
+      "RDS PostgreSQL Multi-AZ instance": 284.7,
+      "RDS Multi-AZ gp3 storage": 26.6,
+      "RDS backup storage beyond free allocation": 10.0,
+      "NAT gateways (hours)": 109.5,
+      "NAT data processed": 27.5,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.9,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1221.89
+    }
+   },
+   "B_self_managed": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 257.54,
+      "Swarm managers EBS gp3": 16.7,
+      "Swarm workers": 515.09,
+      "Swarm workers EBS gp3": 27.84,
+      "Monitoring node": 85.85,
+      "Monitoring node EBS gp3": 18.56,
+      "PostgreSQL nodes (Patroni)": 171.7,
+      "PostgreSQL nodes (Patroni) EBS gp3": 37.12,
+      "pgBackRest repository in S3 (same region)": 9.6,
+      "NAT gateways (hours)": 109.5,
+      "NAT data processed": 27.5,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.9,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1411.3
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 169.86,
+      "Swarm managers EBS gp3": 16.7,
+      "Swarm workers": 339.71,
+      "Swarm workers EBS gp3": 27.84,
+      "Monitoring node": 56.62,
+      "Monitoring node EBS gp3": 18.56,
+      "PostgreSQL nodes (Patroni)": 113.24,
+      "PostgreSQL nodes (Patroni) EBS gp3": 37.12,
+      "pgBackRest repository in S3 (same region)": 9.6,
+      "NAT gateways (hours)": 109.5,
+      "NAT data processed": 27.5,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.9,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1060.55
+    }
+   }
+  },
+  "eu-central-1": {
+   "A_rds": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 264.44,
+      "Swarm managers EBS gp3": 17.14,
+      "Swarm workers": 528.88,
+      "Swarm workers EBS gp3": 28.56,
+      "Monitoring node": 88.15,
+      "Monitoring node EBS gp3": 19.04,
+      "RDS PostgreSQL Multi-AZ instance": 292.0,
+      "RDS Multi-AZ gp3 storage": 27.4,
+      "RDS backup storage beyond free allocation": 10.3,
+      "NAT gateways (hours)": 113.88,
+      "NAT data processed": 28.6,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 16.2,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1552.99
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 174.94,
+      "Swarm managers EBS gp3": 17.14,
+      "Swarm workers": 349.85,
+      "Swarm workers EBS gp3": 28.56,
+      "Monitoring node": 58.31,
+      "Monitoring node EBS gp3": 19.04,
+      "RDS PostgreSQL Multi-AZ instance": 292.0,
+      "RDS Multi-AZ gp3 storage": 27.4,
+      "RDS backup storage beyond free allocation": 10.3,
+      "NAT gateways (hours)": 113.88,
+      "NAT data processed": 28.6,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 16.2,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1254.62
+    }
+   },
+   "B_self_managed": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 264.44,
+      "Swarm managers EBS gp3": 17.14,
+      "Swarm workers": 528.88,
+      "Swarm workers EBS gp3": 28.56,
+      "Monitoring node": 88.15,
+      "Monitoring node EBS gp3": 19.04,
+      "PostgreSQL nodes (Patroni)": 176.29,
+      "PostgreSQL nodes (Patroni) EBS gp3": 38.08,
+      "pgBackRest repository in S3 (same region)": 9.8,
+      "NAT gateways (hours)": 113.88,
+      "NAT data processed": 28.6,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 16.2,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1447.46
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 174.94,
+      "Swarm managers EBS gp3": 17.14,
+      "Swarm workers": 349.85,
+      "Swarm workers EBS gp3": 28.56,
+      "Monitoring node": 58.31,
+      "Monitoring node EBS gp3": 19.04,
+      "PostgreSQL nodes (Patroni)": 116.62,
+      "PostgreSQL nodes (Patroni) EBS gp3": 38.08,
+      "pgBackRest repository in S3 (same region)": 9.8,
+      "NAT gateways (hours)": 113.88,
+      "NAT data processed": 28.6,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 16.2,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1089.42
+    }
+   }
+  },
+  "us-east-1": {
+   "A_rds": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 220.75,
+      "Swarm managers EBS gp3": 14.4,
+      "Swarm workers": 441.5,
+      "Swarm workers EBS gp3": 24.0,
+      "Monitoring node": 73.58,
+      "Monitoring node EBS gp3": 16.0,
+      "RDS PostgreSQL Multi-AZ instance": 245.28,
+      "RDS Multi-AZ gp3 storage": 23.0,
+      "RDS backup storage beyond free allocation": 9.5,
+      "NAT gateways (hours)": 98.55,
+      "NAT data processed": 24.75,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1324.71
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 146.03,
+      "Swarm managers EBS gp3": 14.4,
+      "Swarm workers": 292.06,
+      "Swarm workers EBS gp3": 24.0,
+      "Monitoring node": 48.68,
+      "Monitoring node EBS gp3": 16.0,
+      "RDS PostgreSQL Multi-AZ instance": 245.28,
+      "RDS Multi-AZ gp3 storage": 23.0,
+      "RDS backup storage beyond free allocation": 9.5,
+      "NAT gateways (hours)": 98.55,
+      "NAT data processed": 24.75,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1075.65
+    }
+   },
+   "B_self_managed": {
+    "ondemand": {
+     "lines": {
+      "Swarm managers": 220.75,
+      "Swarm managers EBS gp3": 14.4,
+      "Swarm workers": 441.5,
+      "Swarm workers EBS gp3": 24.0,
+      "Monitoring node": 73.58,
+      "Monitoring node EBS gp3": 16.0,
+      "PostgreSQL nodes (Patroni)": 147.17,
+      "PostgreSQL nodes (Patroni) EBS gp3": 32.0,
+      "pgBackRest repository in S3 (same region)": 9.2,
+      "NAT gateways (hours)": 98.55,
+      "NAT data processed": 24.75,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 1235.3
+    },
+    "ri1y_noupfront": {
+     "lines": {
+      "Swarm managers": 146.03,
+      "Swarm managers EBS gp3": 14.4,
+      "Swarm workers": 292.06,
+      "Swarm workers EBS gp3": 24.0,
+      "Monitoring node": 48.68,
+      "Monitoring node EBS gp3": 16.0,
+      "PostgreSQL nodes (Patroni)": 97.35,
+      "PostgreSQL nodes (Patroni) EBS gp3": 32.0,
+      "pgBackRest repository in S3 (same region)": 9.2,
+      "NAT gateways (hours)": 98.55,
+      "NAT data processed": 24.75,
+      "Public IPv4 addresses": 21.9,
+      "EBS snapshots": 15.0,
+      "Internet data transfer out": 63.0,
+      "Inter-AZ data transfer": 10.0,
+      "Cross-region backup copy transfer": 6.0,
+      "Independent backup copy in second region (S3)": 11.5,
+      "KMS customer managed keys": 6.0
+     },
+     "total_usd": 936.42
+    }
+   }
+  }
+ }
+}
