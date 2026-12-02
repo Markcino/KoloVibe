@@ -132,6 +132,8 @@ class Comment(models.Model):
     platform_hidden = models.BooleanField(default=False)  # CM-R-013: hidden pending a moderation decision
     removal_source = models.CharField(max_length=10, blank=True, default="")
     decision_id = models.UUIDField(null=True, blank=True)
+    # Moderation decisions already applied (most recent 50), so a redelivered decision changes nothing twice.
+    applied_decisions = models.JSONField(default=list, blank=True)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(default=timezone.now)
     edited_at = models.DateTimeField(null=True, blank=True)

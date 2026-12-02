@@ -2,8 +2,8 @@
 the request), checks that the video is published and public through Content, and forwards one operation to
 Engagement, which owns comments and decides visibility, ownership and state. Every answer is checked before it leaves.
 
-Anonymous reads are off (CM-D2 (a)): every route needs a signed-in account. Reports and the moderation context go
-through Moderation in a later change and stay `planned` in DOC-205.
+Anonymous reads are off (CM-D2 (a)): every route needs a signed-in account. A comment report goes to Moderation, which
+owns reports, after the Gateway checks the reporter can see the comment and its video is public.
 """
 import json
 
@@ -423,3 +423,67 @@ def configuration(request):
     return _run(request, "configure", lambda: _body(request, keys, keys), admin=True, write=True)
 
 
+
+
+REPORT_CODES = {"already_reported", "cannot_report_own", "verified_email_required", "idempotency_conflict",
+                "not_found"}
+REPORT_REASONS = {"spam", "harassment", "copyright", "harmful", "other"}
+
+
+def _report_receipt(value, comment_id):
+    if (not isinstance(value, dict) or set(value) != {"id", "target", "status", "created_at"}
+            or value["target"] != {"type": "comment", "id": comment_id}
+            or value["status"] not in ("open", "triaged", "resolved", "dismissed")):
+        raise Invalid
+    _id(value["id"])
+    _time(value["created_at"])
+
+
+def _moderation(actor, data):
+    envelope = {"actor_id": actor["account_id"], "role": actor["role"], "data": data,
+                "email_verified": actor["email_verified"]}
+    try:
+        with signed_internal_request("moderation", "/internal/moderation/comment_report", method="POST", timeout=8,
+                                     payload=json.dumps(envelope, separators=(",", ":")).encode()) as response:
+            status, raw = response.status, response.read(4097)
+        if status != 202 or len(raw) > 4096:
+            raise Invalid
+        body = json.loads(raw)
+        _report_receipt(body, data["comment_id"])
+        return JsonResponse(body, status=202)
+    except HTTPError as error:
+        with error:
+            try:
+                body = json.loads(error.read(1025))
+                if error.code in (403, 404, 409) and isinstance(body, dict) and body.get("code") in REPORT_CODES:
+                    return _error(body["code"], error.code, "Report refused")
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, Invalid):
+        pass
+    return _error("unavailable", 503, "Moderation service unavailable")
+
+
+@never_cache
+@require_http_methods(["POST"])
+@_guard
+def report(request, comment_id):
+    """CM-R-012: report a comment the person can see, on a video that is still public."""
+    actor, refusal = _actor(request)
+    if refusal is not None:
+        return refusal
+    data = _body(request, {"reason", "details"}, {"reason"})
+    if data["reason"] not in REPORT_REASONS or not isinstance(data.get("details", ""), str) \
+            or len(data.get("details", "")) > 2000:
+        raise Invalid
+    key = request.headers.get("Idempotency-Key", "")
+    if not 16 <= len(key) <= 128 or not key.replace("-", "").replace("_", "").isalnum() or not key.isascii():
+        raise Invalid
+    context = _engagement({"operation": "context", "actor": actor, "data": {"comment_id": str(comment_id)}})
+    if context.status_code != 200:
+        return context
+    _, refusal = _video(json.loads(context.content)["video_id"])
+    if refusal is not None:
+        return refusal
+    return _moderation(actor, {"comment_id": str(comment_id), "reason": data["reason"],
+                               "details": data.get("details", ""), "key": key})

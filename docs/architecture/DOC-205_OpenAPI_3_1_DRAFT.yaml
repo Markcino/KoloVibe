@@ -11469,7 +11469,7 @@ paths:
       - Engagement
       summary: POST /comments/{comment_id}/reports
       x-service-owner: moderation
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: Verified viewer/creator reports path comment through shared Moderation intake; target derived

@@ -8,6 +8,8 @@ from django.utils import timezone
 
 
 class Report(models.Model):
+    """One report. FP-CM: a report targets a video or a comment (`target_type`), in one queue; a comment report also
+    keeps the comment's video so the reviewer sees where it was posted."""
     id = models.UUIDField(primary_key=True, editable=False)
     video_id = models.UUIDField()
     reporter_id = models.UUIDField()
@@ -15,12 +17,21 @@ class Report(models.Model):
     details = models.TextField(blank=True, max_length=2000)
     status = models.CharField(max_length=16, default="open")
     created_at = models.DateTimeField(auto_now_add=True)
+    target_type = models.CharField(max_length=8, default="video", db_default="video")
+    comment_id = models.UUIDField(null=True, blank=True)
 
     class Meta:
-        indexes = [models.Index(fields=["status", "id"], name="mod_report_queue_idx")]
+        indexes = [models.Index(fields=["status", "id"], name="mod_report_queue_idx"),
+                   models.Index(fields=["comment_id", "status"], name="mod_comment_report_idx")]
         constraints = [
-            models.UniqueConstraint(fields=["video_id", "reporter_id"], condition=Q(status="open"),
+            models.UniqueConstraint(fields=["video_id", "reporter_id"], condition=Q(status="open", target_type="video"),
                                     name="mod_one_open_report_per_viewer"),
+            models.UniqueConstraint(fields=["comment_id", "reporter_id"],
+                                    condition=Q(status="open", target_type="comment"),
+                                    name="mod_one_open_comment_report"),
+            models.CheckConstraint(condition=Q(target_type="video", comment_id__isnull=True)
+                                   | Q(target_type="comment", comment_id__isnull=False),
+                                   name="mod_report_target"),
         ]
 
 
@@ -177,3 +188,45 @@ class EditDecision(models.Model):
             models.CheckConstraint(condition=Q(status__in=["pending", "applied", "conflict"]),
                                    name="mod_edit_decision_status"),
         ]
+
+
+class CommentDecision(models.Model):
+    """FP-CM CM-R-013/014: a platform decision on a comment, recorded before Engagement applies it so a lost answer
+    is replayed with the same id. `auto_hide` is the report threshold, never a removal."""
+    ACTIONS = ("auto_hide", "hide", "remove", "restore", "dismiss")
+    id = models.UUIDField(primary_key=True, editable=False)
+    comment_id = models.UUIDField(db_index=True)
+    video_id = models.UUIDField()
+    report = models.ForeignKey(Report, null=True, on_delete=models.PROTECT)
+    appeal = models.ForeignKey("CommentAppeal", null=True, on_delete=models.PROTECT, related_name="outcomes")
+    reviewer_id = models.UUIDField()
+    action = models.CharField(max_length=10)
+    reason_code = models.CharField(max_length=80)
+    policy_version = models.CharField(max_length=80)
+    comment_version = models.PositiveIntegerField(null=True)
+    status = models.CharField(max_length=10, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(action__in=["auto_hide", "hide", "remove", "restore", "dismiss"]),
+                                   name="mod_comment_decision_action"),
+            models.CheckConstraint(condition=Q(status__in=["pending", "applied", "conflict"]),
+                                   name="mod_comment_decision_status"),
+            models.UniqueConstraint(fields=["comment_id"], condition=Q(status="pending"),
+                                    name="mod_one_pending_comment_decision"),
+        ]
+
+
+class CommentAppeal(models.Model):
+    """CM-R-014: the author appeals a platform removal once; a different reviewer decides."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    removal = models.OneToOneField(CommentDecision, on_delete=models.PROTECT, related_name="filed_appeal")
+    appellant_id = models.UUIDField()
+    reason = models.TextField(max_length=2000)
+    status = models.CharField(max_length=16, default="open")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status", "id"], name="mod_comment_appeal_queue_idx")]

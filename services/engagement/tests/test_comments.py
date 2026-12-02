@@ -208,6 +208,57 @@ class CommentTests(CommentBase):
         request.service_caller = "gateway"
         self.assertEqual(comments.moderation_comment(request, uuid.UUID(body["id"])).status_code, 403)
 
+    def moderate(self, comment_id, operation, **data):
+        request = self.factory.post("/x", json.dumps({"operation": operation, "data": data}),
+                                    content_type="application/json")
+        request.service_caller = "moderation"
+        response = comments.moderation_comment(request, uuid.UUID(comment_id))
+        return response.status_code, json.loads(response.content)
+
+    def test_reportable_only_when_the_reporter_can_see_it_and_not_their_own(self):
+        body = self.post()
+        self.assertEqual(self.moderate(body["id"], "reportable", reporter_account_id=self.other["account_id"]),
+                         (200, {"comment_id": body["id"], "video_id": VIDEO["video_id"], "version": 1}))
+        self.assertEqual(self.moderate(body["id"], "reportable", reporter_account_id=self.viewer["account_id"])[1]
+                         ["code"], "cannot_report_own")
+        public = CommentAuthor.objects.get(account_id=self.viewer["account_id"]).public_id
+        self.call("block", self.other, {"account_id": str(public)})
+        self.assertEqual(self.moderate(body["id"], "reportable", reporter_account_id=self.other["account_id"])[0],
+                         404)
+        self.assertEqual(self.moderate(body["id"], "reportable", other=1)[0], 400)
+
+    def test_platform_hide_remove_restore_are_idempotent_and_appealable_only_by_the_author(self):
+        body = self.post()
+        hide, remove, restore = (str(uuid.uuid4()) for _ in range(3))
+        self.assertEqual(self.moderate(body["id"], "apply", action="hide", decision_id=hide)[1]["version"], 2)
+        self.assertEqual(self.moderate(body["id"], "apply", action="hide", decision_id=hide)[1]["version"], 2)
+        self.assertEqual(self.call("list", self.other)[1]["items"], [])  # hidden pending review
+        self.assertEqual(self.moderate(body["id"], "apply", action="remove", decision_id=remove, version=1)[1]
+                         ["code"], "version_conflict")
+        self.assertEqual(self.moderate(body["id"], "apply", action="remove", decision_id=remove, version=2)[0], 200)
+        mine = self.call("list", self.viewer)[1]["items"][0]
+        self.assertEqual((mine["state"], mine["text"], mine["removal_source"], mine["appeal_allowed"],
+                          mine["decision_id"]), ("removed", None, "platform", True, remove))
+        self.assertEqual(self.call("edit", self.viewer, {"comment_id": body["id"], "text": "x", "version": 3})[1]
+                         ["code"], "comment_not_editable")
+        self.assertEqual(self.moderate(body["id"], "read")[1]["text"], "Great video")  # kept for the appeal
+        self.assertEqual(self.moderate(body["id"], "apply", action="unhide", decision_id=str(uuid.uuid4()))[0], 200)
+        self.assertEqual(self.call("list", self.other)[1]["items"], [])  # a dismissal never undoes a removal
+        self.assertEqual(self.moderate(body["id"], "appealable", account_id=self.other["account_id"],
+                                       decision_id=remove)[0], 404)
+        self.assertEqual(self.moderate(body["id"], "appealable", account_id=self.viewer["account_id"],
+                                       decision_id=remove)[0], 200)
+        self.assertEqual(self.moderate(body["id"], "apply", action="restore", decision_id=restore,
+                                       restores=hide)[1]["code"], "decision_not_current")
+        self.assertEqual(self.moderate(body["id"], "apply", action="restore", decision_id=restore,
+                                       restores=remove)[0], 200)
+        self.assertEqual([i["text"] for i in self.call("list", self.other)[1]["items"]], ["Great video"])
+        self.assertEqual(self.moderate(body["id"], "appealable", account_id=self.viewer["account_id"],
+                                       decision_id=remove)[0], 404)
+        self.call("delete", self.viewer, {"comment_id": body["id"]})
+        self.assertEqual(self.moderate(body["id"], "apply", action="hide", decision_id=str(uuid.uuid4()))[1]
+                         ["code"], "comment_not_moderatable")
+
     def test_configuration_needs_an_administrator_with_mfa_and_keeps_approved_values_fixed(self):
         admin = actor(role="administrator", mfa_verified=True)
         status, config = self.call("configuration", admin)

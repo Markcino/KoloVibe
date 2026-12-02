@@ -99,7 +99,8 @@ def erase_comments(account_id):
     keep their place; their text, earlier texts, public author record, blocks and replay records go."""
     erased = Comment.objects.filter(author_account_id=account_id).exclude(state=Comment.State.DELETED).count()
     Comment.objects.filter(author_account_id=account_id).update(
-        state=Comment.State.DELETED, text=None, history=[], author_account_id=None, removal_source="author")
+        state=Comment.State.DELETED, text=None, history=[], author_account_id=None, removal_source="author",
+        decision_id=None)
     CommentAuthor.objects.filter(account_id=account_id).delete()
     blocks, _ = CommentBlock.objects.filter(Q(blocker_account_id=account_id) | Q(blocked_account_id=account_id)).delete()
     CommentIdempotency.objects.filter(account_id=account_id).delete()

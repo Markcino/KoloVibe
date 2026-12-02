@@ -125,13 +125,21 @@ def _author(account_id, authors):
             "avatar_asset_id": None}
 
 
+def removed_by_platform(item):
+    """A platform removal keeps the row published and hidden, so an upheld appeal can restore it; everyone, its author
+    included, sees a removed placeholder."""
+    return item.removal_source == "platform" and item.state == Comment.State.PUBLISHED
+
+
 def view(item, actor_id, authors, reply_counts, pinned_id):
-    gone = item.state in (Comment.State.REMOVED, Comment.State.DELETED)
+    platform = removed_by_platform(item)
+    gone = platform or item.state in (Comment.State.REMOVED, Comment.State.DELETED)
     own = actor_id is not None and item.author_account_id == actor_id
     appeal = (own and item.removal_source == "platform" and item.decision_id is not None)
     return {"id": str(item.id), "video_id": str(item.video_id),
             "parent_id": str(item.parent_id) if item.parent_id else None,
-            "text": None if gone else item.text, "state": item.state, "version": item.version,
+            "text": None if gone else item.text, "state": "removed" if platform else item.state,
+            "version": item.version,
             "created_at": item.created_at.isoformat(),
             "author": None if gone else _author(item.author_account_id, authors),
             "removal_source": item.removal_source or None,
@@ -390,7 +398,7 @@ def edit(actor, data):
     text = clean_text(data.get("text"))
     if _version(data) != item.version:
         _refuse(409, "version_conflict")
-    if item.state not in (Comment.State.PUBLISHED, Comment.State.HELD):
+    if item.state not in (Comment.State.PUBLISHED, Comment.State.HELD) or removed_by_platform(item):
         _refuse(409, "comment_not_editable")
     now = timezone.now()
     if now - item.created_at > edit_window():
@@ -617,6 +625,79 @@ def moderation_read(comment_id):
     return 200, result
 
 
+def reportable(comment_id, data):
+    """CM-R-012: a reporter can report only a comment they can see now, and never their own."""
+    account = _uuid(data["reporter_account_id"])
+    item = _comment(comment_id)
+    if item.author_account_id == account:
+        _refuse(409, "cannot_report_own")
+    if removed_by_platform(item) or not _visible_to(item, {"account_id": account, "creator_id": None},
+                                                    _blocked_with(account)):
+        _refuse(404, "not_found")
+    return 200, {"comment_id": str(item.id), "video_id": str(item.video_id), "version": item.version}
+
+
+MODERATION_ACTIONS = {"hide", "unhide", "remove", "restore"}
+
+
+def apply_decision(comment_id, data):
+    """Apply one Moderation decision. Idempotent by decision id: the same decision applied twice is one change.
+    `hide` (threshold or reviewer) and `unhide` (a no-violation outcome) never touch a platform removal; `restore`
+    undoes only the removal it names."""
+    action, decision = data["action"], _uuid(data["decision_id"])
+    if action not in MODERATION_ACTIONS:
+        raise ValueError
+    expected = data.get("version")
+    if expected is not None and type(expected) is not int:
+        raise ValueError
+    item = _comment(comment_id, lock=True)
+    if item.state != Comment.State.PUBLISHED:
+        _refuse(409, "comment_not_moderatable")  # deleted, held or creator-removed: nothing for the platform to do
+    if item.applied_decisions and str(decision) in item.applied_decisions:
+        return 200, {"applied": True, "version": item.version}
+    if expected is not None and expected != item.version:
+        _refuse(409, "version_conflict")
+    platform = removed_by_platform(item)
+    if action == "hide":
+        changed = not item.platform_hidden
+        item.platform_hidden = True
+    elif action == "unhide":
+        changed = item.platform_hidden and not platform
+        item.platform_hidden = item.platform_hidden and platform
+    elif action == "remove":
+        changed = not platform
+        item.platform_hidden, item.removal_source, item.decision_id = True, "platform", decision
+        VideoCommentSettings.objects.filter(pinned=item).update(pinned=None)
+    else:
+        restore = _uuid(data["restores"])
+        if not platform or item.decision_id != restore:
+            _refuse(409, "decision_not_current")
+        changed = True
+        item.platform_hidden, item.removal_source, item.decision_id = False, "", None
+    if changed:
+        item.version += 1
+    item.applied_decisions = [*item.applied_decisions[-49:], str(decision)]
+    item.save()
+    return 200, {"applied": True, "version": item.version}
+
+
+def appealable(comment_id, data):
+    """CM-R-014: only the affected author may appeal, and only the platform removal that is current."""
+    account, decision = _uuid(data["account_id"]), _uuid(data["decision_id"])
+    item = _comment(comment_id)
+    if item.author_account_id != account or not removed_by_platform(item) or item.decision_id != decision:
+        _refuse(404, "not_found")
+    return 200, {"comment_id": str(item.id), "video_id": str(item.video_id), "decision_id": str(decision)}
+
+
+MODERATION_OPERATIONS = {
+    "read": (lambda comment_id, data: moderation_read(comment_id), set(), False),
+    "reportable": (reportable, {"reporter_account_id"}, False),
+    "apply": (apply_decision, {"action", "decision_id", "version", "restores"}, True),
+    "appealable": (appealable, {"account_id", "decision_id"}, False),
+}
+
+
 # ---------------------------------------------------------------- transport
 
 OPERATIONS = {
@@ -735,12 +816,29 @@ def comments_api(request):
 
 @require_POST
 def moderation_comment(request, comment_id):
+    """Moderation's only door into comments (`/internal/moderation/comments/<id>`): one operation per call."""
     if getattr(request, "service_caller", None) != "moderation":
         return JsonResponse({"detail": "Forbidden", "code": "forbidden"}, status=403)
-    if request.body not in (b"", b"{}"):
-        return JsonResponse({"detail": "Invalid request", "code": "invalid_request"}, status=400)
     try:
-        status, body = moderation_read(comment_id)
+        if len(request.body) > 4096:
+            raise ValueError
+        envelope = json.loads(request.body or b'{"operation":"read","data":{}}')
+        if not isinstance(envelope, dict) or set(envelope) != {"operation", "data"} \
+                or not isinstance(envelope["data"], dict):
+            raise ValueError
+        handler, allowed, write = MODERATION_OPERATIONS[envelope["operation"]]
+        data = envelope["data"]
+        if set(data) - allowed:
+            raise ValueError
+        if write:
+            with transaction.atomic():
+                status, body = handler(comment_id, data)
+        else:
+            status, body = handler(comment_id, data)
     except Refused as refusal:
-        return _answer(refusal.status, {"detail": "Not found", "code": refusal.code})
+        return _answer(refusal.status, {"detail": refusal.detail or "Refused", "code": refusal.code})
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return JsonResponse({"detail": "Invalid request", "code": "invalid_request"}, status=400)
+    except DatabaseError:
+        return JsonResponse({"detail": "Engagement service unavailable", "code": "unavailable"}, status=503)
     return _answer(status, body)

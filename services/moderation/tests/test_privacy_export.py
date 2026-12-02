@@ -48,7 +48,8 @@ class ModerationExportTests(TestCase):
                                     verified_by=self.reviewer)
         part = export_twice(self, self.payload())
         counts = {name: len(rows) for name, rows in part["data"].items()}
-        self.assertEqual(counts, {"reports": 2, "copyright_claims": 1, "appeals": 1, "counter_notices": 0,
+        self.assertEqual(counts, {"reports": 2, "copyright_claims": 1, "appeals": 1, "comment_appeals": 0,
+                                  "counter_notices": 0,
                                   "decisions": 1, "edit_decisions": 0, "strikes": 1, "rights_holder": 1})
         self.assertEqual(part["data"]["copyright_claims"][0]["report_video_id"], str(claim.video_id))
         self.assertEqual(set(part["withheld"]), {"staff_decisions", "rights_holder_evidence"})

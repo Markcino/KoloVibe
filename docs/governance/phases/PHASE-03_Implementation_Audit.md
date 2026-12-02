@@ -22,10 +22,10 @@ Figma parity is the Phase 8 thread's work and was not re-checked here. A row the
 | FP-CR-01 to 03 | Ready for comprehensive testing | Creators onboarding, profiles and restrictions present | Visual approvals only | None |
 | FP-CT-01 to 07 | Ready for comprehensive testing, CT-05 Partial | Content media, edit review, copyright, analytics present | CT-05 policy text (#154, #165) | None for engineering |
 | FP-EN-01 to 04 | Ready for comprehensive testing | Engagement likes, follows, shares, watch, fraud holds present | General-release points parameters (#137) stay disabled | None |
-| **FP-EN-05 Comments** | **Missing** | No comment model, route or event in Engagement; DOC-205 has 13 planned comment operations | Whole chain | **Batch 2** (section 5), except reports and moderation decisions |
+| **FP-EN-05 Comments** | **Missing** | No comment model, route or event in Engagement; DOC-205 has 13 planned comment operations | Whole chain | **Batches 2 and 3** (sections 4 and 5); reviewer and appeal routes in batch 3b |
 | FP-PT-01 | Defective (staging) | Points ledger code present | D13-001: staging signing-key mismatch, Plan G prepared (#333 merged), rollout not executed | Staging thread owns the rollout; no code change needed |
 | FP-PT-02 | Ready for comprehensive testing | Present | None | None |
-| FP-MD-01, 02 | Ready for comprehensive testing | Present | Comment reports wait on FP-EN-05 | Wire with comments |
+| FP-MD-01, 02 | Ready for comprehensive testing | Present | Comment reports wait on FP-EN-05 | Comment reports, threshold, decisions and appeals in batch 3 |
 | FP-AU-01 | Partial | Content and Creators delivery jobs, roles and Audit callers are on `main` (`staging_runtime/roles.py`, Audit `CALLER_PATHS`) | D13-002: not deployed on staging | Staging thread owns the rollout |
 | FP-AU-02 | Partial | Signals built | Alert channel (#145) | Staging thread |
 | FP-PV-01, 03 | Partial | Built | Retention values and export window (#136, #152) are owner values and stay fail-closed | None until values are decided |
@@ -96,7 +96,7 @@ Engagement owns comments. The Gateway builds the actor from Identity and Creator
 - **Administration:** the configuration needs an administrator with live MFA, checked by the Gateway before anything is forwarded and again by Engagement. Approved values cannot be changed (409 `approved_value_fixed`). A change needs a reason code and a version.
 - **Privacy:** erasure turns the person's comments into placeholders with no author, and deletes their author record, blocks and idempotency rows. The access export includes their comments.
 - **Gateway:** 17 operations, marked `local` in DOC-205. A new staging capability, `comments`, requires `account_management` and `engagement`, and is not in the reviewed R1 rollout row. On staging it also needs the creator onboarding flag, which opens the creator standing read, as `me/standing` already does.
-- **Moderation read:** Engagement serves one comment's restricted context to Moderation only (`/internal/moderation/comments/{id}`). Moderation does not call it yet.
+- **Moderation read:** Engagement serves comment operations to Moderation only (`/internal/moderation/comments/{id}`), used from batch 3.
 
 **Not in this batch.** These are batch 3, through Moderation:
 
@@ -106,7 +106,7 @@ Engagement owns comments. The Gateway builds the actor from Identity and Creator
 - the moderator comment context;
 - report counts.
 
-Their four DOC-205 operations stay `planned`.
+Section 5 covers them. The comment context and report-count operations stay `planned`.
 
 **Contract corrections (delegated routine decisions):**
 
@@ -116,7 +116,61 @@ Their four DOC-205 operations stay `planned`.
 - `P2CommentConfiguration` allows null for the two unset owner values. It accepts `reason_code` on PUT.
 - `order` and `sort` on the comment list are aliases. A request that gives both with different values is refused.
 
-## 5. Material engineering decisions
+## 5. Batch 3: comment reports, decisions and appeals
+
+Moderation owns reports, decisions and appeals. Engagement owns the comment and is the only service that changes its state. Moderation reaches Engagement through one signed endpoint (`/internal/moderation/comments/{id}`), which only the Moderation identity may call.
+
+- **Data:**
+  - Moderation migration `0010` adds `target_type` and `comment_id` to `Report` (FP-CM: "no second moderation queue"), plus a `CommentDecision` table and a `CommentAppeal` table.
+  - The one-open-report rule is now per target type.
+  - Engagement migration `0008` adds the list of decisions already applied to a comment, so a redelivered decision changes nothing twice.
+- **Reporting (CM-R-012):**
+  - a verified email is required;
+  - one open report per reporter per comment;
+  - the reporter must be able to see the comment, and its video must be public (the Gateway checks this);
+  - nobody can report their own comment;
+  - `POST /api/v1/comments/{id}/reports` is `local` in DOC-205.
+- **Threshold (CM-R-013):** at 3 distinct open reporters (the CM-D1 approved value, a setting), Moderation records an `auto_hide` decision and Engagement hides the comment pending review. Nothing is deleted or decided automatically.
+- **Decisions (CM-R-014):**
+  - a reviewer can hide, remove, restore or dismiss, each with a reason code, a policy version and the comment version;
+  - every decision is recorded and audited before Engagement applies it, so a lost answer is replayed once;
+  - a dismissal shows an auto-hidden comment again but never undoes a removal;
+  - one decision closes all open reports on the comment;
+  - a moderator needs MFA and an assignment to the report.
+- **Platform removal:**
+  - the row stays in Engagement, hidden, with its text, so an upheld appeal can restore it;
+  - everyone, its author included, sees a removed placeholder;
+  - only the author sees that the removal can be appealed.
+- **Appeals:**
+  - only the author can appeal, once, and only against the current platform removal;
+  - a different reviewer decides;
+  - creator removals stay unappealable (CM-D3).
+- **Legacy isolation:** these legacy video views never show comment reports:
+  - the video report queue;
+  - "my reports";
+  - the report detail;
+  - the video report decision.
+
+  Old clients keep their exact responses.
+- **Privacy:**
+  - erasure keeps a reporter's text only where a decision cites it (as for videos);
+  - comment appeals and comment decisions are reported under the existing `appeals` and `staff_decisions` categories;
+  - the export adds comment appeals and each report's target.
+- **Staging:** `comments` now also requires `moderation`. Moderation carries the `comments` capability, with an explicit rule for its comment operations and Engagement as its peer, and refuses them without it.
+
+**Not in this batch (3b).** The Gateway routes for reviewers and appeals:
+
+- the comment report queue filter;
+- comment decisions on `/moderation/reports/{id}/decisions` with the target-aware body;
+- the comment context;
+- the author's appeal.
+
+Two contract points need settling first:
+
+1. `P2CommentModerationContext` requires `author_standing`. That means Moderation must learn the comment author's account, which Engagement withholds today. Exposing the author to moderators fits CM-R-020 ("author standing") and Decision F, but it widens what Moderation holds. I will build it unless the owner objects.
+2. DOC-205 has no path for a comment appeal. I will add `POST /comments/{comment_id}/appeals` with `{decision_id, reason}`, mirroring the video appeal.
+
+## 6. Material engineering decisions
 
 | ID | Decision | Why |
 | --- | --- | --- |
@@ -128,3 +182,5 @@ Their four DOC-205 operations stay `planned`.
 | P3-TD-06 | Comment posting fails closed until the owner sets the per-video flood limit and the retention policy | FP-CM gives them no default; inventing one is not allowed |
 | P3-TD-07 | The comment configuration is gated at the Gateway (administrator, live MFA) as well as in Engagement | Defense in depth; a non-administrator request never reaches Engagement |
 | P3-TD-08 | A comment shown to the public carries a public account id, never the internal account id | Blocking needs a handle, and the internal id must not leak; the public id is random and unlinkable |
+| P3-TD-09 | Moderation instructs Engagement through a signed synchronous call, not the `decision.applied` event | Same pattern as video decisions with Content; the signed domain event channel (DEC-P2-21 item 4) is not built yet. `comment-report-counts` stays `planned` because the threshold is enforced in Moderation |
+| P3-TD-10 | A platform removal keeps the text hidden in Engagement until an appeal is decided | An upheld appeal must restore the comment; retention beyond that waits on the owner's retention policy |

@@ -184,3 +184,35 @@ class CommentGatewayTests(SimpleTestCase):
                                    HTTP_IDEMPOTENCY_KEY="k", **self.auth)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.sent()["data"], body)
+
+    def test_a_report_checks_visibility_and_the_public_video_then_goes_to_moderation(self):
+        url = reverse("api-comment-report", args=[COMMENT])
+        receipt = {"id": PUBLIC, "target": {"type": "comment", "id": COMMENT}, "status": "open",
+                   "created_at": "2026-12-02T00:00:00+00:00"}
+        self.engagement.side_effect = [
+            Response(200, json.dumps({"comment_id": COMMENT, "video_id": VIDEO, "parent_id": None}).encode()),
+            Response(202, json.dumps(receipt).encode())]
+        response = self.client.post(url, data=json.dumps({"reason": "spam"}), content_type="application/json",
+                                    HTTP_IDEMPOTENCY_KEY="report-key-000001", **self.auth)
+        self.assertEqual((response.status_code, response.json()), (202, receipt))
+        call = self.engagement.call_args_list[1]
+        self.assertEqual((call.args[0], call.args[1]), ("moderation", "/internal/moderation/comment_report"))
+        self.assertEqual(self.sent(1), {"actor_id": ACCOUNT, "role": "viewer", "email_verified": True, "data": {
+            "comment_id": COMMENT, "reason": "spam", "details": "", "key": "report-key-000001"}})
+        for body, key in (({"reason": "spam"}, "short"), ({"reason": "rude"}, "report-key-000002"),
+                          ({"reason": "spam", "target_id": ACCOUNT}, "report-key-000003")):
+            self.assertEqual(self.client.post(url, data=json.dumps(body), content_type="application/json",
+                                              HTTP_IDEMPOTENCY_KEY=key, **self.auth).status_code, 400, body)
+        self.engagement.side_effect = [
+            Response(200, json.dumps({"comment_id": COMMENT, "video_id": VIDEO, "parent_id": None}).encode()),
+            HTTPError("https://moderation.invalid", 409, "", {}, BytesIO(b'{"detail":"x","code":"already_reported"}'))]
+        response = self.client.post(url, data=json.dumps({"reason": "spam"}), content_type="application/json",
+                                    HTTP_IDEMPOTENCY_KEY="report-key-000004", **self.auth)
+        self.assertEqual((response.status_code, response.json()["code"]), (409, "already_reported"))
+        self.engagement.side_effect = None
+        self.video.return_value = JsonResponse({"detail": "Not found"}, status=404)
+        self.answer(200, {"comment_id": COMMENT, "video_id": VIDEO, "parent_id": None})
+        response = self.client.post(url, data=json.dumps({"reason": "spam"}), content_type="application/json",
+                                    HTTP_IDEMPOTENCY_KEY="report-key-000005", **self.auth)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.engagement.call_count, 5)  # the context read only; nothing reached Moderation

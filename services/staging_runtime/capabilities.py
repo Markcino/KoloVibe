@@ -29,7 +29,7 @@ APPLICABLE = {
     "content": frozenset({"analytics", "engagement", "media", "moderation"}),
     "engagement": frozenset({"analytics", "comments", "engagement", "points", "watch"}),
     "points": frozenset({"points"}),
-    "moderation": frozenset({"moderation", "account_management"}),
+    "moderation": frozenset({"moderation", "account_management", "comments"}),
     "audit": frozenset({"audit_read"}),
     # Business carries no Gateway capability yet: its own flags stay closed and nothing is reachable through it.
     "business": frozenset(),
@@ -43,7 +43,7 @@ ERASURE_ONLY = {"creators": frozenset({"account_management"}), "moderation": fro
 REQUIRES = {
     "audit_read": frozenset({"account_management", "moderation"}),
     "notifications": frozenset({"account_management"}),
-    "comments": frozenset({"account_management", "engagement"}),
+    "comments": frozenset({"account_management", "engagement", "moderation"}),
     "analytics": frozenset({"engagement", "media"}),
     "points": frozenset({"engagement"}),
     "watch": frozenset({"media", "points"}),
@@ -58,7 +58,8 @@ GATEWAY_PEERS = {
     "media": frozenset({"content"}),
     "moderation": frozenset({"content", "identity", "moderation"}),
     "notifications": frozenset({"identity"}),
-    "comments": frozenset({"content", "creators", "engagement", "identity"}),  # creator standing: onboarding flag
+    # Creator standing needs the creator onboarding flag; comment reports go to Moderation.
+    "comments": frozenset({"content", "creators", "engagement", "identity", "moderation"}),
     "points": frozenset({"engagement", "points"}),
     "watch": frozenset({"content", "engagement"}),
 }
@@ -67,6 +68,7 @@ GATEWAY_PEERS = {
 RECEIVER_PEERS = {
     ("moderation", "moderation"): frozenset({"audit", "content"}),
     ("points", "points"): frozenset({"audit"}),
+    ("moderation", "comments"): frozenset({"engagement"}),
 }
 
 UUID = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
@@ -123,6 +125,7 @@ def _rules():
     add("gateway", "comments", "GET POST", rf"/api/v1/videos/{UUID}/comments", rf"/api/v1/comments/{UUID}/replies",
         r"/api/v1/me/blocks")
     add("gateway", "comments", "PATCH DELETE", rf"/api/v1/comments/{UUID}")
+    add("gateway", "comments", "POST", rf"/api/v1/comments/{UUID}/reports")
     add("gateway", "comments", "PUT", rf"/api/v1/creators/me/videos/{UUID}/(?:comment-settings|pinned-comment)",
         r"/api/v1/creators/me/comment-settings")
     add("gateway", "comments", "GET", rf"/api/v1/creators/me/videos/{UUID}/held-comments")
@@ -214,6 +217,9 @@ def _rules():
     add("engagement", "watch", "POST", rf"/internal/engagement/watch/{OP}")
     add("points", "points", "POST", rf"/internal/points/{OP}", r"/internal/points/admin/(?:balances|account)")
     add("moderation", "moderation", "POST", rf"/internal/moderation/{OP}")
+    # FP-CM: comment reports, the reviewer context, decisions and appeals; Moderation also checks the capability.
+    add("moderation", "comments", "POST",
+        r"/internal/moderation/comment_(?:report|reports|appeals|context|decision|appeal|appeal_decision)")
     add("moderation", "moderation", "POST", r"/internal/moderation/(?:review_queue|own_reports|own_report|own_appeals|own_appeal|video_decision|report_decision|appeal_decision|video_detail|report_detail|appeal_detail|fraud_scope|assignment_list|assignment_set|assignment_summary|copyright_report|counter_notice|copyright_status|edit_queue|edit_detail|edit_decision)")
     return tuple(r)
 
