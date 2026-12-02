@@ -44,6 +44,14 @@ MATRIX = {
     "event_update": (("viewer", "creator"), False, ("owner", "manager"), None),
     "revision_list": (("viewer", "creator"), False, ("owner", "manager"), None),
     "revision_get": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_submit": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_withdraw": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_publish": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_unpublish": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_review_queue": (("moderator", "administrator"), True, None, None),
+    "event_review_case": (("moderator", "administrator"), True, None, None),
+    "event_review_claim": (("moderator", "administrator"), True, None, None),
+    "event_review_decide": (("moderator", "administrator"), True, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

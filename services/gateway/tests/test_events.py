@@ -134,6 +134,29 @@ class EventsGatewayTests(SimpleTestCase):
         envelope = json.loads(peer.call_args.kwargs["payload"])
         self.assertEqual((envelope["step_up"], envelope["data"]["organizer_id"]), (None, organizer))
 
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
+    def test_publication_review_is_for_mfa_staff_and_team_commands_for_members(self, actor, principal, peer):
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)
+        for operation in ("event_review_queue", "event_review_case"):
+            self.assertEqual(self.call({"GET": operation}, method="GET").status_code, 403, operation)
+        peer.assert_not_called()
+        principal.return_value = (ACTOR, "moderator")
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        revision = uuid4()
+        self.call({"POST": "event_review_claim"}, body={"version": 1}, headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                  revision_id=revision)
+        self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"],
+                         {"version": 1, "revision_id": str(revision)})
+        organizer, event = uuid4(), uuid4()
+        for operation in ("event_submit", "event_withdraw", "event_publish", "event_unpublish"):
+            response = self.call({"POST": operation}, body={"version": 3}, headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                                 organizer_id=organizer, event_id=event)
+            self.assertEqual(response.status_code, 202, operation)
+            self.assertEqual(peer.call_args.args[1], f"/internal/events/{operation}")
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "organizer_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))

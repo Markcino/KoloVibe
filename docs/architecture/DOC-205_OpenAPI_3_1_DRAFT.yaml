@@ -14056,7 +14056,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/submit
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -14155,7 +14155,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/withdraw
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -14254,7 +14254,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/publish
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -14352,7 +14352,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/unpublish
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -17380,7 +17380,7 @@ paths:
       - Events
       summary: GET /admin/events/review
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=event_review; grants(any when nonempty)=; membership(any
@@ -17483,7 +17483,7 @@ paths:
       - Events
       summary: GET /admin/events/review/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=event_review; grants(any when nonempty)=; membership(any
@@ -17577,7 +17577,7 @@ paths:
       - Events
       summary: POST /admin/events/review/{id}/claim
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=event_review; grants(any when nonempty)=; membership(any
@@ -17672,7 +17672,7 @@ paths:
       - Events
       summary: POST /admin/events/review/{id}/decision
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=event_review; grants(any when nonempty)=; membership(any

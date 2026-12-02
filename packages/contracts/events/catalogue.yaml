@@ -3497,7 +3497,15 @@ audit_http:
     - points.withheld
     events:
     - events.event_created
+    - events.event_published
+    - events.event_review_case_read
+    - events.event_review_claimed
+    - events.event_review_decided
+    - events.event_review_queue_read
+    - events.event_submitted
+    - events.event_unpublished
     - events.event_updated
+    - events.event_withdrawn
     - events.grant_created
     - events.grant_list_read
     - events.grant_revoked
