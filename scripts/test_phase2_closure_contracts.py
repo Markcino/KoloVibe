@@ -3,6 +3,7 @@ import csv
 import hashlib
 import io
 import re
+import subprocess
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -14,6 +15,19 @@ from referencing.jsonschema import DRAFT202012
 
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = {'get', 'post', 'put', 'patch', 'delete', 'head', 'options'}
+# Owner review packs record a fixed revision. Their pinned hashes and counts are checked against the
+# file as it was at that commit, so later implementation changes to the live contracts do not
+# rewrite review evidence. CI checks out full history for this (fetch-depth: 0).
+REVIEWED_E02_E04_E14_E17_E18_E21 = 'eea6bde'  # DEC-P2-24 corrected revision; DEC-P2-26 confirmation
+
+
+def at_commit(commit, path):
+    return subprocess.run(['git', '-C', str(ROOT), 'show', f'{commit}:{path}'],
+                          capture_output=True, check=True).stdout
+
+
+def yaml_at(commit, path):
+    return yaml.load(at_commit(commit, path), Loader=yaml.CSafeLoader)
 
 
 class ClosureContractTests(unittest.TestCase):
@@ -473,15 +487,16 @@ class OwnerReviewSessionPackTests(unittest.TestCase):
 
     def test_pack_counts_match_the_canonical_sources(self):
         text = self.PACK.read_text()
-        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
-        # The pack records the DEC-P2-22 baseline (1.3.0-review). DEC-P2-24 later added two Finance-to-Events routes.
+        catalogue = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'packages/contracts/events/catalogue.yaml')
+        # The pack records the DEC-P2-22 baseline (1.3.0-review). DEC-P2-24 later added two Finance-to-Events routes;
+        # counts are read at the DEC-P2-24 merge so later implementation status changes do not alter them.
         added = {'kolovibe.finance.refund.failed.v1', 'kolovibe.finance.dispute.resolved.v1'}
         routes = [e for e in catalogue['events'] if e['event_type'] not in added]
         self.assertEqual(len(catalogue['events']) - len(routes), 2)
         self.assertIn(f"{len(routes)} producer-to-consumer routes over {len({e['event_type'] for e in routes})} event types",
                       text)
         self.assertEqual(sum(e['status'] == 'planned' for e in routes), 47)
-        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        api = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
         planned = [op for item in api['paths'].values() for method, op in item.items()
                    if method in ('get', 'post', 'put', 'patch', 'delete') and op.get('x-implementation') == 'planned']
         self.assertEqual(len(planned), 293)
@@ -639,7 +654,7 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
 
     def test_pack_counts_and_hashes_match_the_sources(self):
         text = self.PACK.read_text()
-        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        api = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
         ops = [(p, m, o) for p, item in api['paths'].items() for m, o in item.items()
                if m in METHODS and 'Events' in (o.get('tags') or [])]
         writes = [o for p, m, o in ops if m != 'get']
@@ -650,7 +665,7 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
         self.assertTrue(all(any('P2Idempotency' in str(x) for x in o.get('parameters', [])) for o in writes))
         self.assertEqual(sum(bool(pol.get('step_up')) for pol in policies), 15)
         self.assertEqual(sum(bool(pol.get('mfa')) for pol in policies), 30)
-        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        catalogue = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'packages/contracts/events/catalogue.yaml')
         routes = [e for e in catalogue['events'] if 'events' in (e['producer'], e['consumer'])]
         self.assertIn(f'{len(routes)} catalogue routes that Events produces or consumes', text)
         types = {e['event_type'] for e in routes}
@@ -661,7 +676,7 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
         for line in table.splitlines():
             if line.startswith('| ') and '`' in line:
                 path = line.split('`')[1]
-                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
 
 
 class OwnerReviewSessionE04PackTests(unittest.TestCase):
@@ -677,19 +692,19 @@ class OwnerReviewSessionE04PackTests(unittest.TestCase):
         self.assertEqual(text.count('- [x]'), 0)
         for item in [f'E04-{n}' for n in range(1, 13)] + ['F-E04-1', 'F-E04-2', 'O-E04-1', 'O-E04-2', 'O-E04-3']:
             self.assertIn(f'| {item} |', text)
-        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        api = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
         ops = [o for item in api['paths'].values() for m, o in item.items()
                if m in METHODS and 'Notifications' in (o.get('tags') or [])]
         contexts = [p for p in api['paths'] if p.endswith('/notification-context/{resource_id}')]
         self.assertIn(f'{len(ops)} Notifications operations in DOC-205, all `planned`', text)
         self.assertTrue(all(o.get('x-implementation') == 'planned' for o in ops))
         self.assertIn(f'{len(contexts)} internal `notification-context` reads', text)
-        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        catalogue = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'packages/contracts/events/catalogue.yaml')
         self.assertIn(f"{len(catalogue['notification_resolution']['events'])} recipient rules", text)
         for line in text.split('## 6. ')[1].splitlines():
             if line.startswith('| ') and '`' in line:
                 path = line.split('`')[1]
-                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
 
 
 class OwnerReviewSessionE21PackTests(unittest.TestCase):
@@ -718,7 +733,7 @@ class OwnerReviewSessionE21PackTests(unittest.TestCase):
         for line in text.split('## 6. ')[1].splitlines():
             if line.startswith('| ') and '`' in line:
                 path = line.split('`')[1]
-                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
 
 
 class RemainingOwnerReviewPackTests(unittest.TestCase):
@@ -743,7 +758,7 @@ class RemainingOwnerReviewPackTests(unittest.TestCase):
                 for line in text.split('## 6. ')[1].splitlines():
                     if line.startswith('| ') and '`' in line:
                         path = line.split('`')[1]
-                        self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                        self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
         signoff = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
         signoff = signoff.split('## 3. Sign-off by role')[1].split('## 4. ')[0]
         for role in ['Product owner', 'Technical reviewer', 'Security reviewer (internal)']:
@@ -1020,25 +1035,103 @@ class TraceabilityAcceptanceCriteriaTests(unittest.TestCase):
             self.assertIn(f'| {role} | | | | | |', signoff)
 
 
+class DecisionP2_25Tests(unittest.TestCase):
+    """DEC-P2-25 amends the phase-entry rule only. It changes no Phase 2 verdict and waives no external gate."""
+
+    GOV = ROOT / 'docs/governance'
+    TRACKER = GOV / 'phases/PHASE-02_External_Assurance_Tracker.md'
+    COLUMNS = ['ID', 'Responsible party', 'Exact outstanding evidence', 'Affected capability',
+               'Blocking development dependency, if any', 'Mandatory release gate', 'Completion action']
+
+    def test_register_amends_phase_rule_without_a_verdict(self):
+        text = (self.GOV / 'Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        self.assertEqual(text.count('## DEC-P2-25 —'), 1)
+        entry = text.split('## DEC-P2-25 —')[1].split('## DEC-P2-26 —')[0]
+        self.assertIn('**BLOCKED: 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**', entry)
+        self.assertIn('"Does not falsely declare Phase 2 PASS."', entry)
+        self.assertIn('Production stays NO-GO', entry)
+        self.assertIn('no Redis', entry)
+
+    def test_external_assurance_tracker_is_single_and_complete(self):
+        text = self.TRACKER.read_text()
+        header = '| ' + ' | '.join(self.COLUMNS) + ' |'
+        self.assertEqual(text.count(header), 1)
+        rows = [line for line in text.splitlines() if line.startswith('| EA-')]
+        self.assertEqual([r.split('|')[1].strip() for r in rows], [f'EA-{n:02d}' for n in range(1, 11)])
+        for row in rows:
+            cells = [c.strip() for c in row.strip().strip('|').split('|')]
+            self.assertEqual(len(cells), len(self.COLUMNS), row[:40])
+            self.assertTrue(all(cells), row[:40])
+        for criterion in ['P2-E01', 'P2-E03', 'P2-E13', 'P2-E15', 'P2-E16', 'P2-E19', 'P2-E20', 'P2-E22']:
+            self.assertIn(criterion, text)
+        for issue in [133, 136, 137, 139, 140, 141, 165, 274, 315, 322]:
+            self.assertIn(f'issues/{issue})', text)
+        self.assertIn('Nothing in this tracker is waived', text)
+        others = [p.name for p in (self.GOV / 'phases').glob('*.md') if 'External_Assurance' in p.name]
+        self.assertEqual(others, [self.TRACKER.name])
+
+    def test_phase_status_statements_reflect_the_amendment(self):
+        tracker = (self.GOV / 'PHASE_EXECUTION_TRACKER.md').read_text()
+        self.assertNotIn('| Next phase | Phase 3 is not authorized |', tracker)
+        self.assertIn('**Phase 3 conditionally entered under [DEC-P2-25]', tracker)
+        self.assertIn('**BLOCKED — 13 PASS /10 BLOCKED /0 FAIL**', tracker)
+        readme = (ROOT / 'docs/README.md').read_text()
+        self.assertNotIn('Phase 3 is unauthorized', readme)
+        mandate = (self.GOV / 'Full_Application_Mandate_2026-11-27.md').read_text()
+        self.assertIn('11. Stop and request authorization to begin the next phase.', mandate)
+        self.assertIn('**Amended 2 December 2026 by [DEC-P2-25]', mandate)
+        self.assertIn('as amended by [DEC-P2-25]', (ROOT / 'AGENTS.md').read_text())
+        package = (self.GOV / 'phases/PHASE-02_DEC-P2-24_Corrected_Acceptance_Package.md').read_text()
+        consolidation = package.split('### 4a.')[1].split('## 5.')[0]
+        for criterion in ['P2-E02', 'P2-E04', 'P2-E17', 'P2-E21', 'P2-E14', 'P2-E18']:
+            self.assertEqual(consolidation.count(f'| {criterion} '), 1, criterion)
+        self.assertIn('none of which is recorded', consolidation)
+
+
+class DecisionP2_26Tests(unittest.TestCase):
+    """DEC-P2-26 records the owner's card confirmation of E02, E04, E17 and E21 at the design level only."""
+
+    CONFIRMED = ['P2-E02', 'P2-E04', 'P2-E17', 'P2-E21']
+
+    def test_register_records_confirmation_on_exact_revision(self):
+        text = (ROOT / 'docs/governance/Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        self.assertEqual(text.count('## DEC-P2-26 —'), 1)
+        entry = text.split('## DEC-P2-26 —')[1]
+        self.assertIn('Merge commit `eea6bde', entry)
+        self.assertIn('"Confirm all four"', entry)
+        self.assertIn('**PASS at the architecture-design level only**', entry)
+        self.assertIn('**BLOCKED: 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**', entry)
+        self.assertIn('none is recorded', entry)
+
+    def test_report_verdicts_match_the_record(self):
+        report = (ROOT / 'docs/governance/phases/PHASE-02_Completion_Report.md').read_text()
+        rows = {line.split('|')[1].strip(): line.rsplit('|', 2)[-2].strip()
+                for line in report.splitlines() if line.startswith('| P2-E')}
+        for criterion in self.CONFIRMED:
+            self.assertEqual(rows[criterion], 'PASS (architecture design, DEC-P2-26)')
+        for criterion in ['P2-E14', 'P2-E18']:
+            self.assertEqual(rows[criterion], 'BLOCKED')
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 
     def test_package_lists_every_blocked_criterion_once_and_authorizes_nothing(self):
         text = self.PACKAGE.read_text()
-        blocked = ['E01', 'E02', 'E03', 'E04', 'E13', 'E14', 'E15', 'E16', 'E17', 'E18', 'E19', 'E20', 'E21', 'E22']
-        for criterion in blocked + ['E05', 'E06']:
+        blocked = ['E01', 'E03', 'E13', 'E14', 'E15', 'E16', 'E18', 'E19', 'E20', 'E22']
+        for criterion in blocked + ['E02', 'E04', 'E05', 'E06', 'E17', 'E21']:
             self.assertEqual(text.count(f'\n| {criterion} '), 1, criterion)
-        self.assertIn('**BLOCKED. 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**', text)
+        self.assertIn('**BLOCKED. 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**', text)
         closed = text.split('### 1a.')[1].split('## 2.')[0]
         self.assertIn('| E05 OpenAPI | **PASS, architecture design**', closed)
         self.assertIn('| E06 Event catalogue | **PASS, architecture design**', closed)
-        self.assertIn('| Next phase authorized | **No** |', text)
+        self.assertIn('| Next phase authorized | **No** at this pass (30 November). Since 2 December 2026: **conditional Phase 3 entry under DEC-P2-25**', text)
         self.assertIn('No waiver is proposed', text)
         report = (ROOT / 'docs/governance/phases/PHASE-02_Completion_Report.md').read_text()
         verdicts = [line.rsplit('|', 2)[-2].strip() for line in report.splitlines() if line.startswith('| P2-E')]
         self.assertEqual(len(verdicts), 23)
-        self.assertEqual(sum(v == 'BLOCKED' for v in verdicts), 14)
-        self.assertEqual(sum(v.strip('*').startswith('PASS') for v in verdicts), 9)
+        self.assertEqual(sum(v == 'BLOCKED' for v in verdicts), 10)
+        self.assertEqual(sum(v.strip('*').startswith('PASS') for v in verdicts), 13)
 
 
 class ProductionInfrastructureProposalTests(unittest.TestCase):
