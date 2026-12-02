@@ -32,7 +32,10 @@ transport:
     - Documented compatibility strategy with a bounded dual-acceptance period
     - Migration tests covering signed acceptance, unsigned rejection after cut-over, replay and key rotation
     - Explicit removal of unsigned acceptance, recorded per route
-    status: PLANNED, not built
+    status: BUILT in code (Phase 3), NOT cut over on any environment
+    implementation: docs/governance/phases/PHASE-03_Signed_Event_Migration.md; service/event_signing.py in each
+      publishing or consuming service, checked by scripts/test_event_signing.py
+    open: The inbox records only the event id; binding the body digest needs a new event_inbox column per consumer
   finance_to_events_outcomes:
     authority: DEC-P2-24 (O-E02-1 option a)
     scope: kolovibe.finance.payment.succeeded.v1, payment.failed.v1, refund.settled.v1, refund.failed.v1,

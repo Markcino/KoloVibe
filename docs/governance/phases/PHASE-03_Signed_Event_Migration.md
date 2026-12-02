@@ -4,9 +4,9 @@ Status: **Development complete in code. NOT cut over on any environment.** Every
 three-argument form by default, and every consumer still accepts that form for the event types it handled before.
 Nothing here changes a queue, binding, broker grant, secret or stack file on staging.
 
-The catalogue entry `transport.legacy_signing_migration` is left unchanged on purpose. Its hash is pinned by the
-Phase 2 owner review packs (E02, E04, E18), and those packs are not re-pinned from Phase 3. The catalogue's status line
-should be updated through the Phase 2 owner review process once a route is cut over.
+The catalogue entry `transport.legacy_signing_migration` now says "BUILT in code (Phase 3), NOT cut over on any
+environment". The Phase 2 owner review packs read the catalogue at their reviewed commit, so the update does not touch
+them.
 
 ## 1. What was built
 
