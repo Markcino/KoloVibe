@@ -19,6 +19,8 @@ CALLER_PATHS = {
     "gateway": ('/internal/',),
     # FP-CM: Moderation reads one reported comment's restricted context, nothing else.
     "moderation": ('/internal/moderation/comments/',),
+    # FP-NT: Identity resolves the recipients of Engagement's own facts, read-only.
+    "identity": ('/internal/engagement/notification-context/',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)

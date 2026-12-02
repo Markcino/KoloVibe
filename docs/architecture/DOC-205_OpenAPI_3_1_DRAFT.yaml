@@ -35280,7 +35280,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/finance/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_finance
       tags:
       - Internal Events
@@ -35311,32 +35311,38 @@ paths:
         schema: &id015
           type: string
           format: uuid
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.finance.payment.succeeded.v1
-          - kolovibe.finance.payment.failed.v1
-          - kolovibe.finance.refund.settled.v1
-          - kolovibe.finance.payout.state_changed.v1
-          - kolovibe.finance.statement.available.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.finance.payment.succeeded.v1
+                  - kolovibe.finance.payment.failed.v1
+                  - kolovibe.finance.refund.settled.v1
+                  - kolovibe.finance.payout.state_changed.v1
+                  - kolovibe.finance.statement.available.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -35397,7 +35403,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/events/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_events
       tags:
       - Internal Events
@@ -35426,29 +35432,35 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.events.event.cancelled.v1
-          - kolovibe.events.ticket.issued.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.events.event.cancelled.v1
+                  - kolovibe.events.ticket.issued.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -35510,7 +35522,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/advertising/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_advertising
       tags:
       - Internal Events
@@ -35539,28 +35551,34 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.advertising.review.decided.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.advertising.review.decided.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -35621,13 +35639,13 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/engagement/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_engagement
       tags:
       - Internal Events
       summary: Resolve engagement notification recipients for Identity only
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - NT-R-002
       - NT-R-005
@@ -35638,7 +35656,8 @@ paths:
         memberships; session/service identity as declared; no additional verified-email prerequisite
       x-capability: notifications
       x-approval-status: 'Pending contract/security review #305/#140/#141'
-      description: 'Design only; private service DNS override, never routed publicly. Read-only bounded recipient
+      description: 'Built in Phase 3 behind the notifications capability, local only; private service DNS
+        override, never routed publicly. Read-only bounded recipient
         resolution; 404 for unknown event/resource, 409 stale aggregate version, 503 unavailable policy/dependency.
         No delivery permission from a client-supplied account id. Cache-Control: no-store.'
       servers:
@@ -35650,30 +35669,36 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.engagement.comment.created.v1
-          - kolovibe.engagement.comment.removed.v1
-          - kolovibe.engagement.follow.created.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.engagement.comment.created.v1
+                  - kolovibe.engagement.comment.removed.v1
+                  - kolovibe.engagement.follow.created.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -35734,7 +35759,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/moderation/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_moderation
       tags:
       - Internal Events
@@ -35763,28 +35788,34 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.moderation.decision.applied.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.moderation.decision.applied.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -35845,7 +35876,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/content/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_content
       tags:
       - Internal Events
@@ -35874,28 +35905,34 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.content.video.state_changed.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.content.video.state_changed.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -35956,7 +35993,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/creators/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_creators
       tags:
       - Internal Events
@@ -35985,28 +36022,34 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.creators.measure.changed.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.creators.measure.changed.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -36067,7 +36110,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/business/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_business
       tags:
       - Internal Events
@@ -36096,30 +36139,36 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.business.inquiry.created.v1
-          - kolovibe.business.review.responded.v1
-          - kolovibe.business.verification.decided.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.business.inquiry.created.v1
+                  - kolovibe.business.review.responded.v1
+                  - kolovibe.business.verification.decided.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification
@@ -36180,7 +36229,7 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /internal/identity/notification-context/{resource_id}:
-    get:
+    post:
       operationId: p2_notification_context_identity
       tags:
       - Internal Events
@@ -36209,29 +36258,35 @@ paths:
         in: path
         required: true
         schema: *id015
-      - name: event_id
-        in: query
+      requestBody:
         required: true
-        schema: *id015
-      - name: event_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - kolovibe.identity.security.changed.v1
-          - kolovibe.identity.privacy.state_changed.v1
-      - name: aggregate_version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        schema:
-          type: string
-          maxLength: 512
+        description: Signed JSON body. The event fields travel in the body, never the query string, because
+          the internal request signature does not cover a query string (P3-TD-17).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - event_id
+              - event_type
+              - aggregate_version
+              - cursor
+              properties:
+                event_id: *id015
+                event_type:
+                  type: string
+                  enum:
+                  - kolovibe.identity.security.changed.v1
+                  - kolovibe.identity.privacy.state_changed.v1
+                aggregate_version:
+                  type: integer
+                  minimum: 1
+                cursor:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
       responses:
         '200':
           description: Current bounded recipients; empty array suppresses notification

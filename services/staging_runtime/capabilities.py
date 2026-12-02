@@ -25,9 +25,9 @@ APPLICABLE = {
     "identity": frozenset({"account_management", "comments", "moderation", "notifications"}),
     # account_management on Creators and Moderation runs only their erasure worker and dispatcher (Decision C); it
     # opens no route on either service. Only the reviewed erasure row turns it on (kolovibe_cluster.erasure_flag_table).
-    "creators": frozenset({"media", "account_management", "comments"}),
+    "creators": frozenset({"media", "account_management", "comments", "notifications"}),
     "content": frozenset({"analytics", "engagement", "media", "moderation"}),
-    "engagement": frozenset({"analytics", "comments", "engagement", "points", "watch"}),
+    "engagement": frozenset({"analytics", "comments", "engagement", "notifications", "points", "watch"}),
     "points": frozenset({"points"}),
     "moderation": frozenset({"moderation", "account_management", "comments"}),
     "audit": frozenset({"audit_read"}),
@@ -73,6 +73,10 @@ RECEIVER_PEERS = {
     ("moderation", "moderation"): frozenset({"audit", "content"}),
     ("points", "points"): frozenset({"audit"}),
     ("moderation", "comments"): frozenset({"content", "engagement"}),
+    # FP-NT: Identity's notification worker asks the owner of a fact who to tell; the owner asks Creators for a
+    # creator's account (owner decision of 2 December 2026).
+    ("identity", "notifications"): frozenset({"engagement"}),
+    ("engagement", "notifications"): frozenset({"creators"}),
 }
 
 UUID = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
@@ -206,6 +210,8 @@ def _rules():
     # administrator operations (issue, lift, list, appeal queue, decision) need the privileged switch.
     add("creators", "media", "POST", r"/internal/creators/restrictions/(?:mine|appeal|capabilities)")
     add("creators", "comments", "POST", r"/internal/creators/restrictions/standing", privileged=True)
+    # FP-NT: a creator's account, for the notification-context reads of Engagement (and Content, Batch 5b).
+    add("creators", "notifications", "POST", r"/internal/creators/notification-recipient")
     add("creators", "media", "POST", r"/internal/creators/restrictions/(?:issue|lift|list|appeals|decide)",
         privileged=True)
 
@@ -221,6 +227,8 @@ def _rules():
         r"/internal/engagement/(?:like-counts|play-counts|follower-count|trending)", r"/internal/engagement/fraud-holds")
     add("engagement", "comments", "POST", r"/internal/engagement/comments")
     add("engagement", "comments", "POST", rf"/internal/moderation/comments/{UUID}", privileged=True)
+    # FP-NT: Identity's signed recipient read for Engagement's own facts; no person's session is involved.
+    add("engagement", "notifications", "POST", rf"/internal/engagement/notification-context/{UUID}")
     add("engagement", "analytics", "POST", r"/internal/engagement/analytics/(?:video|creator)")
     add("engagement", "watch", "POST", rf"/internal/engagement/watch/{OP}")
     add("points", "points", "POST", rf"/internal/points/{OP}", r"/internal/points/admin/(?:balances|account)")

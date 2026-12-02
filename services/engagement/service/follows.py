@@ -57,7 +57,12 @@ def follow_api(request):
         with transaction.atomic():
             matches = CreatorFollow.objects.filter(account_id=account_id, creator_id=creator_id)
             if operation == "follow":
-                CreatorFollow.objects.get_or_create(account_id=account_id, creator_id=creator_id)
+                _, created = CreatorFollow.objects.get_or_create(account_id=account_id, creator_id=creator_id)
+                if created:  # a repeated follow is not a new fact
+                    from .events import FOLLOW_CREATED, record_domain_event
+
+                    record_domain_event(FOLLOW_CREATED, aggregate_id=creator_id, aggregate_version=1,
+                                        data={"follower_id": str(account_id), "creator_id": str(creator_id)})
             elif operation == "unfollow":
                 matches.delete()
             return JsonResponse({"creator_id": str(creator_id), "following": matches.exists(),

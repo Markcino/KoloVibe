@@ -34,6 +34,13 @@ if settings.ENVIRONMENT == "local" or "comments" in getattr(settings, "STAGING_C
     urlpatterns.append(path("internal/moderation/comments/<uuid:comment_id>", moderation_comment,
                             name="internal-moderation-comment"))
 
+# FP-NT: Identity resolves the recipients of Engagement's own domain facts (staging capability `notifications`).
+if settings.ENVIRONMENT == "local" or "notifications" in getattr(settings, "STAGING_CAPABILITIES", ()):
+    from .notification_context import notification_context
+
+    urlpatterns.append(path("internal/engagement/notification-context/<uuid:resource_id>", notification_context,
+                            name="internal-notification-context"))
+
 if settings.LOCAL_POINTS_ENABLED:
     from .watch import watch_api
 

@@ -47,7 +47,9 @@ class SharedCodeTests(unittest.TestCase):
         for service in SERVICES:
             text = (ROOT / "services" / service / "service/events.py").read_text()
             with self.subTest(service=service):
-                self.assertIn("args=wire_args(ident, event_type, payload, producer=SERVICE", text)
+                # FP-NT: an ids-only domain-v1 fact is always signed, through domain_wire_args.
+                self.assertRegex(text, r'args=(domain_wire_args\(payload, audience="identity"\) if event_type in '
+                                       r'NOTIFY_TYPES else\s+)?wire_args\(ident, event_type, payload, producer=SERVICE')
                 self.assertNotIn("args=[str(ident)", text)
 
     def test_every_consumer_verifies_before_anything_else(self):
@@ -195,6 +197,83 @@ class SigningTests(unittest.TestCase):
                                      audience="creators")
         self.assertEqual(args[2], self.payload)
         self.assertEqual(set(args[3]), signing.SIGNATURE_FIELDS)
+
+
+class DomainEnvelopeTests(unittest.TestCase):
+    """FP-NT: ids-only domain-v1 facts are always signed, and the envelope must agree with what was signed."""
+
+    def setUp(self):
+        self.key, public = keypair("engagement-1")
+        env = {"KOLOVIBE_ENV": "local", "KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.key),
+               "KOLOVIBE_EVENT_TRUST": json.dumps({"engagement": {"engagement-1": public}})}
+        patcher = patch.dict(os.environ, env, clear=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("KOLOVIBE_EVENT_PUBLISH_MODE", None)  # legacy mode: domain facts are signed regardless
+        self.kind = "kolovibe.engagement.follow.created.v1"
+        self.rules = {self.kind: frozenset({"engagement"})}
+        self.envelope = signing.domain_envelope(uuid.uuid4(), self.kind, producer="engagement",
+                                                aggregate_id=uuid.uuid4(), aggregate_version=1,
+                                                data={"follower_id": str(uuid.uuid4()), "creator_id": str(uuid.uuid4())})
+
+    def check(self, args):
+        return signing.verify_domain(*args, audience="identity", producers=self.rules)
+
+    def test_a_fact_round_trips_and_matches_its_catalogue_schema(self):
+        import yaml
+        from jsonschema import Draft202012Validator, FormatChecker
+
+        args = signing.domain_wire_args(self.envelope, audience="identity")
+        self.assertEqual(self.check(args), "engagement")
+        catalogue = yaml.safe_load((ROOT / "packages/contracts/events/catalogue.yaml").read_text())
+        schema = catalogue["schemas"]["kolovibe_engagement_follow_created_v1"]
+        Draft202012Validator(schema, format_checker=FormatChecker()).validate(self.envelope)
+
+    def test_unsigned_or_inconsistent_facts_are_refused(self):
+        args = signing.domain_wire_args(self.envelope, audience="identity")
+        with self.assertRaises(signing.UnverifiedEvent):
+            self.check(args[:3] + [None])
+        with self.assertRaises(signing.UnverifiedEvent):
+            signing.verify_domain(*args, audience="engagement", producers=self.rules)
+        # A body that disagrees with its own hash, even when re-signed, is refused.
+        forged = {**self.envelope, "data": {**self.envelope["data"], "creator_id": str(uuid.uuid4())}}
+        resigned = [forged["event_id"], self.kind, forged,
+                    signing.sign(forged["event_id"], self.kind, forged, producer="engagement", audience="identity")]
+        with self.assertRaises(signing.UnverifiedEvent):
+            self.check(resigned)
+        for change in ({"aggregate_version": 0}, {"aggregate_version": True}, {"producer": "creators"},
+                       {"occurred_at": "2026-12-02T10:00:00"}, {"extra": 1}):
+            bad = {**self.envelope, **change}
+            signed = [bad["event_id"], self.kind, bad,
+                      signing.sign(bad["event_id"], self.kind, bad, producer="engagement", audience="identity")]
+            with self.subTest(change=change), self.assertRaises(signing.UnverifiedEvent):
+                self.check(signed)
+
+    def test_the_notification_worker_verifies_a_signed_fact_first(self):
+        tree = ast.parse((ROOT / "services/identity/service/notify_worker.py").read_text())
+        task = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+                    and node.name == "receive_event")
+        self.assertEqual([a.arg for a in task.args.args], ["event_id", "event_type", "payload", "signature"])
+        calls = [node.func.id for node in ast.walk(task) if isinstance(node, ast.Call) and hasattr(node.func, "id")]
+        self.assertEqual(calls[0], "verify_domain")
+        self.assertNotIn("verify", calls)  # never the legacy path that may accept unsigned messages
+
+    def test_proposed_notification_keys_match_the_staging_policy(self):
+        import sys
+
+        sys.path.insert(0, str(ROOT / "services"))
+        try:
+            from staging_runtime import capabilities as policy
+        finally:
+            sys.path.pop(0)
+        source = (ROOT / "scripts/ops/generate_r1_secrets.py").read_text()
+        tree = ast.parse(source)
+        keys = ast.literal_eval(next(node.value for node in tree.body if isinstance(node, ast.Assign)
+                                     and getattr(node.targets[0], "id", None) == "PROPOSED_NOTIFY_SERVICE_KEYS"))
+        built = {(caller, receiver) for (caller, cap), receivers in policy.RECEIVER_PEERS.items()
+                 if cap == "notifications" for receiver in receivers}
+        self.assertLessEqual(built, set(keys))
+        self.assertEqual(set(keys) - built, {("content", "creators")})  # the next batch's Content facts
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import json
 import uuid
 from django.db import connection, transaction
 
-from .event_signing import wire_args
+from .event_signing import domain_envelope, domain_wire_args, wire_args
 
 SERVICE = "engagement"
 TASK_NAME = f"kolovibe.{SERVICE}.event"
@@ -15,11 +15,22 @@ QUALIFIED_VIEW = "dec003.qualified_view"
 ERASURE_CONFIRMED = "privacy.erasure_confirmed"
 EXPORT_DELIVERED = "privacy.export_delivered"
 PRIVACY_REPLIES = (ERASURE_CONFIRMED, EXPORT_DELIVERED)
+# Ids-only domain-v1 facts for Identity's notification resolver (catalogue `notification_resolution`).
+COMMENT_CREATED = "kolovibe.engagement.comment.created.v1"
+COMMENT_REMOVED = "kolovibe.engagement.comment.removed.v1"
+FOLLOW_CREATED = "kolovibe.engagement.follow.created.v1"
+NOTIFY_TYPES = (COMMENT_CREATED, COMMENT_REMOVED, FOLLOW_CREATED)
+NOTIFY_TASK, NOTIFY_QUEUE = "kolovibe.identity.domain_event.v1", "kolovibe.identity.notify"
 NEXT_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
               "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
 NEXT_PRIVACY_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
                       "AND event_type IN (%s, %s) "
                       "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
+# The same, plus the FP-NT facts for Identity: they flow wherever the `notifications` capability is on, with or without
+# local points.
+NEXT_PRIVACY_OR_NOTIFY_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                                "AND event_type IN (%s, %s, %s, %s, %s) "
+                                "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
 
 def record_event(event_type, payload):
     if not connection.in_atomic_block:
@@ -35,6 +46,33 @@ def record_event(event_type, payload):
     return str(ident)
 
 
+def record_domain_event(event_type, *, aggregate_id, aggregate_version, data):
+    """Record one domain-v1 fact in the caller's transaction; the envelope is the stored payload, so a redelivery
+    re-sends exactly what was committed."""
+    if event_type not in NOTIFY_TYPES:
+        raise ValueError("Unknown domain event")
+    if not connection.in_atomic_block:
+        raise RuntimeError("Record the event in the same transaction as the business change")
+    ident = uuid.uuid4()
+    envelope = domain_envelope(ident, event_type, producer=SERVICE, aggregate_id=aggregate_id,
+                               aggregate_version=aggregate_version, data=data)
+    with connection.cursor() as cur:
+        cur.execute("INSERT INTO event_outbox (id,event_type,payload) VALUES (%s,%s,%s::jsonb)",
+                    [str(ident), event_type, json.dumps(envelope, separators=(",", ":"), allow_nan=False)])
+    return str(ident)
+
+
+def published_fact(event_id, event_type):
+    """The envelope of a domain fact this service committed, or None: the notification-context read answers only for
+    facts that really exist here."""
+    with connection.cursor() as cur:
+        cur.execute("SELECT payload FROM event_outbox WHERE id = %s AND event_type = %s", [str(event_id), event_type])
+        row = cur.fetchone()
+    if row is None:
+        return None
+    return json.loads(row[0]) if isinstance(row[0], str) else row[0]
+
+
 def _destination(event_type):
     """The pre-provisioned queue an event travels to: (task name, Queue, publish options). Nothing is declared here.
 
@@ -47,7 +85,9 @@ def _destination(event_type):
     """
     from kombu import Exchange, Queue
 
-    if event_type == QUALIFIED_VIEW:
+    if event_type in NOTIFY_TYPES:
+        task_name, name = NOTIFY_TASK, NOTIFY_QUEUE
+    elif event_type == QUALIFIED_VIEW:
         task_name, name = "kolovibe.points.event", "kolovibe.points"
     elif event_type in PRIVACY_REPLIES:  # Decision C: confirmations and export parts go back to Identity's own queue
         task_name, name = "kolovibe.identity.event", "kolovibe.identity"
@@ -62,14 +102,17 @@ def _destination(event_type):
     )
     return task_name, queue, {"exchange": name, "routing_key": name}
 
-def dispatch_one(celery_app, privacy_only=False):
+def dispatch_one(celery_app, privacy_only=False, notify=False):
     """At-least-once dispatch: publishing may succeed before DB acknowledgment.
 
-    privacy_only limits the batch to erasure confirmations, which must flow even where local points are disabled.
+    privacy_only limits the batch to erasure confirmations, which must flow even where local points are disabled;
+    with notify, the notification facts for Identity flow too.
     """
     with transaction.atomic():
         with connection.cursor() as cur:
-            if privacy_only:
+            if privacy_only and notify:
+                cur.execute(NEXT_PRIVACY_OR_NOTIFY_EVENT, list(PRIVACY_REPLIES + NOTIFY_TYPES))
+            elif privacy_only:
                 cur.execute(NEXT_PRIVACY_EVENT, list(PRIVACY_REPLIES))
             else:
                 cur.execute(NEXT_EVENT)
@@ -82,7 +125,8 @@ def dispatch_one(celery_app, privacy_only=False):
             task_name, queue, publish_options = _destination(event_type)
             celery_app.send_task(
                 task_name,
-                args=wire_args(ident, event_type, payload, producer=SERVICE, audience=task_name.split(".")[1]),
+                args=domain_wire_args(payload, audience="identity") if event_type in NOTIFY_TYPES else
+                wire_args(ident, event_type, payload, producer=SERVICE, audience=task_name.split(".")[1]),
                 queue=queue,
                 task_id=str(ident),
                 delivery_mode=2,

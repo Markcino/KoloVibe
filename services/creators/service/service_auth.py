@@ -17,6 +17,9 @@ from django.http import JsonResponse
 # caller -> exact paths ("/x") or path prefixes ("/x/") that caller may reach on this service.
 CALLER_PATHS = {
     "gateway": ('/internal/',),
+    # FP-NT: a creator's account, for the notification-context reads of Engagement and Content; nothing else.
+    "engagement": ('/internal/creators/notification-recipient',),
+    "content": ('/internal/creators/notification-recipient',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)
