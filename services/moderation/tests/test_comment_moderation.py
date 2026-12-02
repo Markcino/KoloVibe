@@ -162,6 +162,9 @@ class CommentModerationTests(TestCase):
         self.assertEqual(self.call("comment_appeal", uuid4(), "viewer", appeal)[0], 404)  # not the author
         status, filed = self.call("comment_appeal", self.author, "viewer", appeal)
         self.assertEqual((status, filed["status"]), (201, "open"))
+        status, queue = self.call("comment_appeals", self.second, "administrator", {"cursor": None})
+        self.assertEqual((status, [item["id"] for item in queue["items"]], queue["items"][0]["video_id"]),
+                         (200, [filed["id"]], self.video))
         self.assertEqual(self.call("comment_appeal", self.author, "viewer", {**appeal, "reason": "Another reason."})
                          [1]["code"], "already_appealed")
         outcome = {"target_id": filed["id"], "action": "restore", "reason": "Context shows a quotation.",
