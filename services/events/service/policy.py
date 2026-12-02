@@ -2,7 +2,8 @@
 
 DR-EV-10 (who may register, how many open organizers), DR-EV-11 (verification evidence kinds, reason codes,
 policy version, number of submissions), DR-EV-12 (team size, invitation lifetime) and DR-EV-13 (restriction and
-suspension reason codes) are owner decisions that are not yet recorded. Nothing here supplies a default: an absent or malformed value refuses the
+suspension reason codes) and DR-EV-15 (counties, time zones, maximum event length) are owner decisions that are
+not yet recorded. Nothing here supplies a default: an absent or malformed value refuses the
 operation that needs it with 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
 from datetime import timedelta
@@ -19,12 +20,14 @@ BOUNDS = {
     "max_pending_invitations_per_organizer": 1000,
     "invitation_ttl_hours": 24 * 30,
     "max_verification_submissions": 20,
+    "max_event_length_hours": 24 * 31,
 }
 # name -> the largest number of codes a vocabulary may hold; each entry must be a DOC-205 reason-code string.
 VOCABULARIES = {
     "verification_evidence_kinds": 50,
     "verification_reason_codes": 200,
     "enforcement_reason_codes": 200,
+    "counties": 200,
 }
 
 
@@ -62,3 +65,19 @@ def verification_policy_version():
     if not _is_code(raw):
         raise unavailable()
     return raw
+
+
+def timezones():
+    """The reviewed list of IANA time zones an event may use (DR-EV-15 recommends Africa/Monrovia only)."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    raw = settings.EVENTS_POLICY.get("event_timezones")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 20 or len(set(raw)) != len(raw):
+        raise unavailable()
+    for name in raw:
+        if not isinstance(name, str) or not 1 <= len(name) <= 64:
+            raise unavailable()
+        try:
+            ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise unavailable() from None
+    return frozenset(raw)

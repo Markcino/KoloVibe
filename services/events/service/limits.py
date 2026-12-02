@@ -18,3 +18,7 @@ BUDGETS = {
 }
 PAGE_SIZE = 50
 MAX_EVIDENCE_ITEMS = 20  # DOC-205 P2Verification.evidence maxItems
+# Abuse bounds on stored rows (engineering, like PAGE_SIZE), not product policy: an organizer far beyond these is
+# automated, and the bound keeps one tenant from filling the table.
+MAX_VENUES_PER_ORGANIZER = 200
+MAX_DRAFT_EVENTS_PER_ORGANIZER = 200

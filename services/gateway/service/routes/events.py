@@ -28,6 +28,13 @@ def patterns():
             route("organizers/<uuid:organizer_id>/close", POST="organizer_close"),
             route("organizers/<uuid:organizer_id>/verification", GET="verification_get", POST="verification_submit"),
             route("organizers/<uuid:organizer_id>/verification/respond", POST="verification_respond"),
+            route("organizers/<uuid:organizer_id>/venues", GET="venue_list", POST="venue_create"),
+            route("organizers/<uuid:organizer_id>/venues/<uuid:venue_id>", PATCH="venue_update"),
+            route("organizers/<uuid:organizer_id>/events", GET="event_list", POST="event_create"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>", GET="event_get", PATCH="event_update"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/revisions", GET="revision_list"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/revisions/<uuid:revision_id>",
+                  GET="revision_get"),
         ]
     if enabled("event_admin"):
         routes += [

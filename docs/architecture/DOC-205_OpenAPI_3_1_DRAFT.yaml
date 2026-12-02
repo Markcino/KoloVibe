@@ -13387,7 +13387,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/venues
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -13485,7 +13485,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/venues
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -13579,7 +13579,7 @@ paths:
       - Events
       summary: PATCH /organizers/{id}/venues/{venue}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -13677,7 +13677,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/events
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -13775,7 +13775,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -13869,7 +13869,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/events/{event}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -13958,7 +13958,7 @@ paths:
       - Events
       summary: PATCH /organizers/{id}/events/{event}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -36877,7 +36877,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/events/{event}/revisions
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..096
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -36980,7 +36980,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/events/{event}/revisions/{revision}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..096
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;

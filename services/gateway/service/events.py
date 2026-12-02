@@ -48,6 +48,15 @@ OPERATIONS = {
     "organizer_restrict": ("staff", True, ()),
     "organizer_suspend": ("staff", True, ()),
     "organizer_restore": ("staff", True, ()),
+    "venue_list": ("customer", False, ("cursor", "limit")),
+    "venue_create": ("customer", False, ()),
+    "venue_update": ("customer", False, ()),
+    "event_list": ("customer", False, ("cursor", "limit")),
+    "event_create": ("customer", False, ()),
+    "event_get": ("customer", False, ()),
+    "event_update": ("customer", False, ()),
+    "revision_list": ("customer", False, ("cursor", "limit")),
+    "revision_get": ("customer", False, ()),
 }
 PRIVILEGED = ("administrator", "staff")
 
