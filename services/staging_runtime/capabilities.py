@@ -32,6 +32,8 @@ APPLICABLE = {
     "audit": frozenset({"audit_read"}),
     # Business carries no Gateway capability yet: its own flags stay closed and nothing is reachable through it.
     "business": frozenset(),
+    # Events (Phase 6 development) carries no staging capability: nothing is reachable through it in staging.
+    "events": frozenset(),
 }
 
 # Capabilities a service may carry only on its erasure processes, never as part of the Gateway-derived slice: the
