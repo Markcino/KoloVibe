@@ -1,0 +1,33 @@
+"""Response shapes (DOC-205 P2 schemas). Each is an explicit allowlist; nothing else leaves the service."""
+
+
+def organizer_view(organizer, role):
+    return {"id": str(organizer.id), "state": organizer.state, "version": organizer.version,
+            "display_name": organizer.display_name, "description": organizer.description,
+            "membership_role": role, "verification_state": organizer.verification_state}
+
+
+def member_view(membership):
+    return {"id": str(membership.id), "account_id": str(membership.account_id), "role": membership.role,
+            "state": membership.state, "joined_at": membership.joined_at.isoformat()}
+
+
+def invitation_receipt(invitation):
+    """Without the code: the dispatcher adds it to the first answer only, and it is never stored (P2OrganizerInvitationReceipt)."""
+    return {"id": str(invitation.id), "expires_at": invitation.expires_at.isoformat(), "role": invitation.role}
+
+
+def grant_view(grant):
+    state = grant.state
+    if state == "active" and grant.is_expired:
+        state = "expired"
+    return {"id": str(grant.id), "account_id": str(grant.account_id), "grant": grant.grant,
+            "scope_id": None if grant.scope_id is None else str(grant.scope_id), "state": state,
+            "requested_by": str(grant.requested_by_account_id), "approved_by": str(grant.approved_by_account_id),
+            "expires_at": None if grant.expires_at is None else grant.expires_at.isoformat(),
+            "version": grant.version}
+
+
+def page(items, limit, view):
+    return {"items": [view(item) for item in items[:limit]],
+            "next_cursor": str(items[limit - 1].id) if len(items) > limit else None}
