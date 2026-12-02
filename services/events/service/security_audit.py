@@ -13,7 +13,8 @@ KINDS = {"events.organizer_registered", "events.organizer_updated", "events.orga
          "events.venue_created", "events.venue_updated", "events.event_created", "events.event_updated",
          "events.event_submitted", "events.event_withdrawn", "events.event_published",
          "events.event_unpublished", "events.event_review_queue_read", "events.event_review_case_read",
-         "events.event_review_claimed", "events.event_review_decided"}
+         "events.event_review_claimed", "events.event_review_decided",
+         "events.event_cancelled", "events.event_cancelled_by_staff", "events.event_suspended", "events.event_restored"}
 SUBJECT_TYPES = {"organizer", "account"}
 
 

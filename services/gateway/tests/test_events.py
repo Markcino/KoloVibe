@@ -157,6 +157,24 @@ class EventsGatewayTests(SimpleTestCase):
             self.assertEqual(response.status_code, 202, operation)
             self.assertEqual(peer.call_args.args[1], f"/internal/events/{operation}")
 
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal", return_value=(ACTOR, "moderator"))
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
+    def test_event_cancel_suspend_and_restore_never_forward_a_client_step_up_token(self, actor, principal, peer):
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        event = uuid4()
+        body = {"version": 2, "reason_code": "policy_breach"}
+        headers = {"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "client-sent"}
+        for operation in ("event_suspend", "event_restore", "event_staff_cancel"):
+            self.assertEqual(self.call({"POST": operation}, body=body, headers=headers, event_id=event).status_code,
+                             202, operation)
+            self.assertEqual(peer.call_args.args[1], f"/internal/events/{operation}")
+            envelope = json.loads(peer.call_args.kwargs["payload"])
+            self.assertEqual((envelope["step_up"], envelope["data"]["event_id"]), (None, str(event)))
+            self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+        self.call({"POST": "event_cancel"}, body=body, headers=headers, organizer_id=uuid4(), event_id=event)
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["step_up"], None)
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "organizer_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))

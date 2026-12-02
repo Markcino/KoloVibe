@@ -3496,13 +3496,17 @@ audit_http:
     - points.review_read
     - points.withheld
     events:
+    - events.event_cancelled
+    - events.event_cancelled_by_staff
     - events.event_created
     - events.event_published
+    - events.event_restored
     - events.event_review_case_read
     - events.event_review_claimed
     - events.event_review_decided
     - events.event_review_queue_read
     - events.event_submitted
+    - events.event_suspended
     - events.event_unpublished
     - events.event_updated
     - events.event_withdrawn

@@ -313,6 +313,37 @@ class EventReviewDecision(models.Model):
                                               name="evt_event_decision_outcome")]
 
 
+class EventEnforcement(models.Model):
+    """Append-only cancellation, suspension and restoration of an event: who, which side, why, from and to."""
+
+    class Action(models.TextChoices):
+        CANCEL = "cancel", "Cancel"
+        SUSPEND = "suspend", "Suspend"
+        RESTORE = "restore", "Restore"
+
+    class Side(models.TextChoices):
+        TEAM = "team", "Organizer team"
+        STAFF = "staff", "Staff"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="enforcement")
+    action = models.CharField(max_length=8, choices=Action.choices)
+    side = models.CharField(max_length=5, choices=Side.choices)
+    actor_account_id = models.UUIDField()
+    reason_code = models.CharField(max_length=80)
+    from_state = models.CharField(max_length=20)
+    to_state = models.CharField(max_length=20)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(action__in=["cancel", "suspend", "restore"]),
+                                   name="evt_event_enforcement_action"),
+            models.CheckConstraint(condition=Q(side__in=["team", "staff"]), name="evt_event_enforcement_side"),
+        ]
+        indexes = [models.Index(fields=["event", "created_at"], name="evt_event_enforcement_idx")]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)

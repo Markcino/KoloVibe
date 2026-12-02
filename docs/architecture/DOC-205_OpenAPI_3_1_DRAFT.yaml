@@ -14450,7 +14450,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/cancel
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -19240,7 +19240,7 @@ paths:
       - Events
       summary: POST /admin/events/{id}/suspend
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -19345,7 +19345,7 @@ paths:
       - Events
       summary: POST /admin/events/{id}/restore
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -19448,7 +19448,7 @@ paths:
       - Events
       summary: POST /admin/events/{id}/cancel
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
