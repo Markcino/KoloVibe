@@ -65,8 +65,18 @@ PRODUCER_KINDS = {
                  "business.review_invitation_revoked", "business.review_responded", "business.report_created",
                  "business.report_decided", "business.report_queue_read", "business.report_case_read"},
     "points": {"points.awarded", "points.withheld", "points.reversed", "points.adjusted", "points.review_read", "points.review_denied"},
+    "events": {"events.grant_created", "events.grant_list_read", "events.grant_revoked",
+               "events.invitation_created", "events.invitation_redeemed", "events.invitation_revoked",
+               "events.membership_granted", "events.membership_removed", "events.membership_role_changed",
+               "events.organizer_closed", "events.organizer_registered", "events.organizer_updated"},
+    "advertising": {"advertising.advertiser_closed", "advertising.advertiser_registered",
+                    "advertising.advertiser_updated", "advertising.grant_created", "advertising.grant_list_read", "advertising.grant_revoked",
+                    "advertising.invitation_created", "advertising.invitation_redeemed",
+                    "advertising.invitation_revoked", "advertising.membership_granted",
+                    "advertising.membership_removed", "advertising.membership_role_changed"},
 }
-SUBJECT_TYPES = {"account", "creator", "video", "report", "appeal", "moderation_action", "points_entry", "business"}
+SUBJECT_TYPES = {"account", "creator", "video", "report", "appeal", "moderation_action", "points_entry", "business",
+                 "organizer", "advertiser"}
 
 
 

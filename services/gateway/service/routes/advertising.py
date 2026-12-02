@@ -27,5 +27,6 @@ def patterns():
             route("advertisers/<uuid:advertiser_id>/close", POST="advertiser_close"),
         ]
     if enabled("advertising_admin"):
-        routes.append(route("admin/ad-grants", GET="grant_list", POST="grant_create"))
+        routes += [route("admin/ad-grants", GET="grant_list", POST="grant_create"),
+                   route("admin/ad-grants/<uuid:grant_id>", DELETE="grant_revoke")]
     return routes

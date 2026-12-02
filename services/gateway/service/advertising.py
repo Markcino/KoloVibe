@@ -21,6 +21,7 @@ OPERATIONS = {
     "advertiser_close": ("customer", False, ()),
     "grant_list": ("administrator", False, ("cursor", "limit")),
     "grant_create": ("administrator", False, ()),
+    "grant_revoke": ("administrator", False, ()),
 }
 
 advertising_endpoint = domain_endpoint("advertising", OPERATIONS)

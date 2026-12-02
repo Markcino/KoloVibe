@@ -1,15 +1,14 @@
-"""Administrator Advertising grants (AD-R-001, AD-R-005). DOC-205 defines list and create only."""
+"""Administrator Advertising grants (AD-R-001, AD-R-005): list, create and revoke."""
 from datetime import timedelta
 from uuid import uuid4
 
 from django.utils import timezone
 
-from service.api import OPERATIONS
 from service.models import AdvertisingGrant
 
 from .support import AdvertisingTestCase, proof
 
-LIST, CREATE = "p2_get_admin_ad_grants", "p2_post_admin_ad_grants"
+LIST, CREATE, REVOKE = "p2_get_admin_ad_grants", "p2_post_admin_ad_grants", "p2_delete_admin_ad_grants_id"
 
 
 class GrantTests(AdvertisingTestCase):
@@ -68,8 +67,21 @@ class GrantTests(AdvertisingTestCase):
                     {**data, "expires_at": (timezone.now() - timedelta(days=1)).isoformat()}, {**data, "extra": 1}):
             self.assertEqual(self.create(bad)[0], 400, bad)
 
-    def test_no_revocation_operation_exists_until_the_contract_defines_one(self):
-        self.assertNotIn("grant_revoke", OPERATIONS)
+    def test_any_administrator_may_revoke_any_grant_and_it_stops_entitling_at_once(self):
+        account = uuid4()
+        _, grant = self.create({"account_id": str(account), "grant": "advertiser_registration", "reason_code": "pilot"})
+        data = {"grant_id": grant["id"]}
+        self.assertEqual(self.call("grant_revoke", data, role="moderator", mfa=True,
+                                   step_up=proof(REVOKE, grant["id"], data))[0], 403)
+        self.assertEqual(self.call("grant_revoke", data, role="administrator", mfa=True)[1]["code"], "step_up_required")
+        status, _ = self.call("grant_revoke", data, role="administrator", mfa=True,
+                              step_up=proof(REVOKE, grant["id"], data))
+        self.assertEqual(status, 204)
+        revoked = AdvertisingGrant.objects.get(pk=grant["id"])
+        self.assertEqual((revoked.state, revoked.revoked_reason_code, revoked.reason_code),
+                         ("revoked", "administrator_revoked", "pilot"))
+        self.assertEqual(self.call("advertiser_register", {"display_name": "Revoked"}, actor=account)[1]["code"],
+                         "registration_grant_required")
 
     def test_list_needs_step_up_and_shows_expiry(self):
         _, grant = self.create({"account_id": str(uuid4()), "grant": "ad_review", "reason_code": "assign"})

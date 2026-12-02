@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit", "business",
             "events", "advertising")
-PRODUCERS = {"identity", "moderation", "creators", "content", "points", "business"}
+PRODUCERS = {"identity", "moderation", "creators", "content", "points", "business", "events", "advertising"}
 
 
 def shared(path, kind):

@@ -89,7 +89,7 @@ class AdvertisingGrant(models.Model):
     """Explicit administrator-issued authority: reviewer scopes and the advertiser registration entitlement.
 
     A null `scope_id` means every advertiser. Grants are created active by an MFA, step-up administrator; only an
-    administrator manages them. DOC-205 defines no advertising grant revocation route yet (a recorded contract gap).
+    administrator revokes one, and revocation applies to every later check at once.
     """
 
     class Kind(models.TextChoices):

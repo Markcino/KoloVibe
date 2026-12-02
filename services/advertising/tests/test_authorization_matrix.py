@@ -23,6 +23,7 @@ MATRIX = {
     "advertiser_close": (("viewer", "creator"), False, ("owner",), "p2_post_advertisers_id_close"),
     "grant_list": (("administrator",), True, None, "p2_get_admin_ad_grants"),
     "grant_create": (("administrator",), True, None, "p2_post_admin_ad_grants"),
+    "grant_revoke": (("administrator",), True, None, "p2_delete_admin_ad_grants_id"),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

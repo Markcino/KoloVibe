@@ -2,21 +2,23 @@
 
 Administrator only, with MFA and step-up (DOC-205). Separation of duties: no administrator grants to themselves
 (also a database constraint); a reviewer grant is refused for an account that holds or held a membership of the
-scoped advertiser, or of any advertiser when unscoped. DOC-205 has no advertising grant revocation route, so none is
-built here; an expired grant is replaced on re-issue. The gap is recorded for a contract correction.
+scoped advertiser, or of any advertiser when unscoped. Revocation is administrator-only, may remove any grant
+including another administrator's, and applies to every later check at once. DOC-205 lacked the revoke route; it
+was added as a delegated contract correction mirroring Events (DEC-P2-24, O-E02-3; see the contract-update results).
 """
 from django.db import transaction
 from django.utils import timezone
 
 from . import authz, limits, security_audit, step_up
 from .api import Result, operation
-from .errors import conflict, invalid
+from .errors import conflict, invalid, not_found
 from .models import AdvertisingGrant
 from .present import grant_view, page
 from .validation import PAGE, choice, code_text, instant, page_params, parse, uuid_text
 
 KINDS = tuple(AdvertisingGrant.Kind.values)
 REGISTRATION = AdvertisingGrant.Kind.ADVERTISER_REGISTRATION
+REVOKED_REASON = "administrator_revoked"
 EXPIRED_REASON = "expired_replaced"
 
 
@@ -69,3 +71,17 @@ def grant_create(ctx, data):
         security_audit.record("advertising.grant_created", ctx.actor_id, "account", account)
     return Result(202, grant_view(grant))
 
+
+
+@operation("grant_revoke", roles=authz.ADMINISTRATOR, mfa=True, idempotent=True, budget="admin")
+def grant_revoke(ctx, data):
+    fields = parse(data, {"grant_id": (uuid_text, True)})
+    step_up.require(ctx, "p2_delete_admin_ad_grants_id", fields["grant_id"], data)
+    with transaction.atomic():
+        grant = AdvertisingGrant.objects.select_for_update().filter(pk=fields["grant_id"]).first()
+        if grant is None:
+            raise not_found()
+        if grant.state == AdvertisingGrant.State.ACTIVE:
+            _revoke(grant, ctx.actor_id, REVOKED_REASON)
+            security_audit.record("advertising.grant_revoked", ctx.actor_id, "account", grant.account_id)
+    return Result(204, None)

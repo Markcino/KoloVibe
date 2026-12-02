@@ -6,7 +6,8 @@ from .models import AuditDelivery, AuditEvent
 KINDS = {"advertising.advertiser_registered", "advertising.advertiser_updated", "advertising.advertiser_closed",
          "advertising.membership_granted", "advertising.membership_role_changed", "advertising.membership_removed",
          "advertising.invitation_created", "advertising.invitation_revoked", "advertising.invitation_redeemed",
-         "advertising.grant_created", "advertising.grant_list_read"}
+         "advertising.grant_created", "advertising.grant_list_read",
+         "advertising.grant_revoked"}
 SUBJECT_TYPES = {"advertiser", "account"}
 
 
