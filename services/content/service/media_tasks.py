@@ -77,9 +77,14 @@ def render_cover(self, video_id):
 # I/O failure is transient, like a database outage.
 @app.task(name="kolovibe.content.event", ignore_result=True,
           base=consumer_task_base("content", QUEUE, transient=(media_storage.StorageUnavailable, OSError)))
-def receive_event(event_id, event_type, payload):
+def receive_event(event_id, event_type, payload, signature=None):
     """Decision C: erase one creator's videos, or assemble their export, once. Anything else is rejected, never
     acknowledged as handled."""
+    from .event_signing import verify
+
+    # DEC-P2-21 item 4: only Identity may ask, and only for this service (service/event_signing.py).
+    verify(event_id, event_type, payload, signature, audience="content",
+           producers={t: frozenset({"identity"}) for t in ("privacy.erasure_requested", "privacy.export_requested")}, legacy_default=("privacy.erasure_requested", "privacy.export_requested"))
     from .events import ERASURE_REQUESTED, EXPORT_REQUESTED
     from .privacy import erase, export
 

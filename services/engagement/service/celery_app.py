@@ -90,10 +90,16 @@ app = build_app()
 
 # Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py.
 @app.task(name="kolovibe.engagement.event", ignore_result=True, base=consumer_task_base("engagement", QUEUE))
-def receive_event(event_id, event_type, payload):
+def receive_event(event_id, event_type, payload, signature=None):
     """Persist an idempotent receive marker, not unapproved engagement/point awards; or erase or export (Decision C)."""
+    from .event_signing import verify
+
     if not isinstance(payload, dict) or not isinstance(event_type, str):
         raise ValueError("Invalid event payload")
+    # DEC-P2-21 item 4: privacy requests only from Identity; anything else only from Engagement's own outbox.
+    verify(event_id, event_type, payload, signature, audience="engagement",
+           producers={**{t: frozenset({"identity"}) for t in ("privacy.erasure_requested", "privacy.export_requested")}, "*": frozenset({"engagement"})},
+           legacy_default=("privacy.erasure_requested", "privacy.export_requested"))
     import django
     django.setup()
     if event_type == "privacy.erasure_requested":
