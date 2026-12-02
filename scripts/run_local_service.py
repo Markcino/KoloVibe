@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = (
     "gateway", "identity", "creators", "content", "engagement",
-    "points", "moderation", "audit", "business", "events", "advertising",
+    "points", "moderation", "audit", "business", "events", "advertising", "finance",
 )
 
 
@@ -138,6 +138,9 @@ def environment_for(service: str, values: dict[str, str]) -> dict[str, str]:
     if service == "advertising" and values.get("KOLOVIBE_ADVERTISING_POLICY_FILE"):
         # Owner policy values (DR-AD-10 to DR-AD-15) are never defaulted; without this file Advertising answers 503.
         env["KOLOVIBE_ADVERTISING_POLICY_FILE"] = values["KOLOVIBE_ADVERTISING_POLICY_FILE"]
+    if service == "finance" and values.get("KOLOVIBE_FINANCE_POLICY_FILE"):
+        # Finance currencies (DR-FIN-10) are never defaulted; without this file ledger set-up refuses.
+        env["KOLOVIBE_FINANCE_POLICY_FILE"] = values["KOLOVIBE_FINANCE_POLICY_FILE"]
     if service == "events" and values.get("KOLOVIBE_EVENTS_POLICY_FILE"):
         # Owner policy values (DR-EV-10, DR-EV-12) are never defaulted; without this file Events answers 503.
         env["KOLOVIBE_EVENTS_POLICY_FILE"] = values["KOLOVIBE_EVENTS_POLICY_FILE"]

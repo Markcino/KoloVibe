@@ -146,7 +146,7 @@ class LocalEnvironmentTests(unittest.TestCase):
             path = Path(directory) / ".env"
             create_local_env(path)
             values = read_local_env(path)
-            self.assertEqual(len(values), 25)  # one Django secret per service (eleven with Events and Advertising) plus shared values
+            self.assertEqual(len(values), 26)  # one Django secret per service (twelve with Events, Advertising and Finance) plus shared values
             self.assertNotIn("KOLOVIBE_GATEWAY_OUTBOUND_KEY", values)
             gateway = environment_for("gateway", values)
             engagement = environment_for("engagement", values)

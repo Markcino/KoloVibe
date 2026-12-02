@@ -200,7 +200,7 @@ R1_APPLICABLE = {
     'creators': frozenset({'media'}), 'content': frozenset({'analytics', 'engagement', 'media', 'moderation'}),
     'engagement': frozenset({'analytics', 'engagement', 'points', 'watch'}), 'points': frozenset({'points'}),
     'moderation': frozenset({'moderation'}), 'audit': frozenset(), 'business': frozenset(),
-    'events': frozenset(), 'advertising': frozenset()}
+    'events': frozenset(), 'advertising': frozenset(), 'finance': frozenset()}
 R1_REQUIRES = {'analytics': frozenset({'engagement', 'media'}), 'points': frozenset({'engagement'}),
                'watch': frozenset({'media', 'points'})}
 MESSAGING_NETWORK = 'kolovibe_messaging'

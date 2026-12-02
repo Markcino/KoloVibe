@@ -1,0 +1,80 @@
+"""Make journals and postings append-only in the database itself (INV-02), and on PostgreSQL also check, at commit,
+that every journal has at least two postings and balances per currency (INV-01).
+
+The application already refuses these cases (service/ledger.py); the triggers stop a direct SQL write or a future
+code path from doing what the ledger forbids. A least-privilege INSERT-only runtime role (DR-EV-06 model) remains a
+deployment task and is not configured here.
+"""
+from django.db import migrations
+
+TABLES = ("service_journal", "service_posting")
+
+POSTGRES = """
+CREATE FUNCTION finance_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'finance ledger is append-only: % on % refused', TG_OP, TG_TABLE_NAME
+    USING ERRCODE = 'integrity_constraint_violation';
+END $$;
+CREATE TRIGGER finance_journal_append_only BEFORE UPDATE OR DELETE ON service_journal
+  FOR EACH ROW EXECUTE FUNCTION finance_refuse_change();
+CREATE TRIGGER finance_posting_append_only BEFORE UPDATE OR DELETE ON service_posting
+  FOR EACH ROW EXECUTE FUNCTION finance_refuse_change();
+CREATE FUNCTION finance_check_journal() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  journal uuid := CASE WHEN TG_TABLE_NAME = 'service_journal' THEN NEW.id ELSE NEW.journal_id END;
+BEGIN
+  IF (SELECT count(*) FROM service_posting WHERE journal_id = journal) < 2 THEN
+    RAISE EXCEPTION 'finance journal % has fewer than two postings', journal
+      USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM service_posting WHERE journal_id = journal GROUP BY currency_id
+    HAVING sum(CASE WHEN side = 'debit' THEN amount_minor ELSE -amount_minor END) <> 0
+  ) THEN
+    RAISE EXCEPTION 'finance journal % does not balance', journal
+      USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER finance_journal_balanced AFTER INSERT ON service_journal
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_check_journal();
+CREATE CONSTRAINT TRIGGER finance_posting_balanced AFTER INSERT ON service_posting
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_check_journal();
+"""
+
+POSTGRES_REVERSE = """
+DROP TRIGGER finance_posting_balanced ON service_posting;
+DROP TRIGGER finance_journal_balanced ON service_journal;
+DROP FUNCTION finance_check_journal();
+DROP TRIGGER finance_posting_append_only ON service_posting;
+DROP TRIGGER finance_journal_append_only ON service_journal;
+DROP FUNCTION finance_refuse_change();
+"""
+
+
+def _sqlite(table, operation):
+    return (f"CREATE TRIGGER finance_{table}_no_{operation.lower()} BEFORE {operation} ON {table} "
+            f"BEGIN SELECT RAISE(ABORT, 'finance ledger is append-only'); END")
+
+
+def forwards(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute(POSTGRES)
+        return
+    for table in TABLES:
+        for operation in ("UPDATE", "DELETE"):
+            schema_editor.execute(_sqlite(table, operation))
+
+
+def backwards(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute(POSTGRES_REVERSE)
+        return
+    for table in TABLES:
+        for operation in ("UPDATE", "DELETE"):
+            schema_editor.execute(f"DROP TRIGGER finance_{table}_no_{operation.lower()}")
+
+
+class Migration(migrations.Migration):
+    dependencies = [("service", "0002_internal_nonce")]
+    operations = [migrations.RunPython(forwards, backwards)]
