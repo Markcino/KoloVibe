@@ -24,6 +24,7 @@ CAPABILITIES = frozenset({
     "event_admin",
     "advertiser_accounts",
     "advertising_admin",
+    "notifications",
 })
 
 
@@ -48,6 +49,7 @@ def _local(name):
         "event_admin": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
         "advertiser_accounts": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
         "advertising_admin": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
+        "notifications": True,
     }[name]
 
 
