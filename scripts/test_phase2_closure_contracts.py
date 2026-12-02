@@ -3,6 +3,7 @@ import csv
 import hashlib
 import io
 import re
+import subprocess
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -14,6 +15,19 @@ from referencing.jsonschema import DRAFT202012
 
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = {'get', 'post', 'put', 'patch', 'delete', 'head', 'options'}
+# Owner review packs record a fixed revision. Their pinned hashes and counts are checked against the
+# file as it was at that commit, so later implementation changes to the live contracts do not
+# rewrite review evidence. CI checks out full history for this (fetch-depth: 0).
+REVIEWED_E02_E04_E14_E17_E18_E21 = 'eea6bde'  # DEC-P2-24 corrected revision; DEC-P2-26 confirmation
+
+
+def at_commit(commit, path):
+    return subprocess.run(['git', '-C', str(ROOT), 'show', f'{commit}:{path}'],
+                          capture_output=True, check=True).stdout
+
+
+def yaml_at(commit, path):
+    return yaml.load(at_commit(commit, path), Loader=yaml.CSafeLoader)
 
 
 class ClosureContractTests(unittest.TestCase):
@@ -473,15 +487,16 @@ class OwnerReviewSessionPackTests(unittest.TestCase):
 
     def test_pack_counts_match_the_canonical_sources(self):
         text = self.PACK.read_text()
-        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
-        # The pack records the DEC-P2-22 baseline (1.3.0-review). DEC-P2-24 later added two Finance-to-Events routes.
+        catalogue = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'packages/contracts/events/catalogue.yaml')
+        # The pack records the DEC-P2-22 baseline (1.3.0-review). DEC-P2-24 later added two Finance-to-Events routes;
+        # counts are read at the DEC-P2-24 merge so later implementation status changes do not alter them.
         added = {'kolovibe.finance.refund.failed.v1', 'kolovibe.finance.dispute.resolved.v1'}
         routes = [e for e in catalogue['events'] if e['event_type'] not in added]
         self.assertEqual(len(catalogue['events']) - len(routes), 2)
         self.assertIn(f"{len(routes)} producer-to-consumer routes over {len({e['event_type'] for e in routes})} event types",
                       text)
         self.assertEqual(sum(e['status'] == 'planned' for e in routes), 47)
-        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        api = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
         planned = [op for item in api['paths'].values() for method, op in item.items()
                    if method in ('get', 'post', 'put', 'patch', 'delete') and op.get('x-implementation') == 'planned']
         self.assertEqual(len(planned), 293)
@@ -639,7 +654,7 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
 
     def test_pack_counts_and_hashes_match_the_sources(self):
         text = self.PACK.read_text()
-        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        api = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
         ops = [(p, m, o) for p, item in api['paths'].items() for m, o in item.items()
                if m in METHODS and 'Events' in (o.get('tags') or [])]
         writes = [o for p, m, o in ops if m != 'get']
@@ -650,7 +665,7 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
         self.assertTrue(all(any('P2Idempotency' in str(x) for x in o.get('parameters', [])) for o in writes))
         self.assertEqual(sum(bool(pol.get('step_up')) for pol in policies), 15)
         self.assertEqual(sum(bool(pol.get('mfa')) for pol in policies), 30)
-        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        catalogue = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'packages/contracts/events/catalogue.yaml')
         routes = [e for e in catalogue['events'] if 'events' in (e['producer'], e['consumer'])]
         self.assertIn(f'{len(routes)} catalogue routes that Events produces or consumes', text)
         types = {e['event_type'] for e in routes}
@@ -661,7 +676,7 @@ class OwnerReviewSessionE02PackTests(unittest.TestCase):
         for line in table.splitlines():
             if line.startswith('| ') and '`' in line:
                 path = line.split('`')[1]
-                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
 
 
 class OwnerReviewSessionE04PackTests(unittest.TestCase):
@@ -677,19 +692,19 @@ class OwnerReviewSessionE04PackTests(unittest.TestCase):
         self.assertEqual(text.count('- [x]'), 0)
         for item in [f'E04-{n}' for n in range(1, 13)] + ['F-E04-1', 'F-E04-2', 'O-E04-1', 'O-E04-2', 'O-E04-3']:
             self.assertIn(f'| {item} |', text)
-        api = yaml.load((ROOT / 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml').read_text(), Loader=yaml.CSafeLoader)
+        api = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml')
         ops = [o for item in api['paths'].values() for m, o in item.items()
                if m in METHODS and 'Notifications' in (o.get('tags') or [])]
         contexts = [p for p in api['paths'] if p.endswith('/notification-context/{resource_id}')]
         self.assertIn(f'{len(ops)} Notifications operations in DOC-205, all `planned`', text)
         self.assertTrue(all(o.get('x-implementation') == 'planned' for o in ops))
         self.assertIn(f'{len(contexts)} internal `notification-context` reads', text)
-        catalogue = yaml.load((ROOT / 'packages/contracts/events/catalogue.yaml').read_text(), Loader=yaml.CSafeLoader)
+        catalogue = yaml_at(REVIEWED_E02_E04_E14_E17_E18_E21, 'packages/contracts/events/catalogue.yaml')
         self.assertIn(f"{len(catalogue['notification_resolution']['events'])} recipient rules", text)
         for line in text.split('## 6. ')[1].splitlines():
             if line.startswith('| ') and '`' in line:
                 path = line.split('`')[1]
-                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
 
 
 class OwnerReviewSessionE21PackTests(unittest.TestCase):
@@ -718,7 +733,7 @@ class OwnerReviewSessionE21PackTests(unittest.TestCase):
         for line in text.split('## 6. ')[1].splitlines():
             if line.startswith('| ') and '`' in line:
                 path = line.split('`')[1]
-                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
 
 
 class RemainingOwnerReviewPackTests(unittest.TestCase):
@@ -743,7 +758,7 @@ class RemainingOwnerReviewPackTests(unittest.TestCase):
                 for line in text.split('## 6. ')[1].splitlines():
                     if line.startswith('| ') and '`' in line:
                         path = line.split('`')[1]
-                        self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), line, path)
+                        self.assertIn(hashlib.sha256(at_commit(REVIEWED_E02_E04_E14_E17_E18_E21, path)).hexdigest(), line, path)
         signoff = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
         signoff = signoff.split('## 3. Sign-off by role')[1].split('## 4. ')[0]
         for role in ['Product owner', 'Technical reviewer', 'Security reviewer (internal)']:
