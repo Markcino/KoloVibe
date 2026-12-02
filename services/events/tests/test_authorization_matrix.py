@@ -8,6 +8,7 @@ from service.api import OPERATIONS, dispatch
 
 from .support import EventsTestCase
 
+PUBLIC = ("anonymous", "viewer", "creator", "moderator", "administrator")
 # operation -> (identity roles, MFA, organizer member roles or None, step-up purpose or None)
 MATRIX = {
     "organizer_register": (("viewer", "creator"), False, None, None),
@@ -56,6 +57,9 @@ MATRIX = {
     "event_suspend": (("moderator", "administrator"), True, None, "p2_post_admin_events_id_suspend"),
     "event_restore": (("moderator", "administrator"), True, None, "p2_post_admin_events_id_restore"),
     "event_staff_cancel": (("moderator", "administrator"), True, None, "p2_post_admin_events_id_cancel"),
+    "public_event_list": (PUBLIC, False, None, None),
+    "public_event_get": (PUBLIC, False, None, None),
+    "event_category_list": (PUBLIC, False, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 
@@ -84,6 +88,9 @@ class RegistryTests(SimpleTestCase):
         request = factory.get("/internal/events/organizer_list_mine")
         request.service_caller = "gateway"
         self.assertEqual(dispatch(request, "organizer_list_mine").status_code, 405)
+
+
+NIL = "00000000-0000-0000-0000-000000000000"
 
 
 class EnforcementTests(EventsTestCase):
@@ -120,7 +127,10 @@ class EnforcementTests(EventsTestCase):
                {**base, "actor_id": "not-a-uuid"}, {**base, "data": []},
                {**base, "step_up": {"purpose": "x", "resource_id": None}},
                {**base, "step_up": {"purpose": "x", "resource_id": None, "action_digest": "ABC"}},
-               {**base, "step_up": {"purpose": "x", "resource_id": "nope", "action_digest": "a" * 64}}]
+               {**base, "step_up": {"purpose": "x", "resource_id": "nope", "action_digest": "a" * 64}},
+               {**base, "role": "anonymous"}, {**base, "actor_id": NIL},
+               {**base, "role": "anonymous", "actor_id": NIL, "email_verified": True},
+               {**base, "role": "anonymous", "actor_id": NIL, "email_verified": False, "mfa_verified": True}]
         for envelope in bad:
             self.assertEqual(self.call("organizer_list_mine", envelope=envelope)[0], 400, envelope)
 

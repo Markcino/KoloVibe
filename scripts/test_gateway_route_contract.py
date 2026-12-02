@@ -161,6 +161,7 @@ class GatewayRouteContractTests(unittest.TestCase):
              "POST /auth/moderator-invitations/complete",
              "GET /business-categories", "GET /businesses", "GET /businesses/{id}",
              "GET /businesses/{id}/reviews",
+             "GET /event-categories", "GET /events", "GET /events/{id}",  # P7-E3a public event discovery
              "GET /legal/terms", "GET /legal/privacy", "GET /legal/marketing"})
 
 

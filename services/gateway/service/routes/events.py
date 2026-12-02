@@ -6,7 +6,7 @@ from ..capabilities import enabled
 
 def patterns():
     routes = []
-    if not (enabled("event_organizer") or enabled("event_admin")):
+    if not (enabled("event_organizer") or enabled("event_admin") or enabled("event_discovery")):
         return routes
     from ..events import events_endpoint
 
@@ -40,6 +40,12 @@ def patterns():
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/publish", POST="event_publish"),
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/unpublish", POST="event_unpublish"),
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/cancel", POST="event_cancel"),
+        ]
+    if enabled("event_discovery"):
+        routes += [
+            route("events", GET="public_event_list"),
+            route("events/<uuid:event_id>", GET="public_event_get"),
+            route("event-categories", GET="event_category_list"),
         ]
     if enabled("event_admin"):
         routes += [

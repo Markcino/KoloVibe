@@ -14563,7 +14563,7 @@ paths:
       - Events
       summary: GET /event-categories
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-010..024
       x-authorization: roles=anonymous,viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=;
@@ -14657,7 +14657,7 @@ paths:
       - Events
       summary: GET /events
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-020..024
       x-authorization: roles=anonymous,viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=;
@@ -14785,7 +14785,7 @@ paths:
       - Events
       summary: GET /events/{event}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-020..024
       x-authorization: roles=anonymous,viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=;

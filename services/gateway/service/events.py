@@ -15,12 +15,13 @@ from django.views.decorators.cache import never_cache
 
 from .accounts import _client_origin
 from .admin_reads import principal
-from .business import _data, _forward
+from .business import _data, _forward, _optional_session
 from .creator_onboarding import authenticated_actor
 from .responses import error_response as _error
 
-# operation -> (who, verified_email, allowed query parameters). "customer": a signed-in non-privileged account;
-# "administrator": an MFA administrator session; "staff": an MFA moderator or administrator session (the service
+# operation -> (who, verified_email, allowed query parameters). "public": anyone, signed in or not (the Business
+# public-route rule: no credential is anonymous, a credential that is sent must be valid); "customer": a signed-in
+# non-privileged account; "administrator": an MFA administrator session; "staff": an MFA moderator or administrator session (the service
 # re-checks the role, MFA, verified email and any grant).
 OPERATIONS = {
     "organizer_register": ("customer", True, ()),
@@ -69,6 +70,9 @@ OPERATIONS = {
     "event_suspend": ("staff", True, ()),
     "event_restore": ("staff", True, ()),
     "event_staff_cancel": ("staff", True, ()),
+    "public_event_list": ("public", False, ("q", "category", "county", "from", "to", "cursor", "limit")),
+    "public_event_get": ("public", False, ()),
+    "event_category_list": ("public", False, ("cursor", "limit")),
 }
 PRIVILEGED = ("administrator", "staff")
 
@@ -94,6 +98,10 @@ def domain_endpoint(service, operations_table):
             actor = principal(request, require_verified_email=verified)
             if who == "administrator" and not isinstance(actor, JsonResponse) and actor[1] != "administrator":
                 return _error("Forbidden", 403)
+        elif who == "public":  # no credential is anonymous; a credential that is sent must be valid
+            actor = _optional_session(request)
+            if not isinstance(actor, JsonResponse):
+                actor = actor[:2]
         else:
             actor = authenticated_actor(request, require_verified_email=verified)
         if isinstance(actor, JsonResponse):

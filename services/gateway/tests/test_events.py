@@ -175,6 +175,25 @@ class EventsGatewayTests(SimpleTestCase):
         self.call({"POST": "event_cancel"}, body=body, headers=headers, organizer_id=uuid4(), event_id=event)
         self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["step_up"], None)
 
+    @patch("service.business.signed_internal_request")
+    @patch("service.business._invoke")
+    def test_public_reads_are_anonymous_without_a_credential_and_refuse_a_bad_one(self, invoke, peer):
+        peer.return_value = Response(b'{"items":[],"next_cursor":null}')
+        response = self.call({"GET": "public_event_list"}, method="GET", query="?q=jazz&county=montserrado")
+        self.assertEqual(response.status_code, 200)
+        invoke.assert_not_called()
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["actor_id"], envelope["role"], envelope["mfa_verified"], envelope["email_verified"],
+                          envelope["step_up"], envelope["data"]),
+                         ("00000000-0000-0000-0000-000000000000", "anonymous", False, False, None,
+                          {"q": "jazz", "county": "montserrado"}))
+        peer.reset_mock()
+        response = self.call({"GET": "public_event_get"}, method="GET", headers={"HTTP_AUTHORIZATION": "Basic x"},
+                             event_id=uuid4())
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(self.call({"GET": "public_event_list"}, method="GET", query="?sort=price").status_code, 400)
+        peer.assert_not_called()
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "organizer_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))
