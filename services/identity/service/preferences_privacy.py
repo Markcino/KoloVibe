@@ -1,6 +1,7 @@
 """Identity-owned preferences and privacy request receipts.
 
-No notification delivery or personal-data deletion is performed here; review is in privacy_review.py. The account
+`preferences` is the legacy pair of switches over the FP-NT category matrix (notifications.py). No personal-data
+deletion is performed here; review is in privacy_review.py. The account
 retrieves its own completed access export here (`export`), re-authenticated, until it expires (access_export.py).
 """
 import uuid
@@ -10,7 +11,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import access_export
+from . import access_export, notifications
 from .accounts import (_body, _consume_reauthentication, _error, _locked_account,
                        _reauthenticate_password, _session_for_access)
 from .models import NotificationPreferences, PrivacyRequest
@@ -18,8 +19,8 @@ from .security_audit import record
 
 
 def _preferences(row):
-    return {"email_notifications": row.email_notifications,
-            "push_notifications": row.push_notifications}
+    """The legacy pair of switches, derived from the FP-NT category matrix (notifications.legacy_flags)."""
+    return notifications.legacy_flags(row)
 
 
 def _request(row):
@@ -46,17 +47,15 @@ def preferences(request):
     if session is None:
         return _error("Unauthorized", 401)
     if data["operation"] == "get":
-        row = NotificationPreferences.objects.filter(account_id=session.account_id).first()
-        return JsonResponse(_preferences(row) if row else {
-            "email_notifications": False, "push_notifications": False})
+        return JsonResponse(_preferences(NotificationPreferences.objects.filter(
+            account_id=session.account_id).first()))
     with transaction.atomic():
         if _locked_account(session) is None:
             return _error("Unauthorized", 401)
         row, _ = NotificationPreferences.objects.select_for_update().get_or_create(
             account_id=session.account_id)
-        row.email_notifications = data["email_notifications"]
-        row.push_notifications = data["push_notifications"]
-        row.save(update_fields=["email_notifications", "push_notifications", "updated_at"])
+        notifications.apply_legacy_flags(row, data["email_notifications"], data["push_notifications"])
+        row.save()
         record("account.preferences_updated", session.account_id)
     return JsonResponse(_preferences(row))
 
@@ -117,5 +116,5 @@ def privacy_requests(request):
         ).exists():
             return JsonResponse({"detail": "An open request already exists", "code": "request_open"}, status=409)
         row = PrivacyRequest.objects.create(account=account, kind=data["kind"])
-        record("account.privacy_request_received", account.id)
+        notifications.privacy_notice(record("account.privacy_request_received", account.id), row)
     return JsonResponse(_request(row), status=201)

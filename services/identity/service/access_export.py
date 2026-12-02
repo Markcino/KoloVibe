@@ -22,7 +22,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import events
+from . import events, notifications
 from .models import (AccessExport, AccessExportPart, Account, LoginSession, NotificationPreferences, PrivacyRequest,
                      SecurityEvent, TotpFactor)
 from .security_audit import record
@@ -55,8 +55,9 @@ def identity_part(account):
     return {
         "account": [{"email": account.email, "display_name": account.display_name, "role": account.role,
                      "created_at": _iso(account.created_at), "email_verified_at": _iso(account.email_verified_at)}],
-        "notification_preferences": [{"email_notifications": preferences.email_notifications,
-                                      "push_notifications": preferences.push_notifications}] if preferences else [],
+        "notification_preferences": [
+            {"category": category, **channels}
+            for category, channels in notifications.effective(preferences).items()] if preferences else [],
         "sessions": [{"created_at": _iso(row.created_at), "expires_at": _iso(row.expires_at),
                       "revoked_at": _iso(row.revoked_at)}
                      for row in LoginSession.objects.filter(account=account).order_by("created_at")[:MAX_ROWS]],
@@ -66,6 +67,7 @@ def identity_part(account):
         "security_events": [{"kind": row.kind, "occurred_at": _iso(row.occurred_at)}
                             for row in SecurityEvent.objects.filter(actor_id=account.id)
                             .order_by("occurred_at")[:MAX_ROWS]],
+        **notifications.export_part(account, MAX_ROWS),  # FP-NT NT-R-015
     }
 
 
@@ -151,7 +153,7 @@ def _ready_if_complete(export, now):
         return False  # stays processing; approval already required the window, so this means it was removed
     AccessExport.objects.filter(pk=export.pk).update(ready_at=now, expires_at=now + window)
     PrivacyRequest.objects.filter(pk=export.request_id).update(status=PrivacyRequest.Status.COMPLETED)
-    record("account.privacy_export_ready", export.request.account_id)
+    notifications.privacy_notice(record("account.privacy_export_ready", export.request.account_id), export.request)
     return True
 
 

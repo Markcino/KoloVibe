@@ -1,0 +1,85 @@
+# Phase 3 implementation audit (core platform)
+
+**Status: working record, 2 December 2026.** Started at `main` `eea6bde` under the owner's accelerated full-product authorization of 2 December 2026 (conditional Phase 3 entry, recorded by the Phase 2 thread as DEC-P2-25). It does not declare Phase 2 PASS and is not the Phase 3 completion report (mandate section 11). Classifications use the [tracker vocabulary](../PHASE_EXECUTION_TRACKER.md#2-status-vocabulary).
+
+## 1. Method
+
+Each Phase 3 row of the [feature traceability matrix](../phase1/PHASE-01_Feature_Traceability_Matrix.csv) (FP-ID, FP-CR, FP-CT, FP-EN, FP-PT, FP-MD, FP-AU, FP-PV, FP-NT) was checked against:
+
+- the code on `main` (service modules, Gateway routes and migrations);
+- [DOC-205](../../architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml) `x-implementation` markers;
+- the [event catalogue](../../../packages/contracts/events/catalogue.yaml);
+- the open defect issues.
+
+Figma parity is the Phase 8 thread's work and was not re-checked here. A row the matrix calls "Ready for comprehensive testing" keeps that classification. This audit confirms only that its modules and tests exist on `main`. No staging or device evidence was gathered: cloud sessions have no SSH to staging.
+
+## 2. Findings
+
+| Row | Matrix classification | Verified at `eea6bde` | Gap | Phase 3 action |
+| --- | --- | --- | --- | --- |
+| FP-ID-01 to 05, 07 to 09 | Ready for comprehensive testing | Identity modules and tests present; Identity suite 240 tests pass locally | Step-up purposes were a fixed list with no action binding, so the Events operations failed closed | **Done in this batch:** Events purposes and action-digest binding (section 3) |
+| FP-ID-06 | Partial | Legal acceptance built | Legal review of texts (#165) | None for engineering; external |
+| FP-CR-01 to 03 | Ready for comprehensive testing | Creators onboarding, profiles and restrictions present | Visual approvals only | None |
+| FP-CT-01 to 07 | Ready for comprehensive testing, CT-05 Partial | Content media, edit review, copyright, analytics present | CT-05 policy text (#154, #165) | None for engineering |
+| FP-EN-01 to 04 | Ready for comprehensive testing | Engagement likes, follows, shares, watch, fraud holds present | General-release points parameters (#137) stay disabled | None |
+| **FP-EN-05 Comments** | **Missing** | No comment model, route or event in Engagement; DOC-205 has 13 planned comment operations | Whole chain | **Next batch:** Engagement comments to FP-CM |
+| FP-PT-01 | Defective (staging) | Points ledger code present | D13-001: staging signing-key mismatch, Plan G prepared (#333 merged), rollout not executed | Staging thread owns the rollout; no code change needed |
+| FP-PT-02 | Ready for comprehensive testing | Present | None | None |
+| FP-MD-01, 02 | Ready for comprehensive testing | Present | Comment reports wait on FP-EN-05 | Wire with comments |
+| FP-AU-01 | Partial | Content and Creators delivery jobs, roles and Audit callers are on `main` (`staging_runtime/roles.py`, Audit `CALLER_PATHS`) | D13-002: not deployed on staging | Staging thread owns the rollout |
+| FP-AU-02 | Partial | Signals built | Alert channel (#145) | Staging thread |
+| FP-PV-01, 03 | Partial | Built | Retention values and export window (#136, #152) are owner values and stay fail-closed | None until values are decided |
+| FP-PV-02 | Development complete | Erasure dispatchers, consumers and roles on `main` | D13-003: not deployed on staging | Staging thread owns the rollout |
+| **FP-PV-04** | **Missing** | No lifecycle execution or completion notice | Completion email decision (GD-12) | Later batch: build behind the decision, notice through NT-PV-REQUEST |
+| FP-PV-05 | Partial | Policies page built | Hosting and legal review | External |
+| **FP-NT-01 Notifications** | **Missing** | No inbox, devices or dispatcher; DOC-205 operations all planned | Whole chain | **Done in this batch** (section 3), except cross-service producers |
+
+**D13-001 to D13-003.** The application code for all three is on `main`. What is left is the staging rollout, which needs the owner's deployment approval. The "Fix staging and security defects" thread owns stack files, secrets and the rollout. This thread owns application code only.
+
+## 3. Batch 1: notifications and action-bound step-up
+
+**Notifications (FP-NT, NT-R-001 to NT-R-016).** Identity owns them under GD-03 option (a).
+
+- **Data:** new tables for inbox items, devices, deliveries, controls and idempotency records. Migration `0019` adds tables and columns only.
+- **Inbox:** the account's own inbox, with keyset cursors bound to the account, read, read-all, delete and an unread count.
+- **Preferences:**
+  - a per-category channel matrix with mandatory channels enforced (security inbox and email, account-and-safety inbox);
+  - marketing cannot be enabled (NT-D2 (a));
+  - quiet hours with IANA zone validation;
+  - optimistic versioning (409 on a stale version).
+- **Devices:** push devices are bound to the live login session. A revoked or expired session gets no push. A token moves atomically when the device changes hands.
+- **Dispatcher** (`dispatch_notifications` job):
+  - activity push is rate-limited per hour;
+  - quiet hours suppress activity push only;
+  - channel kill switches;
+  - retry with backoff, after which the delivery is marked failed;
+  - an invalid token is deleted.
+- **Providers:** FCM HTTP v1 (service-account JWT) and the existing SMTP sender. Only the providers module talks to them, and an AST test enforces this. `null` providers are the default.
+- **Administration:** the metrics, template and channel controls require an administrator with MFA and a verified email. A template change, or enabling a channel, also needs a step-up proof. NT-SEC cannot be disabled.
+- **Privacy:** erasure and access export cover the new data. Tokens never enter replay records, exports or logs. Push titles are generic, and the payload carries only the notification id and key.
+- **Producers:** Identity's own NT-SEC (password changed or reset, MFA enrolled) and NT-PV-REQUEST (privacy request received, review started, declined, access approved, export ready).
+- **Gateway:** 13 operations, marked `local` in DOC-205 (`x-approval-status` unchanged: the contract review is still pending). A new staging capability, `notifications`, requires `account_management` and is **not** in the reviewed R1 rollout row, so staging stays closed.
+- **Legacy settings:** `me/preferences` (the legacy pair of switches) is now derived from the category matrix. Under the approved FP-NT defaults it reports both switches on for a new account.
+
+**Step-up (Decision G).**
+
+- The 15 Events purposes are the DOC-205 operationIds, with audience `events`.
+- An action-bound proof may be issued with an action digest. That digest is the SHA-256 of canonical `{"operation", "command"}`.
+- The Gateway must attest the digest of the forwarded command when it consumes the proof. A mismatch refuses the proof without consuming it.
+- Identity's own purposes (`identity.notification_template`, `identity.notification_channel`) can be consumed only inside Identity.
+
+**Not in this batch.**
+
+- **Cross-service producers.** These are the `notification-context` reads and the dispatcher consumer for Moderation, Creators, Content, Engagement and Business events. They follow with comments, because they need signed domain events (DEC-P2-21 item 4).
+- **Dedicated database role.** `identity_notify_rt` (FP-NT section 6) is staging infrastructure.
+- **Real FCM credentials.** NT-D1 needs a KoloVibe-owned Firebase project from the owner.
+
+## 4. Material engineering decisions
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| P3-TD-01 | An inbox item is kept as a hidden row when the person turns a category's inbox off | Deduplication (NT-R-002) and push deep links need the row; the person never sees it |
+| P3-TD-02 | NT-SEC cannot be disabled by an administrator | A security notice is the person's signal of account takeover; FP-NT makes it mandatory for the person, and the same reasoning applies to the switch |
+| P3-TD-03 | Idempotency stores only successful answers | A refused request (for example, a missing step-up proof) can be retried under the same key; a different request under a used key is still 409 |
+| P3-TD-04 | Action digest optional at issuance, mandatory at consumption | The proof is single-use and session-bound either way; binding at issuance is stronger and is used when the client sends it |
+| P3-TD-05 | `[OWNER VALUE]` inbox window 90 days and 10 activity pushes per hour are settings with the NT-D3 approved defaults | Never constants; changeable without code |

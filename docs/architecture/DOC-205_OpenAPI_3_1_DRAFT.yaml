@@ -9558,7 +9558,7 @@ paths:
       - Notifications
       summary: GET /me/notifications
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -9667,7 +9667,7 @@ paths:
       - Notifications
       summary: GET /me/notifications/unread-count
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -9748,7 +9748,7 @@ paths:
       - Notifications
       summary: POST /me/notifications/{id}/read
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -9841,7 +9841,7 @@ paths:
       - Notifications
       summary: POST /me/notifications/read-all
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -9928,7 +9928,7 @@ paths:
       - Notifications
       summary: DELETE /me/notifications/{id}
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -10008,7 +10008,7 @@ paths:
       - Notifications
       summary: Read own notice and reauthorize typed target
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -10096,7 +10096,7 @@ paths:
       - Notifications
       summary: PUT /me/notification-preferences
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -10181,7 +10181,7 @@ paths:
       - Notifications
       summary: Read own unified notification preference projection
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -10262,7 +10262,7 @@ paths:
       - Notifications
       summary: POST /me/devices
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -10348,7 +10348,7 @@ paths:
       - Notifications
       summary: DELETE /me/devices/{device_id}
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -10619,7 +10619,7 @@ paths:
       - Notifications
       summary: GET /admin/notifications/metrics
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - NT-R-014
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -10699,7 +10699,7 @@ paths:
       - Notifications
       summary: PUT /admin/notifications/templates/{key}
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - NT-R-014
       x-authorization: 'roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -10808,7 +10808,7 @@ paths:
       - Notifications
       summary: PUT /admin/notifications/channels/{key}
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - NT-R-014
       x-authorization: 'roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;

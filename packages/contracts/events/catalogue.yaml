@@ -3339,6 +3339,9 @@ audit_http:
     - account.deactivated
     - account.legal_accepted
     - account.marketing_consent_changed
+    - account.notification_admin_denied
+    - account.notification_control_changed
+    - account.notification_metrics_read
     - account.password_changed
     - account.password_reset
     - account.password_reset_code_failed

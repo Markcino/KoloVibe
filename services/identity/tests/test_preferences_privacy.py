@@ -37,15 +37,17 @@ class PreferencesPrivacyTests(TestCase):
         return json.loads(session.content)["access_token"]
 
     def test_preferences_are_owned_and_fields_are_strict_booleans(self):
+        # FP-NT: the legacy switches are derived from the category matrix, whose approved defaults enable the optional
+        # email and push channels (push still needs a registered device and the operating system's permission).
         self.assertEqual(json.loads(self._post(preferences_privacy.preferences, {
             "access_token": self.first, "operation": "get"}).content),
-            {"email_notifications": False, "push_notifications": False})
+            {"email_notifications": True, "push_notifications": True})
         response = self._post(preferences_privacy.preferences, {
             "access_token": self.first, "operation": "patch",
             "email_notifications": True, "push_notifications": False})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(json.loads(self._post(preferences_privacy.preferences, {
-            "access_token": self.second, "operation": "get"}).content)["email_notifications"], False)
+            "access_token": self.second, "operation": "get"}).content)["push_notifications"], True)
         self.assertEqual(self._post(preferences_privacy.preferences, {
             "access_token": self.first, "operation": "patch",
             "email_notifications": 1, "push_notifications": False}).status_code, 400)

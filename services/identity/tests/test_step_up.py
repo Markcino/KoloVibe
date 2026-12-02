@@ -136,6 +136,56 @@ class StepUpTests(TestCase):
     def test_every_purpose_names_a_known_audience_and_whether_it_needs_a_resource(self):
         self.assertTrue(step_up.PURPOSES)
         for purpose, (audience, needs_resource) in step_up.PURPOSES.items():
-            self.assertRegex(purpose, r"^[a-z]+\.[a-z_]+$")
+            # A service purpose, or an Events DOC-205 operationId (action-bound).
+            self.assertRegex(purpose, r"^([a-z]+\.[a-z_]+|p2_[a-z0-9_]+)$")
+            self.assertEqual(purpose.startswith("p2_"), purpose in step_up.ACTION_BOUND)
             self.assertIn(audience, step_up.AUDIENCES)
             self.assertIsInstance(needs_resource, bool)
+
+
+class ActionBoundStepUpTests(TestCase):
+    """Events purposes (DOC-205 operationIds) are also bound to the one action the Gateway forwards."""
+    PURPOSE = "p2_post_admin_events_id_cancel"
+    setUp, post, issue, consume = StepUpTests.setUp, StepUpTests.post, StepUpTests.issue, StepUpTests.consume
+
+    def action(self, command):
+        import hashlib
+        canonical = json.dumps({"operation": self.PURPOSE, "command": command}, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode()).hexdigest()
+
+    def events_issue(self, **fields):
+        return self.issue(purpose=self.PURPOSE, **fields)
+
+    def events_consume(self, proof, **fields):
+        return self.consume(proof, purpose=self.PURPOSE, audience="events", **fields)
+
+    def test_a_proof_issued_for_one_action_is_refused_for_another_and_survives_the_mistake(self):
+        digest = self.action({"event_id": self.resource, "reason_code": "venue_unavailable"})
+        proof = json.loads(self.events_issue(action_digest=digest).content)["step_up_token"]
+        other = self.action({"event_id": self.resource, "reason_code": "other"})
+        self.assertEqual(self.events_consume(proof, action_digest=other).status_code, 403)
+        accepted = self.events_consume(proof, action_digest=digest)
+        self.assertEqual(accepted.status_code, 200)
+        self.assertEqual(json.loads(accepted.content)["action_digest"], digest)
+        self.assertEqual(self.events_consume(proof, action_digest=digest).status_code, 403)
+
+    def test_a_proof_without_an_issued_digest_is_bound_to_the_action_attested_at_consumption(self):
+        proof = json.loads(self.events_issue().content)["step_up_token"]
+        self.assertEqual(self.events_consume(proof).status_code, 403)  # the Gateway must attest the action
+        digest = self.action({"event_id": self.resource})
+        answer = self.events_consume(proof, action_digest=digest)
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(json.loads(answer.content), {"account_id": str(self.account.id), "purpose": self.PURPOSE,
+                                                      "resource_id": self.resource, "action_digest": digest})
+
+    def test_digests_are_refused_for_purposes_that_are_not_action_bound_and_must_be_hex(self):
+        self.assertEqual(self.issue(action_digest="a" * 64).status_code, 400)
+        self.assertEqual(self.events_issue(action_digest="A" * 64).status_code, 400)
+        self.assertEqual(self.events_issue(action_digest="a" * 63).status_code, 400)
+
+    def test_grant_listing_needs_no_resource_and_identity_purposes_cannot_be_consumed_by_the_gateway(self):
+        self.assertEqual(self.issue(purpose="p2_get_admin_event_grants", resource_id=None).status_code, 200)
+        proof = json.loads(self.issue(purpose="identity.notification_template", resource_id=None).content)[
+            "step_up_token"]
+        self.assertEqual(self.consume(proof, purpose="identity.notification_template", audience="identity",
+                                      resource_id=None).status_code, 403)
