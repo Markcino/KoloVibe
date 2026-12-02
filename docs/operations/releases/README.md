@@ -1,0 +1,37 @@
+# Mobile release records (Android and iOS)
+
+Requirement source: [FP-DST store distribution requirements](../../requirements/FP-DST_Store_Distribution_Requirements_PROPOSED.md) (approved 27 November 2026). This folder is DST-R-035: one release checklist per version, made by copying [`RELEASE_CHECKLIST_TEMPLATE.md`](RELEASE_CHECKLIST_TEMPLATE.md) to `vX.Y.Z+N.md`. A row without evidence blocks submission.
+
+**Nothing here authorizes a store submission, a public listing or a release.** Submitting to either store is production publication and needs separate written owner authorization (AGENTS.md).
+
+## What the repository enforces (Phase 8, 2 December 2026)
+
+| Control | Where | Check |
+| --- | --- | --- |
+| Android `targetSdk` pinned to 36, never lower (DST-R-001) | `apps/mobile/android/app/build.gradle.kts` (`-Pkolovibe.targetSdk` may raise it) | `scripts/test_mobile_distribution.py` |
+| `compileSdk` at least the target level | same | same |
+| Release signed only with the upload key; no debug-key fallback; release packaging fails without a complete key (DST-R-003) | same | same; Gradle run NOT RUN in the cloud session (no Android SDK reachable) |
+| Keystores, `key.properties`, `google-services.json` and `GoogleService-Info.plist` are never committed (FP-DST section 5) | `apps/mobile/android/.gitignore`, `apps/mobile/ios/.gitignore` | same, over `git ls-files` |
+| iOS app privacy manifest, tracking false, in the Runner resources (DST-R-011, DST-R-012) | `apps/mobile/ios/Runner/PrivacyInfo.xcprivacy` | same |
+| One version source (DST-R-030) | `apps/mobile/pubspec.yaml` `version:` drives `versionName`/`versionCode` and `CFBundleShortVersionString`/`CFBundleVersion` | same |
+
+## Android upload key
+
+Play App Signing holds the app signing key. The build signs only with the **upload key**. Supply it in one of two ways:
+
+1. **CI (preferred):** environment secrets `KOLOVIBE_ANDROID_UPLOAD_KEYSTORE` (absolute path of the keystore file the job decodes from a secret into the runner's temporary directory), `KOLOVIBE_ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `KOLOVIBE_ANDROID_UPLOAD_KEY_ALIAS` and `KOLOVIBE_ANDROID_UPLOAD_KEY_PASSWORD`. All four must be set, or the build reads `key.properties` instead.
+2. **Owner's machine:** `apps/mobile/android/key.properties` (ignored by Git) with `storeFile` (absolute path), `storePassword`, `keyAlias` and `keyPassword`.
+
+Without a complete configuration, `assembleRelease`, `bundleRelease`, `packageRelease*` and `signRelease*` stop with "Release signing is not configured". Debug builds, `flutter analyze` and `flutter test` need no key.
+
+No upload key, keystore, store account or CI secret has been created. Creating them is an owner action (DST-D1, organization accounts recommended).
+
+Build command, once the key exists: `flutter build appbundle --release --dart-define=KOLOVIBE_API_URL=<approved gateway>/api/v1 -Pkolovibe.appLinkHost=<host>` from `apps/mobile`.
+
+## iOS
+
+The bundle id is `com.kolovibe.kolovibe`, deployment target 15.0. Signing uses automatic signing with the owner's Apple Developer team, which is not configured in the repository. The App Store Connect API key and APNs key are CI secrets (DST-R-021); none exists yet. Archive on macOS with `flutter build ipa --release`, then generate the Xcode privacy report from the archive and attach it to the release checklist (DST-R-011).
+
+## Still open (tracked in the template)
+
+Flavours separating staging and production bundle ids (DST-R-036) and the server minimum supported version screen (DST-R-032) are the next Phase 8 distribution tasks. Store accounts, age rating, crash reporting choice and payment confirmations are owner decisions DST-D1 to DST-D5.
