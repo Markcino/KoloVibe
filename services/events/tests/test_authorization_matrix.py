@@ -35,6 +35,15 @@ MATRIX = {
     "organizer_restrict": (("moderator", "administrator"), True, None, "p2_post_admin_organizers_id_restrict"),
     "organizer_suspend": (("moderator", "administrator"), True, None, "p2_post_admin_organizers_id_suspend"),
     "organizer_restore": (("moderator", "administrator"), True, None, "p2_post_admin_organizers_id_restore"),
+    "venue_list": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "venue_create": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "venue_update": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_list": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_create": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_get": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "event_update": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "revision_list": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "revision_get": (("viewer", "creator"), False, ("owner", "manager"), None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

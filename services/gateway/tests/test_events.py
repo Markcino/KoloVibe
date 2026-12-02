@@ -79,6 +79,26 @@ class EventsGatewayTests(SimpleTestCase):
         peer.assert_not_called()
 
     @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
+    def test_draft_routes_forward_every_path_id_and_refuse_collisions(self, actor, peer):
+        peer.return_value = Response(b'{"id":"x"}')
+        organizer, event, revision = uuid4(), uuid4(), uuid4()
+        response = self.call({"GET": "revision_get"}, method="GET", organizer_id=organizer, event_id=event,
+                             revision_id=revision)
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], False)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual(envelope["data"], {"organizer_id": str(organizer), "event_id": str(event),
+                                            "revision_id": str(revision)})
+        peer.reset_mock()
+        response = self.call({"PATCH": "event_update"}, method="PATCH", body={"event_id": str(uuid4())},
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, organizer_id=organizer, event_id=event)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.call({"GET": "event_list"}, method="GET", query="?state=draft",
+                                   organizer_id=organizer).status_code, 400)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
     @patch("service.events.principal")
     def test_grant_routes_are_for_mfa_administrators_only(self, principal, peer):
         principal.return_value = (ACTOR, "moderator")

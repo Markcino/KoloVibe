@@ -221,6 +221,83 @@ class OrganizerEnforcement(models.Model):
         indexes = [models.Index(fields=["organizer", "created_at"], name="evt_enforcement_idx")]
 
 
+class Venue(models.Model):
+    """An organizer's venue (E2a). The county comes from the reviewed list in the policy file (DR-EV-15)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organizer = models.ForeignKey(Organizer, on_delete=models.PROTECT, related_name="venues")
+    name = models.CharField(max_length=200)
+    address = models.CharField(max_length=500)
+    county = models.CharField(max_length=80)
+    city = models.CharField(max_length=200, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(version__gte=1), name="evt_venue_version")]
+
+
+class Event(models.Model):
+    """An organizer's event. Only the server changes `state` (DOC-205 event lifecycle); E2a creates drafts only."""
+
+    class State(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        IN_REVIEW = "in_review", "In review"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        APPROVED = "approved", "Approved"
+        PUBLISHED = "published", "Published"
+        UNPUBLISHED = "unpublished", "Unpublished"
+        SUSPENDED = "suspended", "Suspended"
+        CANCELLED = "cancelled", "Cancelled"
+        COMPLETED = "completed", "Completed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organizer = models.ForeignKey(Organizer, on_delete=models.PROTECT, related_name="events")
+    state = models.CharField(max_length=20, choices=State.choices, default=State.DRAFT)
+    created_by_account_id = models.UUIDField()
+    created_at = models.DateTimeField(default=timezone.now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["draft", "in_review", "changes_requested", "approved",
+                                                          "published", "unpublished", "suspended", "cancelled",
+                                                          "completed"]), name="evt_event_state"),
+            models.CheckConstraint(condition=Q(version__gte=1), name="evt_event_version"),
+        ]
+        indexes = [models.Index(fields=["organizer", "state"], name="evt_event_by_org_idx")]
+
+
+class EventRevision(models.Model):
+    """One candidate version of an event's reviewable content (DR-EV-14). Earlier revisions are never edited."""
+
+    class State(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted"
+        CLAIMED = "claimed", "Claimed"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        SUPERSEDED = "superseded", "Superseded"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="revisions")
+    number = models.PositiveIntegerField()
+    state = models.CharField(max_length=20, choices=State.choices, default=State.DRAFT)
+    candidate = models.JSONField()
+    submitted_by_account_id = models.UUIDField()
+    claimed_by_account_id = models.UUIDField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["event", "number"], name="evt_revision_number"),
+            models.CheckConstraint(condition=Q(state__in=["draft", "submitted", "claimed", "changes_requested",
+                                                          "approved", "rejected", "superseded"]),
+                                   name="evt_revision_state"),
+        ]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)

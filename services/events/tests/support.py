@@ -13,7 +13,9 @@ POLICY = {"max_open_organizers_per_account": 3, "max_active_members_per_organize
           "max_verification_submissions": 2, "verification_evidence_kinds": ["contact_channel", "declaration"],
           "verification_reason_codes": ["evidence_sufficient", "evidence_insufficient", "contact_unconfirmed"],
           "verification_policy_version": "evt_verification_v1",
-          "enforcement_reason_codes": ["fraud_signal", "policy_breach", "appeal_upheld"]}
+          "enforcement_reason_codes": ["fraud_signal", "policy_breach", "appeal_upheld"],
+          "counties": ["montserrado", "margibi", "bong"], "event_timezones": ["Africa/Monrovia"],
+          "max_event_length_hours": 72}
 
 
 def proof(operation_id, resource_id, command):

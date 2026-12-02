@@ -272,14 +272,14 @@ class ClosureContractTests(unittest.TestCase):
                     self.assertIn('BLOCKED', op['description'])
 
     def test_creator_controls_and_revision_history_are_planned_and_owned(self):
-        # Phase 3 batch 2 built the FP-CM creator controls (`local`); the Events revision history is still planned.
+        # Phase 3 batch 2 built the FP-CM creator controls (`local`); Events E2a built the revision history (`local`).
         for path, method, owner, states in [
             ('/creators/me/comment-settings', 'put', 'engagement', {'planned', 'local'}),
             ('/creators/me/videos/{video_id}/pinned-comment', 'put', 'engagement', {'planned', 'local'}),
             ('/creators/me/videos/{video_id}/held-comments/{comment_id}/release', 'post', 'engagement',
              {'planned', 'local'}),
             ('/admin/comments/configuration', 'put', 'engagement', {'planned', 'local'}),
-            ('/organizers/{id}/events/{event}/revisions', 'get', 'events', {'planned'}),
+            ('/organizers/{id}/events/{event}/revisions', 'get', 'events', {'planned', 'local'}),
         ]:
             operation = self.api['paths'][path][method]
             self.assertEqual(operation['x-service-owner'], owner)

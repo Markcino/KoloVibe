@@ -179,4 +179,4 @@ def dispatch(request, operation):
         return _error(503, "Events service unavailable", "service_unavailable")
 
 
-from . import enforcement, grants, organizers, verification  # noqa: E402,F401  (registers the operations)
+from . import drafts, enforcement, grants, organizers, verification  # noqa: E402,F401  (registers the operations)
