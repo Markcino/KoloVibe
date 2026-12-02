@@ -26,6 +26,7 @@ from .accounts import (_body, _bucket, _digest, _email_field, _error,
                        _locked_account, _session_for_access)
 from .mfa import cipher, privileged_enabled
 from .models import Account, ModeratorInvitation, ModeratorInvitationEvent, RecoveryCode, TotpFactor
+from . import notifications
 from .security_audit import record
 
 logger = logging.getLogger(__name__)
@@ -249,7 +250,7 @@ def accept(request, *, complete=False):
             item.encrypted_secret, item.password_hash = "", ""
             item.save()
             event("accepted", item, account.id)
-            record("mfa.enrolled", account.id)
+            notifications.security_notice(record("mfa.enrolled", account.id), account.id)
             return JsonResponse({"enrolled": True, "recovery_codes": recovery})
     except (KeyError, ValidationError, ValueError, TypeError, IntegrityError):
         return _error(GENERIC, 400)

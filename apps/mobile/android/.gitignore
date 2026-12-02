@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# FP-DST section 5: production Firebase files and signing material are injected at build time, never committed.
+google-services.json

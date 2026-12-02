@@ -154,8 +154,8 @@ class AuthorityTests(unittest.TestCase):
         verdicts = {row[1].strip(): row[-2].strip().replace("**", "").split()[0] for row in rows}
         self.assertEqual(set(verdicts), {f"P2-E{i:02}" for i in range(1, 24)})
         self.assertEqual({k for k, v in verdicts.items() if v == "PASS"},
-                         {f"P2-E{i:02}" for i in [5, 6, 7, 8, 9, 10, 11, 12, 23]})
-        self.assertEqual(sum(v == "BLOCKED" for v in verdicts.values()), 14)
+                         {f"P2-E{i:02}" for i in [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 21, 23]})
+        self.assertEqual(sum(v == "BLOCKED" for v in verdicts.values()), 10)
         self.assertEqual(verdicts["P2-E22"], "BLOCKED")
         self.assertIn("Former staging-only budget conflict RESOLVED", report)
 

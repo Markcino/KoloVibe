@@ -38,3 +38,10 @@ Flutter/AppLinks.xcconfig
 
 # Local signing override, e.g. a free Personal Team without Associated Domains.
 Flutter/LocalSigning.xcconfig
+
+# FP-DST section 5: production Firebase files and signing material are injected at build time, never committed.
+GoogleService-Info.plist
+*.p8
+*.p12
+*.mobileprovision
+*.cer

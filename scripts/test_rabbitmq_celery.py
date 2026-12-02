@@ -25,8 +25,15 @@ class FakeCelery:
 
 
 def load_worker(service):
-    path = ROOT / "services" / service / "service" / "celery_app.py"
-    spec = importlib.util.spec_from_file_location("worker_under_test", path)
+    # Load as a submodule of a private package, so the worker's relative import of its delivery policy resolves to
+    # the same service's copy without importing any other `service` package.
+    directory = ROOT / "services" / service / "service"
+    package = "worker_under_test_" + service
+    if package not in sys.modules:
+        parent = importlib.util.spec_from_file_location(package, directory / "__init__.py",
+                                                        submodule_search_locations=[str(directory)])
+        sys.modules[package] = importlib.util.module_from_spec(parent)
+    spec = importlib.util.spec_from_file_location(package + ".celery_app", directory / "celery_app.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -68,11 +75,14 @@ class BrokerSecurityTests(unittest.TestCase):
                         load_worker("engagement")
 
     def test_validated_configuration_and_queue_isolation(self):
+        from celery import exceptions as celery_exceptions
+
         fake_module = types.ModuleType("celery")
         fake_module.Celery = FakeCelery
+        fake_module.Task = type("Task", (), {})  # the shared delivery policy's base class (#311)
         for service in ("engagement", "points"):
             with self.subTest(service=service):
-                with patch.dict(sys.modules, {"celery": fake_module}):
+                with patch.dict(sys.modules, {"celery": fake_module, "celery.exceptions": celery_exceptions}):
                     with patch.dict(os.environ, {
                         "KOLOVIBE_ENV": "local",
                         "KOLOVIBE_RABBITMQ_URL": "amqps://unit:" + "example@rabbitmq:5671/vhost",

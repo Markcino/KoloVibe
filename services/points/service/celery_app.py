@@ -7,7 +7,7 @@ import os
 import ssl
 from urllib.parse import urlsplit
 
-from django.db import DatabaseError
+from .delivery_policy import consumer_task_base
 
 SERVICE = "points"
 QUEUE = "kolovibe.points"
@@ -88,8 +88,8 @@ def build_app():
 # HTTP service startup does not import this module.
 app = build_app()
 
-@app.task(name="kolovibe.points.event", ignore_result=True, autoretry_for=(DatabaseError,),
-          retry_backoff=True, max_retries=None)
+# Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py.
+@app.task(name="kolovibe.points.event", ignore_result=True, base=consumer_task_base(SERVICE, QUEUE))
 def receive_event(event_id, event_type, payload):
     """Apply DEC-003 awards or record an idempotent foundation event receipt."""
     if not isinstance(payload, dict) or not isinstance(event_type, str):

@@ -297,6 +297,7 @@ def configure(settings):
     # A restricted pilot must not claim domain-wide HSTS/preload approval.
     settings["SILENCED_SYSTEM_CHECKS"] = ["security.W003", "security.W005", "security.W021"]
     settings["MIDDLEWARE"] = [
+        "staging_runtime.middleware.ApiSecurityHeadersMiddleware",
         "staging_runtime.middleware.RestrictedStagingMiddleware",
         *settings["MIDDLEWARE"],
         "django.middleware.clickjacking.XFrameOptionsMiddleware",
