@@ -285,7 +285,8 @@ def decide(actor, role, data):
     decision = _apply(decision, actor, command)
     if decision.status != "applied":
         return _error(409, "comment_changed", "Comment changed before the decision was applied")
-    return JsonResponse({"id": str(decision.id), "comment_id": str(decision.comment_id), "action": decision.action,
+    # The existing decision receipt shape, so reviewer clients read one form for every target.
+    return JsonResponse({"id": str(decision.id), "video_id": str(decision.video_id), "action": decision.action,
                          "status": decision.status})
 
 
@@ -363,5 +364,5 @@ def decide_appeal(actor, role, data):
         decision = _apply(decision, actor, {"action": "restore", "restores": str(item.removal_id)})
     if decision.status != "applied":
         return _error(409, "comment_changed", "Comment changed before the decision was applied")
-    return JsonResponse({"id": str(decision.id), "appeal_id": str(item.id), "action": action,
+    return JsonResponse({"id": str(decision.id), "video_id": str(decision.video_id), "action": action,
                          "status": decision.status})

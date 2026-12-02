@@ -20,6 +20,7 @@ def _comments():
         path("api/v1/comments/<uuid:comment_id>/replies", c.replies, name="api-comment-replies"),
         path("api/v1/comments/<uuid:comment_id>", c.comment, name="api-comment"),
         path("api/v1/comments/<uuid:comment_id>/reports", c.report, name="api-comment-report"),
+        path("api/v1/comments/<uuid:comment_id>/appeals", c.appeal, name="api-comment-appeal"),
         path(me + "comment-settings", c.video_settings, name="api-video-comment-settings"),
         path(me + "held-comments", c.held_comments, name="api-held-comments"),
         path(me + "held-comments/<uuid:comment_id>/release", c.release, name="api-held-comment-release"),

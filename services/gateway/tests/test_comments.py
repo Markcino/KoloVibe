@@ -216,3 +216,21 @@ class CommentGatewayTests(SimpleTestCase):
                                     HTTP_IDEMPOTENCY_KEY="report-key-000005", **self.auth)
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self.engagement.call_count, 5)  # the context read only; nothing reached Moderation
+
+    def test_an_appeal_goes_to_moderation_with_the_live_author(self):
+        url = reverse("api-comment-appeal", args=[COMMENT])
+        decision = "00000000-0000-4000-8000-000000000006"
+        receipt = {"id": PUBLIC, "target": {"type": "comment", "id": COMMENT}, "decision_id": decision,
+                   "status": "open", "created_at": "2026-12-02T00:00:00+00:00"}
+        self.answer(201, receipt)
+        body = {"decision_id": decision, "reason": "It was a quotation, not abuse."}
+        response = self.client.post(url, data=json.dumps(body), content_type="application/json", **self.auth)
+        self.assertEqual((response.status_code, response.json()), (201, receipt))
+        self.assertEqual(self.engagement.call_args.args[1], "/internal/moderation/comment_appeal")
+        self.assertEqual(self.sent()["data"], {"comment_id": COMMENT, **body})
+        for bad in ({**body, "reason": "short"}, {"reason": body["reason"]}, {**body, "decision_id": "nope"}):
+            self.assertEqual(self.client.post(url, data=json.dumps(bad), content_type="application/json",
+                                              **self.auth).status_code, 400, bad)
+        self.role = "moderator"
+        self.assertEqual(self.client.post(url, data=json.dumps(body), content_type="application/json",
+                                          **self.auth).status_code, 403)

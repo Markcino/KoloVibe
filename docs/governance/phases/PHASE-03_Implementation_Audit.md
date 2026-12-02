@@ -158,17 +158,17 @@ Moderation owns reports, decisions and appeals. Engagement owns the comment and 
   - the export adds comment appeals and each report's target.
 - **Staging:** `comments` now also requires `moderation`. Moderation carries the `comments` capability, with an explicit rule for its comment operations and Engagement as its peer, and refuses them without it.
 
-**Not in this batch (3b).** The Gateway routes for reviewers and appeals:
+**Batch 3b: reviewer and appeal routes.**
 
-- the comment report queue filter;
-- comment decisions on `/moderation/reports/{id}/decisions` with the target-aware body;
-- the comment context;
-- the author's appeal.
+- `GET /moderation/reports?target_type=comment` and `GET /moderation/appeals?target_type=comment` are the same queues filtered to comments. Without the parameter, a video client gets exactly the legacy answer.
+- `POST /moderation/reports/{id}/decisions` accepts either the existing video body or `P2CommentModerationDecision`. The two bodies are disjoint, and Moderation refuses a body that does not match the report's target.
+- `POST /moderation/appeals/{id}/decisions` decides a comment appeal through the existing operation, with the existing receipt.
+- `POST /comments/{comment_id}/appeals` is new in DOC-205. The FP-CM appeal had no path, so it mirrors the video appeal and takes `{decision_id, reason}`.
 
-Two contract points need settling first:
+**Still open.**
 
-1. `P2CommentModerationContext` requires `author_standing`. That means Moderation must learn the comment author's account, which Engagement withholds today. Exposing the author to moderators fits CM-R-020 ("author standing") and Decision F, but it widens what Moderation holds. I will build it unless the owner objects.
-2. DOC-205 has no path for a comment appeal. I will add `POST /comments/{comment_id}/appeals` with `{decision_id, reason}`, mirroring the video appeal.
+- **The comment context (`GET /moderation/reports/{id}/comment-context`) stays `planned`.** `P2CommentModerationContext` requires `author_standing`, so Moderation must learn the comment author's account, which Engagement withholds today. This fits CM-R-020 and Decision F, but it widens what Moderation holds, so I raised it with the owner before building it. The Moderation operation exists (without author standing) and is tested.
+- **Domain events.** DOC-205 lists `kolovibe.moderation.report.created.v1` for comment reports. Like the other Phase 3 producers, it waits on the signed domain-event migration (DEC-P2-21 item 4). Audit evidence is already written.
 
 ## 6. Material engineering decisions
 

@@ -10,6 +10,7 @@ from django.views.decorators.cache import never_cache
 
 from .responses import error_response as _error
 from .creator_onboarding import authenticated_actor, creator_ownership
+from .capabilities import enabled
 from .internal_client import signed_internal_request
 
 
@@ -21,7 +22,30 @@ OWN_DETAILS = {"own_report", "own_appeal"}
 DECISIONS = {"video_decision", "report_decision", "appeal_decision", "edit_decision"}
 
 
+COMMENT_QUEUE_FIELDS = {"comment_reports": {"id", "target", "status", "created_at", "video_id", "reason", "details"},
+                        "comment_appeals": {"id", "target", "decision_id", "status", "created_at", "video_id",
+                                            "reason"}}
+
+
+def _valid_comment_queue(operation, result):
+    """FP-CM: the report and appeal queues filtered to comments (target_type=comment)."""
+    try:
+        if set(result) != {"items", "next_cursor"} or not isinstance(result["items"], list) or len(result["items"]) > 20:
+            return False
+        for item in result["items"]:
+            if (set(item) != COMMENT_QUEUE_FIELDS[operation] or set(item["target"]) != {"type", "id"}
+                    or item["target"]["type"] != "comment" or str(UUID(item["target"]["id"])) != item["target"]["id"]
+                    or not all(isinstance(value, str) for key, value in item.items() if key != "target")):
+                return False
+            UUID(item["id"]), UUID(item["video_id"])
+        return result["next_cursor"] is None or bool(result["items"]) and result["items"][-1]["id"] == result["next_cursor"]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
 def _valid_result(operation, result):
+    if operation in COMMENT_QUEUE_FIELDS:
+        return isinstance(result, dict) and _valid_comment_queue(operation, result)
     if operation == "copyright_status":
         return isinstance(result, dict) and set(result) == {"strike_count"} and type(result["strike_count"]) is int and result["strike_count"] >= 0
     if operation == "totals":
@@ -64,7 +88,7 @@ def _valid_result(operation, result):
                     and all(isinstance(value, str) for value in item.values()) for item in result["items"])
                 and (result["next_cursor"] is None or
                      bool(result["items"]) and result["items"][-1]["id"] == result["next_cursor"]))
-    fields = ({"id", "video_id", "action", "status"} if operation in DECISIONS else
+    fields = ({"id", "video_id", "action", "status"} if operation in DECISIONS | {"comment_decision"} else
               {"id", "video_id", "status", "created_at", "reason", "details"} if operation == "own_report" else
               {"id", "video_id", "status", "created_at", "reason"} if operation == "own_appeal" else
               {"id", "video_id", "status", "created_at"})
@@ -149,8 +173,16 @@ def moderation_endpoint(request, operation, target_id=None):
                 raise ValueError
             data = {}
         elif operation in QUEUES | OWN_LISTS:
-            if request.body or set(request.GET) - ({"cursor", "status"} if operation in QUEUES - {"edit_queue"} else {"cursor"}) or any(len(request.GET.getlist(key)) > 1 for key in request.GET):
+            comment_queue = operation in {"reports", "appeals"} and "target_type" in request.GET
+            if comment_queue:
+                # FP-CM (CM-R-020): the same queues filtered by target type; a video client never sends it.
+                if request.GET["target_type"] != "comment" or not enabled("comments"):
+                    raise ValueError("Unsupported target type")
+            allowed = {"cursor", "status"} | ({"target_type"} if comment_queue else set())
+            if request.body or set(request.GET) - (allowed if operation in QUEUES - {"edit_queue"} else {"cursor"}) or any(len(request.GET.getlist(key)) > 1 for key in request.GET):
                 raise ValueError("Invalid queue request")
+            if comment_queue:
+                operation = "comment_" + operation
             cursor = request.GET.get("cursor")
             data = {"cursor": str(UUID(cursor)) if cursor is not None else None}
             if operation in QUEUES and "status" in request.GET:
@@ -175,13 +207,24 @@ def moderation_endpoint(request, operation, target_id=None):
                 if not {"video_id", "reason"} <= set(data) or set(data) - {"video_id", "reason", "details"}:
                     raise ValueError("Invalid report")
                 data.setdefault("details", "")
+            elif operation == "report_decision" and "policy_version" in data:
+                # FP-CM: the target-aware comment decision (P2CommentModerationDecision); Moderation checks the
+                # report really targets a comment.
+                if (set(data) != {"action", "reason_code", "policy_version", "version"} or not enabled("comments")
+                        or data["action"] not in {"dismiss", "hide", "remove", "restore"}
+                        or type(data["version"]) is not int or data["version"] < 1
+                        or not all(isinstance(data[k], str) and re.fullmatch(r"[a-z][a-z0-9_]{0,79}", data[k])
+                                   for k in ("reason_code", "policy_version"))):
+                    raise ValueError("Invalid comment decision")
+                data["target_id"] = str(target_id)
+                operation = "comment_decision"
             elif operation in DECISIONS:
                 if not {"action", "reason"} <= set(data) or set(data) - {"action", "reason", "reason_code"}:
                     raise ValueError("Invalid decision")
                 data["target_id"] = str(target_id)
             elif set(data) != {"reason"}:
                 raise ValueError("Invalid appeal")
-            if operation in {"report", "copyright_report", "counter_notice"} or operation in DECISIONS:
+            if operation in {"report", "copyright_report", "counter_notice", "comment_decision"} or operation in DECISIONS:
                 key = request.headers.get("Idempotency-Key", "")
                 if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key):
                     raise ValueError("Invalid idempotency key")

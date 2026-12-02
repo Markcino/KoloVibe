@@ -168,8 +168,10 @@ class CommentModerationTests(TestCase):
                    "key": "appeal-key-0000001"}
         self.assertEqual(self.call("comment_appeal_decision", admin, "administrator", outcome)[1]["code"],
                          "independent_reviewer_required")
-        status, answer = self.call("comment_appeal_decision", self.second, "administrator", outcome)
-        self.assertEqual((status, answer["status"]), (200, "applied"))
+        # The existing appeal decision operation serves comment appeals too, with the existing receipt shape.
+        status, answer = self.call("appeal_decision", self.second, "administrator", outcome)
+        self.assertEqual((status, answer["status"], answer["video_id"], answer["action"]),
+                         (200, "applied", self.video, "restore"))
         self.assertEqual((self.fake.removed_by, self.fake.hidden, CommentAppeal.objects.get().status),
                          (None, False, "restored"))
         self.assertEqual(AuditEvent.objects.count(), AuditDelivery.objects.count())

@@ -454,6 +454,11 @@ def _standing(actor, data):
     return JsonResponse({"notices": notices})
 
 
+def _comment_appeal(data):
+    from .models import CommentAppeal
+    return CommentAppeal.objects.filter(pk=UUID(data["target_id"])).exists()
+
+
 def _comments(operation, actor, role, data, envelope):
     from django.conf import settings
     from . import comment_moderation as cm
@@ -506,6 +511,9 @@ def moderation_workflow(request, operation):
             return _error("Forbidden", 403)
         if operation in COMMENT_OPERATIONS:
             return _comments(operation, actor, role, data, envelope)
+        if operation == "appeal_decision" and _comment_appeal(data):
+            # One appeal decision route for every target: a comment appeal id goes to the comment workflow.
+            return _comments("comment_appeal_decision", actor, role, data, envelope)
         if operation in ASSIGNMENT_OPERATIONS:
             if envelope.get("mfa_verified") is not True:
                 return _error("MFA-verified reviewer session required", 403)

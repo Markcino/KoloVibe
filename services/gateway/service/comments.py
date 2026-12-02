@@ -426,7 +426,7 @@ def configuration(request):
 
 
 REPORT_CODES = {"already_reported", "cannot_report_own", "verified_email_required", "idempotency_conflict",
-                "not_found"}
+                "not_found", "already_appealed"}
 REPORT_REASONS = {"spam", "harassment", "copyright", "harmful", "other"}
 
 
@@ -439,18 +439,29 @@ def _report_receipt(value, comment_id):
     _time(value["created_at"])
 
 
-def _moderation(actor, data):
+def _appeal_receipt(value, comment_id):
+    if (not isinstance(value, dict) or set(value) != {"id", "target", "decision_id", "status", "created_at"}
+            or value["target"] != {"type": "comment", "id": comment_id}
+            or value["status"] not in ("open", "denied", "restored")):
+        raise Invalid
+    _id(value["id"])
+    _id(value["decision_id"])
+    _time(value["created_at"])
+
+
+def _moderation(actor, data, operation="comment_report"):
     envelope = {"actor_id": actor["account_id"], "role": actor["role"], "data": data,
                 "email_verified": actor["email_verified"]}
+    statuses, check = ({202}, _report_receipt) if operation == "comment_report" else ({200, 201}, _appeal_receipt)
     try:
-        with signed_internal_request("moderation", "/internal/moderation/comment_report", method="POST", timeout=8,
+        with signed_internal_request("moderation", f"/internal/moderation/{operation}", method="POST", timeout=8,
                                      payload=json.dumps(envelope, separators=(",", ":")).encode()) as response:
             status, raw = response.status, response.read(4097)
-        if status != 202 or len(raw) > 4096:
+        if status not in statuses or len(raw) > 4096:
             raise Invalid
         body = json.loads(raw)
-        _report_receipt(body, data["comment_id"])
-        return JsonResponse(body, status=202)
+        check(body, data["comment_id"])
+        return JsonResponse(body, status=status)
     except HTTPError as error:
         with error:
             try:
@@ -487,3 +498,22 @@ def report(request, comment_id):
         return refusal
     return _moderation(actor, {"comment_id": str(comment_id), "reason": data["reason"],
                                "details": data.get("details", ""), "key": key})
+
+
+@never_cache
+@require_http_methods(["POST"])
+@_guard
+def appeal(request, comment_id):
+    """CM-R-014: the author appeals a platform removal once; Moderation and Engagement decide who may."""
+    actor, refusal = _actor(request)
+    if refusal is not None:
+        return refusal
+    if actor["role"] not in ("viewer", "creator"):
+        return _error("forbidden", 403, "Forbidden")
+    data = _body(request, {"decision_id", "reason"}, {"decision_id", "reason"})
+    _id(data["decision_id"])
+    if not isinstance(data["reason"], str) or not 10 <= len(data["reason"].strip()) <= 2000 \
+            or len(data["reason"]) > 2000:
+        raise Invalid
+    return _moderation(actor, {"comment_id": str(comment_id), "decision_id": data["decision_id"],
+                               "reason": data["reason"]}, "comment_appeal")
