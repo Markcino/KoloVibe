@@ -22,6 +22,7 @@ CAPABILITIES = frozenset({
     "business_review_admin",
     "event_organizer",
     "event_admin",
+    "notifications",
 })
 
 
@@ -44,6 +45,7 @@ def _local(name):
         "business_review_admin": getattr(settings, "LOCAL_BUSINESS_ENABLED", False),
         "event_organizer": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
         "event_admin": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
+        "notifications": True,
     }[name]
 
 
