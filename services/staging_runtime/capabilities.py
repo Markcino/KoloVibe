@@ -16,8 +16,8 @@ Identity and the Gateway stay the authority; this module only decides whether a 
 import re
 
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit")
-CAPABILITIES = ("account_management", "analytics", "audit_read", "engagement", "media", "moderation", "notifications",
-                "points", "watch")
+CAPABILITIES = ("account_management", "analytics", "audit_read", "comments", "engagement", "media", "moderation",
+                "notifications", "points", "watch")
 
 # Which capabilities each service may carry. Creator onboarding keeps its own, older flag.
 APPLICABLE = {
@@ -27,7 +27,7 @@ APPLICABLE = {
     # opens no route on either service. Only the reviewed erasure row turns it on (kolovibe_cluster.erasure_flag_table).
     "creators": frozenset({"media", "account_management"}),
     "content": frozenset({"analytics", "engagement", "media", "moderation"}),
-    "engagement": frozenset({"analytics", "engagement", "points", "watch"}),
+    "engagement": frozenset({"analytics", "comments", "engagement", "points", "watch"}),
     "points": frozenset({"points"}),
     "moderation": frozenset({"moderation", "account_management"}),
     "audit": frozenset({"audit_read"}),
@@ -43,6 +43,7 @@ ERASURE_ONLY = {"creators": frozenset({"account_management"}), "moderation": fro
 REQUIRES = {
     "audit_read": frozenset({"account_management", "moderation"}),
     "notifications": frozenset({"account_management"}),
+    "comments": frozenset({"account_management", "engagement"}),
     "analytics": frozenset({"engagement", "media"}),
     "points": frozenset({"engagement"}),
     "watch": frozenset({"media", "points"}),
@@ -57,6 +58,7 @@ GATEWAY_PEERS = {
     "media": frozenset({"content"}),
     "moderation": frozenset({"content", "identity", "moderation"}),
     "notifications": frozenset({"identity"}),
+    "comments": frozenset({"content", "creators", "engagement", "identity"}),  # creator standing: onboarding flag
     "points": frozenset({"engagement", "points"}),
     "watch": frozenset({"content", "engagement"}),
 }
@@ -116,6 +118,17 @@ def _rules():
     add("gateway", "notifications", "GET", r"/api/v1/admin/notifications/metrics", privileged=True)
     add("gateway", "notifications", "PUT", r"/api/v1/admin/notifications/(?:templates|channels)/[a-z][a-z0-9_]{0,79}",
         privileged=True)
+    # FP-CM: comments, the creator's comment controls and the account's block list; the configuration is
+    # administrator-only with MFA (Engagement decides, the Gateway supplies the live MFA state).
+    add("gateway", "comments", "GET POST", rf"/api/v1/videos/{UUID}/comments", rf"/api/v1/comments/{UUID}/replies",
+        r"/api/v1/me/blocks")
+    add("gateway", "comments", "PATCH DELETE", rf"/api/v1/comments/{UUID}")
+    add("gateway", "comments", "PUT", rf"/api/v1/creators/me/videos/{UUID}/(?:comment-settings|pinned-comment)",
+        r"/api/v1/creators/me/comment-settings")
+    add("gateway", "comments", "GET", rf"/api/v1/creators/me/videos/{UUID}/held-comments")
+    add("gateway", "comments", "POST", rf"/api/v1/creators/me/videos/{UUID}/held-comments/{UUID}/release")
+    add("gateway", "comments", "DELETE", rf"/api/v1/creators/me/videos/{UUID}/comments/{UUID}", rf"/api/v1/me/blocks/{UUID}")
+    add("gateway", "comments", "GET PUT", r"/api/v1/admin/comments/configuration", privileged=True)
     add("gateway", "media", "GET", r"/api/v1/creators/me", r"/api/v1/creators/me/videos",
         rf"/api/v1/creators/me/videos/{UUID}", rf"/api/v1/videos/{UUID}/playback", rf"/api/v1/videos/{UUID}/upload-status")
     add("gateway", "media", "PATCH", r"/api/v1/creators/me", rf"/api/v1/videos/{UUID}")
@@ -195,6 +208,8 @@ def _rules():
     add("engagement", "engagement", "POST", r"/internal/likes", r"/internal/likes/status", r"/internal/follows",
         r"/internal/follows/membership", r"/internal/engagement/shares",
         r"/internal/engagement/(?:like-counts|play-counts|follower-count|trending)", r"/internal/engagement/fraud-holds")
+    add("engagement", "comments", "POST", r"/internal/engagement/comments")
+    add("engagement", "comments", "POST", rf"/internal/moderation/comments/{UUID}", privileged=True)
     add("engagement", "analytics", "POST", r"/internal/engagement/analytics/(?:video|creator)")
     add("engagement", "watch", "POST", rf"/internal/engagement/watch/{OP}")
     add("points", "points", "POST", rf"/internal/points/{OP}", r"/internal/points/admin/(?:balances|account)")

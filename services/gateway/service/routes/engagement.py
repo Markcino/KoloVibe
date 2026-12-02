@@ -5,6 +5,33 @@ from ..capabilities import enabled
 
 
 def patterns():
+    return _engagement() + _comments()
+
+
+def _comments():
+    """FP-CM: comments, creator comment controls, the account's block list and the administrator configuration."""
+    if not enabled("comments"):
+        return []
+    from .. import comments as c
+
+    me = "api/v1/creators/me/videos/<uuid:video_id>/"
+    return [
+        path("api/v1/videos/<uuid:video_id>/comments", c.video_comments, name="api-video-comments"),
+        path("api/v1/comments/<uuid:comment_id>/replies", c.replies, name="api-comment-replies"),
+        path("api/v1/comments/<uuid:comment_id>", c.comment, name="api-comment"),
+        path(me + "comment-settings", c.video_settings, name="api-video-comment-settings"),
+        path(me + "held-comments", c.held_comments, name="api-held-comments"),
+        path(me + "held-comments/<uuid:comment_id>/release", c.release, name="api-held-comment-release"),
+        path(me + "comments/<uuid:comment_id>", c.creator_remove, name="api-creator-comment-remove"),
+        path(me + "pinned-comment", c.pinned, name="api-pinned-comment"),
+        path("api/v1/creators/me/comment-settings", c.defaults, name="api-comment-defaults"),
+        path("api/v1/me/blocks", c.blocks, name="api-blocks"),
+        path("api/v1/me/blocks/<uuid:account_id>", c.unblock, name="api-unblock"),
+        path("api/v1/admin/comments/configuration", c.configuration, name="api-comment-configuration"),
+    ]
+
+
+def _engagement():
     if not enabled("engagement"):
         return []
     from ..following import following_videos

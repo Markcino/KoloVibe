@@ -21,6 +21,7 @@ CAPABILITIES = frozenset({
     "business_reviews",
     "business_review_admin",
     "notifications",
+    "comments",
 })
 
 
@@ -42,6 +43,7 @@ def _local(name):
         "business_reviews": getattr(settings, "LOCAL_BUSINESS_ENABLED", False),
         "business_review_admin": getattr(settings, "LOCAL_BUSINESS_ENABLED", False),
         "notifications": True,
+        "comments": True,
     }[name]
 
 

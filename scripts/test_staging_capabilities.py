@@ -119,7 +119,9 @@ class PolicyDefinitionTests(unittest.TestCase):
                           r"/api/v1/admin/rights-holders", rf"/api/v1/admin/rights-holders/{policy.UUID}/revoke",
                           r"/api/v1/admin/notifications/metrics",
                           r"/api/v1/admin/notifications/(?:templates|channels)/[a-z][a-z0-9_]{0,79}",
-                          r"/internal/auth/notification-admin"})
+                          r"/internal/auth/notification-admin",
+                      r"/api/v1/admin/comments/configuration",
+                      rf"/internal/moderation/comments/{policy.UUID}"})
 
     def test_creator_restriction_admin_routes_need_the_privileged_switch(self):
         media = frozenset({"media"})

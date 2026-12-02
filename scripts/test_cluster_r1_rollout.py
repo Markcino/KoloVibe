@@ -24,7 +24,7 @@ ALL_SERVICES = list(cluster.UPDATE_ORDER)
 
 # Capabilities that are never part of the reviewed R1 rollout row: audit reads (22 November read-back only) and FP-NT
 # notifications (Phase 3, off until a separate staging plan is approved).
-NOT_R1 = frozenset({"audit_read", "notifications"})
+NOT_R1 = frozenset({"audit_read", "comments", "notifications"})
 
 class R1Swarm(AwsSwarm):
     """The AWS fixture plus the R1 secrets the owner would create and the messaging overlay."""

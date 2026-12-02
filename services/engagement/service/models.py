@@ -100,3 +100,105 @@ class FraudHold(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["active", "video_id", "id"], name="eng_active_hold_scope")]
+
+
+class CommentAuthor(models.Model):
+    """FP-CM: the public face of a commenting account. `public_id` is what other people see and block; the account id
+    never leaves Engagement. The display name is the one Identity reported at the account's latest comment."""
+
+    account_id = models.UUIDField(primary_key=True)
+    public_id = models.UUIDField(unique=True, default=uuid.uuid4)
+    display_name = models.CharField(max_length=120)
+
+
+class Comment(models.Model):
+    """FP-CM: a plain-text comment on a published video, or a reply one level deep (CM-R-004)."""
+
+    class State(models.TextChoices):
+        PUBLISHED = "published"
+        HELD = "held"          # matched the creator's word list; visible to its author and the video owner only
+        REMOVED = "removed"    # by the video's creator or the platform
+        DELETED = "deleted"    # by its author, or by account erasure
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    video_id = models.UUIDField()
+    video_creator_id = models.UUIDField()
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="replies")
+    author_account_id = models.UUIDField(null=True, blank=True)
+    text = models.TextField(null=True, blank=True)
+    # Earlier texts, kept for moderators only (CM-R-006); cleared on deletion and erasure.
+    history = models.JSONField(default=list)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.PUBLISHED)
+    platform_hidden = models.BooleanField(default=False)  # CM-R-013: hidden pending a moderation decision
+    removal_source = models.CharField(max_length=10, blank=True, default="")
+    decision_id = models.UUIDField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(default=timezone.now)
+    edited_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["video_id", "created_at"], name="eng_comment_video_idx"),
+                   models.Index(fields=["parent", "created_at"], name="eng_comment_parent_idx"),
+                   models.Index(fields=["author_account_id", "created_at"], name="eng_comment_author_idx")]
+        constraints = [models.CheckConstraint(condition=models.Q(state__in=["removed", "deleted"], text__isnull=True)
+                                              | models.Q(state__in=["published", "held"], text__isnull=False),
+                                              name="eng_comment_text_matches_state")]
+
+
+class VideoCommentSettings(models.Model):
+    """CM-R-009 to CM-R-011: the video owner's choices. Absent means the creator's defaults applied at first use."""
+
+    video_id = models.UUIDField(primary_key=True)
+    creator_id = models.UUIDField()
+    enabled = models.BooleanField(default=True)
+    word_list = models.JSONField(default=list)
+    pinned = models.ForeignKey(Comment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    version = models.PositiveIntegerField(default=1)
+
+
+class CreatorCommentDefaults(models.Model):
+    creator_id = models.UUIDField(primary_key=True)
+    default_mode = models.CharField(max_length=10, default="open")
+    word_list = models.JSONField(default=list)
+    version = models.PositiveIntegerField(default=1)
+
+
+class CommentBlock(models.Model):
+    """CM-R-015: neither account sees the other's comments or replies, and neither can reply to the other."""
+
+    blocker_account_id = models.UUIDField()
+    blocked_account_id = models.UUIDField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["blocker_account_id", "blocked_account_id"],
+                                               name="eng_comment_block_once")]
+
+
+class CommentConfiguration(models.Model):
+    """The administrator-set values FP-CM leaves to the owner with no default (per-video flood limit, retention
+    policy). One row; posting fails closed until both are set."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    per_video_flood_limit = models.PositiveIntegerField(null=True, blank=True)
+    retention_policy_id = models.UUIDField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    changed_by = models.UUIDField(null=True, blank=True)
+    reason_code = models.CharField(max_length=80, blank=True, default="")
+
+
+class CommentIdempotency(models.Model):
+    """CM-R-005: the first successful answer to (account, operation, key) is replayed; a different request under the
+    same key is refused."""
+
+    id = models.BigAutoField(primary_key=True)
+    account_id = models.UUIDField()
+    operation = models.CharField(max_length=40)
+    key = models.CharField(max_length=200)
+    request_hash = models.CharField(max_length=64)
+    status = models.PositiveSmallIntegerField()
+    response = models.JSONField(null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["account_id", "operation", "key"], name="eng_comment_idem_once")]

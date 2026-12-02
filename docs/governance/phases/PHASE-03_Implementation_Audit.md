@@ -22,7 +22,7 @@ Figma parity is the Phase 8 thread's work and was not re-checked here. A row the
 | FP-CR-01 to 03 | Ready for comprehensive testing | Creators onboarding, profiles and restrictions present | Visual approvals only | None |
 | FP-CT-01 to 07 | Ready for comprehensive testing, CT-05 Partial | Content media, edit review, copyright, analytics present | CT-05 policy text (#154, #165) | None for engineering |
 | FP-EN-01 to 04 | Ready for comprehensive testing | Engagement likes, follows, shares, watch, fraud holds present | General-release points parameters (#137) stay disabled | None |
-| **FP-EN-05 Comments** | **Missing** | No comment model, route or event in Engagement; DOC-205 has 13 planned comment operations | Whole chain | **Next batch:** Engagement comments to FP-CM |
+| **FP-EN-05 Comments** | **Missing** | No comment model, route or event in Engagement; DOC-205 has 13 planned comment operations | Whole chain | **Batch 2** (section 5), except reports and moderation decisions |
 | FP-PT-01 | Defective (staging) | Points ledger code present | D13-001: staging signing-key mismatch, Plan G prepared (#333 merged), rollout not executed | Staging thread owns the rollout; no code change needed |
 | FP-PT-02 | Ready for comprehensive testing | Present | None | None |
 | FP-MD-01, 02 | Ready for comprehensive testing | Present | Comment reports wait on FP-EN-05 | Wire with comments |
@@ -74,7 +74,49 @@ Figma parity is the Phase 8 thread's work and was not re-checked here. A row the
 - **Dedicated database role.** `identity_notify_rt` (FP-NT section 6) is staging infrastructure.
 - **Real FCM credentials.** NT-D1 needs a KoloVibe-owned Firebase project from the owner.
 
-## 4. Material engineering decisions
+## 4. Batch 2: comments (FP-CM)
+
+Engagement owns comments. The Gateway builds the actor from Identity and Creators, never from the request, and checks that the video is public in Content before it forwards one operation.
+
+- **Data:** Engagement migration `0007` adds comment, author, per-video settings, creator defaults, blocks, configuration and idempotency tables. It adds tables only.
+- **Posting:**
+  - NFC plain text of up to 500 characters, with control, zero-width and bidirectional characters removed;
+  - a verified email is required, and a suspended creator cannot post;
+  - rate limits of 5 a minute and 200 a day (CM-D1);
+  - one level of replies;
+  - the creator's word list holds a comment for the creator's review.
+- **Fail closed:** the per-video flood limit and the retention policy are owner values with no default. Posting answers 503 `comments_not_configured` until an administrator sets both.
+- **Editing and deleting:**
+  - the author can edit within 15 minutes, with a version check, and the history is kept;
+  - deleting by the author, or removal by the creator, clears the text and history and leaves a placeholder only where visible replies hang from it;
+  - creator removal is not appealable (CM-D3).
+- **Creator controls:** comments on or off per video, a word list, one pinned comment, held-comment release, and defaults for new videos.
+- **Blocks:** a block hides comments in both directions and stops replies. The block list is paged.
+- **Reading:** anonymous reads are off (CM-D2). Cursors are signed and bound to the viewer, the video and the order. The pinned comment counts toward the first page.
+- **Administration:** the configuration needs an administrator with live MFA, checked by the Gateway before anything is forwarded and again by Engagement. Approved values cannot be changed (409 `approved_value_fixed`). A change needs a reason code and a version.
+- **Privacy:** erasure turns the person's comments into placeholders with no author, and deletes their author record, blocks and idempotency rows. The access export includes their comments.
+- **Gateway:** 17 operations, marked `local` in DOC-205. A new staging capability, `comments`, requires `account_management` and `engagement`, and is not in the reviewed R1 rollout row. On staging it also needs the creator onboarding flag, which opens the creator standing read, as `me/standing` already does.
+- **Moderation read:** Engagement serves one comment's restricted context to Moderation only (`/internal/moderation/comments/{id}`). Moderation does not call it yet.
+
+**Not in this batch.** These are batch 3, through Moderation:
+
+- comment reports;
+- auto-hide at 3 distinct reporters;
+- platform decisions and appeals;
+- the moderator comment context;
+- report counts.
+
+Their four DOC-205 operations stay `planned`.
+
+**Contract corrections (delegated routine decisions):**
+
+- `P2CommentDefaults` required `blocked_terms`, a property that does not exist. It now requires `word_list`.
+- `POST /me/blocks` answered `P2List`. It now answers `P2BlockView`.
+- `P2BlockView` gains `display_name`, so a person can tell who they blocked.
+- `P2CommentConfiguration` allows null for the two unset owner values. It accepts `reason_code` on PUT.
+- `order` and `sort` on the comment list are aliases. A request that gives both with different values is refused.
+
+## 5. Material engineering decisions
 
 | ID | Decision | Why |
 | --- | --- | --- |
@@ -83,3 +125,6 @@ Figma parity is the Phase 8 thread's work and was not re-checked here. A row the
 | P3-TD-03 | Idempotency stores only successful answers | A refused request (for example, a missing step-up proof) can be retried under the same key; a different request under a used key is still 409 |
 | P3-TD-04 | Action digest optional at issuance, mandatory at consumption | The proof is single-use and session-bound either way; binding at issuance is stronger and is used when the client sends it |
 | P3-TD-05 | `[OWNER VALUE]` inbox window 90 days and 10 activity pushes per hour are settings with the NT-D3 approved defaults | Never constants; changeable without code |
+| P3-TD-06 | Comment posting fails closed until the owner sets the per-video flood limit and the retention policy | FP-CM gives them no default; inventing one is not allowed |
+| P3-TD-07 | The comment configuration is gated at the Gateway (administrator, live MFA) as well as in Engagement | Defense in depth; a non-administrator request never reaches Engagement |
+| P3-TD-08 | A comment shown to the public carries a public account id, never the internal account id | Blocking needs a handle, and the internal id must not leak; the public id is random and unlinkable |

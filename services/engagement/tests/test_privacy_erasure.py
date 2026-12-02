@@ -39,7 +39,8 @@ class EngagementErasureTests(TestCase):
         event_type, confirmation = self.recorded.call_args.args
         self.assertEqual(event_type, "privacy.erasure_confirmed")
         self.assertEqual(confirmation, {"request_id": self.request_id, "account_id": self.person, "service": "engagement",
-                                        "counts": {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1},
+                                        "counts": {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1,
+                                               "comments": 0, "comment_blocks": 0},
                                         "retained": ["qualified_watches"]})
 
     def test_a_repeat_delivery_changes_nothing(self):

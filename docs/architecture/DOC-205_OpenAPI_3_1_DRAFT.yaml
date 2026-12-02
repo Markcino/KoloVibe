@@ -10907,7 +10907,7 @@ paths:
       - Engagement
       summary: GET /videos/{video_id}/comments
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11017,7 +11017,7 @@ paths:
       - Engagement
       summary: POST /videos/{video_id}/comments
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11107,7 +11107,7 @@ paths:
       - Engagement
       summary: GET /comments/{comment_id}/replies
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11210,7 +11210,7 @@ paths:
       - Engagement
       summary: POST /comments/{comment_id}/replies
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11300,7 +11300,7 @@ paths:
       - Engagement
       summary: PATCH /comments/{comment_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11388,7 +11388,7 @@ paths:
       - Engagement
       summary: DELETE /comments/{comment_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11564,7 +11564,7 @@ paths:
       - Engagement
       summary: PUT /creators/me/videos/{video_id}/comment-settings
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11655,7 +11655,7 @@ paths:
       - Engagement
       summary: GET /me/blocks
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11746,7 +11746,7 @@ paths:
       - Engagement
       summary: POST /me/blocks
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11764,7 +11764,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/P2List'
+                $ref: '#/components/schemas/P2BlockView'
           headers:
             Cache-Control:
               schema:
@@ -11830,7 +11830,7 @@ paths:
       - Engagement
       summary: DELETE /me/blocks/{account_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -34922,7 +34922,7 @@ paths:
       tags:
       - Engagement
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-011
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -36110,7 +36110,7 @@ paths:
       - Engagement
       summary: PUT /creators/me/comment-settings
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36194,7 +36194,7 @@ paths:
       - Engagement
       summary: DELETE /creators/me/videos/{video_id}/comments/{comment_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36283,7 +36283,7 @@ paths:
       - Engagement
       summary: PUT /creators/me/videos/{video_id}/pinned-comment
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36372,7 +36372,7 @@ paths:
       - Engagement
       summary: POST /creators/me/videos/{video_id}/held-comments/{comment_id}/release
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36468,7 +36468,7 @@ paths:
       - Engagement
       summary: GET /admin/comments/configuration
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36548,7 +36548,7 @@ paths:
       - Engagement
       summary: PUT /admin/comments/configuration
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -45297,11 +45297,17 @@ components:
         account_id:
           type: string
           format: uuid
+          description: The blocked member's public account id (the `author.public_account_id` of their comments).
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
         created_at:
           type: string
           format: date-time
       required:
       - account_id
+      - display_name
       - created_at
     P2CategoryView:
       type: object
@@ -46085,7 +46091,7 @@ components:
             maxLength: 80
       required:
       - default_mode
-      - blocked_terms
+      - word_list
       - version
       description: Default for new videos only; explicit per-video settings take precedence. Same Engagement store/writer
         as per-video settings; no retroactive exposure or platform moderation override.
@@ -46197,14 +46203,25 @@ components:
         rate_per_day:
           const: 200
         per_video_flood_limit:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
+          description: Null until the owner sets it; posting fails closed while it is null. A PUT must send a value.
         retention_policy_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
+          description: Null until the owner sets it; posting fails closed while it is null. A PUT must send a value.
         version:
           type: integer
           minimum: 1
+        reason_code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+          maxLength: 80
+          description: Required on PUT and recorded with the change; never returned.
       required:
       - max_length
       - edit_window_minutes
