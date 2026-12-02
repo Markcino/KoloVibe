@@ -8,7 +8,7 @@ import os
 import ssl
 from urllib.parse import urlsplit
 
-from django.db import DatabaseError
+from .delivery_policy import consumer_task_base
 
 QUEUE = "kolovibe.creators"
 
@@ -57,8 +57,8 @@ def build_app():
 app = build_app()
 
 
-@app.task(name="kolovibe.creators.event", ignore_result=True, autoretry_for=(DatabaseError,), retry_backoff=True,
-          max_retries=10)
+# Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py.
+@app.task(name="kolovibe.creators.event", ignore_result=True, base=consumer_task_base("creators", QUEUE))
 def receive_event(event_id, event_type, payload):
     """Apply an erasure or export request once. Anything else is rejected, never acknowledged as handled."""
     import django
