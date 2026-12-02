@@ -9,6 +9,7 @@ from django.conf import settings
 from django.db import DatabaseError
 
 from . import media_encoding, media_storage
+from .delivery_policy import consumer_task_base
 
 
 QUEUE = "kolovibe.content.media"
@@ -72,8 +73,11 @@ def render_cover(self, video_id):
         raise self.retry(countdown=min(30 * (self.request.retries + 1), 180)) from None
 
 
-@app.task(bind=True, name="kolovibe.content.event", max_retries=12)
-def receive_event(self, event_id, event_type, payload):
+# Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py. An R2 outage or a local
+# I/O failure is transient, like a database outage.
+@app.task(name="kolovibe.content.event", ignore_result=True,
+          base=consumer_task_base("content", QUEUE, transient=(media_storage.StorageUnavailable, OSError)))
+def receive_event(event_id, event_type, payload):
     """Decision C: erase one creator's videos, or assemble their export, once. Anything else is rejected, never
     acknowledged as handled."""
     from .events import ERASURE_REQUESTED, EXPORT_REQUESTED
@@ -81,7 +85,4 @@ def receive_event(self, event_id, event_type, payload):
 
     if not isinstance(payload, dict) or event_type not in (ERASURE_REQUESTED, EXPORT_REQUESTED):
         raise ValueError("Unexpected Content event")
-    try:
-        return (erase if event_type == ERASURE_REQUESTED else export)(event_id, payload)
-    except (media_storage.StorageUnavailable, DatabaseError, OSError):
-        raise self.retry(countdown=min(30 * (self.request.retries + 1), 180)) from None
+    return (erase if event_type == ERASURE_REQUESTED else export)(event_id, payload)

@@ -7,6 +7,8 @@ import os
 import ssl
 from urllib.parse import urlsplit
 
+from .delivery_policy import consumer_task_base
+
 SERVICE = "engagement"
 QUEUE = "kolovibe.engagement"
 
@@ -86,7 +88,8 @@ def build_app():
 # HTTP service startup does not import this module.
 app = build_app()
 
-@app.task(name="kolovibe.engagement.event", ignore_result=True)
+# Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py.
+@app.task(name="kolovibe.engagement.event", ignore_result=True, base=consumer_task_base("engagement", QUEUE))
 def receive_event(event_id, event_type, payload):
     """Persist an idempotent receive marker, not unapproved engagement/point awards; or erase or export (Decision C)."""
     if not isinstance(payload, dict) or not isinstance(event_type, str):
