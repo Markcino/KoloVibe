@@ -20,7 +20,7 @@ from service.service_auth import CALLER_PATHS, ServiceAuthMiddleware
 
 SERVICE = Path(__file__).resolve().parents[1].name
 EVERY_SERVICE = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit", "business",
-                 "events")
+                 "events", "advertising")
 ALLOWED = sorted(CALLER_PATHS)
 FORBIDDEN_BODY = b'{"detail": "Forbidden"}'
 
