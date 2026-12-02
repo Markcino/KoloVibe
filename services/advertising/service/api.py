@@ -179,4 +179,4 @@ def dispatch(request, operation):
         return _error(503, "Advertising service unavailable", "service_unavailable")
 
 
-from . import advertisers, grants  # noqa: E402,F401  (registers the operations)
+from . import advertisers, enforcement, grants, verification  # noqa: E402,F401  (registers the operations)

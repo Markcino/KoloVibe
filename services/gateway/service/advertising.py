@@ -22,6 +22,15 @@ OPERATIONS = {
     "grant_list": ("administrator", False, ("cursor", "limit")),
     "grant_create": ("administrator", False, ()),
     "grant_revoke": ("administrator", False, ()),
+    "verification_get": ("customer", False, ()),
+    "verification_submit": ("customer", False, ()),
+    "verification_respond": ("customer", False, ()),
+    "review_queue": ("staff", True, ("cursor", "limit", "assignment")),
+    "review_case": ("staff", True, ("assignment",)),
+    "review_claim": ("staff", True, ()),
+    "review_decide": ("staff", True, ()),
+    "advertiser_suspend": ("staff", True, ()),
+    "advertiser_restore": ("staff", True, ()),
 }
 
 advertising_endpoint = domain_endpoint("advertising", OPERATIONS)

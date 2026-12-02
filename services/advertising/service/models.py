@@ -137,6 +137,90 @@ class AdvertisingGrant(models.Model):
         return self.expires_at is not None and self.expires_at <= timezone.now()
 
 
+class VerificationCase(models.Model):
+    """One advertiser verification submission and its review (AD-R-003; DR-AD-12 values from the policy file).
+
+    Evidence is structured text (kind plus reference); no file is accepted until DR-AD-06 is decided.
+    """
+
+    class State(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        CLAIMED = "claimed", "Claimed"
+        INFORMATION_REQUESTED = "information_requested", "Information requested"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    OPEN = ("submitted", "claimed", "information_requested")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    advertiser = models.ForeignKey(Advertiser, on_delete=models.PROTECT, related_name="verification_cases")
+    state = models.CharField(max_length=24, choices=State.choices, default=State.SUBMITTED)
+    submitted_by_account_id = models.UUIDField()
+    submitted_at = models.DateTimeField(default=timezone.now)
+    claimed_by_account_id = models.UUIDField(null=True, blank=True)
+    reason_code = models.CharField(max_length=80, blank=True, default="")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["submitted", "claimed", "information_requested",
+                                                          "approved", "rejected"]), name="ad_case_state"),
+            models.UniqueConstraint(fields=["advertiser"],
+                                    condition=Q(state__in=["submitted", "claimed", "information_requested"]),
+                                    name="ad_one_open_case"),
+            models.CheckConstraint(condition=Q(version__gte=1), name="ad_case_version"),
+        ]
+        indexes = [models.Index(fields=["state", "id"], name="ad_case_queue_idx")]
+
+
+class VerificationEvidence(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    case = models.ForeignKey(VerificationCase, on_delete=models.PROTECT, related_name="evidence")
+    kind = models.CharField(max_length=80)
+    reference = models.CharField(max_length=1000)
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class VerificationDecision(models.Model):
+    """Append-only reviewer decisions: who decided what, under which reason code and policy version."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    case = models.ForeignKey(VerificationCase, on_delete=models.PROTECT, related_name="decisions")
+    decided_by_account_id = models.UUIDField()
+    outcome = models.CharField(max_length=24)
+    reason_code = models.CharField(max_length=80)
+    policy_version = models.CharField(max_length=80)
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(outcome__in=["approve", "reject", "changes_requested"]),
+                                              name="ad_decision_outcome")]
+
+
+class AdvertiserEnforcement(models.Model):
+    """Append-only suspension and restoration actions (DR-AD-14 reason codes from policy). `restrict` is reserved:
+    DOC-205 has no advertiser restrict operation yet."""
+
+    class Action(models.TextChoices):
+        RESTRICT = "restrict", "Restrict"
+        SUSPEND = "suspend", "Suspend"
+        RESTORE = "restore", "Restore"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    advertiser = models.ForeignKey(Advertiser, on_delete=models.PROTECT, related_name="enforcement")
+    action = models.CharField(max_length=8, choices=Action.choices)
+    actor_account_id = models.UUIDField()
+    reason_code = models.CharField(max_length=80)
+    from_state = models.CharField(max_length=24)
+    to_state = models.CharField(max_length=24)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(action__in=["restrict", "suspend", "restore"]),
+                                              name="ad_enforcement_action")]
+        indexes = [models.Index(fields=["advertiser", "created_at"], name="ad_enforcement_idx")]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)

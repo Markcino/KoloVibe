@@ -91,6 +91,28 @@ class EventsGatewayTests(SimpleTestCase):
         self.assertEqual(self.call({"GET": "grant_list"}, method="GET").status_code, 200)
         self.assertIs(json.loads(peer.call_args.kwargs["payload"])["mfa_verified"], True)
 
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal")
+    def test_review_and_suspension_routes_take_mfa_staff_with_a_verified_email(self, principal, peer):
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)
+        self.assertEqual(self.call({"GET": "review_queue"}, method="GET").status_code, 403)
+        peer.assert_not_called()
+        peer.return_value = Response(b'{"items":[],"next_cursor":null}')
+        for role in ("moderator", "administrator"):
+            principal.return_value = (ACTOR, role)
+            self.assertEqual(self.call({"GET": "review_queue"}, method="GET").status_code, 200, role)
+            self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+            envelope = json.loads(peer.call_args.kwargs["payload"])
+            self.assertEqual((envelope["role"], envelope["mfa_verified"], envelope["email_verified"],
+                              envelope["step_up"]), (role, True, True, None))
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {})
+        advertiser = str(uuid4())
+        self.call({"POST": "advertiser_suspend"}, body={"version": 1, "reason_code": "policy_breach"},
+                  headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "client-sent"},
+                  advertiser_id=advertiser)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["step_up"], envelope["data"]["advertiser_id"]), (None, advertiser))
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "advertiser_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))

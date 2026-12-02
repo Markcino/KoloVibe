@@ -3,11 +3,15 @@ from django.db import connection
 
 from .models import AuditDelivery, AuditEvent
 
-KINDS = {"advertising.advertiser_registered", "advertising.advertiser_updated", "advertising.advertiser_closed",
-         "advertising.membership_granted", "advertising.membership_role_changed", "advertising.membership_removed",
-         "advertising.invitation_created", "advertising.invitation_revoked", "advertising.invitation_redeemed",
-         "advertising.grant_created", "advertising.grant_list_read",
-         "advertising.grant_revoked"}
+KINDS = {"advertising.advertiser_closed", "advertising.advertiser_registered",
+         "advertising.advertiser_restored", "advertising.advertiser_suspended",
+         "advertising.advertiser_updated", "advertising.grant_created", "advertising.grant_list_read",
+         "advertising.grant_revoked", "advertising.invitation_created", "advertising.invitation_redeemed",
+         "advertising.invitation_revoked", "advertising.membership_granted", "advertising.membership_removed",
+         "advertising.membership_role_changed", "advertising.verification_case_read",
+         "advertising.verification_claimed", "advertising.verification_decided",
+         "advertising.verification_queue_read", "advertising.verification_responded",
+         "advertising.verification_submitted"}
 SUBJECT_TYPES = {"advertiser", "account"}
 
 
