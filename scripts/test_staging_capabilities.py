@@ -116,7 +116,10 @@ class PolicyDefinitionTests(unittest.TestCase):
                           rf"/api/v1/admin/creator-restriction-appeals/{policy.UUID}/decision",
                           r"/api/v1/admin/creator-restriction-appeals",
                           r"/internal/creators/restrictions/(?:issue|lift|list|appeals|decide)",
-                          r"/api/v1/admin/rights-holders", rf"/api/v1/admin/rights-holders/{policy.UUID}/revoke"})
+                          r"/api/v1/admin/rights-holders", rf"/api/v1/admin/rights-holders/{policy.UUID}/revoke",
+                          r"/api/v1/admin/notifications/metrics",
+                          r"/api/v1/admin/notifications/(?:templates|channels)/[a-z][a-z0-9_]{0,79}",
+                          r"/internal/auth/notification-admin"})
 
     def test_creator_restriction_admin_routes_need_the_privileged_switch(self):
         media = frozenset({"media"})

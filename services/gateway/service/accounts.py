@@ -16,6 +16,8 @@ from .internal_client import signed_internal_request
 
 MAX_BODY = 4096
 MAX_RESPONSE = 8192
+NOTIFICATION_PATHS = {"/internal/auth/notifications", "/internal/auth/notification-preferences",
+                      "/internal/auth/devices", "/internal/auth/notification-admin"}
 
 
 def _json(data, status):
@@ -67,6 +69,10 @@ def _invoke(path, data, success_statuses, *, max_response=MAX_RESPONSE):
         if error.code == 409 and path == "/internal/auth/privacy-review":
             from .privacy_review import CONFLICTS
             if result.get("code") in CONFLICTS:
+                payload["code"] = result["code"]
+        if path in NOTIFICATION_PATHS:
+            from .notifications import CODES
+            if result.get("code") in CODES:
                 payload["code"] = result["code"]
         if (error.code == 409 and path in ("/internal/auth/register", "/internal/auth/legal")
                 and result.get("code") == "legal_version_outdated"):
@@ -215,11 +221,13 @@ def step_up(request):
     if token is None:
         return _json({"detail": "Unauthorized"}, 401)
     try:
-        data = _body(request, {"current_password", "purpose", "resource_id"})
+        data = _body(request, {"current_password", "purpose", "resource_id", "action_digest"})
         if (not {"current_password", "purpose"} <= set(data)
                 or not isinstance(data["current_password"], str) or not 1 <= len(data["current_password"]) <= 128
                 or not isinstance(data["purpose"], str) or not 3 <= len(data["purpose"]) <= 64
-                or ("resource_id" in data and not isinstance(data["resource_id"], str))):
+                or ("resource_id" in data and not isinstance(data["resource_id"], str))
+                or ("action_digest" in data and (not isinstance(data["action_digest"], str)
+                                                 or len(data["action_digest"]) != 64))):
             raise ValueError
         if "resource_id" in data:
             data["resource_id"] = str(uuid.UUID(data["resource_id"]))

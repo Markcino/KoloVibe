@@ -144,6 +144,9 @@ class StepUpProof(models.Model):
     purpose = models.CharField(max_length=64)
     audience = models.CharField(max_length=32)
     resource_id = models.UUIDField(null=True, blank=True)
+    # Action-bound purposes (step_up.ACTION_BOUND): the SHA-256 of the one action this proof was issued for, or ""
+    # when the client bound only the purpose and resource; the action is then bound when the proof is consumed.
+    action_digest = models.CharField(max_length=64, blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
@@ -159,6 +162,11 @@ class NotificationPreferences(models.Model):
     email_notifications = models.BooleanField(default=False)
     push_notifications = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
+    # FP-NT NT-R-004 and NT-R-010: per-category channel choices and quiet hours. Empty means the registry defaults
+    # (notifications.CATEGORY_DEFAULTS). `version` is the revision a client must echo to change them (409 otherwise).
+    categories = models.JSONField(default=dict)
+    quiet_hours = models.JSONField(default=dict)
+    version = models.PositiveIntegerField(default=1)
 
 
 class PrivacyRequest(models.Model):
@@ -398,3 +406,98 @@ class AccessExportPart(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["export", "service"], name="unique_export_part_service")]
+
+
+class Notification(models.Model):
+    """FP-NT: one inbox item. Created once per (source event, recipient, template key) (NT-R-002). The title is the
+    template's generic text; nothing private is stored here, only a typed target the app opens under its own
+    authorization. `deleted_at` hides the item from the person but keeps the deduplication key."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="notifications")
+    key = models.CharField(max_length=16)
+    category = models.CharField(max_length=16)
+    template_version = models.PositiveIntegerField()
+    event_id = models.UUIDField()
+    title = models.CharField(max_length=160)
+    target_type = models.CharField(max_length=32, blank=True, default="")
+    target_id = models.UUIDField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    read_at = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["event_id", "account", "key"], name="notification_once")]
+        indexes = [models.Index(fields=["account", "-created_at", "-id"], name="notification_inbox"),
+                   models.Index(fields=["created_at"], name="notification_age")]
+
+
+class NotificationDevice(models.Model):
+    """A push token bound to the live login session that registered it (NT-R-005). Push goes only to devices whose
+    session is still live, so a revoked or expired session gets no further pushes even before the row is removed."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="notification_devices")
+    session = models.ForeignKey(LoginSession, on_delete=models.CASCADE, related_name="notification_devices")
+    token = models.CharField(max_length=4096)
+    token_digest = models.CharField(max_length=64, unique=True)
+    platform = models.CharField(max_length=8)
+    app_version = models.CharField(max_length=40)
+    locale = models.CharField(max_length=30)
+    registered_at = models.DateTimeField(default=timezone.now)
+
+
+class NotificationDelivery(models.Model):
+    """One channel's delivery of one notification, with retry state (NT-R-012). Inbox items have no row here: the
+    inbox row itself is the delivery."""
+
+    class State(models.TextChoices):
+        QUEUED = "queued"
+        DELIVERED = "delivered"
+        FAILED = "failed"
+        SUPPRESSED = "suppressed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    notification = models.ForeignKey(Notification, on_delete=models.CASCADE, related_name="deliveries")
+    channel = models.CharField(max_length=8)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.QUEUED)
+    reason = models.CharField(max_length=32, blank=True, default="")
+    attempts = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notification", "channel"], name="notification_channel_once")]
+        indexes = [models.Index(fields=["state", "next_attempt_at"], name="notification_delivery_due")]
+
+
+class NotificationControl(models.Model):
+    """NT-R-014: an administrator's switch for one template (`nt_cr_upload`) or channel (`push`, `email`). No row
+    means enabled at version 1."""
+
+    key = models.CharField(max_length=80, primary_key=True)
+    kind = models.CharField(max_length=8)
+    enabled = models.BooleanField(default=True)
+    version = models.PositiveIntegerField(default=1)
+    reason_code = models.CharField(max_length=80)
+    changed_by = models.UUIDField()
+    changed_at = models.DateTimeField(default=timezone.now)
+
+
+class IdempotencyRecord(models.Model):
+    """DOC-205 P2Idempotency: the first answer to (account, operation, key) is replayed for the same request and a
+    different request under the same key is refused with 409. Records expire after IDEMPOTENCY_HOURS."""
+
+    id = models.BigAutoField(primary_key=True)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="idempotency_records")
+    operation = models.CharField(max_length=64)
+    key = models.CharField(max_length=200)
+    request_hash = models.CharField(max_length=64)
+    status = models.PositiveSmallIntegerField()
+    response = models.JSONField(null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["account", "operation", "key"], name="idempotency_once")]
+        indexes = [models.Index(fields=["created_at"], name="idempotency_age")]
