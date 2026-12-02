@@ -8,8 +8,8 @@ from .standing import identity_context
 from .internal_client import signed_internal_request
 
 
-def principal(request):
-    actor = authenticated_actor(request, require_verified_email=False)
+def principal(request, *, require_verified_email=False):
+    actor = authenticated_actor(request, require_verified_email=require_verified_email)
     if isinstance(actor, JsonResponse):
         return actor
     account, role = actor

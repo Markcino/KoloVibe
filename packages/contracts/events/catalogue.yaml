@@ -3502,7 +3502,16 @@ audit_http:
     - events.membership_role_changed
     - events.organizer_closed
     - events.organizer_registered
+    - events.organizer_restored
+    - events.organizer_restricted
+    - events.organizer_suspended
     - events.organizer_updated
+    - events.verification_case_read
+    - events.verification_claimed
+    - events.verification_decided
+    - events.verification_queue_read
+    - events.verification_responded
+    - events.verification_submitted
     advertising:
     - advertising.advertiser_closed
     - advertising.advertiser_registered

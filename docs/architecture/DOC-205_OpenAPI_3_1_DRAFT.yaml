@@ -12444,7 +12444,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/verification
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -12452,7 +12452,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12529,7 +12529,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/verification
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -12537,7 +12537,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12622,7 +12622,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/verification/respond
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -12630,7 +12630,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -16897,7 +16897,7 @@ paths:
       - Events
       summary: GET /admin/organizers/verification
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=organizer_review; grants(any when nonempty)=;
@@ -16905,7 +16905,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       responses:
         '200':
@@ -17000,7 +17000,7 @@ paths:
       - Events
       summary: GET /admin/organizers/verification/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=organizer_review; grants(any when nonempty)=;
@@ -17008,7 +17008,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -17094,7 +17094,7 @@ paths:
       - Events
       summary: POST /admin/organizers/verification/{id}/claim
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=organizer_review; grants(any when nonempty)=;
@@ -17102,7 +17102,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -17189,7 +17189,7 @@ paths:
       - Events
       summary: POST /admin/organizers/verification/{id}/decision
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=organizer_review; grants(any when nonempty)=;
@@ -17197,7 +17197,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -18833,7 +18833,7 @@ paths:
       - Events
       summary: POST /admin/organizers/{id}/restrict
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -18841,7 +18841,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -18935,7 +18935,7 @@ paths:
       - Events
       summary: POST /admin/organizers/{id}/suspend
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -18943,7 +18943,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -19040,7 +19040,7 @@ paths:
       - Events
       summary: POST /admin/organizers/{id}/restore
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -19048,7 +19048,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
