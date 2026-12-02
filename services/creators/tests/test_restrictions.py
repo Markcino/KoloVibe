@@ -179,3 +179,30 @@ class RestrictionTests(TestCase):
     def test_unknown_account_has_no_capabilities(self):
         result = json.loads(self.call("capabilities", {}, actor=uuid4(), role="viewer").content)
         self.assertEqual(result, {"creator_id": None, "upload": False, "publish": False, "monetization": False})
+
+
+class CommentAuthorStandingTests(RestrictionTests):
+    """CM-R-020: one word for a comment author's creator measures, for a reviewer through the Gateway."""
+
+    def standing(self, account=None, role="moderator"):
+        response = self.call("standing", {"account_id": str(account or self.account)}, actor=uuid4(), role=role)
+        return response.status_code, json.loads(response.content)
+
+    def test_the_most_severe_measure_in_force_names_the_standing(self):
+        self.assertEqual(self.standing(), (200, {"standing": "active"}))
+        self.assertEqual(self.standing(uuid4()), (200, {"standing": "active"}), "a viewer has no creator measures")
+        self.issue("warning", key="restriction-key-0101")
+        self.assertEqual(self.standing()[1]["standing"], "warned")
+        self.issue("monetization", key="restriction-key-0102")
+        self.assertEqual(self.standing(role="administrator")[1]["standing"], "restricted")
+        self.issue("suspension", key="restriction-key-0103")
+        self.assertEqual(self.standing()[1]["standing"], "suspended")
+        CreatorRestriction.objects.update(lifted_at=timezone.now(), lifted_by=self.other_admin, lift_reason=REASON)
+        self.assertEqual(self.standing()[1]["standing"], "active")
+
+    def test_only_a_reviewer_through_the_gateway_may_ask(self):
+        for role in ("viewer", "creator"):
+            self.assertEqual(self.standing(role=role)[0], 403)
+        response = self.call("standing", {"account_id": str(self.account)}, role="moderator", caller="moderation")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.call("standing", {"account_id": "x"}, role="moderator").status_code, 400)

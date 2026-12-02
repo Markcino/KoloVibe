@@ -46,7 +46,18 @@ FIELDS = {
     "rights-holders": {"cursor"}, "rights-holder-verify": {"account_id", "organisation", "evidence"},
     "rights-holder-revoke": {"account_id"},
     **{operation: {"target_id", "action", "reason", "key"} for operation in DECISIONS},
+    # FP-CM comment moderation (service/comment_moderation.py); `details` is optional on a report.
+    "comment_report": {"comment_id", "reason", "key"}, "comment_reports": {"cursor"}, "comment_appeals": {"cursor"},
+    "comment_context": {"target_id"},
+    "comment_decision": {"target_id", "action", "reason_code", "policy_version", "version", "key"},
+    "comment_appeal": {"comment_id", "decision_id", "reason"},
+    "comment_appeal_decision": {"target_id", "action", "reason", "key"},
 }
+COMMENT_OPERATIONS = {"comment_report", "comment_reports", "comment_appeals", "comment_context", "comment_decision",
+                      "comment_appeal", "comment_appeal_decision"}
+COMMENT_REVIEW = {"comment_reports", "comment_appeals", "comment_context", "comment_decision",
+                  "comment_appeal_decision"}
+OPTIONAL = {"comment_report": {"details"}, "comment_reports": {"status"}, "comment_appeals": {"status"}}
 
 
 ASSIGNMENT_OPERATIONS = {"assignment_list", "assignment_set", "assignment_summary"}
@@ -135,7 +146,7 @@ def _report(actor, data):
     report_id = uuid5(actor, "report:" + _key(data["key"]))
     report = Report.objects.filter(pk=report_id).first()
     if report is None:
-        if Report.objects.filter(video_id=video_id, reporter_id=actor, status="open").exists():
+        if Report.objects.filter(video_id=video_id, reporter_id=actor, status="open", target_type="video").exists():
             return JsonResponse({"detail": "An open report already exists", "code": "already_reported"}, status=409)
         snapshot = _content("inspect", {"video_id": str(video_id)})
         if snapshot is None or (snapshot["state"], snapshot["visibility"]) != ("published", "public"):
@@ -154,12 +165,12 @@ def _report(actor, data):
                                                        claimant_verified=holder is not None,
                                                        organisation=holder.organisation if holder else "")
         except IntegrityError:
-            if Report.objects.filter(video_id=video_id, reporter_id=actor, status="open").exists():
+            if Report.objects.filter(video_id=video_id, reporter_id=actor, status="open", target_type="video").exists():
                 return JsonResponse({"detail": "An open report already exists", "code": "already_reported"}, status=409)
             raise
     else:
         created = False
-    if (report.video_id, report.reason, report.details) != (video_id, reason, details):
+    if (report.target_type, report.video_id, report.reason, report.details) != ("video", video_id, reason, details):
         return _error("Idempotency key already used", 409)
     if data.get("work_reference"):
         notice = CopyrightNotice.objects.filter(report=report).first()
@@ -230,7 +241,7 @@ def _queue(operation, cursor, actor, role, status=None):
         if page is None:
             raise ContentUnavailable
         return JsonResponse(page)
-    query = (Report.objects.filter(status=status) if operation == "reports"
+    query = (Report.objects.filter(status=status, target_type="video") if operation == "reports"
              else Appeal.objects.select_related("removal").filter(status=status))
     if ids is not None:
         query = query.filter(pk__in=ids)
@@ -244,7 +255,7 @@ def _queue(operation, cursor, actor, role, status=None):
 
 def _own_records(operation, actor, data):
     is_report = operation in ("own_reports", "own_report")
-    query = (Report.objects.filter(reporter_id=actor) if is_report else
+    query = (Report.objects.filter(reporter_id=actor, target_type="video") if is_report else
              Appeal.objects.select_related("removal").filter(appellant_id=actor))
     render = _report_data if is_report else _appeal_data
     if operation in ("own_report", "own_appeal"):
@@ -285,7 +296,7 @@ def _reserve(operation, actor, data, role):
             return existing
         report = appeal = None
         if operation == "report_decision":
-            report = Report.objects.select_for_update().filter(pk=target).first()
+            report = Report.objects.select_for_update().filter(pk=target, target_type="video").first()
             if report is None:
                 return _error("Report not found", 404)
             if report.status != "open":
@@ -443,6 +454,37 @@ def _standing(actor, data):
     return JsonResponse({"notices": notices})
 
 
+def _comment_appeal(data):
+    from .models import CommentAppeal
+    return CommentAppeal.objects.filter(pk=UUID(data["target_id"])).exists()
+
+
+def _comments(operation, actor, role, data, envelope):
+    from django.conf import settings
+    from . import comment_moderation as cm
+    if not (settings.ENVIRONMENT == "local" or "comments" in getattr(settings, "STAGING_CAPABILITIES", ())):
+        return _error("Not found", 404)
+    if operation in COMMENT_REVIEW and envelope.get("mfa_verified") is not True:
+        return _error("MFA-verified reviewer session required", 403)
+    try:
+        if operation == "comment_report":
+            return cm.report(actor, data, envelope.get("email_verified") is True)
+        if operation in ("comment_reports", "comment_appeals"):
+            return cm.queue(operation.split("_")[1], actor, role, data)
+        if operation == "comment_context":
+            return cm.context(actor, role, data)
+        if operation == "comment_decision":
+            return cm.decide(actor, role, data)
+        if operation == "comment_appeal":
+            return cm.appeal(actor, data)
+        return cm.decide_appeal(actor, role, data)
+    except cm.Refused as refusal:
+        return JsonResponse({"detail": "Comment moderation request refused", "code": refusal.code},
+                            status=refusal.status)
+    except cm.EngagementUnavailable:
+        return _error("Moderation temporarily unavailable", 503)
+
+
 @require_POST
 def moderation_workflow(request, operation):
     if getattr(request, "service_caller", None) != "gateway":
@@ -451,19 +493,27 @@ def moderation_workflow(request, operation):
         if request.GET or len(request.body) > 16384:
             raise ValueError("Request too large")
         envelope = json.loads(request.body)
-        if not isinstance(envelope, dict) or not {"actor_id", "role", "data"} <= set(envelope) or set(envelope) - {"actor_id", "role", "data", "mfa_verified"}:
+        if not isinstance(envelope, dict) or not {"actor_id", "role", "data"} <= set(envelope) or set(envelope) - {"actor_id", "role", "data", "mfa_verified", "email_verified"}:
             raise ValueError("Invalid moderation envelope")
         actor, role, data = UUID(envelope["actor_id"]), envelope["role"], envelope["data"]
         expected = FIELDS.get(operation)
         if (not isinstance(role, str) or expected is None or not isinstance(data, dict)
-                or not expected <= set(data) or set(data) - expected - ({"reason_code"} if operation in DECISIONS or operation == "edit_decision" else {"status"} if operation in {"review_queue", "reports", "appeals"} else set())):
+                or not expected <= set(data) or set(data) - expected - OPTIONAL.get(operation, set()) - ({"reason_code"} if operation in DECISIONS or operation == "edit_decision" else {"status"} if operation in {"review_queue", "reports", "appeals"} else set())):
             raise ValueError("Invalid moderation operation")
         allowed = ({"creator"} if operation in {"notice", "copyright_status", "counter_notice"} else VIEWERS | REVIEWERS if operation == "standing" else VIEWERS if operation in ("appeal", "own_appeals", "own_appeal") else
                    VIEWERS | REVIEWERS if operation in ("report", "copyright_report", "own_reports", "own_report") else REVIEWERS)
         if operation in ASSIGNMENT_OPERATIONS | RIGHTS_HOLDER_OPERATIONS:
             allowed = {"administrator"}
+        if operation in COMMENT_OPERATIONS:
+            allowed = (VIEWERS | REVIEWERS if operation == "comment_report" else VIEWERS if operation == "comment_appeal"
+                       else REVIEWERS)
         if role not in allowed:
             return _error("Forbidden", 403)
+        if operation in COMMENT_OPERATIONS:
+            return _comments(operation, actor, role, data, envelope)
+        if operation == "appeal_decision" and _comment_appeal(data):
+            # One appeal decision route for every target: a comment appeal id goes to the comment workflow.
+            return _comments("comment_appeal_decision", actor, role, data, envelope)
         if operation in ASSIGNMENT_OPERATIONS:
             if envelope.get("mfa_verified") is not True:
                 return _error("MFA-verified reviewer session required", 403)

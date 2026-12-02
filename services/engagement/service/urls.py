@@ -27,6 +27,13 @@ if settings.ENVIRONMENT == "local" or "engagement" in getattr(settings, "STAGING
     for operation in ("like-counts", "play-counts", "follower-count", "trending"):
         urlpatterns.append(path("internal/engagement/" + operation, discovery, {"operation": operation}))
 
+if settings.ENVIRONMENT == "local" or "comments" in getattr(settings, "STAGING_CAPABILITIES", ()):
+    from .comments import comments_api, moderation_comment
+
+    urlpatterns.append(path("internal/engagement/comments", comments_api, name="internal-comments"))
+    urlpatterns.append(path("internal/moderation/comments/<uuid:comment_id>", moderation_comment,
+                            name="internal-moderation-comment"))
+
 if settings.LOCAL_POINTS_ENABLED:
     from .watch import watch_api
 

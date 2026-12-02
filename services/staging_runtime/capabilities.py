@@ -16,20 +16,20 @@ Identity and the Gateway stay the authority; this module only decides whether a 
 import re
 
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit")
-CAPABILITIES = ("account_management", "analytics", "audit_read", "engagement", "media", "moderation", "notifications",
-                "points", "watch")
+CAPABILITIES = ("account_management", "analytics", "audit_read", "comments", "engagement", "media", "moderation",
+                "notifications", "points", "watch")
 
 # Which capabilities each service may carry. Creator onboarding keeps its own, older flag.
 APPLICABLE = {
     "gateway": frozenset(CAPABILITIES),
-    "identity": frozenset({"account_management", "moderation", "notifications"}),
+    "identity": frozenset({"account_management", "comments", "moderation", "notifications"}),
     # account_management on Creators and Moderation runs only their erasure worker and dispatcher (Decision C); it
     # opens no route on either service. Only the reviewed erasure row turns it on (kolovibe_cluster.erasure_flag_table).
-    "creators": frozenset({"media", "account_management"}),
+    "creators": frozenset({"media", "account_management", "comments"}),
     "content": frozenset({"analytics", "engagement", "media", "moderation"}),
-    "engagement": frozenset({"analytics", "engagement", "points", "watch"}),
+    "engagement": frozenset({"analytics", "comments", "engagement", "points", "watch"}),
     "points": frozenset({"points"}),
-    "moderation": frozenset({"moderation", "account_management"}),
+    "moderation": frozenset({"moderation", "account_management", "comments"}),
     "audit": frozenset({"audit_read"}),
     # Business carries no Gateway capability yet: its own flags stay closed and nothing is reachable through it.
     "business": frozenset(),
@@ -45,6 +45,7 @@ ERASURE_ONLY = {"creators": frozenset({"account_management"}), "moderation": fro
 REQUIRES = {
     "audit_read": frozenset({"account_management", "moderation"}),
     "notifications": frozenset({"account_management"}),
+    "comments": frozenset({"account_management", "engagement", "moderation"}),
     "analytics": frozenset({"engagement", "media"}),
     "points": frozenset({"engagement"}),
     "watch": frozenset({"media", "points"}),
@@ -59,6 +60,8 @@ GATEWAY_PEERS = {
     "media": frozenset({"content"}),
     "moderation": frozenset({"content", "identity", "moderation"}),
     "notifications": frozenset({"identity"}),
+    # Creator standing needs the creator onboarding flag; comment reports go to Moderation.
+    "comments": frozenset({"content", "creators", "engagement", "identity", "moderation"}),
     "points": frozenset({"engagement", "points"}),
     "watch": frozenset({"content", "engagement"}),
 }
@@ -67,6 +70,7 @@ GATEWAY_PEERS = {
 RECEIVER_PEERS = {
     ("moderation", "moderation"): frozenset({"audit", "content"}),
     ("points", "points"): frozenset({"audit"}),
+    ("moderation", "comments"): frozenset({"content", "engagement"}),
 }
 
 UUID = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
@@ -118,6 +122,20 @@ def _rules():
     add("gateway", "notifications", "GET", r"/api/v1/admin/notifications/metrics", privileged=True)
     add("gateway", "notifications", "PUT", r"/api/v1/admin/notifications/(?:templates|channels)/[a-z][a-z0-9_]{0,79}",
         privileged=True)
+    # FP-CM: comments, the creator's comment controls and the account's block list; the configuration is
+    # administrator-only with MFA (Engagement decides, the Gateway supplies the live MFA state).
+    add("gateway", "comments", "GET POST", rf"/api/v1/videos/{UUID}/comments", rf"/api/v1/comments/{UUID}/replies",
+        r"/api/v1/me/blocks")
+    add("gateway", "comments", "PATCH DELETE", rf"/api/v1/comments/{UUID}")
+    add("gateway", "comments", "POST", rf"/api/v1/comments/{UUID}/(?:reports|appeals)")
+    add("gateway", "comments", "PUT", rf"/api/v1/creators/me/videos/{UUID}/(?:comment-settings|pinned-comment)",
+        r"/api/v1/creators/me/comment-settings")
+    add("gateway", "comments", "GET", rf"/api/v1/creators/me/videos/{UUID}/held-comments")
+    add("gateway", "comments", "POST", rf"/api/v1/creators/me/videos/{UUID}/held-comments/{UUID}/release")
+    add("gateway", "comments", "DELETE", rf"/api/v1/creators/me/videos/{UUID}/comments/{UUID}", rf"/api/v1/me/blocks/{UUID}")
+    add("gateway", "comments", "GET PUT", r"/api/v1/admin/comments/configuration", privileged=True)
+    # CM-R-020: an assigned reviewer's comment case context; the author's standing is composed by the Gateway.
+    add("gateway", "comments", "GET", rf"/api/v1/moderation/reports/{UUID}/comment-context", privileged=True)
     add("gateway", "media", "GET", r"/api/v1/creators/me", r"/api/v1/creators/me/videos",
         rf"/api/v1/creators/me/videos/{UUID}", rf"/api/v1/videos/{UUID}/playback", rf"/api/v1/videos/{UUID}/upload-status")
     add("gateway", "media", "PATCH", r"/api/v1/creators/me", rf"/api/v1/videos/{UUID}")
@@ -169,6 +187,7 @@ def _rules():
         r"/internal/auth/(?:verification/resend|password/reset-request|password/reset|password/change|profile"
         r"|reauthenticate|step-up|step-up/consume|preferences|privacy-requests|sessions)")
     add("identity", "moderation", "POST", r"/internal/auth/standing")
+    add("identity", "comments", "POST", r"/internal/auth/account-standing", privileged=True)
     add("identity", "notifications", "POST", r"/internal/auth/(?:notifications|notification-preferences|devices)")
     add("identity", "notifications", "POST", r"/internal/auth/notification-admin", privileged=True)
 
@@ -184,6 +203,7 @@ def _rules():
     # Decision F: enforcement reads and the creator's own measures travel with the media journey; the
     # administrator operations (issue, lift, list, appeal queue, decision) need the privileged switch.
     add("creators", "media", "POST", r"/internal/creators/restrictions/(?:mine|appeal|capabilities)")
+    add("creators", "comments", "POST", r"/internal/creators/restrictions/standing", privileged=True)
     add("creators", "media", "POST", r"/internal/creators/restrictions/(?:issue|lift|list|appeals|decide)",
         privileged=True)
 
@@ -197,10 +217,15 @@ def _rules():
     add("engagement", "engagement", "POST", r"/internal/likes", r"/internal/likes/status", r"/internal/follows",
         r"/internal/follows/membership", r"/internal/engagement/shares",
         r"/internal/engagement/(?:like-counts|play-counts|follower-count|trending)", r"/internal/engagement/fraud-holds")
+    add("engagement", "comments", "POST", r"/internal/engagement/comments")
+    add("engagement", "comments", "POST", rf"/internal/moderation/comments/{UUID}", privileged=True)
     add("engagement", "analytics", "POST", r"/internal/engagement/analytics/(?:video|creator)")
     add("engagement", "watch", "POST", rf"/internal/engagement/watch/{OP}")
     add("points", "points", "POST", rf"/internal/points/{OP}", r"/internal/points/admin/(?:balances|account)")
     add("moderation", "moderation", "POST", rf"/internal/moderation/{OP}")
+    # FP-CM: comment reports, the reviewer context, decisions and appeals; Moderation also checks the capability.
+    add("moderation", "comments", "POST",
+        r"/internal/moderation/comment_(?:report|reports|appeals|context|decision|appeal|appeal_decision)")
     add("moderation", "moderation", "POST", r"/internal/moderation/(?:review_queue|own_reports|own_report|own_appeals|own_appeal|video_decision|report_decision|appeal_decision|video_detail|report_detail|appeal_detail|fraud_scope|assignment_list|assignment_set|assignment_summary|copyright_report|counter_notice|copyright_status|edit_queue|edit_detail|edit_decision)")
     return tuple(r)
 

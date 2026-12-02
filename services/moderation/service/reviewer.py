@@ -63,7 +63,7 @@ def detail(operation, actor, role, data, content):
         record("moderation.reviewer_read", actor, {"videos": "video", "reports": "report", "appeals": "appeal"}[scope], target)
     from .workflow import _report_data, _appeal_data
     if scope == "reports":
-        item = Report.objects.filter(pk=target).first()
+        item = Report.objects.filter(pk=target, target_type="video").first()
         if item is None:
             return JsonResponse({"detail": "Resource unavailable"}, status=404)
         video_id, receipt = item.video_id, _report_data(item, reviewer=True)
@@ -82,7 +82,7 @@ def detail(operation, actor, role, data, content):
     available = video.pop("preview_available")
     if receipt is None:
         receipt = {"id": str(target), "title": video["title"]}
-    reports = Report.objects.filter(video_id=video_id)
+    reports = Report.objects.filter(video_id=video_id, target_type="video")
     decisions = ModerationAction.objects.filter(video_id=video_id)
     if role == "moderator":
         reports = reports.filter(pk__in=ModeratorAssignment.objects.filter(

@@ -32,6 +32,7 @@ KINDS = {
     "account.privacy_export_retrieved", "account.privacy_export_denied", "account.privacy_export_purged",
     "account.privacy_erasure_recovered",
     "account.notification_admin_denied", "account.notification_metrics_read", "account.notification_control_changed",
+    "account.standing_read", "account.standing_read_denied",
     "login.failed", "login.throttled",
     "login.succeeded", "mfa.challenge", "mfa.failed", "mfa.enrolled",
     "mfa.succeeded", "mfa.recovery_used", "session.rotated", "session.replay",
