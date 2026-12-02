@@ -280,8 +280,11 @@ class DeliveryTests(Base):
             "enabled": True, "timezone": "UTC", "start": "00:00", "end": "23:59"})
         self.notify()
         self.notify(key="NT-MOD-OUTCOME")
-        with patch("django.utils.timezone.now", return_value=timezone.now().replace(hour=12)):
-            notifications.dispatch_due(self.providers(), now=timezone.now().replace(hour=12) + timedelta(seconds=1))
+        # Noon on the next day: inside the quiet hours and after the notifications were created, whatever time the
+        # suite runs (noon today is in the past for a run after midday UTC, so nothing would be due).
+        noon = (timezone.now() + timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
+        with patch("django.utils.timezone.now", return_value=noon):
+            notifications.dispatch_due(self.providers(), now=noon + timedelta(seconds=1))
         states = dict(NotificationDelivery.objects.values_list("notification__key", "reason"))
         self.assertEqual(states, {"NT-CR-UPLOAD": "quiet_hours", "NT-MOD-OUTCOME": ""})
 
