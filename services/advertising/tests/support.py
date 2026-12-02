@@ -1,0 +1,58 @@
+"""Shared test helpers: call the dispatcher exactly as the Gateway's signed envelope would."""
+import json
+from uuid import uuid4
+
+from django.test import RequestFactory, TestCase, override_settings
+
+from service.api import dispatch
+from service.models import AdvertisingGrant
+from service.step_up import action_digest
+
+POLICY = {"max_open_advertisers_per_account": 3, "max_active_members_per_advertiser": 4,
+          "max_pending_invitations_per_advertiser": 3, "invitation_ttl_hours": 72}
+
+
+def proof(operation_id, resource_id, command):
+    """The attestation the Gateway sends after Identity accepted a step-up proof for exactly this command."""
+    return {"purpose": operation_id, "resource_id": None if resource_id is None else str(resource_id),
+            "action_digest": action_digest(operation_id, command)}
+
+
+@override_settings(ADVERTISING_POLICY=POLICY)
+class AdvertisingTestCase(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.n = 0
+
+    def call(self, operation, data=None, *, actor=None, role="viewer", mfa=False, verified=True, key="auto",
+             caller="gateway", envelope=None, step_up=None):
+        self.n += 1
+        if key == "auto":
+            key = f"idem-key-{self.n:016d}"
+        body = envelope if envelope is not None else {
+            "actor_id": str(actor or uuid4()), "role": role, "mfa_verified": mfa, "email_verified": verified,
+            "idempotency_key": key, "origin": None, "data": data or {}, "step_up": step_up}
+        request = self.factory.post(f"/internal/advertising/{operation}", json.dumps(body), content_type="application/json")
+        request.service_caller = caller
+        response = dispatch(request, operation)
+        return response.status_code, (json.loads(response.content) if response.content else None)
+
+    def entitle(self, account):
+        AdvertisingGrant.objects.create(account_id=account, grant="advertiser_registration", reason_code="pilot_cohort",
+                                   requested_by_account_id=uuid4(), approved_by_account_id=uuid4())
+
+    def register(self, account=None, name="Monrovia Live"):
+        account = account or uuid4()
+        if not AdvertisingGrant.objects.filter(account_id=account, grant="advertiser_registration").exists():
+            self.entitle(account)
+        status, body = self.call("advertiser_register", {"display_name": name}, actor=account)
+        assert status == 202, (status, body)
+        return account, body
+
+    def add_member(self, owner, advertiser_id, role="manager", account=None):
+        account = account or uuid4()
+        status, body = self.call("invitation_create", {"advertiser_id": advertiser_id, "role": role}, actor=owner)
+        assert status == 202, (status, body)
+        status, member = self.call("invitation_redeem", {"code": body["code"]}, actor=account)
+        assert status == 202, (status, member)
+        return account, member

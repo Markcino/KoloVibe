@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit", "business",
-            "events")
+            "events", "advertising")
 PRODUCERS = {"identity", "moderation", "creators", "content", "points", "business"}
 
 
@@ -45,6 +45,7 @@ class ServiceIdentityDriftTests(unittest.TestCase):
         self.assertEqual(policies["content"]["moderation"], ("/internal/videos/moderation/",))
         self.assertEqual(policies["business"], {"gateway": ("/internal/probe", "/internal/business/")})
         self.assertEqual(policies["events"], {"gateway": ("/internal/probe", "/internal/events/")})
+        self.assertEqual(policies["advertising"], {"gateway": ("/internal/probe", "/internal/advertising/")})
         self.assertEqual(set(policies["audit"]), PRODUCERS | {"gateway"})
         self.assertEqual(policies["audit"]["gateway"], ("/internal/probe", "/internal/audit/read"))
         # Mandate 3.4: Identity alone may also read the erasure recovery source after a restore.

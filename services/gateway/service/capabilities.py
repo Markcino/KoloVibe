@@ -22,6 +22,8 @@ CAPABILITIES = frozenset({
     "business_review_admin",
     "event_organizer",
     "event_admin",
+    "advertiser_accounts",
+    "advertising_admin",
 })
 
 
@@ -44,6 +46,8 @@ def _local(name):
         "business_review_admin": getattr(settings, "LOCAL_BUSINESS_ENABLED", False),
         "event_organizer": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
         "event_admin": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
+        "advertiser_accounts": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
+        "advertising_admin": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
     }[name]
 
 
