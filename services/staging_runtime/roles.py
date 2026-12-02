@@ -115,6 +115,10 @@ def guarded_strategy(task, app, consumer, **kwargs):
 
 def guard_malformed_messages(app):
     app.Task.Strategy = GUARDED_STRATEGY
+    # A task declared with its own base class (the shared delivery policy, #311) does not inherit from app.Task, so
+    # each registered task is guarded too. Without this a malformed envelope would kill the worker again (D11-001).
+    for task in app.tasks.values():
+        task.Strategy = GUARDED_STRATEGY
 
 
 def resolve_strategy(app):

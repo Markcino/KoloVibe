@@ -100,6 +100,23 @@ class PoisonMessageTests(unittest.TestCase):
             roles.run_celery("fake_worker_module:app", "kolovibe.points")
         self.assertEqual(order, [("worker", "guarded_strategy")], "the worker must start with the guarded strategy in place")
 
+    def test_a_task_on_its_own_base_class_is_guarded_too(self):
+        """The shared delivery policy (#311) gives consumer tasks their own base class, which does not inherit
+        app.Task; the guard must still reach them, or a malformed envelope kills the worker again."""
+        from celery import Task
+
+        app = Celery("poison-test", broker="memory://")
+
+        class OwnBase(Task):
+            pass
+
+        @app.task(name=TASK, base=OwnBase)
+        def receive(event_id, event_type, payload):
+            return None
+
+        roles.guard_malformed_messages(app)
+        self.assertEqual(app.tasks[TASK].Strategy, roles.GUARDED_STRATEGY)
+
 
 if __name__ == "__main__":
     unittest.main()

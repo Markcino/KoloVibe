@@ -251,11 +251,15 @@ class ContentWorkerTests(SimpleTestCase):
         with patch("service.privacy.erase", return_value=True) as erase:
             self.assertTrue(media_tasks.receive_event.run("e", "privacy.erasure_requested", {"a": 1}))
         erase.assert_called_once_with("e", {"a": 1})
+        # An R2 outage reaches the shared delivery policy (#311), which retries it within the bound.
+        from celery.exceptions import Retry
+        request = type("Request", (), {"retries": 0})()
         with patch("service.privacy.erase", side_effect=media_storage.StorageUnavailable), \
-                patch.object(media_tasks.receive_event, "retry", side_effect=RuntimeError("retry")) as retry, \
-                self.assertRaises(RuntimeError):
-            media_tasks.receive_event.run("e", "privacy.erasure_requested", {"a": 1})
+                patch.object(media_tasks.receive_event, "retry", side_effect=Retry()) as retry, \
+                self.assertRaises(Retry):
+            media_tasks.receive_event.apply_delivery_policy(media_storage.StorageUnavailable(), ("e",), {}, request)
         retry.assert_called_once()
+        self.assertEqual(retry.call_args.kwargs["max_retries"], 9)
 
     def test_confirmations_go_to_identity_through_its_named_exchange(self):
         task_name, queue, options = events._destination()
