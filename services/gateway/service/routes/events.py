@@ -35,6 +35,10 @@ def patterns():
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/revisions", GET="revision_list"),
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/revisions/<uuid:revision_id>",
                   GET="revision_get"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/submit", POST="event_submit"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/withdraw", POST="event_withdraw"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/publish", POST="event_publish"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/unpublish", POST="event_unpublish"),
         ]
     if enabled("event_admin"):
         routes += [
@@ -47,5 +51,9 @@ def patterns():
             route("admin/organizers/<uuid:organizer_id>/restrict", POST="organizer_restrict"),
             route("admin/organizers/<uuid:organizer_id>/suspend", POST="organizer_suspend"),
             route("admin/organizers/<uuid:organizer_id>/restore", POST="organizer_restore"),
+            route("admin/events/review", GET="event_review_queue"),
+            route("admin/events/review/<uuid:revision_id>", GET="event_review_case"),
+            route("admin/events/review/<uuid:revision_id>/claim", POST="event_review_claim"),
+            route("admin/events/review/<uuid:revision_id>/decision", POST="event_review_decide"),
         ]
     return routes

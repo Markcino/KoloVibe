@@ -1,8 +1,9 @@
 """E2a: venues, event drafts and their revisions (DOC-205; DR-EV-14, 15, 16).
 
 Owners and managers of an organizer manage its venues and draft events. An event's reviewable content lives in
-revisions: a draft revision is edited in place until it is submitted (E2b), and a submitted revision is never
-edited. Publication, review, unpublishing and cancellation arrive with E2b.
+revisions: a draft revision is edited in place until it is submitted, and a submitted revision is never edited. After
+a reviewer requests changes or rejects a revision, the next edit starts a new draft revision. Submission, review,
+publication and unpublishing are in publication.py.
 
 Owner policy (DR-EV-15) comes from the reviewed policy file and fails closed: the county list, the time zones an event
 may use and the maximum event length. Two structural rules need no policy: an event cannot start in the past, and it
@@ -21,11 +22,22 @@ from . import authz, limits, policy, security_audit
 from .api import Result, operation
 from .errors import ApiError, conflict, invalid, not_found
 from .models import Event, EventRevision, Organizer, Venue
-from .validation import PAGE, clean_text, code_text, instant, page_params, parse, uuid_text, version
+from .validation import (
+    PAGE,
+    clean_text,
+    code_text,
+    instant,
+    page_params,
+    parse,
+    uuid_text,
+    version,
+)
 
 CUSTOMER, TEAM = authz.CUSTOMER, authz.OWNER_OR_MANAGER
 ORGANIZER = {"organizer_id": (uuid_text, True)}
 EDITABLE = (Event.State.DRAFT, Event.State.CHANGES_REQUESTED)
+R = EventRevision.State
+REVISABLE = (R.CHANGES_REQUESTED, R.REJECTED)  # a decided revision is kept; the next edit starts a new one
 O = Organizer.State
 
 
@@ -86,12 +98,13 @@ def _event_view(event, revision=None):
     return body
 
 
-def _revision_view(revision):
+def _revision_view(revision, *, reviewer=False):
+    """DOC-205 P2EventRevision. The team never learns which reviewer holds a claim: `claimed_by` is null for it."""
+    claimed = revision.claimed_by_account_id if reviewer else None
     return {"id": str(revision.id), "event_id": str(revision.event_id), "revision": revision.number,
             "state": revision.state, "candidate": revision.candidate,
             "submitted_by": str(revision.submitted_by_account_id),
-            "claimed_by": None if revision.claimed_by_account_id is None else str(revision.claimed_by_account_id),
-            "version": revision.version}
+            "claimed_by": None if claimed is None else str(claimed), "version": revision.version}
 
 
 def _candidate(organizer, fields):
@@ -112,6 +125,12 @@ def _candidate(organizer, fields):
             raise not_found()
         candidate["venue_id"] = str(fields["venue_id"])
     return candidate
+
+
+def revalidate(organizer, candidate):
+    """Check a stored candidate against today's policy and clock (submission and publication)."""
+    fields = {**candidate, "starts_at": instant(candidate["starts_at"]), "ends_at": instant(candidate["ends_at"])}
+    return _candidate(organizer, fields)
 
 
 def _page(query, fields, view):
@@ -210,7 +229,10 @@ def event_get(ctx, data):
 
 @operation("event_update", roles=CUSTOMER, idempotent=True, budget="edit", member_roles=TEAM)
 def event_update(ctx, data):
-    """Edit the draft revision of a draft event. Published-event edits create a new revision in E2b."""
+    """Edit the draft revision of a draft event, or start a new one after changes were requested or a rejection.
+
+    Edits to an approved or published event (a new revision while the approved one stays public) are not built yet.
+    """
     fields = parse(data, {**ORGANIZER, "event_id": (uuid_text, True), "version": (version, True), **EVENT})
     with transaction.atomic():
         organizer = authz.lock_organizer(fields["organizer_id"])
@@ -220,11 +242,16 @@ def event_update(ctx, data):
         if event.version != fields["version"]:
             raise conflict("stale_version", "The event changed; reload and retry")
         revision = event.revisions.select_for_update().order_by("-number").first()
-        if event.state not in EDITABLE or revision.state != EventRevision.State.DRAFT:
+        if event.state not in EDITABLE or revision.state not in (R.DRAFT, *REVISABLE):
             raise conflict("state_conflict", "Only a draft can be edited")
-        revision.candidate = _candidate(organizer, fields)
-        revision.version += 1
-        revision.save(update_fields=["candidate", "version"])
+        candidate = _candidate(organizer, fields)
+        if revision.state in REVISABLE:
+            revision = EventRevision.objects.create(event=event, number=revision.number + 1, candidate=candidate,
+                                                    submitted_by_account_id=ctx.actor_id)
+        else:
+            revision.candidate = candidate
+            revision.version += 1
+            revision.save(update_fields=["candidate", "version"])
         event.version += 1
         event.save(update_fields=["version"])
         security_audit.record("events.event_updated", ctx.actor_id, "organizer", organizer.id)

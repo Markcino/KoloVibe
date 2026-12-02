@@ -15,7 +15,8 @@ POLICY = {"max_open_organizers_per_account": 3, "max_active_members_per_organize
           "verification_policy_version": "evt_verification_v1",
           "enforcement_reason_codes": ["fraud_signal", "policy_breach", "appeal_upheld"],
           "counties": ["montserrado", "margibi", "bong"], "event_timezones": ["Africa/Monrovia"],
-          "max_event_length_hours": 72}
+          "max_event_length_hours": 72, "event_review_reason_codes": ["content_acceptable", "details_incomplete"],
+          "event_review_policy_version": "evt_review_v1"}
 
 
 def proof(operation_id, resource_id, command):

@@ -10,7 +10,10 @@ KINDS = {"events.organizer_registered", "events.organizer_updated", "events.orga
          "events.verification_submitted", "events.verification_responded", "events.verification_queue_read",
          "events.verification_case_read", "events.verification_claimed", "events.verification_decided",
          "events.organizer_restricted", "events.organizer_suspended", "events.organizer_restored",
-         "events.venue_created", "events.venue_updated", "events.event_created", "events.event_updated"}
+         "events.venue_created", "events.venue_updated", "events.event_created", "events.event_updated",
+         "events.event_submitted", "events.event_withdrawn", "events.event_published",
+         "events.event_unpublished", "events.event_review_queue_read", "events.event_review_case_read",
+         "events.event_review_claimed", "events.event_review_decided"}
 SUBJECT_TYPES = {"organizer", "account"}
 
 

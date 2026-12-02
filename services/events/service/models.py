@@ -298,6 +298,21 @@ class EventRevision(models.Model):
         ]
 
 
+class EventReviewDecision(models.Model):
+    """Append-only publication review decisions on a revision (DR-EV-14): who, what, reason code, policy version."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    revision = models.ForeignKey(EventRevision, on_delete=models.PROTECT, related_name="decisions")
+    decided_by_account_id = models.UUIDField()
+    outcome = models.CharField(max_length=24)
+    reason_code = models.CharField(max_length=80)
+    policy_version = models.CharField(max_length=80)
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(outcome__in=["approve", "reject", "changes_requested"]),
+                                              name="evt_event_decision_outcome")]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)

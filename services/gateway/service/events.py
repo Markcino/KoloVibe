@@ -57,6 +57,14 @@ OPERATIONS = {
     "event_update": ("customer", False, ()),
     "revision_list": ("customer", False, ("cursor", "limit")),
     "revision_get": ("customer", False, ()),
+    "event_submit": ("customer", False, ()),
+    "event_withdraw": ("customer", False, ()),
+    "event_publish": ("customer", False, ()),
+    "event_unpublish": ("customer", False, ()),
+    "event_review_queue": ("staff", True, ("cursor", "limit", "assignment")),
+    "event_review_case": ("staff", True, ()),
+    "event_review_claim": ("staff", True, ()),
+    "event_review_decide": ("staff", True, ()),
 }
 PRIVILEGED = ("administrator", "staff")
 

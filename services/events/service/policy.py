@@ -1,10 +1,11 @@
 """Owner policy values for Events, read from the reviewed policy file only (settings.EVENTS_POLICY).
 
 DR-EV-10 (who may register, how many open organizers), DR-EV-11 (verification evidence kinds, reason codes,
-policy version, number of submissions), DR-EV-12 (team size, invitation lifetime) and DR-EV-13 (restriction and
-suspension reason codes) and DR-EV-15 (counties, time zones, maximum event length) are owner decisions that are
-not yet recorded. Nothing here supplies a default: an absent or malformed value refuses the
-operation that needs it with 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
+policy version, number of submissions), DR-EV-12 (team size, invitation lifetime), DR-EV-13 (restriction and
+suspension reason codes), DR-EV-14 (publication review reason codes and policy version) and DR-EV-15 (counties,
+time zones, maximum event length) are owner decisions that are not yet recorded.
+Nothing here supplies a default: an absent or malformed value refuses the operation that needs it with
+503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
 from datetime import timedelta
 
@@ -28,6 +29,7 @@ VOCABULARIES = {
     "verification_reason_codes": 200,
     "enforcement_reason_codes": 200,
     "counties": 200,
+    "event_review_reason_codes": 200,
 }
 
 
@@ -59,12 +61,16 @@ def vocabulary(name):
     return frozenset(raw)
 
 
-def verification_policy_version():
-    """The version label of the verification policy a reviewer must cite when deciding."""
-    raw = settings.EVENTS_POLICY.get("verification_policy_version")
+def policy_version(name):
+    """The version label of a reviewed policy that a reviewer must cite when deciding."""
+    raw = settings.EVENTS_POLICY.get(name)
     if not _is_code(raw):
         raise unavailable()
     return raw
+
+
+def verification_policy_version():
+    return policy_version("verification_policy_version")
 
 
 def timezones():
