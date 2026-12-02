@@ -166,14 +166,15 @@ def _optional_session(request):
         return _error("Identity unavailable", 503)
 
 
-def _forward(operation, actor, role, *, mfa, verified, key, data, origin=None, step_up=None):
+def _forward(operation, actor, role, *, mfa, verified, key, data, origin=None, step_up=None, service="business"):
+    """Sign and forward one envelope to a domain service (Business, Events); return its bounded JSON answer."""
     envelope = {"actor_id": actor, "role": role, "mfa_verified": mfa, "email_verified": verified,
                 "idempotency_key": key, "origin": origin, "data": data, "step_up": step_up}
     try:
-        with signed_internal_request("business", f"/internal/business/{operation}", method="POST", timeout=12,
+        with signed_internal_request(service, f"/internal/{service}/{operation}", method="POST", timeout=12,
                                      payload=json.dumps(envelope, separators=(",", ":")).encode()) as response:
             raw = response.read(MAX_RESPONSE + 1)
-            if len(raw) <= MAX_RESPONSE and response.status in (200, 201, 204):
+            if len(raw) <= MAX_RESPONSE and response.status in (200, 201, 202, 204):
                 if response.status == 204:
                     return HttpResponse(status=204)
                 result = json.loads(raw)
@@ -192,7 +193,7 @@ def _forward(operation, actor, role, *, mfa, verified, key, data, origin=None, s
                     pass
     except (OSError, ValueError, TypeError, AttributeError, RuntimeError):
         pass
-    return _error("Business service unavailable", 503)
+    return _error(f"{service.capitalize()} service unavailable", 503)
 
 
 @never_cache

@@ -244,6 +244,8 @@ Every phase must follow:
 10. Produce a phase completion report.
 11. Stop and request authorization to begin the next phase.
 
+> **Amended 2 December 2026 by [DEC-P2-25](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-25--conditional-phase-3-entry-and-dependency-based-development).** Step 11 and the rule against proceeding while the current phase has unresolved mandatory requirements now permit dependency-based development: a capability in Phases 3 to 8 may start when its own requirements are approved and sufficiently specified and its upstream dependencies are satisfied. Each phase still closes only on its own exit criteria with evidence and a section 11 report. Unresolved capabilities stay disabled. The original text above is kept unchanged.
+
 A phase is PASS only when all mandatory exit criteria have been satisfied with evidence.
 
 A phase is BLOCKED when required access, approval, implementation or evidence is missing.
