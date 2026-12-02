@@ -71,3 +71,35 @@ class RestrictedStagingMiddleware:
             logger.warning("Rejected gated staging route")
             return JsonResponse({"detail": "Not enabled in restricted staging"}, status=403)
         return self.get_response(request)
+
+
+# Baseline for every staging API response, including the ones this module refuses before Django's security and
+# clickjacking middleware run (HTTPS required, gated route). The APIs serve JSON only, so the content security policy
+# forbids everything. A view or inner middleware that already set a header keeps its value.
+API_SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",  # what Django's SecurityMiddleware sets on the responses it does reach
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+class ApiSecurityHeadersMiddleware:
+    """Outermost staging middleware: every response carries the API header baseline, and HSTS when served over TLS."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        for name, value in API_SECURITY_HEADERS.items():
+            if name not in response:
+                response[name] = value
+        seconds = getattr(settings, "SECURE_HSTS_SECONDS", 0)
+        if seconds and request.is_secure() and "Strict-Transport-Security" not in response:
+            response["Strict-Transport-Security"] = "max-age=%d" % seconds
+        if "Cache-Control" not in response:
+            response["Cache-Control"] = "no-store"
+        return response
