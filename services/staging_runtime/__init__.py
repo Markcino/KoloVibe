@@ -7,7 +7,7 @@ import re
 import ssl
 
 SERVICES = {"gateway", "identity", "content", "creators", "engagement", "points",
-            "moderation", "audit", "business", "events", "advertising"}
+            "moderation", "audit", "business", "events", "advertising", "finance"}
 
 
 def required(name):

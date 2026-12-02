@@ -37,6 +37,8 @@ APPLICABLE = {
     "events": frozenset(),
     # Advertising (Phase 7 development) likewise carries none; live advertising stays unauthorized.
     "advertising": frozenset(),
+    # Finance (Phase 5 sandbox ledger) carries none: no route is exposed and only sandbox books can exist.
+    "finance": frozenset(),
 }
 
 # Capabilities a service may carry only on its erasure processes, never as part of the Gateway-derived slice: the
