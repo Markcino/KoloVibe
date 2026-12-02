@@ -13,6 +13,7 @@ CAPABILITIES = frozenset({
     "analytics",
     "moderation",
     "engagement",
+    "comments",
     "points",
     "watch",
     "business_owner",
@@ -22,8 +23,6 @@ CAPABILITIES = frozenset({
     "business_review_admin",
     "event_organizer",
     "event_admin",
-    "notifications",
-    "comments",
 })
 
 
@@ -37,6 +36,7 @@ def _local(name):
         "analytics": media,
         "moderation": getattr(settings, "LOCAL_MODERATION_ENABLED", False),
         "engagement": True,
+        "comments": True,
         "points": points,
         "watch": points and media,
         "business_owner": getattr(settings, "LOCAL_BUSINESS_ENABLED", False),
@@ -46,8 +46,6 @@ def _local(name):
         "business_review_admin": getattr(settings, "LOCAL_BUSINESS_ENABLED", False),
         "event_organizer": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
         "event_admin": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
-        "notifications": True,
-        "comments": True,
     }[name]
 
 
