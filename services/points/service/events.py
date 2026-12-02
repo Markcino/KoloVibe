@@ -7,6 +7,8 @@ import json
 import uuid
 from django.db import connection, transaction
 
+from .event_signing import wire_args
+
 SERVICE = "points"
 TASK_NAME = f"kolovibe.{SERVICE}.event"
 
@@ -38,7 +40,7 @@ def dispatch_one(celery_app):
             ident, event_type, payload = row
             celery_app.send_task(
                 TASK_NAME,
-                args=[str(ident), event_type, payload],
+                args=wire_args(ident, event_type, payload, producer=SERVICE, audience=SERVICE),
                 queue=f"kolovibe.{SERVICE}",
                 task_id=str(ident),
                 delivery_mode=2,

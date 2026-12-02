@@ -532,7 +532,8 @@ class FileAccessTests(Scenario):
     CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "architecture" / "DOC-205_OpenAPI_3_1_DRAFT.yaml"
     # Modules that open a file whose name the operator chose through configuration, never one a caller named.
     CONFIGURED = {"settings.py", "service_auth.py", "internal_client.py", "security_audit.py",
-                  "delivery_policy.py"}  # worker-only: reads KOLOVIBE_DEAD_LETTER_MODE, never runs in a request
+                  "delivery_policy.py",  # worker-only: reads KOLOVIBE_DEAD_LETTER_MODE, never runs in a request
+                  "event_signing.py"}  # worker and outbox only: reads the deployment's event key files
     FILE_APIS = {"open", "FileResponse", "StreamingHttpResponse", "FileSystemStorage", "default_storage", "send_file", "urlopen", "urlretrieve",
                  "listdir", "scandir", "walk", "rmtree", "unlink", "remove", "rename", "makedirs", "mkdir", "copyfile", "read_text", "read_bytes",
                  "write_text", "write_bytes", "check_output", "Popen", "system", "eval", "exec", "loads_pickle", "run"}

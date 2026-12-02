@@ -51,8 +51,13 @@ app = build_app()
 
 # Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py.
 @app.task(name="kolovibe.business.event", ignore_result=True, base=consumer_task_base("business", QUEUE))
-def receive_event(event_id, event_type, payload):
+def receive_event(event_id, event_type, payload, signature=None):
     """Apply an erasure or export request once. Anything else is rejected, never acknowledged as handled."""
+    from .event_signing import verify
+
+    # DEC-P2-21 item 4: only Identity may ask, and only for this service (service/event_signing.py).
+    verify(event_id, event_type, payload, signature, audience="business",
+           producers={t: frozenset({"identity"}) for t in ("privacy.erasure_requested", "privacy.export_requested")}, legacy_default=("privacy.erasure_requested", "privacy.export_requested"))
     import django
     django.setup()
     from .events import ERASURE_REQUESTED, EXPORT_REQUESTED

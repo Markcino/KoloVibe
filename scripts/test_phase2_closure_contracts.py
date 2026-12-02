@@ -547,7 +547,8 @@ class DecisionP2_21Tests(unittest.TestCase):
         self.assertTrue(all(e['status'] == 'built' for e in legacy))
         self.assertIn(f'The {len(legacy)} built routes', migration['scope'])
         self.assertEqual(len(legacy), 21)
-        self.assertEqual(migration['status'], 'PLANNED, not built')
+        # Phase 3 built it in code (PR #356); cut-over per route needs an approved operations plan.
+        self.assertIn(migration['status'], ('PLANNED, not built', 'BUILT in code (Phase 3), NOT cut over on any environment'))
         self.assertTrue(any('removal of unsigned acceptance' in r for r in migration['requirements']))
 
     def test_idempotency_retention_fails_closed_until_per_capability_expiry_exists(self):

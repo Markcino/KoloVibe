@@ -7,6 +7,8 @@ import json
 import uuid
 from django.db import connection, transaction
 
+from .event_signing import wire_args
+
 SERVICE = "engagement"
 TASK_NAME = f"kolovibe.{SERVICE}.event"
 QUALIFIED_VIEW = "dec003.qualified_view"
@@ -80,7 +82,7 @@ def dispatch_one(celery_app, privacy_only=False):
             task_name, queue, publish_options = _destination(event_type)
             celery_app.send_task(
                 task_name,
-                args=[str(ident), event_type, payload],
+                args=wire_args(ident, event_type, payload, producer=SERVICE, audience=task_name.split(".")[1]),
                 queue=queue,
                 task_id=str(ident),
                 delivery_mode=2,

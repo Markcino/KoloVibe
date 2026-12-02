@@ -58,6 +58,23 @@ PROPOSED_BROKER_PERMISSIONS = {
                    r"^kolovibe\.moderation$"),
     "business": (r"^kolovibe\.business$", r"^(kolovibe\.business|kolovibe\.identity)$", r"^kolovibe\.business$"),
 }
+# DEC-P2-21 item 4 (signed domain-v1 messages, service/event_signing.py): PROPOSED and not applied. Nothing here generates
+# a key or changes a stack. Each publishing service would get its own Ed25519 signing key, and each consuming service a
+# trust file holding only the public keys of the producers it accepts (not secret, but integrity-critical, so it is
+# mounted like a secret). Cut-over is per route: KOLOVIBE_EVENT_PUBLISH_MODE=signed on the producer, then the type is
+# removed from the consumer's KOLOVIBE_LEGACY_EVENT_TYPES. Applying any of this needs the owner's approved plan.
+PROPOSED_EVENT_SIGNING = {
+    service: {"signing_key": (f"kolovibe_event_signing_key_{service}", "/run/secrets/event_signing_key",
+                              "KOLOVIBE_EVENT_SIGNING_KEY_FILE"),
+              "trust": (f"kolovibe_event_trust_{service}", "/run/secrets/event_trust", "KOLOVIBE_EVENT_TRUST_FILE")}
+    for service in ("identity", "engagement", "creators", "moderation", "content", "business", "points")
+}
+# Which producers each consumer's trust file names (catalogue `events`, the 21 built legacy routes).
+PROPOSED_EVENT_TRUST = {
+    "identity": ("business", "content", "creators", "engagement", "moderation"),
+    "engagement": ("engagement", "identity"), "creators": ("identity",), "moderation": ("identity",),
+    "content": ("identity",), "business": ("identity",), "points": ("engagement", "points"),
+}
 RECEIVERS = ("identity", "content", "creators", "engagement", "points", "moderation")
 ALL_CAPS = frozenset(policy.CAPABILITIES) - {"audit_read"}
 APPROVAL_REFERENCES = ("identity", "smtp", "credentials", "transport", "mfa", "audit")

@@ -90,10 +90,16 @@ app = build_app()
 
 # Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py.
 @app.task(name="kolovibe.points.event", ignore_result=True, base=consumer_task_base(SERVICE, QUEUE))
-def receive_event(event_id, event_type, payload):
+def receive_event(event_id, event_type, payload, signature=None):
     """Apply DEC-003 awards or record an idempotent foundation event receipt."""
+    from .event_signing import verify
+
     if not isinstance(payload, dict) or not isinstance(event_type, str):
         raise ValueError("Invalid event payload")
+    # DEC-P2-21 item 4: a qualified view only from Engagement; anything else only from Points' own outbox.
+    verify(event_id, event_type, payload, signature, audience="points",
+           producers={"dec003.qualified_view": frozenset({"engagement"}), "*": frozenset({"points"})},
+           legacy_default=("dec003.qualified_view",))
     import django
     django.setup()
     from django.conf import settings

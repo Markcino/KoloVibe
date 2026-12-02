@@ -10,6 +10,8 @@ import uuid
 
 from django.db import connection, transaction
 
+from .event_signing import wire_args
+
 SERVICE = "moderation"
 QUEUE = "kolovibe.moderation"
 ERASURE_REQUESTED = "privacy.erasure_requested"
@@ -57,7 +59,8 @@ def dispatch_one(celery_app):
             if isinstance(payload, str):
                 payload = json.loads(payload)
             task_name, queue, options = _destination()
-            celery_app.send_task(task_name, args=[str(ident), event_type, payload], queue=queue,
+            celery_app.send_task(task_name, args=wire_args(ident, event_type, payload, producer=SERVICE,
+                                                          audience=task_name.split(".")[1]), queue=queue,
                                  task_id=str(ident), delivery_mode=2, **options)
             cur.execute("UPDATE event_outbox SET published_at = now(), attempts = attempts + 1 WHERE id = %s", [ident])
     return True

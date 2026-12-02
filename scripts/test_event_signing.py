@@ -1,0 +1,223 @@
+"""DEC-P2-21 item 4: signed domain-v1 messages on the 21 legacy RabbitMQ routes (service/event_signing.py).
+
+Checks that every service carries the same signing code, that every producer signs through it and every consumer
+verifies before doing anything, and the signing rules themselves: audience binding, producer allowlists, key rotation,
+tampering, clock skew and the bounded, per-route legacy acceptance.
+"""
+import ast
+import base64
+import importlib.util
+import json
+import os
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVICES = ("identity", "engagement", "creators", "moderation", "content", "business", "points")
+CONSUMERS = {"identity": "celery_app.py", "engagement": "celery_app.py", "creators": "celery_app.py",
+             "moderation": "celery_app.py", "content": "media_tasks.py", "business": "celery_app.py",
+             "points": "celery_app.py"}
+
+_spec = importlib.util.spec_from_file_location("event_signing", ROOT / "services/identity/service/event_signing.py")
+signing = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(signing)
+
+
+def keypair(key_id):
+    private = Ed25519PrivateKey.generate()
+    seed = private.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                 serialization.NoEncryption())
+    public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return ({"key_id": key_id, "private_key": base64.b64encode(seed).decode()},
+            base64.b64encode(public).decode())
+
+
+class SharedCodeTests(unittest.TestCase):
+    def test_every_service_carries_the_same_copy(self):
+        copies = {s: (ROOT / "services" / s / "service/event_signing.py").read_text() for s in SERVICES}
+        self.assertEqual(len(set(copies.values())), 1, "event_signing.py drifted between services")
+
+    def test_every_producer_signs_through_wire_args(self):
+        for service in SERVICES:
+            text = (ROOT / "services" / service / "service/events.py").read_text()
+            with self.subTest(service=service):
+                self.assertIn("args=wire_args(ident, event_type, payload, producer=SERVICE", text)
+                self.assertNotIn("args=[str(ident)", text)
+
+    def test_every_consumer_verifies_before_anything_else(self):
+        for service, name in CONSUMERS.items():
+            tree = ast.parse((ROOT / "services" / service / "service" / name).read_text())
+            task = next(node for node in ast.walk(tree)
+                        if isinstance(node, ast.FunctionDef) and node.name == "receive_event")
+            with self.subTest(service=service):
+                self.assertEqual([a.arg for a in task.args.args], ["event_id", "event_type", "payload", "signature"])
+                calls = [node for node in ast.walk(task) if isinstance(node, ast.Call)
+                         and getattr(node.func, "id", None) == "verify"]
+                self.assertEqual(len(calls), 1)
+                audience = next(k.value.value for k in calls[0].keywords if k.arg == "audience")
+                self.assertEqual(audience, service)
+                # Nothing but imports, constants and the payload shape check may run before verification.
+                for statement in task.body:
+                    if any(node is calls[0] for node in ast.walk(statement)):
+                        break
+                    self.assertIsInstance(statement, (ast.Expr, ast.ImportFrom, ast.Import, ast.Assign, ast.If))
+                    if isinstance(statement, ast.If):
+                        self.assertIsInstance(statement.body[0], ast.Raise)
+
+
+class SigningTests(unittest.TestCase):
+    def setUp(self):
+        self.identity_key, self.identity_public = keypair("identity-2026-12")
+        self.env = {"KOLOVIBE_ENV": "local", "KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.identity_key),
+                    "KOLOVIBE_EVENT_TRUST": json.dumps({"identity": {"identity-2026-12": self.identity_public}})}
+        patcher = patch.dict(os.environ, self.env, clear=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in ("KOLOVIBE_EVENT_PUBLISH_MODE", "KOLOVIBE_LEGACY_EVENT_TYPES", "KOLOVIBE_EVENT_SIGNING_KEY_FILE",
+                     "KOLOVIBE_EVENT_TRUST_FILE"):
+            os.environ.pop(name, None)
+        self.event_id, self.payload = str(uuid.uuid4()), {"request_id": str(uuid.uuid4()), "service": "creators"}
+        self.rules = {"privacy.erasure_requested": frozenset({"identity"})}
+
+    def signed(self, **changes):
+        signature = signing.sign(self.event_id, "privacy.erasure_requested", self.payload, producer="identity",
+                                 audience="creators")
+        return {**signature, **changes}
+
+    def check(self, signature, payload=None, event_type="privacy.erasure_requested", audience="creators", **kwargs):
+        return signing.verify(self.event_id, event_type, self.payload if payload is None else payload, signature,
+                              audience=audience, producers=self.rules, **kwargs)
+
+    def test_a_signed_message_verifies_and_names_its_producer(self):
+        self.assertEqual(self.check(self.signed()), "identity")
+
+    def test_tampering_with_any_signed_field_is_refused(self):
+        signature = self.signed()
+        for case in ({"payload": {**self.payload, "service": "business"}},
+                     {"event_type": "privacy.export_requested"}, {"audience": "business"}):
+            rules = dict(self.rules, **{"privacy.export_requested": frozenset({"identity"})})
+            with self.subTest(case=case), self.assertRaises(signing.UnverifiedEvent):
+                signing.verify(self.event_id, case.get("event_type", "privacy.erasure_requested"),
+                               case.get("payload", self.payload), signature, audience=case.get("audience", "creators"),
+                               producers=rules)
+        with self.assertRaises(signing.UnverifiedEvent):
+            signing.verify(str(uuid.uuid4()), "privacy.erasure_requested", self.payload, signature,
+                           audience="creators", producers=self.rules)
+        for change in ({"issued_at": datetime.now(timezone.utc).isoformat()}, {"key_id": "other"},
+                       {"signature": signature["signature"][:-4] + "AAAA"}, {"v": 2}):
+            with self.subTest(change=change), self.assertRaises(signing.UnverifiedEvent):
+                self.check({**signature, **change})
+
+    def test_a_producer_the_consumer_does_not_allow_is_refused_even_with_a_valid_key(self):
+        business_key, business_public = keypair("business-1")
+        trust = {"identity": {"identity-2026-12": self.identity_public}, "business": {"business-1": business_public}}
+        with patch.dict(os.environ, {"KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(business_key),
+                                     "KOLOVIBE_EVENT_TRUST": json.dumps(trust)}):
+            forged = signing.sign(self.event_id, "privacy.erasure_requested", self.payload, producer="business",
+                                  audience="creators")
+            with self.assertRaises(signing.UnverifiedEvent):
+                self.check(forged)
+            # Claiming to be Identity with Business's key fails on the key, not on trust of the field.
+            with self.assertRaises(signing.UnverifiedEvent):
+                self.check({**forged, "producer": "identity"})
+
+    def test_a_rotation_overlap_accepts_both_keys_and_removal_refuses_the_old_one(self):
+        old = self.signed()
+        new_key, new_public = keypair("identity-2027-01")
+        both = {"identity": {"identity-2026-12": self.identity_public, "identity-2027-01": new_public}}
+        with patch.dict(os.environ, {"KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(new_key),
+                                     "KOLOVIBE_EVENT_TRUST": json.dumps(both)}):
+            new = self.signed()
+            self.assertEqual((self.check(old), self.check(new)), ("identity", "identity"))
+        with patch.dict(os.environ, {"KOLOVIBE_EVENT_TRUST": json.dumps({"identity": {"identity-2027-01": new_public}})}):
+            self.assertEqual(self.check(new), "identity")
+            with self.assertRaises(signing.UnverifiedEvent):
+                self.check(old)
+
+    def test_clock_skew_is_bounded_in_the_future_only(self):
+        later = datetime.now(timezone.utc) + timedelta(minutes=10)
+        future = signing.sign(self.event_id, "privacy.erasure_requested", self.payload, producer="identity",
+                              audience="creators", now=later)
+        with self.assertRaises(signing.UnverifiedEvent):
+            self.check(future)
+        past = signing.sign(self.event_id, "privacy.erasure_requested", self.payload, producer="identity",
+                            audience="creators", now=datetime.now(timezone.utc) - timedelta(days=2))
+        self.assertEqual(self.check(past), "identity")  # a delayed delivery is fine; the inbox stops replays
+
+    def test_unsigned_messages_are_accepted_only_on_listed_legacy_routes(self):
+        default = ("privacy.erasure_requested",)
+        self.assertIsNone(self.check(None, legacy_default=default))
+        with self.assertRaises(signing.UnverifiedEvent):
+            self.check(None)
+        with patch.dict(os.environ, {"KOLOVIBE_LEGACY_EVENT_TYPES": "none"}):
+            with self.assertRaises(signing.UnverifiedEvent):
+                self.check(None, legacy_default=default)
+            self.assertEqual(self.check(self.signed(), legacy_default=default), "identity")
+        with patch.dict(os.environ, {"KOLOVIBE_LEGACY_EVENT_TYPES": "privacy.export_requested"}):
+            with self.assertRaises(signing.UnverifiedEvent):
+                self.check(None, legacy_default=default)
+        with patch.dict(os.environ, {"KOLOVIBE_LEGACY_EVENT_TYPES": "Bad Type"}), self.assertRaises(RuntimeError):
+            self.check(None, legacy_default=default)
+
+    def test_publish_mode_chooses_the_wire_form(self):
+        legacy = signing.wire_args(self.event_id, "privacy.erasure_requested", self.payload, producer="identity",
+                                   audience="creators")
+        self.assertEqual(legacy, [self.event_id, "privacy.erasure_requested", self.payload])
+        with patch.dict(os.environ, {"KOLOVIBE_EVENT_PUBLISH_MODE": "signed"}):
+            args = signing.wire_args(self.event_id, "privacy.erasure_requested", self.payload, producer="identity",
+                                     audience="creators")
+            self.assertEqual(len(args), 4)
+            self.assertEqual(self.check(args[3]), "identity")
+            self.assertNotIn("private", json.dumps(args))
+        with patch.dict(os.environ, {"KOLOVIBE_EVENT_PUBLISH_MODE": "sometimes"}), self.assertRaises(RuntimeError):
+            signing.wire_args(self.event_id, "privacy.erasure_requested", self.payload, producer="identity",
+                              audience="creators")
+
+    def test_without_keys_signing_fails_closed_and_inline_keys_are_local_only(self):
+        with patch.dict(os.environ, {"KOLOVIBE_ENV": "staging"}):
+            with self.assertRaises(RuntimeError):
+                self.signed()
+            with self.assertRaises(signing.UnverifiedEvent):
+                with patch.dict(os.environ, {"KOLOVIBE_ENV": "local"}):
+                    signature = self.signed()
+                self.check(signature)
+
+    def test_the_signature_is_not_a_payload_field_and_the_payload_is_unchanged(self):
+        args = None
+        with patch.dict(os.environ, {"KOLOVIBE_EVENT_PUBLISH_MODE": "signed"}):
+            args = signing.wire_args(self.event_id, "privacy.erasure_requested", self.payload, producer="identity",
+                                     audience="creators")
+        self.assertEqual(args[2], self.payload)
+        self.assertEqual(set(args[3]), signing.SIGNATURE_FIELDS)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class ProposedSecretsTests(unittest.TestCase):
+    def test_the_proposed_trust_table_matches_the_catalogue_routes(self):
+        import yaml
+
+        spec = importlib.util.spec_from_file_location("generate_r1_secrets", ROOT / "scripts/ops/generate_r1_secrets.py")
+        source = (ROOT / "scripts/ops/generate_r1_secrets.py").read_text()
+        self.assertIn("PROPOSED_EVENT_TRUST", source)
+        tree = ast.parse(source)
+        table = next(node.value for node in tree.body if isinstance(node, ast.Assign)
+                     and getattr(node.targets[0], "id", None) == "PROPOSED_EVENT_TRUST")
+        trust = ast.literal_eval(table)
+        catalogue = yaml.safe_load((ROOT / "packages/contracts/events/catalogue.yaml").read_text())
+        expected = {}
+        for event in catalogue["events"]:
+            if event["envelope"] == "legacy":
+                expected.setdefault(event["consumer"], set()).add(event["producer"])
+        expected.setdefault("engagement", set()).add("engagement")  # its own outbox loop
+        expected.setdefault("points", set()).add("points")
+        self.assertEqual({k: set(v) for k, v in trust.items()}, expected)
+        self.assertIsNotNone(spec)
