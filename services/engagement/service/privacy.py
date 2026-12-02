@@ -11,7 +11,10 @@ import uuid
 from django.db import transaction
 
 from .events import accept_once, record_event
-from .models import CreatorFollow, FraudHold, QualifiedWatch, VideoLike, VideoShare, WatchSession
+from django.db.models import Q
+
+from .models import (Comment, CommentAuthor, CommentBlock, CommentIdempotency, CreatorFollow, FraudHold,
+                     QualifiedWatch, VideoLike, VideoShare, WatchSession)
 
 ERASURE_REQUESTED = "privacy.erasure_requested"
 ERASURE_CONFIRMED = "privacy.erasure_confirmed"
@@ -52,6 +55,7 @@ def erase(event_id, payload):
         counts = {}
         for name, model in DELETED.items():
             counts[name], _ = model.objects.filter(account_id=account_id).delete()
+        counts.update(erase_comments(account_id))
         retained = [name for name, model in RETAINED.items() if model.objects.filter(account_id=account_id).exists()]
         record_event(ERASURE_CONFIRMED, {"request_id": request_id, "account_id": account_id, "service": "engagement",
                                          "counts": counts, "retained": retained})
@@ -81,7 +85,30 @@ def export(event_id, payload):
             data[name], cut = _rows(model, fields, account_id)
             if cut:
                 truncated.append(name)
+        data["comments"], cut = _comment_rows(account_id)
+        if cut:
+            truncated.append("comments")
         withheld = [name for name, model in WITHHELD.items() if model.objects.filter(account_id=account_id).exists()]
         record_event(EXPORT_DELIVERED, {"request_id": request_id, "account_id": account_id, "service": "engagement",
                                         "data": data, "withheld": withheld, "truncated": truncated})
         return True
+
+
+def erase_comments(account_id):
+    """FP-CM CM-R-018: the person's comments become author-less "deleted" placeholders, so replies by other people
+    keep their place; their text, earlier texts, public author record, blocks and replay records go."""
+    erased = Comment.objects.filter(author_account_id=account_id).exclude(state=Comment.State.DELETED).count()
+    Comment.objects.filter(author_account_id=account_id).update(
+        state=Comment.State.DELETED, text=None, history=[], author_account_id=None, removal_source="author",
+        decision_id=None)
+    CommentAuthor.objects.filter(account_id=account_id).delete()
+    blocks, _ = CommentBlock.objects.filter(Q(blocker_account_id=account_id) | Q(blocked_account_id=account_id)).delete()
+    CommentIdempotency.objects.filter(account_id=account_id).delete()
+    return {"comments": erased, "comment_blocks": blocks}
+
+
+def _comment_rows(account_id):
+    rows = list(Comment.objects.filter(author_account_id=account_id).exclude(state=Comment.State.DELETED)
+                .order_by("created_at", "id").values_list("video_id", "created_at", "state", "text")[:EXPORT_ROW_LIMIT + 1])
+    return ([{"video_id": str(video), "created_at": created.isoformat(), "state": state, "text": text}
+             for video, created, state, text in rows[:EXPORT_ROW_LIMIT]], len(rows) > EXPORT_ROW_LIMIT)

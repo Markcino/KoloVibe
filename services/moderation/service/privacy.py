@@ -21,8 +21,8 @@ from django.utils import timezone
 
 from .events import (ERASURE_CONFIRMED, ERASURE_REQUESTED, EXPORT_DELIVERED, EXPORT_REQUESTED, SERVICE, accept_once,
                      record_event)
-from .models import (Appeal, AuditEvent, CopyrightNotice, CopyrightStrike, CounterNotice, EditDecision,
-                     ModerationAction, ModeratorAssignment, Report, ReviewerPreview, RightsHolder)
+from .models import (Appeal, AuditEvent, CommentAppeal, CommentDecision, CopyrightNotice, CopyrightStrike,
+                     CounterNotice, EditDecision, ModerationAction, ModeratorAssignment, Report, ReviewerPreview, RightsHolder)
 
 ERASED_EVIDENCE = "Removed when the account was erased (Decision C)."
 
@@ -45,7 +45,9 @@ def _reports(account_id, counts, retained):
     if mine.filter(copyrightnotice__isnull=False).exists():
         retained.append("copyright_claims")
     plain = mine.filter(copyrightnotice__isnull=True)
-    cited = ModerationAction.objects.filter(report_id__in=plain.values("id")).values("report_id")
+    cited = (ModerationAction.objects.filter(report_id__in=plain.values("id")).values("report_id")
+             .union(CommentDecision.objects.filter(report_id__in=plain.values("id")).values("report_id")))
+    cited = [row["report_id"] for row in cited]
     if plain.filter(id__in=cited).exclude(details="").exists():
         retained.append("cited_report_details")
     tombstone = uuid.uuid4()
@@ -78,7 +80,12 @@ def _retained(account_id, creator_id):
         "staff_edit_decisions": EditDecision.objects.filter(reviewer_id=account_id),
         "audit_events": AuditEvent.objects.filter(Q(actor_id=account_id) | Q(subject_id=account_id)),
     }
-    return [name for name, rows in checks.items() if rows.exists()]
+    # FP-CM records are reported under the existing categories Identity knows.
+    comments = {
+        "appeals": CommentAppeal.objects.filter(appellant_id=account_id),
+        "staff_decisions": CommentDecision.objects.filter(reviewer_id=account_id),
+    }
+    return [name for name, rows in checks.items() if rows.exists() or name in comments and comments[name].exists()]
 
 
 def erase(event_id, payload):
@@ -138,12 +145,14 @@ def export(event_id, payload):
             return False
         data, truncated, withheld = _assemble({
             "reports": (Report.objects.filter(reporter_id=account_id, copyrightnotice__isnull=True),
-                        ("video_id", "reason", "details", "status", "created_at")),
+                        ("target_type", "video_id", "comment_id", "reason", "details", "status", "created_at")),
             "copyright_claims": (CopyrightNotice.objects.filter(report__reporter_id=account_id),
                                  ("report__video_id", "work_reference", "organisation", "version", "submitted_at",
                                   "report__status")),
             "appeals": (Appeal.objects.filter(appellant_id=account_id), ("removal__video_id", "reason", "status",
                                                                          "created_at")),
+            "comment_appeals": (CommentAppeal.objects.filter(appellant_id=account_id),
+                                ("removal__comment_id", "removal__video_id", "reason", "status", "created_at")),
             "counter_notices": (CounterNotice.objects.filter(account_id=account_id), ("version", "submitted_at")),
             "decisions": (ModerationAction.objects.filter(creator_id__in=creator),
                           ("video_id", "action", "reason_code", "reason", "status", "created_at", "finished_at")),
@@ -155,6 +164,7 @@ def export(event_id, payload):
                               ("organisation", "verified_at", "revoked_at")),
         }, {
             "staff_decisions": ModerationAction.objects.filter(reviewer_id=account_id),
+            "staff_comment_decisions": CommentDecision.objects.filter(reviewer_id=account_id),
             "staff_edit_decisions": EditDecision.objects.filter(reviewer_id=account_id),
             "staff_assignments": ModeratorAssignment.objects.filter(moderator_id=account_id),
             "reviewer_previews": ReviewerPreview.objects.filter(actor_id=account_id),

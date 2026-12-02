@@ -17,6 +17,8 @@ from django.http import JsonResponse
 # caller -> exact paths ("/x") or path prefixes ("/x/") that caller may reach on this service.
 CALLER_PATHS = {
     "gateway": ('/internal/',),
+    # FP-CM: Moderation reads one reported comment's restricted context, nothing else.
+    "moderation": ('/internal/moderation/comments/',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)

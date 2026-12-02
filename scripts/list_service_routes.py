@@ -34,7 +34,7 @@ def main(service):
     for text in flatten(get_resolver().url_patterns):
         text = text.replace("<uuid:", "<").replace("<slug:", "<")
         for name in ("video_id", "creator_id", "account_id", "session_id", "target_id", "entry_id", "invitation_id",
-                     "notification_id", "device_id"):
+                     "notification_id", "device_id", "comment_id", "report_id"):
             text = text.replace(f"<{name}>", SAMPLE_UUID)
         text = text.replace("<operation>", "status").replace("<str:key>", "push")
         routes.append("/" + text)

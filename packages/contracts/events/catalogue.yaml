@@ -3372,6 +3372,8 @@ audit_http:
     - account.reauthentication_throttled
     - account.registered
     - account.registration_attempt_existing
+    - account.standing_read
+    - account.standing_read_denied
     - account.step_up_consumed
     - account.step_up_issued
     - account.step_up_rejected

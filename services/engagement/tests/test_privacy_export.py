@@ -23,7 +23,8 @@ class EngagementExportTests(TestCase):
         self.assertEqual((part["request_id"], part["account_id"], part["service"]),
                          (self.request_id, self.person, "engagement"))
         self.assertEqual({name: len(rows) for name, rows in part["data"].items()},
-                         {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1, "qualified_watches": 1})
+                         {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1, "qualified_watches": 1,
+                          "comments": 0})
         self.assertEqual(part["data"]["likes"][0]["video_id"], str(self.video))
         self.assertEqual((part["withheld"], part["truncated"]), (["fraud_holds"], []))
         self.assertNotIn(self.other, json.dumps(part), "another account's rows never appear")

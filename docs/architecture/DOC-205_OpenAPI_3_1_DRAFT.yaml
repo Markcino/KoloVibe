@@ -3012,6 +3012,14 @@ paths:
       - moderator
       - administrator
       parameters:
+      - name: target_type
+        in: query
+        required: false
+        description: FP-CM (CM-R-020). Only `comment` is accepted, with the comments capability; omitted for video
+          items, so a video client sees exactly the legacy queue.
+        schema:
+          enum:
+          - comment
       - name: status
         in: query
         schema:
@@ -3102,27 +3110,31 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required:
-              - action
-              - reason
-              properties:
-                action:
-                  type: string
-                  enum:
-                  - dismiss
-                  - remove
-                reason:
-                  type: string
-                  minLength: 10
-                  maxLength: 2000
-                reason_code:
-                  type: string
-                  pattern: ^[A-Z][A-Z0-9_]{1,63}$
-                  description: Optional for compatibility; omission on a new decision records REVIEWED_<ACTION>,
-                    a technical review code rather than an invented policy finding. Historical missing codes remain
-                    null.
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                - action
+                - reason
+                properties:
+                  action:
+                    type: string
+                    enum:
+                    - dismiss
+                    - remove
+                  reason:
+                    type: string
+                    minLength: 10
+                    maxLength: 2000
+                  reason_code:
+                    type: string
+                    pattern: ^[A-Z][A-Z0-9_]{1,63}$
+                    description: Optional for compatibility; omission on a new decision records REVIEWED_<ACTION>,
+                      a technical review code rather than an invented policy finding. Historical missing codes remain
+                      null.
+              - $ref: '#/components/schemas/P2CommentModerationDecision'
+              description: The video body, or (with the comments capability) the target-aware comment decision when the
+                report targets a comment. Moderation refuses a body that does not match the report target.
       responses:
         '200':
           description: Moderation operation accepted
@@ -3560,6 +3572,14 @@ paths:
       - moderator
       - administrator
       parameters:
+      - name: target_type
+        in: query
+        required: false
+        description: FP-CM (CM-R-020). Only `comment` is accepted, with the comments capability; omitted for video
+          items, so a video client sees exactly the legacy queue.
+        schema:
+          enum:
+          - comment
       - name: status
         in: query
         schema:
@@ -10907,7 +10927,7 @@ paths:
       - Engagement
       summary: GET /videos/{video_id}/comments
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11017,7 +11037,7 @@ paths:
       - Engagement
       summary: POST /videos/{video_id}/comments
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11107,7 +11127,7 @@ paths:
       - Engagement
       summary: GET /comments/{comment_id}/replies
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11210,7 +11230,7 @@ paths:
       - Engagement
       summary: POST /comments/{comment_id}/replies
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11300,7 +11320,7 @@ paths:
       - Engagement
       summary: PATCH /comments/{comment_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11388,7 +11408,7 @@ paths:
       - Engagement
       summary: DELETE /comments/{comment_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11469,7 +11489,7 @@ paths:
       - Engagement
       summary: POST /comments/{comment_id}/reports
       x-service-owner: moderation
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: Verified viewer/creator reports path comment through shared Moderation intake; target derived
@@ -11557,6 +11577,83 @@ paths:
         not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
         rendering money or ticket success.
       x-lifecycle-ref: '#/x-resource-lifecycles/comment'
+  /comments/{comment_id}/appeals:
+    post:
+      operationId: p2_post_comments_comment_id_appeals
+      tags:
+      - Engagement
+      summary: POST /comments/{comment_id}/appeals
+      x-service-owner: moderation
+      x-implementation: local
+      x-requirements:
+      - FP-CM CM-R-014
+      x-authorization: The affected author appeals the current platform removal once, through the shared Moderation
+        appeal workflow; Engagement confirms authorship and that the named decision is current. Creator removals
+        are not appealable (CM-D3).
+      x-capability: comments
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Phase 3 batch 3b addition (the FP-CM appeal had no path). Decided through the existing
+        /moderation/appeals/{appeal_id}/decisions by a different reviewer. Cache-Control: no-store. Object denial
+        404; invalid request 400; another appeal for the decision 409.'
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '201':
+          description: Appeal filed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2CommentAppealView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private projection is not stored by clients or shared caches.
+        '200':
+          description: The same appeal, filed earlier with the same reason
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2CommentAppealView'
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P2CommentAppealRequest'
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - viewer
+        - creator
+        object: Only the comment's author, only against the current platform removal of that comment.
+        mfa: false
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
+        state: One appeal per removal decision; a repeat with the same reason returns it
+        event_obligation: Audit through the Moderation outbox
+        compatibility: additive; no existing consumer exposure
+        verified_email: false
+        grants_any: []
   /creators/me/videos/{video_id}/comment-settings:
     put:
       operationId: p2_put_creators_me_videos_video_id_comment_settings
@@ -11564,7 +11661,7 @@ paths:
       - Engagement
       summary: PUT /creators/me/videos/{video_id}/comment-settings
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11655,7 +11752,7 @@ paths:
       - Engagement
       summary: GET /me/blocks
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11746,7 +11843,7 @@ paths:
       - Engagement
       summary: POST /me/blocks
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -11764,7 +11861,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/P2List'
+                $ref: '#/components/schemas/P2BlockView'
           headers:
             Cache-Control:
               schema:
@@ -11830,7 +11927,7 @@ paths:
       - Engagement
       summary: DELETE /me/blocks/{account_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-CM CM-R-001..020
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -35013,7 +35110,7 @@ paths:
       tags:
       - Engagement
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-011
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -36201,7 +36298,7 @@ paths:
       - Engagement
       summary: PUT /creators/me/comment-settings
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36285,7 +36382,7 @@ paths:
       - Engagement
       summary: DELETE /creators/me/videos/{video_id}/comments/{comment_id}
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36374,7 +36471,7 @@ paths:
       - Engagement
       summary: PUT /creators/me/videos/{video_id}/pinned-comment
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36463,7 +36560,7 @@ paths:
       - Engagement
       summary: POST /creators/me/videos/{video_id}/held-comments/{comment_id}/release
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36559,7 +36656,7 @@ paths:
       - Engagement
       summary: GET /admin/comments/configuration
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36639,7 +36736,7 @@ paths:
       - Engagement
       summary: PUT /admin/comments/configuration
       x-service-owner: engagement
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-009
       - CM-R-010
@@ -36921,7 +37018,7 @@ paths:
       tags:
       - Engagement
       x-service-owner: moderation
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-014
       - CM-R-020
@@ -45388,11 +45485,17 @@ components:
         account_id:
           type: string
           format: uuid
+          description: The blocked member's public account id (the `author.public_account_id` of their comments).
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
         created_at:
           type: string
           format: date-time
       required:
       - account_id
+      - display_name
       - created_at
     P2CategoryView:
       type: object
@@ -46176,7 +46279,7 @@ components:
             maxLength: 80
       required:
       - default_mode
-      - blocked_terms
+      - word_list
       - version
       description: Default for new videos only; explicit per-video settings take precedence. Same Engagement store/writer
         as per-video settings; no retroactive exposure or platform moderation override.
@@ -46288,14 +46391,25 @@ components:
         rate_per_day:
           const: 200
         per_video_flood_limit:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
+          description: Null until the owner sets it; posting fails closed while it is null. A PUT must send a value.
         retention_policy_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
+          description: Null until the owner sets it; posting fails closed while it is null. A PUT must send a value.
         version:
           type: integer
           minimum: 1
+        reason_code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+          maxLength: 80
+          description: Required on PUT and recorded with the change; never returned.
       required:
       - max_length
       - edit_window_minutes
@@ -48299,6 +48413,46 @@ components:
       - subject_id
       - reason_code
       - details
+    P2CommentAppealRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        decision_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 2000
+      required:
+      - decision_id
+      - reason
+    P2CommentAppealView:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        target:
+          $ref: '#/components/schemas/P2ReportTargetView'
+        decision_id:
+          type: string
+          format: uuid
+        status:
+          enum:
+          - open
+          - denied
+          - restored
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - target
+      - decision_id
+      - status
+      - created_at
     P2CommentReportRequest:
       type: object
       additionalProperties: false
