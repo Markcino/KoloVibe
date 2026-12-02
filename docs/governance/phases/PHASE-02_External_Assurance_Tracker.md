@@ -2,7 +2,7 @@
 
 **Status:** single authority for every external assurance requirement still open after Phase 2 design work. Created 2 December 2026 under [DEC-P2-25](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-25--conditional-phase-3-entry-and-dependency-based-development) on baseline `eea6bde`.
 
-Phase 2 stays **BLOCKED: 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**. Nothing in this tracker is waived. DEC-P2-25 lets development continue in parallel; it does not move any item below to done. Each item closes only on the evidence in its "Exact outstanding evidence" column, recorded with a date, a named qualified party and a link. Until then the affected capability stays disabled behind its closed capability flag or policy value.
+Phase 2 stays **BLOCKED: 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN** after [DEC-P2-26](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-26--owner-confirmation-of-p2-e02-p2-e04-p2-e17-and-p2-e21). Nothing in this tracker is waived. DEC-P2-25 lets development continue in parallel; it does not move any item below to done. Each item closes only on the evidence in its "Exact outstanding evidence" column, recorded with a date, a named qualified party and a link. Until then the affected capability stays disabled behind its closed capability flag or policy value.
 
 Other documents link here instead of restating these requirements. The [closure package section 3](PHASE-02_Closure_and_Phase3_Entry_Package.md#3-owner-approvals-and-external-actions-consolidated) table of external engagements is superseded by this tracker.
 
@@ -25,10 +25,10 @@ Other documents link here instead of restating these requirements. The [closure 
 
 These are the owner's own reviews. They are listed so that no open requirement is lost, and they are tracked in the [DEC-P2-24 corrected acceptance package, section 4](PHASE-02_DEC-P2-24_Corrected_Acceptance_Package.md#4-re-evaluation-of-each-criterion-closure-conditions-5-and-6).
 
-- P2-E02, P2-E04, P2-E17 and P2-E21: formal owner confirmation of the corrected revision.
+- P2-E02, P2-E04, P2-E17 and P2-E21: confirmed PASS at the architecture-design level on `eea6bde` under DEC-P2-26 (2 December 2026). Their carried-forward conditions are in that record.
 - P2-E14: owner review of the 65 feature-specific criteria, then the Stage 1 product, technical and internal-security signatures. None is recorded.
 - P2-E18: follows the E14 review (F-E18-1).
-- P2-E17 avatar authorization owner: an owner scope value tied to profile-photo decision D-3. Avatar intents fail closed until set.
+- P2-E17 avatar authorization owner (carried-forward condition, not a blocker of E17): an owner scope value tied to profile-photo decision D-3. Avatar intents fail closed until set.
 
 ## 3. Update rule
 

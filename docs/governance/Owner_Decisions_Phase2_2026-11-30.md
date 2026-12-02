@@ -267,3 +267,22 @@ On 2 December 2026 at 05:42 UTC the owner, Mark Allen Gbalazeh, supplied "KOLOVI
 - Independent accounting, independent security assurance, legal, regulatory, store and supplier gates all remain mandatory at their release gates.
 - Production stays NO-GO. No production deployment, live payment or payout, paid or live advertising, infrastructure purchase, production provisioning or destructive staging change is authorized. Staging changes still need the owner's consolidated deployment approval.
 - The approved stack (Flutter, Django, PostgreSQL, RabbitMQ, Docker Swarm, Nginx, Cloudflare Tunnel, Cloudflare R2, FFmpeg, GitHub Actions; no Redis) and DEC-P2-19 and DEC-P2-20 are unchanged.
+
+## DEC-P2-26 — Owner confirmation of P2-E02, P2-E04, P2-E17 and P2-E21
+
+On 2 December 2026 at 05:48 UTC the owner, Mark Allen Gbalazeh, answered the decision card "Confirm E02, E04, E17 and E21 PASS at architecture-design level on eea6bde?" by choosing "Confirm all four". This records his confirmation as architecture reviewer under DEC-P2-01. It is his recorded choice, not a signature, and it adds no review finding of his.
+
+**Revision confirmed.** Merge commit `eea6bde5cf898b97206c09167c5903c9db4e72f7` (PR #348): DOC-205 and the event catalogue at 1.4.0-review, with the DEC-P2-24 corrections applied. Merge-commit CI: 16 success, 4 skipped, 0 failed. The closure suite passed on that commit.
+
+**Verdicts.** P2-E02 Events, P2-E04 Notifications, P2-E17 Images and consent and P2-E21 Stage 2 ADRs are **PASS at the architecture-design level only**, as for E05 and E06 under DEC-P2-22. No runtime, accounting, security-assurance or legal evidence is implied.
+
+**Count.** Phase 2 becomes **BLOCKED: 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**. Still BLOCKED: E01, E03, E13, E14, E15, E16, E18, E19, E20 and E22.
+
+**Not covered.** P2-E14 still needs the owner's review of the 65 feature-specific criteria and the Stage 1 product, technical and internal-security signatures; none is recorded. P2-E18 follows E14 (F-E18-1).
+
+**Conditions carried forward.** These do not reopen the verdicts, and the capabilities stay disabled until they are met:
+- E02: the Finance-to-Events delivery races (#305, #320) stay NOT RUN until runtime tests. Ticket sales stay disabled until EA-01 and EA-06 in the [external assurance tracker](phases/PHASE-02_External_Assurance_Tracker.md).
+- E04: the provider retry and outage tests (#309) stay NOT RUN until runtime tests.
+- E17: unmeasured image limits fail closed (#308). The avatar purpose's authorization owner is an owner scope value under profile-photo decision D-3, and avatar intents fail closed until it is set.
+- E21: failover and TLS evidence for ADR-021 stays NOT RUN until runtime tests.
+

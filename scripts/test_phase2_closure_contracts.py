@@ -1031,8 +1031,7 @@ class DecisionP2_25Tests(unittest.TestCase):
     def test_register_amends_phase_rule_without_a_verdict(self):
         text = (self.GOV / 'Owner_Decisions_Phase2_2026-11-30.md').read_text()
         self.assertEqual(text.count('## DEC-P2-25 —'), 1)
-        self.assertNotIn('## DEC-P2-26', text)
-        entry = text.split('## DEC-P2-25 —')[1]
+        entry = text.split('## DEC-P2-25 —')[1].split('## DEC-P2-26 —')[0]
         self.assertIn('**BLOCKED: 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**', entry)
         self.assertIn('"Does not falsely declare Phase 2 PASS."', entry)
         self.assertIn('Production stays NO-GO', entry)
@@ -1060,7 +1059,7 @@ class DecisionP2_25Tests(unittest.TestCase):
         tracker = (self.GOV / 'PHASE_EXECUTION_TRACKER.md').read_text()
         self.assertNotIn('| Next phase | Phase 3 is not authorized |', tracker)
         self.assertIn('**Phase 3 conditionally entered under [DEC-P2-25]', tracker)
-        self.assertIn('**BLOCKED — 9 PASS /14 BLOCKED /0 FAIL**', tracker)
+        self.assertIn('**BLOCKED — 13 PASS /10 BLOCKED /0 FAIL**', tracker)
         readme = (ROOT / 'docs/README.md').read_text()
         self.assertNotIn('Phase 3 is unauthorized', readme)
         mandate = (self.GOV / 'Full_Application_Mandate_2026-11-27.md').read_text()
@@ -1074,15 +1073,40 @@ class DecisionP2_25Tests(unittest.TestCase):
         self.assertIn('none of which is recorded', consolidation)
 
 
+class DecisionP2_26Tests(unittest.TestCase):
+    """DEC-P2-26 records the owner's card confirmation of E02, E04, E17 and E21 at the design level only."""
+
+    CONFIRMED = ['P2-E02', 'P2-E04', 'P2-E17', 'P2-E21']
+
+    def test_register_records_confirmation_on_exact_revision(self):
+        text = (ROOT / 'docs/governance/Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        self.assertEqual(text.count('## DEC-P2-26 —'), 1)
+        entry = text.split('## DEC-P2-26 —')[1]
+        self.assertIn('Merge commit `eea6bde', entry)
+        self.assertIn('"Confirm all four"', entry)
+        self.assertIn('**PASS at the architecture-design level only**', entry)
+        self.assertIn('**BLOCKED: 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**', entry)
+        self.assertIn('none is recorded', entry)
+
+    def test_report_verdicts_match_the_record(self):
+        report = (ROOT / 'docs/governance/phases/PHASE-02_Completion_Report.md').read_text()
+        rows = {line.split('|')[1].strip(): line.rsplit('|', 2)[-2].strip()
+                for line in report.splitlines() if line.startswith('| P2-E')}
+        for criterion in self.CONFIRMED:
+            self.assertEqual(rows[criterion], 'PASS (architecture design, DEC-P2-26)')
+        for criterion in ['P2-E14', 'P2-E18']:
+            self.assertEqual(rows[criterion], 'BLOCKED')
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 
     def test_package_lists_every_blocked_criterion_once_and_authorizes_nothing(self):
         text = self.PACKAGE.read_text()
-        blocked = ['E01', 'E02', 'E03', 'E04', 'E13', 'E14', 'E15', 'E16', 'E17', 'E18', 'E19', 'E20', 'E21', 'E22']
-        for criterion in blocked + ['E05', 'E06']:
+        blocked = ['E01', 'E03', 'E13', 'E14', 'E15', 'E16', 'E18', 'E19', 'E20', 'E22']
+        for criterion in blocked + ['E02', 'E04', 'E05', 'E06', 'E17', 'E21']:
             self.assertEqual(text.count(f'\n| {criterion} '), 1, criterion)
-        self.assertIn('**BLOCKED. 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**', text)
+        self.assertIn('**BLOCKED. 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**', text)
         closed = text.split('### 1a.')[1].split('## 2.')[0]
         self.assertIn('| E05 OpenAPI | **PASS, architecture design**', closed)
         self.assertIn('| E06 Event catalogue | **PASS, architecture design**', closed)
@@ -1091,8 +1115,8 @@ class ClosurePackageTests(unittest.TestCase):
         report = (ROOT / 'docs/governance/phases/PHASE-02_Completion_Report.md').read_text()
         verdicts = [line.rsplit('|', 2)[-2].strip() for line in report.splitlines() if line.startswith('| P2-E')]
         self.assertEqual(len(verdicts), 23)
-        self.assertEqual(sum(v == 'BLOCKED' for v in verdicts), 14)
-        self.assertEqual(sum(v.strip('*').startswith('PASS') for v in verdicts), 9)
+        self.assertEqual(sum(v == 'BLOCKED' for v in verdicts), 10)
+        self.assertEqual(sum(v.strip('*').startswith('PASS') for v in verdicts), 13)
 
 
 class ProductionInfrastructureProposalTests(unittest.TestCase):

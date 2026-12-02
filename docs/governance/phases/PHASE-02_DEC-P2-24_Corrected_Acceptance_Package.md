@@ -84,9 +84,11 @@ The criteria named in DEC-P2-24 stay BLOCKED, because a mandatory owner review o
 
 **Count: 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN (unchanged).**
 
+> **Updated 2 December 2026 by [DEC-P2-26](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-26--owner-confirmation-of-p2-e02-p2-e04-p2-e17-and-p2-e21):** the owner confirmed E02, E04, E17 and E21 PASS at the architecture-design level on `eea6bde`. Current count: **BLOCKED: 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**. The table above is the 30 November record.
+
 ### 4a. Consolidation on `eea6bde` (2 December 2026, DEC-P2-25)
 
-The owner asked which of the six criteria can genuinely pass on actual evidence and the required owner confirmation. The corrections were merged at `eea6bde` with green merge-commit CI and the closure suite (71 tests) passing on main. Nothing engineering-controlled remains for these six. None of them is PASS until the owner records the confirmation below; this table is not that confirmation.
+The owner asked which of the six criteria can genuinely pass on actual evidence and the required owner confirmation. The corrections were merged at `eea6bde` with green merge-commit CI and the closure suite (71 tests) passing on main. Nothing engineering-controlled remains for these six. None of them was PASS until the owner recorded a confirmation. On 2 December 2026 at 05:48 UTC the owner confirmed E02, E04, E17 and E21 ([DEC-P2-26](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-26--owner-confirmation-of-p2-e02-p2-e04-p2-e17-and-p2-e21)); E14 and E18 stay BLOCKED.
 
 | Criterion | Engineering evidence on `eea6bde` | What closes it | Carried-forward conditions (not closure blockers) |
 | --- | --- | --- | --- |
