@@ -9,9 +9,9 @@
 | Question | Answer |
 | --- | --- |
 | Phase 2 verdict | **BLOCKED. 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN** (gate verdicts; E05 and E06 PASS at the architecture-design level under DEC-P2-22, see section 1a. Before DEC-P2-22: 7 PASS / 16 BLOCKED) |
-| Can Phase 3 start now? | **No.** Mandate section 10 says: "Do not proceed to the next phase while the current phase has unresolved mandatory requirements." All 14 BLOCKED criteria are mandatory |
+| Can Phase 3 start now? | **Conditionally, since 2 December 2026 under [DEC-P2-25](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-25--conditional-phase-3-entry-and-dependency-based-development).** Dependency-based development of approved capabilities may proceed while Phase 2 stays BLOCKED. *Superseded answer (30 November): "No", under the original mandate section 10 rule.* All 14 BLOCKED criteria remain mandatory |
 | What is left that engineering controls? | **Nothing that can change a verdict.** This pass found and fixed one design defect and two documentation errors (section 2). Every remaining blocker needs a person: the owner's own design reviews, an independent accountant, independent security assurance, real stakeholder sessions, legal advice or supplier quotes |
-| Fastest route to Phase 3 entry | Owner reviews first (6 criteria remain that close on the owner's own recorded review alone; E05 and E06 are done), with independent accounting, security assurance, legal review, research sessions and supplier quotes running in parallel (section 4) |
+| Fastest route to Phase 2 closure (originally "to Phase 3 entry") | Owner reviews first (6 criteria remain that close on the owner's own recorded review alone; E05 and E06 are done), with independent accounting, security assurance, legal review, research sessions and supplier quotes running in parallel (section 4) |
 | Infrastructure | Untouched. No staging, production, DNS, purchase or Phase 3 work was done |
 
 ## 1. Re-evaluation of all 23 criteria
@@ -76,7 +76,7 @@ None of these asks for a decision already granted.
 4. E14 traceability sign-off.
 5. The internal parts of E15 and E19.
 
-**External engagements (start in parallel):**
+**External engagements (start in parallel):** superseded on 2 December 2026 by the [external assurance tracker](PHASE-02_External_Assurance_Tracker.md), which is the single authority for these items. The table below is the 30 November record.
 
 | Action | Criteria unblocked | What to send | What must come back |
 | --- | --- | --- | --- |
@@ -89,7 +89,9 @@ None of these asks for a decision already granted.
 
 ## 4. Phase 3 entry conditions
 
-Phase 3 may be authorized only when:
+> **Superseded on 2 December 2026 by [DEC-P2-25](../Owner_Decisions_Phase2_2026-11-30.md#dec-p2-25--conditional-phase-3-entry-and-dependency-based-development).** The owner authorized conditional Phase 3 entry with dependency-based development. The conditions below now define **Phase 2 closure**, not Phase 3 entry, and they are unchanged as closure conditions.
+
+Phase 3 may be authorized only when (30 November text):
 
 1. All 23 criteria are PASS on a recorded revision, each with the review record in section 5.
 2. The Phase 2 completion report is updated with that evidence (mandate section 11).
@@ -129,4 +131,4 @@ Empty fields stay empty until supplied. The agent does not fill them.
 | Remaining defects | None known in the design. External reviews outstanding |
 | Rollback | Revert this PR; it changes contracts and documents only |
 | Final verdict | **BLOCKED** |
-| Next phase authorized | **No** |
+| Next phase authorized | **No** at this pass (30 November). Since 2 December 2026: **conditional Phase 3 entry under DEC-P2-25**, with Phase 2 still BLOCKED |

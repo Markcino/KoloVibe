@@ -242,3 +242,28 @@ On 30 November 2026 at 13:30 UTC the owner, Mark Allen Gbalazeh, acting under DE
 "Prepare the corrected acceptance package for a subsequent formal owner review. Do not start Phase 3, deploy infrastructure or activate payments or advertisements."
 
 The corrections applied under this decision, and the per-criterion re-evaluation, are recorded in the [DEC-P2-24 corrected acceptance package](phases/PHASE-02_DEC-P2-24_Corrected_Acceptance_Package.md).
+
+## DEC-P2-25 — Conditional Phase 3 entry and dependency-based development
+
+On 2 December 2026 at 05:42 UTC the owner, Mark Allen Gbalazeh, supplied "KOLOVIBE — ACCELERATED FULL-PRODUCT DEVELOPMENT AUTHORIZATION". Section 2 asks for it to be recorded as DEC-P2-25, which was the next unused identifier at inspection. This is an owner governance amendment. It is not a review verdict, it declares no criterion PASS and it records no signature.
+
+**Amendment (owner's words).** "I authorize conditional entry into Phase 3 while the remaining Phase 2 reviews and external assurance activities continue in parallel. … Amend the strict sequential phase-entry rule to permit dependency-based development." The authorization:
+
+- "Permits implementation of approved and sufficiently specified features."
+- "Permits local development, migrations against disposable test databases, automated testing and pull requests."
+- "Permits parallel development across Phases 3–8 where dependencies are satisfied."
+- "Does not falsely declare Phase 2 PASS."
+- "Does not waive mandatory independent accounting, security, legal or regulatory assurance."
+- "Does not authorize production deployment, live financial transactions, paid advertising, infrastructure purchases or destructive staging changes."
+
+"Keep unresolved capabilities disabled until their specific requirements and release gates are satisfied."
+
+**Technical decision delegation (owner's section 3, condensed).** Routine engineering and architecture decisions within the approved stack are delegated: defect and contract corrections, schema and migration improvements, security improvements that do not weaken approved protections, refactoring, performance, documentation, Figma consolidation with approved requirements, tests and dependency resolution. Material decisions are documented with their justification. The owner's approval is still required for any decision that materially changes product scope, financial policy, legal obligations, security risk acceptance, production spending, infrastructure commitments or destructive operations. Previously approved decisions are not asked again.
+
+**Effect on the phase rule.** Mandate section 10 step 11 ("Stop and request authorization to begin the next phase") and the rule "Do not proceed to the next phase while the current phase has unresolved mandatory requirements" are amended as follows. Work in Phases 3 to 8 may start on a capability whose own requirements are approved and sufficiently specified, and whose upstream dependencies are satisfied. Each phase still closes only on its own exit criteria with evidence, and each still ends with a section 11 completion report. A capability whose requirement, policy value or external assurance is unresolved stays disabled behind its closed capability flag.
+
+**What does not change.**
+- Phase 2 stays **BLOCKED: 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**. Its open criteria continue in parallel, and the external items are tracked in the [external assurance tracker](phases/PHASE-02_External_Assurance_Tracker.md).
+- Independent accounting, independent security assurance, legal, regulatory, store and supplier gates all remain mandatory at their release gates.
+- Production stays NO-GO. No production deployment, live payment or payout, paid or live advertising, infrastructure purchase, production provisioning or destructive staging change is authorized. Staging changes still need the owner's consolidated deployment approval.
+- The approved stack (Flutter, Django, PostgreSQL, RabbitMQ, Docker Swarm, Nginx, Cloudflare Tunnel, Cloudflare R2, FFmpeg, GitHub Actions; no Redis) and DEC-P2-19 and DEC-P2-20 are unchanged.

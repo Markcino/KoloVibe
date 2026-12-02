@@ -52,6 +52,7 @@ The revision for your review is the merge commit of the pull request that adds t
 | `scripts/test_phase2_oci_ovh_infrastructure.py` | 17 passed |
 | `scripts/check_structure.py` | Structure OK |
 | Exact-head CI on the pull request | Reported in the pull request. It is not claimed here |
+| CI on the merge commit `eea6bde` (PR #348, merged 30 November) | 16 success, 4 skipped, 0 failed (added 2 December 2026) |
 
 Nothing runtime was run, and every runtime check stays **NOT RUN**: Finance-to-Events delivery races (#305, #320), provider retry and outage (#309), device tests (#158), the adversarial image corpus (#308, Phase 10), failover and TLS (ADR-021), and the Phase 3, 7 and 10 no-ad-Points injection.
 
@@ -79,9 +80,24 @@ The criteria named in DEC-P2-24 stay BLOCKED, because a mandatory owner review o
 | P2-E20 Points rules | BLOCKED | Unchanged |
 | **P2-E21 ADRs** | **BLOCKED** | Corrections applied; your formal review is required |
 | P2-E22 Infrastructure | BLOCKED | Unchanged; supplier, budget and legal gates |
-| P2-E23 Validation | PASS | Rechecked on this revision (section 3), and exact-head CI is pending |
+| P2-E23 Validation | PASS | Rechecked on this revision (section 3); merge-commit CI on `eea6bde` passed (16 success, 4 skipped, 0 failed) |
 
 **Count: 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN (unchanged).**
+
+### 4a. Consolidation on `eea6bde` (2 December 2026, DEC-P2-25)
+
+The owner asked which of the six criteria can genuinely pass on actual evidence and the required owner confirmation. The corrections were merged at `eea6bde` with green merge-commit CI and the closure suite (71 tests) passing on main. Nothing engineering-controlled remains for these six. None of them is PASS until the owner records the confirmation below; this table is not that confirmation.
+
+| Criterion | Engineering evidence on `eea6bde` | What closes it | Carried-forward conditions (not closure blockers) |
+| --- | --- | --- | --- |
+| P2-E02 Events | All DEC-P2-24 Events corrections applied; refund-failed and dispute-resolved routes, admin-only grant revocation | Owner's formal confirmation at the architecture-design level | Runtime races (#305, #320) NOT RUN (runtime); ticket sales disabled until EA-01 and EA-06 in the [external assurance tracker](PHASE-02_External_Assurance_Tracker.md) |
+| P2-E04 Notifications | Consent model, provider retry policy, dispatcher isolation, template and channel rules applied | Owner's formal confirmation at the architecture-design level | Provider retry and outage tests (#309) NOT RUN (runtime) |
+| P2-E17 Images | 16 canonical keys, purposes with `capability_enabled: false`, purpose authority and capability flags | Owner's formal confirmation at the architecture-design level | Unmeasured limits fail closed (#308). The avatar purpose has no authorization owner: that is an owner scope value under profile-photo decision D-3, and avatar intents fail closed until it is set |
+| P2-E21 ADRs | ADR-EVT-001, ADR-NT-001, DOC-207 (ADR-021) and DOC-209 (ADR-012) notes applied; three DOC-209 rows repaired | Owner's formal confirmation | Failover and TLS evidence (ADR-021) NOT RUN (runtime) |
+| P2-E14 Traceability | 65 feature-specific criteria with "Pass when" text in the matrix | Owner's review of the 65 criteria, then the Stage 1 product, technical and internal-security signatures, none of which is recorded | Not signed by the agent |
+| P2-E18 Scope and risk | No separate correction outstanding | Follows the owner's E14 review (F-E18-1) | None beyond E14 |
+
+The external parts of the other BLOCKED criteria (E01, E03, E13, E15, E16, E19, E20, E22) are tracked only in the [external assurance tracker](PHASE-02_External_Assurance_Tracker.md).
 
 ## 5. Gates preserved (closure condition 8)
 

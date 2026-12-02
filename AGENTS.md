@@ -2,7 +2,7 @@
 
 ## Governing mandate
 - The [full application mandate of 27 November 2026](docs/governance/Full_Application_Mandate_2026-11-27.md) governs all work. Read it, then the [phase execution tracker](docs/governance/PHASE_EXECUTION_TRACKER.md) and the [documentation index](docs/README.md), before acting.
-- Follow the phase gates in mandate section 10. Do not begin a phase until the owner authorizes it. End each phase with the section 11 completion report.
+- Follow the phase gates in mandate section 10, as amended by [DEC-P2-25](docs/governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-25--conditional-phase-3-entry-and-dependency-based-development) (2 December 2026): work on a capability in Phases 3 to 8 may start when its requirements are approved and sufficiently specified and its dependencies are satisfied. Unresolved capabilities stay disabled behind closed flags. Each phase still closes only on its own exit criteria with the section 11 completion report. Phase 2 is not PASS, and external assurance stays mandatory ([tracker](docs/governance/phases/PHASE-02_External_Assurance_Tracker.md)).
 - Owner decisions A to J and the later rulings stay in force. Do not ask for them again ([record](docs/planning/Owner_Decisions_A-J_2026-11-25.md)).
 - Follow the approved contracts and architecture. Change them only by a reviewed decision.
 

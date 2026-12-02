@@ -12,7 +12,7 @@
 | Starting commit | `main` at `cf88dad` |
 | Final commit | The head of the pull request that adds this report (branch `claude/project-thread-e57yvk`) |
 | **Gate verdict** | **BLOCKED.** Nothing was changed on staging. Six of the nine exit criteria need owner-approved staging changes (plans A to F, section 8), and the capacity criterion also needs the 24-hour measurement, which ends at about **11:58 UTC on 28 November** |
-| Next phase authorized | No. Phase 3 does not start until Phase 2 passes |
+| Next phase authorized | No. Phase 3 does not start until Phase 2 passes (27 November text; superseded on 2 December 2026 by DEC-P2-25, conditional Phase 3 entry with Phase 2 still BLOCKED) |
 
 All runtime facts below were read between 11:42 and 12:05 UTC on 27 November over `ssh swarm-manager` (VM1) and `ssh swarm-worker` (VM2) from the owner's Mac. No secret value was read or printed: secrets, configs and environment were counted or named, never shown. Supporting record: [read-only check](../../operations/R1_AWS_Staging_Readonly_Check_2026-11-27.md).
 
