@@ -75,10 +75,15 @@ PRODUCER_KINDS = {
                "events.verification_case_read", "events.verification_claimed", "events.verification_decided",
                "events.verification_queue_read", "events.verification_responded", "events.verification_submitted"},
     "advertising": {"advertising.advertiser_closed", "advertising.advertiser_registered",
-                    "advertising.advertiser_updated", "advertising.grant_created", "advertising.grant_list_read", "advertising.grant_revoked",
+                    "advertising.advertiser_restored", "advertising.advertiser_suspended",
+                    "advertising.advertiser_updated", "advertising.grant_created",
+                    "advertising.grant_list_read", "advertising.grant_revoked",
                     "advertising.invitation_created", "advertising.invitation_redeemed",
                     "advertising.invitation_revoked", "advertising.membership_granted",
-                    "advertising.membership_removed", "advertising.membership_role_changed"},
+                    "advertising.membership_removed", "advertising.membership_role_changed",
+                    "advertising.verification_case_read", "advertising.verification_claimed",
+                    "advertising.verification_decided", "advertising.verification_queue_read",
+                    "advertising.verification_responded", "advertising.verification_submitted"},
 }
 SUBJECT_TYPES = {"account", "creator", "video", "report", "appeal", "moderation_action", "points_entry", "business",
                  "organizer", "advertiser"}

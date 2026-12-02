@@ -1,13 +1,15 @@
-"""E1b: organizer verification, a reviewer case with a reason code (EV-R-003; DR-EV-11).
+"""Organizer verification: a reviewer case with a reason code (the domain's verification requirement).
 
 The mechanism follows DOC-205. The policy values do not come from code: accepted evidence kinds, the reason-code
 vocabulary, the policy version a reviewer cites and the number of submissions are read from the reviewed policy
-file, and each operation that needs one answers 503 policy_unavailable when it is absent. Evidence is structured
-text; no file is accepted (DR-EV-17).
+file (policy.py names the owner decision), and each operation that needs one answers 503 policy_unavailable when it
+is absent. Evidence is structured text; no file is accepted until the owner decides on uploads.
 
-Reviewers need an `organizer_review` grant that covers the organizer, MFA and a verified email. A reviewer who is or
-was a member of the organizer, or who submitted the case, cannot see it: such a case looks exactly like an unknown
-one (404). A decision needs the reviewer's own claim and the case's current version.
+Reviewers need a review grant that covers the organizer, MFA and a verified email. A reviewer who is or was a member
+of the organizer, or who submitted the case, cannot see it: such a case looks exactly like an unknown one (404). A
+decision needs the reviewer's own claim and the case's current version.
+
+This module is kept identical in every membership-scoped domain service (scripts/test_domain_service_drift.py).
 """
 from django.db import transaction
 from django.utils import timezone
@@ -21,7 +23,7 @@ from .validation import PAGE, choice, clean_text, code_text, page_params, parse,
 
 CUSTOMER, STAFF, OWNER = authz.CUSTOMER, authz.STAFF, authz.OWNER
 C, S = VerificationCase.State, Organizer.State
-GRANT = "organizer_review"
+GRANT = "organizer_review"  # this domain's review grant
 ORGANIZER = {"organizer_id": (uuid_text, True)}
 CASE = {"case_id": (uuid_text, True)}
 ASSIGNMENT = {"assignment": (choice("me", "unclaimed"), False)}
@@ -148,7 +150,7 @@ def _assigned(ctx, case, assignment):
 
 @operation("review_queue", roles=STAFF, mfa=True, verified_email=True, budget="review")
 def review_queue(ctx, data):
-    """Open cases in the reviewer's grant scope. Evidence is read per case, never in bulk (gap G-2)."""
+    """Open cases in the reviewer's grant scope. Evidence is read per case, never in bulk (contract gap G-2)."""
     fields = parse(data, {**PAGE, **ASSIGNMENT})
     cursor, limit = page_params(fields, limits.PAGE_SIZE)
     everything, scopes = authz.review_scope(ctx.actor_id, GRANT)

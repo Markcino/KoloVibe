@@ -31,3 +31,20 @@ def grant_view(grant):
 def page(items, limit, view):
     return {"items": [view(item) for item in items[:limit]],
             "next_cursor": str(items[limit - 1].id) if len(items) > limit else None}
+
+
+def verification_view(case):
+    """P2VerificationView for the advertiser's own team: no evidence, no reviewer identity."""
+    return {"id": str(case.id), "organization_id": str(case.advertiser_id), "state": case.state,
+            "version": case.version, "submitted_at": case.submitted_at.isoformat(),
+            "reason_code": case.reason_code or None}
+
+
+def case_view(case, evidence=True):
+    """P2VerificationCase for a reviewer entitled to the case."""
+    return {"id": str(case.id), "organization_id": str(case.advertiser_id), "state": case.state,
+            "version": case.version,
+            "claimed_by": None if case.claimed_by_account_id is None else str(case.claimed_by_account_id),
+            "evidence": [{"kind": e.kind, "reference": e.reference}
+                         for e in case.evidence.order_by("created_at", "id")] if evidence else [],
+            "reason_code": case.reason_code or None}

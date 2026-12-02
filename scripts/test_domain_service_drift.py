@@ -10,13 +10,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = {"events": ("Events", "organizer", "organizers"), "advertising": ("Advertising", "advertiser", "advertisers")}
-SHARED = ("api.py", "validation.py", "errors.py", "throttle.py", "step_up.py")
+SHARED = ("api.py", "validation.py", "errors.py", "throttle.py", "step_up.py", "verification.py")
 
 
 def normalised(service, name):
     label, singular, plural = SERVICES[service]
     text = (ROOT / "services" / service / "service" / name).read_text()
     text = re.sub(r"^from \. import .*  # noqa: E402,F401  \(registers the operations\)$", "", text, flags=re.M)
+    text = text.replace(f'"{service}.', '"domain.')  # audit kinds carry the service name
+    text = text.replace(singular.capitalize(), "Unit")
     return text.replace(label, "DOMAIN").replace(plural, "units").replace(singular, "unit")
 
 

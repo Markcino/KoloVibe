@@ -27659,7 +27659,7 @@ paths:
       - Advertising
       summary: GET /advertisers/{id}/verification
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -27667,7 +27667,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -27743,7 +27743,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/verification
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -27751,7 +27751,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -27835,7 +27835,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/verification/respond
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -27843,7 +27843,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -31032,7 +31032,7 @@ paths:
       - Advertising
       summary: GET /admin/advertisers/verification
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=advertiser_review; grants(any when nonempty)=;
@@ -31040,7 +31040,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       responses:
         '200':
@@ -31134,7 +31134,7 @@ paths:
       - Advertising
       summary: GET /admin/advertisers/verification/{id}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=advertiser_review; grants(any when nonempty)=;
@@ -31142,7 +31142,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -31227,7 +31227,7 @@ paths:
       - Advertising
       summary: POST /admin/advertisers/verification/{id}/claim
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=advertiser_review; grants(any when nonempty)=;
@@ -31235,7 +31235,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -31321,7 +31321,7 @@ paths:
       - Advertising
       summary: POST /admin/advertisers/verification/{id}/decision
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=advertiser_review; grants(any when nonempty)=;
@@ -31329,7 +31329,7 @@ paths:
         review; claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -33326,7 +33326,7 @@ paths:
       - Advertising
       summary: POST /admin/advertisers/{id}/suspend
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -33334,7 +33334,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -33430,7 +33430,7 @@ paths:
       - Advertising
       summary: POST /admin/advertisers/{id}/restore
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -33438,7 +33438,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
