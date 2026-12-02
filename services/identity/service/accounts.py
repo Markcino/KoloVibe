@@ -29,7 +29,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (Account, LegalAcceptance, CodeKind, EmailVerification, LoginSession, LoginThrottle,
                      PasswordReset, ReauthenticationToken, UsedRefreshToken)
-from . import legal
+from . import legal, notifications
 from .mfa import challenge, privileged_enabled, session_allowed
 from .retention import maybe_purge
 from .security_audit import record
@@ -536,7 +536,7 @@ def _finish_reset(account, password, now):
     account.save(update_fields=["password"])
     LoginSession.objects.filter(account=account, revoked_at__isnull=True).update(revoked_at=now)
     ReauthenticationToken.objects.filter(account=account, used_at__isnull=True).update(used_at=now)
-    record("account.password_reset", account.id)
+    notifications.security_notice(record("account.password_reset", account.id), account.id)
 
 
 def _reset_legacy(raw, password):
@@ -616,7 +616,7 @@ def change_password(request):
             LoginSession.objects.filter(account=account, revoked_at__isnull=True).exclude(
                 pk=session.id).update(revoked_at=now)
             ReauthenticationToken.objects.filter(account=account, used_at__isnull=True).update(used_at=now)
-            record("account.password_changed", account.id)
+            notifications.security_notice(record("account.password_changed", account.id), account.id)
     except (KeyError, ValueError, ValidationError, json.JSONDecodeError):
         return _error("Invalid password change")
     return HttpResponse(status=204)

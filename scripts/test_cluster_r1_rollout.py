@@ -22,6 +22,10 @@ SET_ENV = ['content:KOLOVIBE_R2_ACCOUNT_ID=' + R2_ID, 'content:KOLOVIBE_R2_MEDIA
 ALL_SERVICES = list(cluster.UPDATE_ORDER)
 
 
+# Capabilities that are never part of the reviewed R1 rollout row: audit reads (22 November read-back only) and FP-NT
+# notifications (Phase 3, off until a separate staging plan is approved).
+NOT_R1 = frozenset({"audit_read", "notifications"})
+
 class R1Swarm(AwsSwarm):
     """The AWS fixture plus the R1 secrets the owner would create and the messaging overlay."""
 
@@ -54,8 +58,8 @@ def entry(report, service):
 
 class R1TableTests(unittest.TestCase):
     def test_tool_tables_mirror_the_runtime_capability_policy(self):
-        self.assertEqual(cluster.R1_CAPABILITIES, frozenset(policy.CAPABILITIES) - {"audit_read"})
-        self.assertEqual(cluster.R1_APPLICABLE, {s: frozenset(c) - {"audit_read"} - policy.ERASURE_ONLY.get(s, frozenset())
+        self.assertEqual(cluster.R1_CAPABILITIES, frozenset(policy.CAPABILITIES) - NOT_R1)
+        self.assertEqual(cluster.R1_APPLICABLE, {s: frozenset(c) - NOT_R1 - policy.ERASURE_ONLY.get(s, frozenset())
                                                  for s, c in policy.APPLICABLE.items()})
 
     def test_the_erasure_row_adds_only_account_management_to_creators_and_moderation(self):
@@ -72,7 +76,7 @@ class R1TableTests(unittest.TestCase):
             else:
                 self.assertEqual(erasure[service], r1[service], service)
         self.assertEqual(set(cluster.ERASURE_ROW_SERVICES), set(policy.ERASURE_ONLY))
-        self.assertEqual(cluster.R1_REQUIRES, {c: frozenset(r) for c, r in policy.REQUIRES.items() if c != "audit_read"})
+        self.assertEqual(cluster.R1_REQUIRES, {c: frozenset(r) for c, r in policy.REQUIRES.items() if c not in NOT_R1})
 
     def test_every_r1_row_is_exactly_what_the_runtime_accepts(self):
         rows = cluster.AWS_STAGING.r1_flags
@@ -85,7 +89,7 @@ class R1TableTests(unittest.TestCase):
 
     def test_reviewed_r1_rollout_keeps_new_audit_reads_off(self):
         rows = cluster.AWS_STAGING.r1_flags
-        self.assertEqual(set(rows['gateway'][cluster.FLAG_CAPABILITIES].split(',')), set(policy.CAPABILITIES) - {"audit_read"})
+        self.assertEqual(set(rows['gateway'][cluster.FLAG_CAPABILITIES].split(',')), set(policy.CAPABILITIES) - NOT_R1)
         self.assertEqual(rows['audit'], {cluster.FLAG_ACCOUNTS: '0', cluster.FLAG_PRIVILEGED: '0',
                                          cluster.FLAG_ONBOARDING: '0', cluster.FLAG_CAPABILITIES: ''})
         self.assertEqual(rows['gateway'][cluster.FLAG_PRIVILEGED], '1')  # reviewer routes stay behind MFA

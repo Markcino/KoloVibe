@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = (
     "gateway", "identity", "creators", "content", "engagement",
-    "points", "moderation", "audit", "business",
+    "points", "moderation", "audit", "business", "events",
 )
 
 
@@ -131,6 +131,11 @@ def environment_for(service: str, values: dict[str, str]) -> dict[str, str]:
             env["KOLOVIBE_AUDIT_URL"] = values["KOLOVIBE_AUDIT_URL"]
         if values.get("KOLOVIBE_INTERNAL_CA_FILE"):
             env["KOLOVIBE_INTERNAL_CA_FILE"] = values["KOLOVIBE_INTERNAL_CA_FILE"]
+    if service == "gateway" and values.get("KOLOVIBE_LOCAL_EVENTS_ENABLED") == "1":
+        env["KOLOVIBE_LOCAL_EVENTS_ENABLED"] = "1"
+    if service == "events" and values.get("KOLOVIBE_EVENTS_POLICY_FILE"):
+        # Owner policy values (DR-EV-10, DR-EV-12) are never defaulted; without this file Events answers 503.
+        env["KOLOVIBE_EVENTS_POLICY_FILE"] = values["KOLOVIBE_EVENTS_POLICY_FILE"]
     if service == "identity":
         for name in ("KOLOVIBE_SMTP_HOST", "KOLOVIBE_SMTP_PORT",
                      "KOLOVIBE_SMTP_USER", "KOLOVIBE_SMTP_PASSWORD", "KOLOVIBE_FROM_EMAIL"):

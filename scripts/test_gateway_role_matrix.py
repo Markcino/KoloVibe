@@ -33,6 +33,11 @@ DELEGATED = {
     "/api/v1/creator-invitations/{id}/revoke",
     "/api/v1/creator-applications",
     "/api/v1/creator-applications/{id}/decision",
+    # FP-NT NT-R-014: Identity requires an administrator with MFA and a verified email, and a step-up proof for
+    # template changes and channel enabling (services/identity/tests/test_notifications.py).
+    "/api/v1/admin/notifications/metrics",
+    "/api/v1/admin/notifications/templates/{id}",
+    "/api/v1/admin/notifications/channels/{id}",
 }
 # Administrator-only at the gateway itself.
 ADMIN_ONLY = {"/api/v1/admin/moderation/assignments", "/api/v1/admin/moderation/assignments/summary",
