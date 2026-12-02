@@ -9,7 +9,11 @@ from service.models import EventsGrant
 from service.step_up import action_digest
 
 POLICY = {"max_open_organizers_per_account": 3, "max_active_members_per_organizer": 4,
-          "max_pending_invitations_per_organizer": 3, "invitation_ttl_hours": 72}
+          "max_pending_invitations_per_organizer": 3, "invitation_ttl_hours": 72,
+          "max_verification_submissions": 2, "verification_evidence_kinds": ["contact_channel", "declaration"],
+          "verification_reason_codes": ["evidence_sufficient", "evidence_insufficient", "contact_unconfirmed"],
+          "verification_policy_version": "evt_verification_v1",
+          "enforcement_reason_codes": ["fraud_signal", "policy_breach", "appeal_upheld"]}
 
 
 def proof(operation_id, resource_id, command):

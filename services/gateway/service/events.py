@@ -20,7 +20,8 @@ from .creator_onboarding import authenticated_actor
 from .responses import error_response as _error
 
 # operation -> (who, verified_email, allowed query parameters). "customer": a signed-in non-privileged account;
-# "administrator": an MFA administrator session (the service re-checks the role and MFA).
+# "administrator": an MFA administrator session; "staff": an MFA moderator or administrator session (the service
+# re-checks the role, MFA, verified email and any grant).
 OPERATIONS = {
     "organizer_register": ("customer", True, ()),
     "organizer_list_mine": ("customer", False, ("cursor", "limit")),
@@ -37,7 +38,18 @@ OPERATIONS = {
     "grant_list": ("administrator", False, ("cursor", "limit")),
     "grant_create": ("administrator", False, ()),
     "grant_revoke": ("administrator", False, ()),
+    "verification_get": ("customer", False, ()),
+    "verification_submit": ("customer", False, ()),
+    "verification_respond": ("customer", False, ()),
+    "review_queue": ("staff", True, ("cursor", "limit", "assignment")),
+    "review_case": ("staff", True, ("assignment",)),
+    "review_claim": ("staff", True, ()),
+    "review_decide": ("staff", True, ()),
+    "organizer_restrict": ("staff", True, ()),
+    "organizer_suspend": ("staff", True, ()),
+    "organizer_restore": ("staff", True, ()),
 }
+PRIVILEGED = ("administrator", "staff")
 
 
 def domain_endpoint(service, operations_table):
@@ -57,9 +69,9 @@ def domain_endpoint(service, operations_table):
         key = request.headers.get("Idempotency-Key")
         if key is not None and not 16 <= len(key) <= 128:
             return _error("Invalid request", 400)
-        if who == "administrator":
-            actor = principal(request)
-            if not isinstance(actor, JsonResponse) and actor[1] != "administrator":
+        if who in PRIVILEGED:
+            actor = principal(request, require_verified_email=verified)
+            if who == "administrator" and not isinstance(actor, JsonResponse) and actor[1] != "administrator":
                 return _error("Forbidden", 403)
         else:
             actor = authenticated_actor(request, require_verified_email=verified)
@@ -69,7 +81,7 @@ def domain_endpoint(service, operations_table):
             data = _data(request, query, {name: str(value) for name, value in ids.items()})
         except (ValueError, TypeError, UnicodeError):
             return _error("Invalid request", 400)
-        return _forward(operation, actor[0], actor[1], mfa=who == "administrator", verified=verified, key=key,
+        return _forward(operation, actor[0], actor[1], mfa=who in PRIVILEGED, verified=verified, key=key,
                         data=data, origin=_client_origin(request), step_up=None, service=service)
     return endpoint
 

@@ -25,6 +25,16 @@ MATRIX = {
     "grant_list": (("administrator",), True, None, "p2_get_admin_event_grants"),
     "grant_create": (("administrator",), True, None, "p2_post_admin_event_grants"),
     "grant_revoke": (("administrator",), True, None, "p2_delete_admin_event_grants_id"),
+    "verification_get": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "verification_submit": (("viewer", "creator"), False, ("owner",), None),
+    "verification_respond": (("viewer", "creator"), False, ("owner",), None),
+    "review_queue": (("moderator", "administrator"), True, None, None),
+    "review_case": (("moderator", "administrator"), True, None, None),
+    "review_claim": (("moderator", "administrator"), True, None, None),
+    "review_decide": (("moderator", "administrator"), True, None, None),
+    "organizer_restrict": (("moderator", "administrator"), True, None, "p2_post_admin_organizers_id_restrict"),
+    "organizer_suspend": (("moderator", "administrator"), True, None, "p2_post_admin_organizers_id_suspend"),
+    "organizer_restore": (("moderator", "administrator"), True, None, "p2_post_admin_organizers_id_restore"),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

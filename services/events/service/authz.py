@@ -95,3 +95,18 @@ def active_grants(account_id, kind):
 def has_grant(account_id, kind, scope_id=None):
     """An active, unexpired grant of `kind` covering `scope_id` (an unscoped grant covers every organizer)."""
     return active_grants(account_id, kind).filter(Q(scope_id__isnull=True) | Q(scope_id=scope_id)).exists()
+
+
+STAFF = ("moderator", "administrator")
+
+
+def review_scope(account_id, kind):
+    """(covers every organizer, organizer ids covered) for the account's active, unexpired grants of `kind`."""
+    scopes = set(active_grants(account_id, kind).values_list("scope_id", flat=True))
+    return None in scopes, scopes - {None}
+
+
+def may_review(account_id, kind, organizer_id, submitted_by=None):
+    """A grant covering the organizer, no current or past membership of it, and never one's own submission."""
+    return (has_grant(account_id, kind, organizer_id) and not ever_member(account_id, organizer_id)
+            and account_id != submitted_by)
