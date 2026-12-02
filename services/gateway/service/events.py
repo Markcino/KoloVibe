@@ -1,4 +1,4 @@
-"""Events routes: authenticate, gate and forward. All Events rules, validation and authorization live in the
+"""Events routes (and the shared endpoint for membership-scoped domain services): authenticate, gate and forward. All Events rules, validation and authorization live in the
 Events service (one implementation); the Gateway adds nothing a second copy could drift from.
 
 The Gateway validates the session with Identity (live, never cached), requires a verified email or an MFA session
@@ -40,29 +40,38 @@ OPERATIONS = {
 }
 
 
-@never_cache
-def events_endpoint(request, operations, **ids):
-    """`operations` maps an HTTP method to an Events operation name for this route."""
-    operation = operations.get(request.method)
-    if operation is None:
-        response = _error("Method not allowed", 405)
-        response["Allow"] = ", ".join(sorted(operations))
-        return response
-    who, verified, query = OPERATIONS[operation]
-    key = request.headers.get("Idempotency-Key")
-    if key is not None and not 16 <= len(key) <= 128:
-        return _error("Invalid request", 400)
-    if who == "administrator":
-        actor = principal(request)
-        if not isinstance(actor, JsonResponse) and actor[1] != "administrator":
-            return _error("Forbidden", 403)
-    else:
-        actor = authenticated_actor(request, require_verified_email=verified)
-    if isinstance(actor, JsonResponse):
-        return actor
-    try:
-        data = _data(request, query, {name: str(value) for name, value in ids.items()})
-    except (ValueError, TypeError, UnicodeError):
-        return _error("Invalid request", 400)
-    return _forward(operation, actor[0], actor[1], mfa=who == "administrator", verified=verified, key=key, data=data,
-                    origin=_client_origin(request), step_up=None, service="events")
+def domain_endpoint(service, operations_table):
+    """Build the one Gateway view for a membership-scoped domain service (Events, Advertising).
+
+    `operations_table` maps operation -> (who, verified_email, allowed query parameters).
+    """
+    @never_cache
+    def endpoint(request, operations, **ids):
+        """`operations` maps an HTTP method to the service operation name for this route."""
+        operation = operations.get(request.method)
+        if operation is None:
+            response = _error("Method not allowed", 405)
+            response["Allow"] = ", ".join(sorted(operations))
+            return response
+        who, verified, query = operations_table[operation]
+        key = request.headers.get("Idempotency-Key")
+        if key is not None and not 16 <= len(key) <= 128:
+            return _error("Invalid request", 400)
+        if who == "administrator":
+            actor = principal(request)
+            if not isinstance(actor, JsonResponse) and actor[1] != "administrator":
+                return _error("Forbidden", 403)
+        else:
+            actor = authenticated_actor(request, require_verified_email=verified)
+        if isinstance(actor, JsonResponse):
+            return actor
+        try:
+            data = _data(request, query, {name: str(value) for name, value in ids.items()})
+        except (ValueError, TypeError, UnicodeError):
+            return _error("Invalid request", 400)
+        return _forward(operation, actor[0], actor[1], mfa=who == "administrator", verified=verified, key=key,
+                        data=data, origin=_client_origin(request), step_up=None, service=service)
+    return endpoint
+
+
+events_endpoint = domain_endpoint("events", OPERATIONS)

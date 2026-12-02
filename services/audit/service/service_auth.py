@@ -23,6 +23,8 @@ CALLER_PATHS = {
     "content": ('/internal/security-events',),
     "points": ('/internal/security-events',),
     "business": ('/internal/security-events',),
+    "events": ('/internal/security-events',),
+    "advertising": ('/internal/security-events',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)

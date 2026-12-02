@@ -11909,7 +11909,7 @@ paths:
       - Events
       summary: POST /organizers
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..008
       x-authorization: roles=viewer,creator; grants(all)=organizer_registration; grants(any when nonempty)=; membership(any
@@ -11917,7 +11917,7 @@ paths:
         session/service identity as declared; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
@@ -11998,7 +11998,7 @@ paths:
       - Events
       summary: GET /organizers/mine
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..008
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -12006,7 +12006,7 @@ paths:
         declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: cursor
@@ -12091,7 +12091,7 @@ paths:
       - Events
       summary: POST /organizers/invitations/redeem
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..008
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -12099,7 +12099,7 @@ paths:
         declared; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
@@ -12179,7 +12179,7 @@ paths:
       - Events
       summary: GET /organizers/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -12187,7 +12187,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12264,7 +12264,7 @@ paths:
       - Events
       summary: PATCH /organizers/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -12272,7 +12272,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12358,7 +12358,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/dashboard
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -12366,7 +12366,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12715,7 +12715,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/members
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -12723,7 +12723,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12814,7 +12814,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/invitations
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -12822,7 +12822,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12904,7 +12904,7 @@ paths:
       - Events
       summary: DELETE /organizers/{id}/invitations/{inv}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -12912,7 +12912,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -12989,7 +12989,7 @@ paths:
       - Events
       summary: PATCH /organizers/{id}/members/{member}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -12997,7 +12997,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -13094,7 +13094,7 @@ paths:
       - Events
       summary: DELETE /organizers/{id}/members/{member}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -13102,7 +13102,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -13188,7 +13188,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/close
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-001..024
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -13196,7 +13196,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -19542,7 +19542,7 @@ paths:
       - Events
       summary: GET /admin/event-grants
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -19550,7 +19550,7 @@ paths:
         required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2StepUp'
@@ -19643,7 +19643,7 @@ paths:
       - Events
       summary: POST /admin/event-grants
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -19651,7 +19651,7 @@ paths:
         required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
@@ -19739,7 +19739,7 @@ paths:
       - Events
       summary: DELETE /admin/event-grants/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -19749,7 +19749,7 @@ paths:
         required; step-up required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Events service behind the closed event_organizer/event_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -27025,7 +27025,7 @@ paths:
       - Advertising
       summary: POST /advertisers
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=advertiser_registration; grants(any when nonempty)=; membership(any
@@ -27033,7 +27033,7 @@ paths:
         session/service identity as declared; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
@@ -27113,7 +27113,7 @@ paths:
       - Advertising
       summary: GET /advertisers/mine
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -27121,7 +27121,7 @@ paths:
         declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: cursor
@@ -27205,7 +27205,7 @@ paths:
       - Advertising
       summary: POST /advertisers/invitations/redeem
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -27213,7 +27213,7 @@ paths:
         declared; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
@@ -27292,7 +27292,7 @@ paths:
       - Advertising
       summary: GET /advertisers/{id}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager,analyst;
@@ -27300,7 +27300,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -27377,7 +27377,7 @@ paths:
       - Advertising
       summary: PATCH /advertisers/{id}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -27385,7 +27385,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -27830,7 +27830,7 @@ paths:
       - Advertising
       summary: GET /advertisers/{id}/members
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -27838,7 +27838,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -27928,7 +27928,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/invitations
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -27936,7 +27936,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -28017,7 +28017,7 @@ paths:
       - Advertising
       summary: DELETE /advertisers/{id}/invitations/{inv}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -28025,7 +28025,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -28101,7 +28101,7 @@ paths:
       - Advertising
       summary: PATCH /advertisers/{id}/members/{member}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -28109,7 +28109,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -28205,7 +28205,7 @@ paths:
       - Advertising
       summary: DELETE /advertisers/{id}/members/{member}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -28213,7 +28213,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -28298,7 +28298,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/close
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -28306,7 +28306,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -34021,7 +34021,7 @@ paths:
       - Advertising
       summary: GET /admin/ad-grants
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075; GA-R-012
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -34029,7 +34029,7 @@ paths:
         required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2StepUp'
@@ -34122,7 +34122,7 @@ paths:
       - Advertising
       summary: POST /admin/ad-grants
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075; GA-R-012
       x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -34130,7 +34130,7 @@ paths:
         required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
@@ -34211,6 +34211,97 @@ paths:
       x-result-authority: Returned resource state is authoritative only from owning service; accepted/pending is
         not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
         rendering money or ticket success.
+  /admin/ad-grants/{id}:
+    delete:
+      operationId: p2_delete_admin_ad_grants_id
+      tags:
+      - Advertising
+      summary: DELETE /admin/ad-grants/{id}
+      x-service-owner: advertising
+      x-implementation: local
+      x-requirements:
+      - AD-R-001; AD-R-005
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        Administrator only (contract correction mirroring DEC-P2-24, O-E02-3); any advertising reviewer grant may be revoked, including one held by another
+        administrator, so compromised review access can be removed at once; revocation only narrows access, applies
+        to every live check immediately and is audited with a reason code; version precondition on the grant; MFA
+        required; step-up required; verified email required
+      x-capability: advertising
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
+        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      - $ref: '#/components/parameters/P2Idempotency'
+      - $ref: '#/components/parameters/P2StepUp'
+      responses:
+        '204':
+          description: Success
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+                type: string
+              description: Never cache private, handoff or review-candidate data
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - administrator
+        object: Administrator only (contract correction mirroring DEC-P2-24, O-E02-3); any advertising reviewer grant may be revoked, including one held
+          by another administrator; revocation only narrows access, applies to every live check immediately and is
+          audited with a reason code; version precondition on the grant
+        mfa: true
+        step_up:
+          header: X-Step-Up-Token
+          purpose: p2_delete_admin_ad_grants_id
+          resource: Canonical path resource ids
+          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
+            changed session. Decision G.
+          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
+            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never
+            consumes proof or applies effect again.
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
+        state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
+          with 409; never accept client state
+        event_obligation: Owning service facts only per catalogue; commit outbox with effect
+        compatibility: planned; no existing consumer exposure
+        verified_email: true
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - current_authorized_state
+        to: resource_command_result
+        preconditions:
+        - request schema, object check and version precondition; operation is not client state assignment
+        invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
   /admin/ads/network-config:
     put:
       operationId: p2_put_admin_ads_network_config

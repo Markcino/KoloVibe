@@ -35,6 +35,8 @@ APPLICABLE = {
     "business": frozenset(),
     # Events (Phase 6 development) carries no staging capability: nothing is reachable through it in staging.
     "events": frozenset(),
+    # Advertising (Phase 7 development) likewise carries none; live advertising stays unauthorized.
+    "advertising": frozenset(),
 }
 
 # Capabilities a service may carry only on its erasure processes, never as part of the Gateway-derived slice: the
