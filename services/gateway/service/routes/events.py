@@ -26,10 +26,19 @@ def patterns():
             route("organizers/<uuid:organizer_id>/members/<uuid:member_id>", PATCH="member_update",
                   DELETE="member_remove"),
             route("organizers/<uuid:organizer_id>/close", POST="organizer_close"),
+            route("organizers/<uuid:organizer_id>/verification", GET="verification_get", POST="verification_submit"),
+            route("organizers/<uuid:organizer_id>/verification/respond", POST="verification_respond"),
         ]
     if enabled("event_admin"):
         routes += [
             route("admin/event-grants", GET="grant_list", POST="grant_create"),
             route("admin/event-grants/<uuid:grant_id>", DELETE="grant_revoke"),
+            route("admin/organizers/verification", GET="review_queue"),
+            route("admin/organizers/verification/<uuid:case_id>", GET="review_case"),
+            route("admin/organizers/verification/<uuid:case_id>/claim", POST="review_claim"),
+            route("admin/organizers/verification/<uuid:case_id>/decision", POST="review_decide"),
+            route("admin/organizers/<uuid:organizer_id>/restrict", POST="organizer_restrict"),
+            route("admin/organizers/<uuid:organizer_id>/suspend", POST="organizer_suspend"),
+            route("admin/organizers/<uuid:organizer_id>/restore", POST="organizer_restore"),
         ]
     return routes

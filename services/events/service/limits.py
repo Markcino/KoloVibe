@@ -13,5 +13,8 @@ BUDGETS = {
     "read": (600, timedelta(hours=1)),
     "edit": (60, timedelta(hours=1)),
     "admin": (300, timedelta(hours=1)),
+    "verification": (10, timedelta(days=1)),
+    "review": (600, timedelta(hours=1)),
 }
 PAGE_SIZE = 50
+MAX_EVIDENCE_ITEMS = 20  # DOC-205 P2Verification.evidence maxItems

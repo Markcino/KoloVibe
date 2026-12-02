@@ -6,7 +6,10 @@ from .models import AuditDelivery, AuditEvent
 KINDS = {"events.organizer_registered", "events.organizer_updated", "events.organizer_closed",
          "events.membership_granted", "events.membership_role_changed", "events.membership_removed",
          "events.invitation_created", "events.invitation_revoked", "events.invitation_redeemed",
-         "events.grant_created", "events.grant_revoked", "events.grant_list_read"}
+         "events.grant_created", "events.grant_revoked", "events.grant_list_read",
+         "events.verification_submitted", "events.verification_responded", "events.verification_queue_read",
+         "events.verification_case_read", "events.verification_claimed", "events.verification_decided",
+         "events.organizer_restricted", "events.organizer_suspended", "events.organizer_restored"}
 SUBJECT_TYPES = {"organizer", "account"}
 
 
