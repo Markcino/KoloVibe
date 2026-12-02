@@ -2,8 +2,9 @@
 
 DR-EV-10 (who may register, how many open organizers), DR-EV-11 (verification evidence kinds, reason codes,
 policy version, number of submissions), DR-EV-12 (team size, invitation lifetime), DR-EV-13 (restriction and
-suspension reason codes), DR-EV-14 (publication review reason codes and policy version) and DR-EV-15 (counties,
-time zones, maximum event length) are owner decisions that are not yet recorded.
+suspension reason codes), DR-EV-14 (publication review reason codes and policy version), DR-EV-15 (counties,
+time zones, maximum event length) and DR-EV-26 (organizer cancellation reason codes) are owner decisions that
+are not yet recorded.
 Nothing here supplies a default: an absent or malformed value refuses the operation that needs it with
 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
@@ -30,6 +31,7 @@ VOCABULARIES = {
     "enforcement_reason_codes": 200,
     "counties": 200,
     "event_review_reason_codes": 200,
+    "event_cancellation_reason_codes": 200,
 }
 
 

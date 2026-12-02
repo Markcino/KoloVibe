@@ -65,6 +65,10 @@ OPERATIONS = {
     "event_review_case": ("staff", True, ()),
     "event_review_claim": ("staff", True, ()),
     "event_review_decide": ("staff", True, ()),
+    "event_cancel": ("customer", False, ()),
+    "event_suspend": ("staff", True, ()),
+    "event_restore": ("staff", True, ()),
+    "event_staff_cancel": ("staff", True, ()),
 }
 PRIVILEGED = ("administrator", "staff")
 

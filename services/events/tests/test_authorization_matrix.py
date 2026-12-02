@@ -52,6 +52,10 @@ MATRIX = {
     "event_review_case": (("moderator", "administrator"), True, None, None),
     "event_review_claim": (("moderator", "administrator"), True, None, None),
     "event_review_decide": (("moderator", "administrator"), True, None, None),
+    "event_cancel": (("viewer", "creator"), False, ("owner",), "p2_post_organizers_id_events_event_cancel"),
+    "event_suspend": (("moderator", "administrator"), True, None, "p2_post_admin_events_id_suspend"),
+    "event_restore": (("moderator", "administrator"), True, None, "p2_post_admin_events_id_restore"),
+    "event_staff_cancel": (("moderator", "administrator"), True, None, "p2_post_admin_events_id_cancel"),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 
