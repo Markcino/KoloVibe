@@ -1037,25 +1037,103 @@ class TraceabilityAcceptanceCriteriaTests(unittest.TestCase):
             self.assertIn(f'| {role} | | | | | |', signoff)
 
 
+class DecisionP2_25Tests(unittest.TestCase):
+    """DEC-P2-25 amends the phase-entry rule only. It changes no Phase 2 verdict and waives no external gate."""
+
+    GOV = ROOT / 'docs/governance'
+    TRACKER = GOV / 'phases/PHASE-02_External_Assurance_Tracker.md'
+    COLUMNS = ['ID', 'Responsible party', 'Exact outstanding evidence', 'Affected capability',
+               'Blocking development dependency, if any', 'Mandatory release gate', 'Completion action']
+
+    def test_register_amends_phase_rule_without_a_verdict(self):
+        text = (self.GOV / 'Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        self.assertEqual(text.count('## DEC-P2-25 —'), 1)
+        entry = text.split('## DEC-P2-25 —')[1].split('## DEC-P2-26 —')[0]
+        self.assertIn('**BLOCKED: 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**', entry)
+        self.assertIn('"Does not falsely declare Phase 2 PASS."', entry)
+        self.assertIn('Production stays NO-GO', entry)
+        self.assertIn('no Redis', entry)
+
+    def test_external_assurance_tracker_is_single_and_complete(self):
+        text = self.TRACKER.read_text()
+        header = '| ' + ' | '.join(self.COLUMNS) + ' |'
+        self.assertEqual(text.count(header), 1)
+        rows = [line for line in text.splitlines() if line.startswith('| EA-')]
+        self.assertEqual([r.split('|')[1].strip() for r in rows], [f'EA-{n:02d}' for n in range(1, 11)])
+        for row in rows:
+            cells = [c.strip() for c in row.strip().strip('|').split('|')]
+            self.assertEqual(len(cells), len(self.COLUMNS), row[:40])
+            self.assertTrue(all(cells), row[:40])
+        for criterion in ['P2-E01', 'P2-E03', 'P2-E13', 'P2-E15', 'P2-E16', 'P2-E19', 'P2-E20', 'P2-E22']:
+            self.assertIn(criterion, text)
+        for issue in [133, 136, 137, 139, 140, 141, 165, 274, 315, 322]:
+            self.assertIn(f'issues/{issue})', text)
+        self.assertIn('Nothing in this tracker is waived', text)
+        others = [p.name for p in (self.GOV / 'phases').glob('*.md') if 'External_Assurance' in p.name]
+        self.assertEqual(others, [self.TRACKER.name])
+
+    def test_phase_status_statements_reflect_the_amendment(self):
+        tracker = (self.GOV / 'PHASE_EXECUTION_TRACKER.md').read_text()
+        self.assertNotIn('| Next phase | Phase 3 is not authorized |', tracker)
+        self.assertIn('**Phase 3 conditionally entered under [DEC-P2-25]', tracker)
+        self.assertIn('**BLOCKED — 13 PASS /10 BLOCKED /0 FAIL**', tracker)
+        readme = (ROOT / 'docs/README.md').read_text()
+        self.assertNotIn('Phase 3 is unauthorized', readme)
+        mandate = (self.GOV / 'Full_Application_Mandate_2026-11-27.md').read_text()
+        self.assertIn('11. Stop and request authorization to begin the next phase.', mandate)
+        self.assertIn('**Amended 2 December 2026 by [DEC-P2-25]', mandate)
+        self.assertIn('as amended by [DEC-P2-25]', (ROOT / 'AGENTS.md').read_text())
+        package = (self.GOV / 'phases/PHASE-02_DEC-P2-24_Corrected_Acceptance_Package.md').read_text()
+        consolidation = package.split('### 4a.')[1].split('## 5.')[0]
+        for criterion in ['P2-E02', 'P2-E04', 'P2-E17', 'P2-E21', 'P2-E14', 'P2-E18']:
+            self.assertEqual(consolidation.count(f'| {criterion} '), 1, criterion)
+        self.assertIn('none of which is recorded', consolidation)
+
+
+class DecisionP2_26Tests(unittest.TestCase):
+    """DEC-P2-26 records the owner's card confirmation of E02, E04, E17 and E21 at the design level only."""
+
+    CONFIRMED = ['P2-E02', 'P2-E04', 'P2-E17', 'P2-E21']
+
+    def test_register_records_confirmation_on_exact_revision(self):
+        text = (ROOT / 'docs/governance/Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        self.assertEqual(text.count('## DEC-P2-26 —'), 1)
+        entry = text.split('## DEC-P2-26 —')[1]
+        self.assertIn('Merge commit `eea6bde', entry)
+        self.assertIn('"Confirm all four"', entry)
+        self.assertIn('**PASS at the architecture-design level only**', entry)
+        self.assertIn('**BLOCKED: 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**', entry)
+        self.assertIn('none is recorded', entry)
+
+    def test_report_verdicts_match_the_record(self):
+        report = (ROOT / 'docs/governance/phases/PHASE-02_Completion_Report.md').read_text()
+        rows = {line.split('|')[1].strip(): line.rsplit('|', 2)[-2].strip()
+                for line in report.splitlines() if line.startswith('| P2-E')}
+        for criterion in self.CONFIRMED:
+            self.assertEqual(rows[criterion], 'PASS (architecture design, DEC-P2-26)')
+        for criterion in ['P2-E14', 'P2-E18']:
+            self.assertEqual(rows[criterion], 'BLOCKED')
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 
     def test_package_lists_every_blocked_criterion_once_and_authorizes_nothing(self):
         text = self.PACKAGE.read_text()
-        blocked = ['E01', 'E02', 'E03', 'E04', 'E13', 'E14', 'E15', 'E16', 'E17', 'E18', 'E19', 'E20', 'E21', 'E22']
-        for criterion in blocked + ['E05', 'E06']:
+        blocked = ['E01', 'E03', 'E13', 'E14', 'E15', 'E16', 'E18', 'E19', 'E20', 'E22']
+        for criterion in blocked + ['E02', 'E04', 'E05', 'E06', 'E17', 'E21']:
             self.assertEqual(text.count(f'\n| {criterion} '), 1, criterion)
-        self.assertIn('**BLOCKED. 9 PASS / 14 BLOCKED / 0 FAIL / 0 NOT RUN**', text)
+        self.assertIn('**BLOCKED. 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**', text)
         closed = text.split('### 1a.')[1].split('## 2.')[0]
         self.assertIn('| E05 OpenAPI | **PASS, architecture design**', closed)
         self.assertIn('| E06 Event catalogue | **PASS, architecture design**', closed)
-        self.assertIn('| Next phase authorized | **No** |', text)
+        self.assertIn('| Next phase authorized | **No** at this pass (30 November). Since 2 December 2026: **conditional Phase 3 entry under DEC-P2-25**', text)
         self.assertIn('No waiver is proposed', text)
         report = (ROOT / 'docs/governance/phases/PHASE-02_Completion_Report.md').read_text()
         verdicts = [line.rsplit('|', 2)[-2].strip() for line in report.splitlines() if line.startswith('| P2-E')]
         self.assertEqual(len(verdicts), 23)
-        self.assertEqual(sum(v == 'BLOCKED' for v in verdicts), 14)
-        self.assertEqual(sum(v.strip('*').startswith('PASS') for v in verdicts), 9)
+        self.assertEqual(sum(v == 'BLOCKED' for v in verdicts), 10)
+        self.assertEqual(sum(v.strip('*').startswith('PASS') for v in verdicts), 13)
 
 
 class ProductionInfrastructureProposalTests(unittest.TestCase):
