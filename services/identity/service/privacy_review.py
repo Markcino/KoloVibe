@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import access_export, erasure, events
+from . import access_export, erasure, events, notifications
 from .accounts import _body, _error, _locked_account, _session_for_access
 from .mfa import privileged_enabled
 from .models import Account, AccountHold, LoginSession, PrivacyRequest
@@ -150,8 +150,8 @@ def _start_review(administrator, data, now):
         return _conflict("This request is no longer waiting for review", "request_not_received")
     PrivacyRequest.objects.filter(pk=item.pk).update(
         status=PrivacyRequest.Status.IN_REVIEW, reviewed_by=administrator.id, review_started_at=now)
-    record("account.privacy_review_started", administrator.id)
     item.refresh_from_db()
+    notifications.privacy_notice(record("account.privacy_review_started", administrator.id), item)
     return JsonResponse(request_row(item))
 
 
@@ -166,8 +166,8 @@ def _decline(administrator, data, now):
     PrivacyRequest.objects.filter(pk=item.pk).update(
         status=PrivacyRequest.Status.DECLINED, decline_code=data["decline_code"], reviewed_by=administrator.id,
         decided_at=now)
-    record("account.privacy_request_declined", administrator.id)
     item.refresh_from_db()
+    notifications.privacy_notice(record("account.privacy_request_declined", administrator.id), item)
     return JsonResponse(request_row(item))
 
 
@@ -217,7 +217,7 @@ def _approve_access(administrator, data, now):
         status=PrivacyRequest.Status.PROCESSING, reviewed_by=administrator.id, decided_at=now)
     item.refresh_from_db()
     access_export.open_export(item, now)
-    record("account.privacy_access_approved", administrator.id)
+    notifications.privacy_notice(record("account.privacy_access_approved", administrator.id), item)
     item = PrivacyRequest.objects.get(pk=item.pk)
     return JsonResponse(request_row(item))
 

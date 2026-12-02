@@ -16,12 +16,13 @@ Identity and the Gateway stay the authority; this module only decides whether a 
 import re
 
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit")
-CAPABILITIES = ("account_management", "analytics", "audit_read", "engagement", "media", "moderation", "points", "watch")
+CAPABILITIES = ("account_management", "analytics", "audit_read", "engagement", "media", "moderation", "notifications",
+                "points", "watch")
 
 # Which capabilities each service may carry. Creator onboarding keeps its own, older flag.
 APPLICABLE = {
     "gateway": frozenset(CAPABILITIES),
-    "identity": frozenset({"account_management", "moderation"}),
+    "identity": frozenset({"account_management", "moderation", "notifications"}),
     # account_management on Creators and Moderation runs only their erasure worker and dispatcher (Decision C); it
     # opens no route on either service. Only the reviewed erasure row turns it on (kolovibe_cluster.erasure_flag_table).
     "creators": frozenset({"media", "account_management"}),
@@ -43,6 +44,7 @@ ERASURE_ONLY = {"creators": frozenset({"account_management"}), "moderation": fro
 # A capability cannot be on without the ones it needs (checked on the whole set, on every service).
 REQUIRES = {
     "audit_read": frozenset({"account_management", "moderation"}),
+    "notifications": frozenset({"account_management"}),
     "analytics": frozenset({"engagement", "media"}),
     "points": frozenset({"engagement"}),
     "watch": frozenset({"media", "points"}),
@@ -56,6 +58,7 @@ GATEWAY_PEERS = {
     "engagement": frozenset({"engagement"}),
     "media": frozenset({"content"}),
     "moderation": frozenset({"content", "identity", "moderation"}),
+    "notifications": frozenset({"identity"}),
     "points": frozenset({"engagement", "points"}),
     "watch": frozenset({"content", "engagement"}),
 }
@@ -104,6 +107,17 @@ def _rules():
     add("gateway", "account_management", "GET POST", rf"/api/v1/admin/accounts/{UUID}/holds", privileged=True)
     add("gateway", "account_management", "POST", rf"/api/v1/admin/moderator-invitations/{UUID}/revoke",
         r"/api/v1/auth/moderator-invitations/(?:setup|complete)", privileged=True)
+    # FP-NT: the account's own inbox, preferences and push devices; administrator controls need MFA (Identity decides).
+    add("gateway", "notifications", "GET", r"/api/v1/me/notifications", r"/api/v1/me/notifications/unread-count",
+        r"/api/v1/me/notification-preferences")
+    add("gateway", "notifications", "GET DELETE", rf"/api/v1/me/notifications/{UUID}")
+    add("gateway", "notifications", "POST", rf"/api/v1/me/notifications/{UUID}/read", r"/api/v1/me/notifications/read-all",
+        r"/api/v1/me/devices")
+    add("gateway", "notifications", "PUT", r"/api/v1/me/notification-preferences")
+    add("gateway", "notifications", "DELETE", rf"/api/v1/me/devices/{UUID}")
+    add("gateway", "notifications", "GET", r"/api/v1/admin/notifications/metrics", privileged=True)
+    add("gateway", "notifications", "PUT", r"/api/v1/admin/notifications/(?:templates|channels)/[a-z][a-z0-9_]{0,79}",
+        privileged=True)
     add("gateway", "media", "GET", r"/api/v1/creators/me", r"/api/v1/creators/me/videos",
         rf"/api/v1/creators/me/videos/{UUID}", rf"/api/v1/videos/{UUID}/playback", rf"/api/v1/videos/{UUID}/upload-status")
     add("gateway", "media", "PATCH", r"/api/v1/creators/me", rf"/api/v1/videos/{UUID}")
@@ -155,6 +169,8 @@ def _rules():
         r"/internal/auth/(?:verification/resend|password/reset-request|password/reset|password/change|profile"
         r"|reauthenticate|step-up|step-up/consume|preferences|privacy-requests|sessions)")
     add("identity", "moderation", "POST", r"/internal/auth/standing")
+    add("identity", "notifications", "POST", r"/internal/auth/(?:notifications|notification-preferences|devices)")
+    add("identity", "notifications", "POST", r"/internal/auth/notification-admin", privileged=True)
 
     # ---- Creators (internal): the own-profile read and edit behind `/api/v1/creators/me` ---------------
     add("creators", "media", "POST", r"/internal/creators/me")
@@ -218,7 +234,8 @@ def check(service, caps, *, accounts, privileged):
         for cap in caps:
             if REQUIRES.get(cap, frozenset()) - caps:
                 raise RuntimeError("A staging capability is missing the capability it depends on")
-    if caps & {"account_management", "moderation"} and service in ("gateway", "identity") and not accounts:
+    if caps & {"account_management", "moderation", "notifications"} and service in ("gateway", "identity") \
+            and not accounts:
         raise RuntimeError("Account and moderation capabilities need the account capability")
     if "moderation" in caps and service in ("gateway", "identity") and not privileged:
         raise RuntimeError("The moderation capability needs privileged MFA sessions")

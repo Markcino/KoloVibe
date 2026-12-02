@@ -21,7 +21,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
-from . import events, retention_policy
+from . import events, notifications, retention_policy
 from .models import (AccessExport, Account, EmailVerification, ErasureJob, LoginSession, MfaChallenge,
                      NotificationPreferences, PasswordReset, PrivacyRequest, RecoveryCode, TotpFactor)
 from .security_audit import record
@@ -83,6 +83,7 @@ def deidentify(account):
     for model in (TotpFactor, RecoveryCode, MfaChallenge, EmailVerification, PasswordReset, NotificationPreferences,
                   LoginSession):  # sessions last: re-authentication and step-up proofs cascade with them
         model.objects.filter(account=account).delete()
+    notifications.erase(account)  # FP-NT NT-R-015: inbox, deliveries, devices and replay records
     # An access export assembled before the deletion holds the same data: remove it, keep the dated record.
     from .access_export import purge
     for export in AccessExport.objects.filter(request__account=account, purged_at__isnull=True):

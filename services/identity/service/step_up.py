@@ -20,6 +20,7 @@ import uuid
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -37,13 +38,44 @@ PURPOSES = {
     "business.contact_change": ("business", True),
     "business.close": ("business", True),
     "business.ownership_transfer": ("business", True),
+    # FP-NT NT-R-014: an administrator changing a notification template, or enabling a channel. Identity consumes
+    # these itself (consume_for_session); no other service may accept them.
+    "identity.notification_template": ("identity", False),
+    "identity.notification_channel": ("identity", False),
 }
+# Events (DOC-205 x-operation-policy.step_up): the purpose is the operationId, the audience is Events, and the proof is
+# also bound to the action. ACTION_BOUND purposes carry an action digest: the lowercase hex SHA-256 of the canonical
+# JSON {"operation": <operationId>, "command": <forwarded command, path ids included>} (sorted keys, separators
+# "," and ":"). A digest supplied at issuance binds the proof to that one action; the Gateway supplies the digest of
+# the command it forwards when it consumes the proof, and a mismatch refuses it without consuming it.
+EVENTS_PURPOSES = {
+    "p2_patch_organizers_id_members_member": True, "p2_delete_organizers_id_members_member": True,
+    "p2_post_organizers_id_close": True, "p2_post_organizers_id_events_event_cancel": True,
+    "p2_post_admin_refunds_id_claim": True, "p2_post_admin_refunds_id_decision": True,
+    "p2_post_admin_organizers_id_restrict": True, "p2_post_admin_organizers_id_suspend": True,
+    "p2_post_admin_organizers_id_restore": True, "p2_post_admin_events_id_suspend": True,
+    "p2_post_admin_events_id_restore": True, "p2_post_admin_events_id_cancel": True,
+    "p2_get_admin_event_grants": False, "p2_post_admin_event_grants": False,
+    "p2_delete_admin_event_grants_id": True,
+}
+PURPOSES.update({purpose: ("events", needs_resource) for purpose, needs_resource in EVENTS_PURPOSES.items()})
+ACTION_BOUND = frozenset(EVENTS_PURPOSES)
 
-_PURPOSE = re.compile(r"[a-z]+\.[a-z_]{1,48}")
+_PURPOSE = re.compile(r"[a-z]+\.[a-z_]{1,48}|p2_[a-z0-9_]{1,60}")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def _proof_digest(raw):
     return _digest("step-up:" + raw)
+
+
+def _digest_or_none(value, purpose):
+    """An action digest is accepted only for an action-bound purpose."""
+    if value is None:
+        return None
+    if purpose not in ACTION_BOUND or not isinstance(value, str) or not _DIGEST.fullmatch(value):
+        raise ValueError
+    return value
 
 
 def _uuid_or_none(value, required):
@@ -59,13 +91,14 @@ def _uuid_or_none(value, required):
 @require_POST
 def issue(request):
     try:
-        data = _body(request, {"access_token", "current_password", "purpose", "resource_id"})
+        data = _body(request, {"access_token", "current_password", "purpose", "resource_id", "action_digest"})
         token, password, purpose = data["access_token"], data["current_password"], data["purpose"]
         if (not isinstance(token, str) or not isinstance(password, str) or not 1 <= len(password) <= 128
                 or not isinstance(purpose, str) or purpose not in PURPOSES):
             raise ValueError
         audience, needs_resource = PURPOSES[purpose]
         resource = _uuid_or_none(data.get("resource_id"), needs_resource)
+        action = _digest_or_none(data.get("action_digest"), purpose)
     except (KeyError, ValueError, TypeError, UnicodeError, AttributeError):
         return _error("Step-up failed")
     with transaction.atomic():
@@ -79,21 +112,46 @@ def issue(request):
         raw = secrets.token_urlsafe(48)
         expires_at = timezone.now() + timedelta(seconds=PROOF_SECONDS)
         StepUpProof.objects.create(digest=_proof_digest(raw), account=account, session=session, purpose=purpose,
-                                   audience=audience, resource_id=resource, expires_at=expires_at)
+                                   audience=audience, resource_id=resource, action_digest=action or "",
+                                   expires_at=expires_at)
         record("account.step_up_issued", account.id)
     return JsonResponse({"step_up_token": raw, "purpose": purpose, "expires_at": expires_at.isoformat()})
+
+
+def _consume(session, raw, purpose, audience, resource, action):
+    """Within a transaction: mark one matching proof used. A proof issued for one action matches only that action."""
+    now = timezone.now()
+    proofs = StepUpProof.objects.filter(
+        digest=_proof_digest(raw), account_id=session.account_id, session=session, purpose=purpose,
+        audience=audience, resource_id=resource, used_at__isnull=True, expires_at__gt=now)
+    if purpose in ACTION_BOUND:
+        proofs = proofs.filter(Q(action_digest="") | Q(action_digest=action))
+    return proofs.update(used_at=now) == 1
+
+
+def consume_for_session(session, raw, purpose, resource):
+    """Identity's own sensitive actions: consume a proof addressed to Identity within the caller's transaction."""
+    if (not isinstance(raw, str) or not 32 <= len(raw) <= 128 or purpose not in PURPOSES
+            or PURPOSES[purpose][0] != "identity"):
+        return False
+    used = _consume(session, raw, purpose, "identity", resource, None)
+    record("account.step_up_consumed" if used else "account.step_up_rejected", session.account_id)
+    return used
 
 
 @require_POST
 def consume(request):
     try:
-        data = _body(request, {"access_token", "step_up_token", "purpose", "audience", "resource_id"})
+        data = _body(request, {"access_token", "step_up_token", "purpose", "audience", "resource_id", "action_digest"})
         token, raw, purpose, audience = data["access_token"], data["step_up_token"], data["purpose"], data["audience"]
         if (not isinstance(token, str) or not isinstance(raw, str) or not 32 <= len(raw) <= 128
                 or not isinstance(purpose, str) or not _PURPOSE.fullmatch(purpose)
-                or purpose not in PURPOSES or audience != PURPOSES[purpose][0]):
+                or purpose not in PURPOSES or audience != PURPOSES[purpose][0] or audience == "identity"):
             raise ValueError
         resource = _uuid_or_none(data.get("resource_id"), PURPOSES[purpose][1])
+        action = _digest_or_none(data.get("action_digest"), purpose)
+        if purpose in ACTION_BOUND and action is None:
+            raise ValueError  # the Gateway always attests the action it forwards for an action-bound purpose
     except (KeyError, ValueError, TypeError, UnicodeError, AttributeError):
         return _error("Step-up required", 403)
     with transaction.atomic():
@@ -101,14 +159,12 @@ def consume(request):
         if session is None or not LoginSession.objects.select_for_update().filter(
                 pk=session.pk, revoked_at__isnull=True, expires_at__gt=timezone.now()).exists():
             return _error("Invalid session", 401)
-        now = timezone.now()
-        used = StepUpProof.objects.filter(
-            digest=_proof_digest(raw), account_id=session.account_id, session=session, purpose=purpose,
-            audience=audience, resource_id=resource, used_at__isnull=True, expires_at__gt=now,
-        ).update(used_at=now)
-        if used != 1:
+        if not _consume(session, raw, purpose, audience, resource, action):
             record("account.step_up_rejected", session.account_id)
             return _error("Step-up required", 403)
         record("account.step_up_consumed", session.account_id)
-    return JsonResponse({"account_id": str(session.account_id), "purpose": purpose,
-                         "resource_id": str(resource) if resource else None})
+    answer = {"account_id": str(session.account_id), "purpose": purpose,
+              "resource_id": str(resource) if resource else None}
+    if purpose in ACTION_BOUND:
+        answer["action_digest"] = action
+    return JsonResponse(answer)

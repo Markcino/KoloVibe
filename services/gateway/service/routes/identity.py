@@ -7,8 +7,29 @@ def patterns():
     from ..compatibility import compatibility
     from ..preferences_privacy import preferences, privacy_export, privacy_requests
     from .. import account_lookup, legal, moderator_invitations, privacy_review
+    from ..capabilities import enabled
+
+    notification_routes = []
+    if enabled("notifications"):
+        from .. import notifications as nt
+        notification_routes = [
+            path("api/v1/me/notifications", nt.inbox, name="notifications"),
+            path("api/v1/me/notifications/unread-count", nt.unread_count, name="notifications-unread"),
+            path("api/v1/me/notifications/read-all", nt.read_all, name="notifications-read-all"),
+            path("api/v1/me/notifications/<uuid:notification_id>", nt.item, name="notification"),
+            path("api/v1/me/notifications/<uuid:notification_id>/read", nt.read, name="notification-read"),
+            path("api/v1/me/notification-preferences", nt.preferences, name="notification-preferences"),
+            path("api/v1/me/devices", nt.register_device, name="devices"),
+            path("api/v1/me/devices/<uuid:device_id>", nt.remove_device, name="device"),
+            path("api/v1/admin/notifications/metrics", nt.admin_metrics, name="notification-metrics"),
+            path("api/v1/admin/notifications/templates/<str:key>", nt.admin_control, {"kind": "template"},
+                 name="notification-template"),
+            path("api/v1/admin/notifications/channels/<str:key>", nt.admin_control, {"kind": "channel"},
+                 name="notification-channel"),
+        ]
 
     return [
+        *notification_routes,
         path("api/v1/admin/moderator-invitations", moderator_invitations.collection),
         path("api/v1/admin/accounts/lookup", account_lookup.lookup),
         # Decision C: privacy request review and account holds (Identity authorises the administrator).
