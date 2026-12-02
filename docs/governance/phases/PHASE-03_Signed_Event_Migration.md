@@ -67,4 +67,5 @@ the stack file and switching modes on staging all belong to the staging thread's
 
 - The inbox records only the event id. Storing the body digest as well, so that a reused id with a different body can be
   refused, needs a new `event_inbox` column and migration in each consumer. It is not built yet.
-- Cross-service notification producers will use the same `wire_args` path when they are built.
+- Cross-service notification facts use `domain_wire_args` and `verify_domain` in the same module. They are always
+  signed and never accept the legacy form (batch 5a, P3-TD-18 in the implementation audit).

@@ -29,6 +29,11 @@ per route: switch the producer to `signed`, confirm delivery, then remove the ty
 to `none`); the list's removal is recorded per route in the catalogue. Removing the default list from code is the last
 step, once every route is cut over.
 
+Domain-v1 routes (catalogue `target_envelope`) carry one envelope object as the payload,
+`[event_id, event_type, envelope, signature]`, built by `domain_envelope` and sent by `domain_wire_args`. They are always
+signed whatever the publish mode, and `verify_domain` never accepts them unsigned: they have no legacy history to stay
+compatible with.
+
 Keys are files supplied by deployment, never Git: `KOLOVIBE_EVENT_SIGNING_KEY_FILE` holds this producer's
 {"key_id", "private_key"} (base64 of the 32-byte Ed25519 seed); `KOLOVIBE_EVENT_TRUST_FILE` holds
 {producer: {key_id: public_key}} (base64 of the 32-byte public key). Local development may pass the same JSON in
@@ -189,4 +194,50 @@ def verify(event_id, event_type, payload, signature, *, audience, producers, leg
         _trusted(producer, key_id).verify(raw, message)
     except InvalidSignature as error:
         raise UnverifiedEvent("Invalid event signature") from error
+    return producer
+
+
+ENVELOPE_FIELDS = {"schema_version", "event_id", "producer", "type", "occurred_at", "aggregate_id", "aggregate_version",
+                   "correlation_id", "payload_hash", "data"}
+
+
+def domain_envelope(event_id, event_type, *, producer, aggregate_id, aggregate_version, data, correlation_id=None,
+                    now=None):
+    """The ids-only domain-v1 envelope; `data` must hold identifiers and codes only (catalogue `transport.privacy`)."""
+    if not NAME.fullmatch(producer) or not EVENT_TYPE.fullmatch(event_type) or not isinstance(data, dict):
+        raise ValueError("Invalid domain event")
+    if type(aggregate_version) is not int or aggregate_version < 1:
+        raise ValueError("Invalid aggregate version")
+    event_id = str(uuid.UUID(str(event_id)))
+    return {"schema_version": VERSION, "event_id": event_id, "producer": producer, "type": event_type,
+            "occurred_at": (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(),
+            "aggregate_id": str(uuid.UUID(str(aggregate_id))), "aggregate_version": aggregate_version,
+            "correlation_id": str(uuid.UUID(str(correlation_id or event_id))), "payload_hash": body_digest(data),
+            "data": data}
+
+
+def domain_wire_args(envelope, *, audience):
+    """Positional task arguments for a domain-v1 message: always signed."""
+    return [envelope["event_id"], envelope["type"], envelope,
+            sign(envelope["event_id"], envelope["type"], envelope, producer=envelope["producer"], audience=audience)]
+
+
+def verify_domain(event_id, event_type, envelope, signature, *, audience, producers, now=None):
+    """Return the authenticated producer of a domain-v1 message, or raise UnverifiedEvent. Unsigned is never accepted,
+    and the envelope must agree with the signed arguments and its own body hash."""
+    if signature is None:
+        raise UnverifiedEvent("Unsigned domain event")
+    producer = verify(event_id, event_type, envelope, signature, audience=audience, producers=producers, now=now)
+    try:
+        if (not isinstance(envelope, dict) or set(envelope) != ENVELOPE_FIELDS or envelope["schema_version"] != VERSION
+                or envelope["event_id"] != str(uuid.UUID(str(event_id))) or envelope["type"] != event_type
+                or envelope["producer"] != producer or not isinstance(envelope["data"], dict)
+                or envelope["aggregate_id"] != str(uuid.UUID(envelope["aggregate_id"]))
+                or envelope["correlation_id"] != str(uuid.UUID(envelope["correlation_id"]))
+                or type(envelope["aggregate_version"]) is not int or envelope["aggregate_version"] < 1
+                or datetime.fromisoformat(envelope["occurred_at"]).tzinfo is None
+                or envelope["payload_hash"] != body_digest(envelope["data"])):
+            raise ValueError
+    except (TypeError, ValueError, AttributeError) as error:
+        raise UnverifiedEvent("Invalid domain envelope") from error
     return producer

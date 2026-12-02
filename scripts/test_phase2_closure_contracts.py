@@ -203,19 +203,24 @@ class ClosureContractTests(unittest.TestCase):
     def test_notification_context_is_source_owned_and_not_bearer_accessible(self):
         for event, rule in self.events['notification_resolution']['events'].items():
             path = '/internal/' + rule['owner'] + '/notification-context/{resource_id}'
-            operation = self.api['paths'][path]['get']
+            # P3-TD-17: a signed POST with a JSON body, because the internal signature never covers a query string.
+            self.assertNotIn('get', self.api['paths'][path])
+            operation = self.api['paths'][path]['post']
             with self.subTest(event=event):
                 self.assertEqual(operation['security'], [{'serviceIdentity': []}])
                 self.assertEqual(operation['x-operation-policy']['grants_all'], ['identity:service_identity'])
-                self.assertEqual(operation['x-implementation'], 'planned')
+                # Phase 3 built the Engagement read locally; every other owner's read is still design only.
+                self.assertEqual(operation['x-implementation'], 'local' if rule['owner'] == 'engagement' else 'planned')
                 self.assertEqual(operation['operationId'], rule['operation'])
-                event_types = next(v['schema']['enum'] for v in operation['parameters']
-                                   if v.get('name') == 'event_type')
-                self.assertIn(event, event_types)
+                self.assertEqual([v['in'] for v in operation['parameters']], ['path'])
+                body = operation['requestBody']['content']['application/json']['schema']
+                self.assertEqual(set(body['required']), {'event_id', 'event_type', 'aggregate_version', 'cursor'})
+                self.assertFalse(body['additionalProperties'])
+                self.assertIn(event, body['properties']['event_type']['enum'])
 
     def test_every_user_notification_fact_has_resolution_and_delivery_does_not_recurse(self):
         incoming = {v['event_type'] for v in self.events['events']
-                    if v['status'] == 'planned' and v['consumer'] == 'identity'
+                    if v['status'] in ('planned', 'local') and v['consumer'] == 'identity'
                     and v['queue'] == 'kolovibe.identity.notify'}
         privacy = {v['event_type'] for v in self.events['events']
                    if v['status'] == 'planned' and v['consumer'] == 'identity' and v['queue'] != 'kolovibe.identity.notify'}
@@ -392,7 +397,10 @@ class SecurityDesignReviewTests(unittest.TestCase):
         for path, method, op in self.planned():
             policy = op['x-operation-policy']
             refs = [p.get('$ref', '') for p in op.get('parameters', [])]
-            if method != 'get' and not path.startswith('/webhooks/'):
+            if path.endswith('/notification-context/{resource_id}'):
+                # P3-TD-17: a read-only POST (the body is signed, a query string is not); repeating it changes nothing.
+                self.assertTrue(policy['state'].startswith('Read-only'), path)
+            elif method != 'get' and not path.startswith('/webhooks/'):
                 self.assertTrue(any(r.endswith('P2Idempotency') for r in refs), (method, path))
             if path.startswith('/admin'):
                 self.assertTrue(policy['mfa'], (method, path))

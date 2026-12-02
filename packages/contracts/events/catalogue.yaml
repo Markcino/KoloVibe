@@ -2877,7 +2877,7 @@ events:
 - event_type: kolovibe.engagement.comment.created.v1
   producer: engagement
   consumer: identity
-  status: planned
+  status: local
   envelope: domain-v1
   schema: kolovibe_engagement_comment_created_v1
   task: kolovibe.identity.domain_event.v1
@@ -2892,7 +2892,7 @@ events:
 - event_type: kolovibe.engagement.comment.removed.v1
   producer: engagement
   consumer: identity
-  status: planned
+  status: local
   envelope: domain-v1
   schema: kolovibe_engagement_comment_removed_v1
   task: kolovibe.identity.domain_event.v1
@@ -3012,7 +3012,7 @@ events:
 - event_type: kolovibe.engagement.follow.created.v1
   producer: engagement
   consumer: identity
-  status: planned
+  status: local
   envelope: domain-v1
   schema: kolovibe_engagement_follow_created_v1
   task: kolovibe.identity.domain_event.v1
@@ -3550,7 +3550,9 @@ legacy_gaps:
   detail: Non-qualified/non-privacy events loop to own queue; generic foundation handler records receipt. Not a
     domain catalogue authorization.
 notification_resolution:
-  status: Planned, contract review pending; not a running dispatcher
+  status: Planned, contract review pending; not a running dispatcher. Phase 3 built the Engagement route in code, local
+    only (status local on its three events; no environment runs it). The read is a signed POST with a JSON body
+    (P3-TD-17), and recipients are resolved when the fact arrives, not again at delivery (P3-OPEN-NT-1).
   authority: Identity owns inbox/preferences/consent/device bindings; source service alone resolves resource entitlement.
     Event account ids are hints, never authority. Identity checks current account, consent, age, block relationships
     and channel before each delivery.

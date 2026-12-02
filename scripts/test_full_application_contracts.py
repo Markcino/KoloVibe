@@ -56,7 +56,9 @@ class FullApplicationContractTests(unittest.TestCase):
                     self.assertTrue(op['x-authorization'])
                     self.assertTrue(op['x-capability'])
                     self.assertIn('Pending', op['x-approval-status'])
-                    if method in {'post', 'patch', 'put', 'delete'} and not path.startswith('/webhooks/'):
+                    # P3-TD-17: the notification-context reads are read-only POSTs, so no idempotency key applies.
+                    if (method in {'post', 'patch', 'put', 'delete'} and not path.startswith('/webhooks/')
+                            and not path.endswith('/notification-context/{resource_id}')):
                         self.assertIn({'$ref': '#/components/parameters/P2Idempotency'}, op['parameters'])
 
     def test_provider_callbacks_belong_only_to_finance_and_never_bearer_auth(self):
@@ -120,7 +122,7 @@ class FullApplicationContractTests(unittest.TestCase):
 
     def test_domain_signature_cannot_be_replaced_by_payload_identity(self):
         for e in self.catalogue['events']:
-            if e['status'] != 'planned':
+            if e['status'] not in ('planned', 'local'):
                 continue
             schema = self.catalogue['schemas'][e['schema']]
             self.assertEqual(schema['properties']['producer'], {'const': e['producer']})

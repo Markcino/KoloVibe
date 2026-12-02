@@ -24,6 +24,8 @@ class CommentBase(TestCase):
         CommentConfiguration.objects.create(pk=1, per_video_flood_limit=100, retention_policy_id=uuid.uuid4())
         self.viewer, self.other = actor("Ama"), actor("Kofi")
         self.owner = actor("Creator", creator_id=VIDEO["creator_id"], role="creator")
+        # SQLite cannot hold the infrastructure-owned outbox, so the domain facts are captured here.
+        self.facts = self.enterContext(patch("service.events.record_domain_event"))
 
     def call(self, operation, who, data=None, video=VIDEO, key=None, caller="gateway"):
         envelope = {"operation": operation, "actor": who, "data": data or {}}
@@ -279,6 +281,38 @@ class CommentTests(CommentBase):
         self.assertEqual((status, saved["per_video_flood_limit"], saved["version"]), (200, 30, 2))
         status, error = self.call("configure", admin, {**body, "version": 2, "rate_per_day": 1000})
         self.assertEqual((status, error["code"]), (409, "approved_value_fixed"))
+
+
+class CommentNotificationFactTests(CommentBase):
+    def facts_of(self, event_type):
+        return [call.kwargs for call in self.facts.call_args_list if call.args == (event_type,)]
+
+    def test_a_published_comment_records_one_ids_only_fact(self):
+        from service.events import COMMENT_CREATED
+
+        body = self.post(text="secret words")
+        self.assertEqual(self.facts_of(COMMENT_CREATED), [{
+            "aggregate_id": uuid.UUID(body["id"]), "aggregate_version": 1,
+            "data": {"comment_id": body["id"], "video_id": VIDEO["video_id"], "parent_id": None}}])
+        self.assertNotIn("secret", repr(self.facts.call_args_list))  # never the comment text
+
+    def test_a_held_comment_notifies_only_when_released(self):
+        from service.events import COMMENT_CREATED
+
+        self.call("settings", self.owner, {"enabled": True, "word_list": ["spoiler"]})
+        held = self.post(text="a spoiler here")
+        self.assertEqual(held["state"], "held")
+        self.assertEqual(self.facts_of(COMMENT_CREATED), [])
+        self.assertEqual(self.call("release", self.owner, {"comment_id": held["id"], "version": 1})[0], 200)
+        self.assertEqual([fact["aggregate_version"] for fact in self.facts_of(COMMENT_CREATED)], [2])
+
+    def test_creator_removal_records_a_removed_fact(self):
+        from service.events import COMMENT_REMOVED
+
+        body = self.post()
+        self.assertEqual(self.call("creator_remove", self.owner, {"comment_id": body["id"]})[0], 204)
+        self.assertEqual([fact["data"]["reason_code"] for fact in self.facts_of(COMMENT_REMOVED)],
+                         ["creator_removed"])
 
 
 class CommentPrivacyTests(CommentBase):

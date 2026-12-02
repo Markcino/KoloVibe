@@ -75,6 +75,19 @@ PROPOSED_EVENT_TRUST = {
     "engagement": ("engagement", "identity"), "creators": ("identity",), "moderation": ("identity",),
     "content": ("identity",), "business": ("identity",), "points": ("engagement", "points"),
 }
+# FP-NT cross-service notifications (Phase 3, owner decision of 2 December 2026): PROPOSED and not applied. Nothing here
+# generates a key, creates an account or changes a stack. Identity's notification worker gets its own broker account,
+# limited to its own queue (a Celery retry republishes to it); Engagement may also WRITE facts to that exchange. Three
+# service-identity keys let Identity ask an owner who to tell, and an owner ask Creators for a creator's account.
+PROPOSED_NOTIFY_BROKER_ACCOUNTS = {"identity_notify": "kolovibe_identity_notify"}
+PROPOSED_NOTIFY_BROKER_PERMISSIONS = {
+    "identity_notify": (r"^kolovibe\.identity\.notify$",) * 3,
+    "engagement": (r"^kolovibe\.engagement$",
+                   r"^(kolovibe\.engagement|kolovibe\.points|kolovibe\.identity|kolovibe\.identity\.notify)$",
+                   r"^kolovibe\.engagement$"),
+}
+# (caller, receiver) service-identity keys; content -> creators serves the Content facts of the next batch.
+PROPOSED_NOTIFY_SERVICE_KEYS = (("identity", "engagement"), ("engagement", "creators"), ("content", "creators"))
 RECEIVERS = ("identity", "content", "creators", "engagement", "points", "moderation")
 ALL_CAPS = frozenset(policy.CAPABILITIES) - {"audit_read"}
 APPROVAL_REFERENCES = ("identity", "smtp", "credentials", "transport", "mfa", "audit")

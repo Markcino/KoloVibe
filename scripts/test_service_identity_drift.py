@@ -39,11 +39,16 @@ class ServiceIdentityDriftTests(unittest.TestCase):
     def test_each_service_accepts_only_least_privilege_callers(self):
         policies = {service: policy(service) for service in SERVICES}
         self.assertEqual(policies["gateway"], {})
-        for service in ("identity", "creators", "points", "moderation"):
+        for service in ("identity", "points", "moderation"):
             self.assertEqual(set(policies[service]), {"gateway"}, service)
-        # FP-CM: Moderation reads one comment's restricted context, and nothing else of Engagement.
-        self.assertEqual(set(policies["engagement"]), {"gateway", "moderation"})
+        # FP-NT: Engagement and Content read one creator's account for their notification-context answers.
+        self.assertEqual(set(policies["creators"]), {"gateway", "engagement", "content"})
+        for caller in ("engagement", "content"):
+            self.assertEqual(policies["creators"][caller], ("/internal/creators/notification-recipient",))
+        # FP-CM: Moderation reads one comment's restricted context; FP-NT: Identity reads notification recipients.
+        self.assertEqual(set(policies["engagement"]), {"gateway", "moderation", "identity"})
         self.assertEqual(policies["engagement"]["moderation"], ("/internal/moderation/comments/",))
+        self.assertEqual(policies["engagement"]["identity"], ("/internal/engagement/notification-context/",))
         self.assertEqual(set(policies["content"]), {"gateway", "moderation"})
         self.assertEqual(policies["content"]["moderation"], ("/internal/videos/moderation/",))
         self.assertEqual(policies["business"], {"gateway": ("/internal/probe", "/internal/business/")})

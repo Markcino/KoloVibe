@@ -1,5 +1,6 @@
 import json
-from uuid import uuid4
+from unittest.mock import patch
+from uuid import UUID, uuid4
 
 from django.test import RequestFactory, TestCase
 
@@ -11,6 +12,7 @@ class CreatorFollowTests(TestCase):
     def setUp(self):
         self.account_id = str(uuid4())
         self.creator_id = str(uuid4())
+        self.facts = self.enterContext(patch("service.events.record_domain_event"))
 
     def call(self, operation, *, account_id=None, caller="gateway"):
         request = RequestFactory().post("/internal/follows", data=json.dumps({
@@ -30,6 +32,16 @@ class CreatorFollowTests(TestCase):
         self.assertEqual(self.call("unfollow").status_code, 200)
         self.assertEqual(json.loads(self.call("status").content)["following"], False)
         self.assertTrue(CreatorFollow.objects.filter(account_id=other).exists())
+
+    def test_only_a_new_follow_records_a_fact(self):
+        from service.events import FOLLOW_CREATED
+
+        self.call("follow")
+        self.call("follow")
+        self.call("unfollow")
+        self.assertEqual([(call.args, call.kwargs) for call in self.facts.call_args_list], [(
+            (FOLLOW_CREATED,), {"aggregate_id": UUID(self.creator_id), "aggregate_version": 1,
+                                "data": {"follower_id": self.account_id, "creator_id": self.creator_id}})])
 
     def test_requires_gateway_and_rejects_invalid_intent(self):
         self.assertEqual(self.call("follow", caller="identity").status_code, 403)

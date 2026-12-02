@@ -169,3 +169,31 @@ class ErasureConfirmationRoutingTests(SimpleTestCase):
         sql, parameters = cursor.execute.call_args.args
         self.assertIn("AND event_type IN (%s, %s)", sql)
         self.assertEqual(parameters, [events.ERASURE_CONFIRMED, events.EXPORT_DELIVERED])
+
+
+class NotificationFactDispatchTests(SimpleTestCase):
+    def test_facts_go_signed_to_identitys_notify_queue_through_its_named_exchange(self):
+        task_name, queue, options = events._destination(events.FOLLOW_CREATED)
+        self.assertEqual((task_name, queue.name), ("kolovibe.identity.domain_event.v1", "kolovibe.identity.notify"))
+        self.assertEqual(options, {"exchange": "kolovibe.identity.notify", "routing_key": "kolovibe.identity.notify"})
+        self.assertTrue(queue.no_declare and queue.exchange.no_declare)
+        app, db = MagicMock(), MagicMock()
+        cursor = db.cursor.return_value.__enter__.return_value
+        envelope = {"event_id": "d37b09c2-934f-4b69-ad5f-d41f4a3d8096", "type": events.FOLLOW_CREATED}
+        cursor.fetchone.return_value = (UUID(envelope["event_id"]), events.FOLLOW_CREATED, envelope)
+        with patch.object(events, "connection", db), patch.object(events.transaction, "atomic",
+                                                                    return_value=nullcontext()), \
+                patch.object(events, "domain_wire_args", return_value=["signed"]) as signed:
+            self.assertTrue(events.dispatch_one(app, privacy_only=True, notify=True))
+        signed.assert_called_once_with(envelope, audience="identity")
+        self.assertEqual(app.send_task.call_args.kwargs["args"], ["signed"])
+        sql, parameters = cursor.execute.call_args_list[0].args
+        self.assertIn("AND event_type IN (%s, %s, %s, %s, %s)", sql)
+        self.assertEqual(parameters, list(events.PRIVACY_REPLIES + events.NOTIFY_TYPES))
+
+    def test_only_known_facts_are_recorded_and_only_inside_the_business_transaction(self):
+        with self.assertRaises(ValueError):
+            events.record_domain_event("kolovibe.engagement.like.created.v1", aggregate_id="x", aggregate_version=1,
+                                       data={})
+        with self.assertRaises(RuntimeError):
+            events.record_domain_event(events.FOLLOW_CREATED, aggregate_id="x", aggregate_version=1, data={})

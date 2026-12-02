@@ -28,3 +28,10 @@ elif "media" in getattr(settings, "STAGING_CAPABILITIES", frozenset()):
     urlpatterns.append(path("internal/creators/onboarding/eligibility", eligibility, name="internal-eligibility"))
     urlpatterns.append(path("internal/creators/onboarding/ownership", ownership, name="internal-ownership"))
     urlpatterns.append(path("internal/creators/onboarding/review_policy", lambda request: onboarding(request, "review_policy")))
+
+# FP-NT: a creator's account for the notification-context reads of Engagement and Content (capability `notifications`).
+if settings.ENVIRONMENT == "local" or "notifications" in getattr(settings, "STAGING_CAPABILITIES", frozenset()):
+    from .notification_recipient import notification_recipient
+
+    urlpatterns.append(path("internal/creators/notification-recipient", notification_recipient,
+                            name="internal-notification-recipient"))

@@ -383,7 +383,24 @@ def post(actor, video, data, parent_id=None):
     state = Comment.State.HELD if config.word_list and held_by(config.word_list, text) else Comment.State.PUBLISHED
     item = Comment.objects.create(video_id=video["video_id"], video_creator_id=video["creator_id"], parent=parent,
                                   author_account_id=actor["account_id"], text=text, state=state, created_at=now)
+    if state == Comment.State.PUBLISHED:  # a held comment notifies only once its creator releases it
+        _notify_created(item)
     return 202, _created(item, actor)
+
+
+def _notify_created(item):
+    from .events import COMMENT_CREATED, record_domain_event
+
+    record_domain_event(COMMENT_CREATED, aggregate_id=item.id, aggregate_version=item.version,
+                        data={"comment_id": str(item.id), "video_id": str(item.video_id),
+                              "parent_id": str(item.parent_id) if item.parent_id else None})
+
+
+def _notify_removed(item, reason_code):
+    from .events import COMMENT_REMOVED, record_domain_event
+
+    record_domain_event(COMMENT_REMOVED, aggregate_id=item.id, aggregate_version=item.version,
+                        data={"comment_id": str(item.id), "video_id": str(item.video_id), "reason_code": reason_code})
 
 
 def _own(item, actor):
@@ -448,6 +465,7 @@ def creator_remove(actor, video, data):
     item = _video_comment(video, data)
     if item.state not in (Comment.State.REMOVED, Comment.State.DELETED):
         _gone(item, Comment.State.REMOVED, "creator")
+        _notify_removed(item, "creator_removed")
     return 204, None
 
 
@@ -518,6 +536,7 @@ def release(actor, video, data):
         _refuse(409, "comment_not_held")
     item.state, item.version = Comment.State.PUBLISHED, item.version + 1
     item.save()
+    _notify_created(item)  # a released hold is the first moment the comment is visible
     return 200, _created(item, actor)
 
 
@@ -685,6 +704,8 @@ def apply_decision(comment_id, data):
         item.version += 1
     item.applied_decisions = [*item.applied_decisions[-49:], str(decision)]
     item.save()
+    if action == "remove" and changed:
+        _notify_removed(item, "platform_removed")
     return 200, {"applied": True, "version": item.version}
 
 

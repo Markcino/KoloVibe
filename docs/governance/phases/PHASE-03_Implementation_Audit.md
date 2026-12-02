@@ -32,7 +32,7 @@ Figma parity is the Phase 8 thread's work and was not re-checked here. A row the
 | FP-PV-02 | Development complete | Erasure dispatchers, consumers and roles on `main` | D13-003: not deployed on staging | Staging thread owns the rollout |
 | **FP-PV-04** | **Missing** | No lifecycle execution or completion notice | Completion email decision (GD-12) | Later batch: build behind the decision, notice through NT-PV-REQUEST |
 | FP-PV-05 | Partial | Policies page built | Hosting and legal review | External |
-| **FP-NT-01 Notifications** | **Missing** | No inbox, devices or dispatcher; DOC-205 operations all planned | Whole chain | **Done in this batch** (section 3), except cross-service producers |
+| **FP-NT-01 Notifications** | **Missing** | No inbox, devices or dispatcher; DOC-205 operations all planned | Whole chain | **Done in this batch** (section 3). Cross-service producers: Engagement in batch 5a (section 6), the other owners in batch 5b |
 
 **D13-001 to D13-003.** The application code for all three is on `main`. What is left is the staging rollout, which needs the owner's deployment approval. The "Fix staging and security defects" thread owns stack files, secrets and the rollout. This thread owns application code only.
 
@@ -178,7 +178,29 @@ No new service-to-service edge or secret is needed: the Gateway already reaches 
 
 - **Domain events.** DOC-205 lists `kolovibe.moderation.report.created.v1` for comment reports. Like the other Phase 3 producers, it waits on the signed domain-event migration (DEC-P2-21 item 4). Audit evidence is already written.
 
-## 6. Material engineering decisions
+## 6. Batch 5a: cross-service notifications, Engagement facts
+
+The first cross-service producer. Engagement's comment and follow facts now become notices in Identity, built in code and switched by the `notifications` capability. Nothing runs on any environment: the queue, the broker account and three service keys are proposed for the staging thread, not created.
+
+**The chain.**
+
+1. **Engagement records an ids-only fact** in its outbox, in the same transaction as the change: `comment.created.v1` when a comment becomes visible (posted unheld, or a held comment released), `comment.removed.v1` when its creator or the platform removes it, and `follow.created.v1` for a new follow (a repeated follow is not a new fact). No comment text or name is in a fact.
+2. **The dispatcher signs it for Identity** with `domain_wire_args` (always Ed25519-signed, whatever the legacy publish mode) and sends it to `kolovibe.identity.notify` through its named exchange, without declaring anything. Where local points are off, it sends these facts only when the `notifications` capability is on.
+3. **Identity's separate notification worker** (`service/notify_worker.py`, its own queue and capability) runs `verify_domain` first: unsigned is refused, the producer must own that event type, and the envelope must agree with the signed arguments and its own body hash.
+4. **Identity asks the owner who to tell** with a signed POST to Engagement's `notification-context` read. Engagement answers only for a fact it really committed, at that aggregate version (404 and 409 otherwise), from its current state. A hidden, held, removed or deleted comment, an undone follow, the actor themself and a blocked pair all resolve to nobody.
+5. **Engagement asks Creators for a creator's account** through Creators' new `/internal/creators/notification-recipient` (Engagement and Content only, one exact path). A profile erased under DEC-P2-12 and kept only for its measures answers 404, so an erased person is never a recipient.
+6. **Identity checks the answer field by field** (`P2NotificationContext`): the same fact, a live expiry, at most 100 recipients a page and 10 pages, templates and target types allowed for that event, category matching the template, and context keys from the approved list holding ids only. Then the inbox entry and every notice commit in one transaction, through the existing `enqueue`, so a redelivery creates nothing twice. An owner that cannot answer is retried under the shared delivery policy; a refusal or a broken answer is terminal and nothing is partly applied.
+
+**Staging policy.** Engagement and Creators may carry `notifications`. Two new non-privileged rules name the two internal reads exactly. Identity's `notifications` peers add Engagement, and Engagement's add Creators. `scripts/ops/generate_r1_secrets.py` records, as proposals only, the notification worker's broker account (its own queue), Engagement's widened write grant, and the three service keys (Identity to Engagement, Engagement to Creators, and Content to Creators for batch 5b).
+
+**Contracts.** DOC-205's Engagement `notification-context` is now `local`. All nine owners' reads are corrected from GET with a query string to POST with a JSON body (P3-TD-17); the other eight stay `planned`. The three Engagement events in the catalogue are `local`.
+
+**Still open.**
+
+- **P3-OPEN-NT-1: recipients are resolved when the fact arrives, not again at delivery.** The catalogue asks for both. A notice queued for push or email is not re-resolved before it is sent. Identity's dispatcher already rechecks the account and the person's channel settings. The owner-side recheck is a later item.
+- **Batch 5b:** the Moderation, Content and Creators facts and their reads.
+
+## 7. Material engineering decisions
 
 | ID | Decision | Why |
 | --- | --- | --- |
@@ -194,3 +216,6 @@ No new service-to-service edge or secret is needed: the Gateway already reaches 
 | P3-TD-10 | A platform removal keeps the text hidden in Engagement until an appeal is decided | An upheld appeal must restore the comment; retention beyond that waits on the owner's retention policy |
 | P3-TD-14 | The Gateway composes a comment author's standing from Identity and Creators; Moderation only passes the author's account through | No new service edge or secret, Moderation stores nothing new, and the reviewer sees one word instead of an account |
 | P3-TD-15 | Standing precedence is erased, then suspended, restricted, warned, active. Any creator measure other than a warning counts as restricted | The contract's enum has one restricted value; the strongest measure in force must not be hidden |
+| P3-TD-16 | An owner asks Creators for a creator's account; Identity never resolves a creator itself | Owner decision of 2 December 2026 ("Owners ask Creators"). Engagement needs the account to drop self-notices and blocked pairs, so the read belongs where the fact is resolved |
+| P3-TD-17 | The `notification-context` reads are signed POSTs with a JSON body, not GETs with a query string | The internal request signature does not cover a query string, so event ids there could be altered in transit. The read changes nothing, so no idempotency key applies |
+| P3-TD-18 | Identity consumes the facts in a separate worker, on its own queue and capability, and accepts only signed messages | The erasure worker's queue and broker account stay untouched, and the notification path never accepts the legacy unsigned form |
