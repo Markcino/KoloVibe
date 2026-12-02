@@ -625,6 +625,13 @@ def moderation_read(comment_id):
     return 200, result
 
 
+def moderation_author(comment_id):
+    """CM-R-020: the author's account, only so that the reviewer's Gateway can ask Identity and Creators for one standing
+    word. It never reaches the reviewer: the Gateway drops it. None once the author is erased."""
+    item = _comment(comment_id)
+    return 200, {"author_account_id": str(item.author_account_id) if item.author_account_id else None}
+
+
 def reportable(comment_id, data):
     """CM-R-012: a reporter can report only a comment they can see now, and never their own."""
     account = _uuid(data["reporter_account_id"])
@@ -692,6 +699,7 @@ def appealable(comment_id, data):
 
 MODERATION_OPERATIONS = {
     "read": (lambda comment_id, data: moderation_read(comment_id), set(), False),
+    "author": (lambda comment_id, data: moderation_author(comment_id), set(), False),
     "reportable": (reportable, {"reporter_account_id"}, False),
     "apply": (apply_decision, {"action", "decision_id", "version", "restores"}, True),
     "appealable": (appealable, {"account_id", "decision_id"}, False),

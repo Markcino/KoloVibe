@@ -22,10 +22,10 @@ CAPABILITIES = ("account_management", "analytics", "audit_read", "comments", "en
 # Which capabilities each service may carry. Creator onboarding keeps its own, older flag.
 APPLICABLE = {
     "gateway": frozenset(CAPABILITIES),
-    "identity": frozenset({"account_management", "moderation", "notifications"}),
+    "identity": frozenset({"account_management", "comments", "moderation", "notifications"}),
     # account_management on Creators and Moderation runs only their erasure worker and dispatcher (Decision C); it
     # opens no route on either service. Only the reviewed erasure row turns it on (kolovibe_cluster.erasure_flag_table).
-    "creators": frozenset({"media", "account_management"}),
+    "creators": frozenset({"media", "account_management", "comments"}),
     "content": frozenset({"analytics", "engagement", "media", "moderation"}),
     "engagement": frozenset({"analytics", "comments", "engagement", "points", "watch"}),
     "points": frozenset({"points"}),
@@ -68,7 +68,7 @@ GATEWAY_PEERS = {
 RECEIVER_PEERS = {
     ("moderation", "moderation"): frozenset({"audit", "content"}),
     ("points", "points"): frozenset({"audit"}),
-    ("moderation", "comments"): frozenset({"engagement"}),
+    ("moderation", "comments"): frozenset({"content", "engagement"}),
 }
 
 UUID = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
@@ -132,6 +132,8 @@ def _rules():
     add("gateway", "comments", "POST", rf"/api/v1/creators/me/videos/{UUID}/held-comments/{UUID}/release")
     add("gateway", "comments", "DELETE", rf"/api/v1/creators/me/videos/{UUID}/comments/{UUID}", rf"/api/v1/me/blocks/{UUID}")
     add("gateway", "comments", "GET PUT", r"/api/v1/admin/comments/configuration", privileged=True)
+    # CM-R-020: an assigned reviewer's comment case context; the author's standing is composed by the Gateway.
+    add("gateway", "comments", "GET", rf"/api/v1/moderation/reports/{UUID}/comment-context", privileged=True)
     add("gateway", "media", "GET", r"/api/v1/creators/me", r"/api/v1/creators/me/videos",
         rf"/api/v1/creators/me/videos/{UUID}", rf"/api/v1/videos/{UUID}/playback", rf"/api/v1/videos/{UUID}/upload-status")
     add("gateway", "media", "PATCH", r"/api/v1/creators/me", rf"/api/v1/videos/{UUID}")
@@ -183,6 +185,7 @@ def _rules():
         r"/internal/auth/(?:verification/resend|password/reset-request|password/reset|password/change|profile"
         r"|reauthenticate|step-up|step-up/consume|preferences|privacy-requests|sessions)")
     add("identity", "moderation", "POST", r"/internal/auth/standing")
+    add("identity", "comments", "POST", r"/internal/auth/account-standing", privileged=True)
     add("identity", "notifications", "POST", r"/internal/auth/(?:notifications|notification-preferences|devices)")
     add("identity", "notifications", "POST", r"/internal/auth/notification-admin", privileged=True)
 
@@ -198,6 +201,7 @@ def _rules():
     # Decision F: enforcement reads and the creator's own measures travel with the media journey; the
     # administrator operations (issue, lift, list, appeal queue, decision) need the privileged switch.
     add("creators", "media", "POST", r"/internal/creators/restrictions/(?:mine|appeal|capabilities)")
+    add("creators", "comments", "POST", r"/internal/creators/restrictions/standing", privileged=True)
     add("creators", "media", "POST", r"/internal/creators/restrictions/(?:issue|lift|list|appeals|decide)",
         privileged=True)
 

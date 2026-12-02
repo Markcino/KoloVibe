@@ -27,6 +27,12 @@ COMMENT_QUEUE_FIELDS = {"comment_reports": {"id", "target", "status", "created_a
                                             "reason"}}
 
 
+# P2CommentModerationContext as Moderation sends it: the Gateway adds author_standing.
+CONTEXT_FIELDS = {"report_id", "comment", "video", "retained_text", "retention_authorized", "evidence_reference"}
+# Most severe first: an erased or suspended account outranks any creator measure.
+STANDINGS = ("erased", "suspended", "restricted", "warned", "active")
+
+
 def _valid_comment_queue(operation, result):
     """FP-CM: the report and appeal queues filtered to comments (target_type=comment)."""
     try:
@@ -43,7 +49,33 @@ def _valid_comment_queue(operation, result):
         return False
 
 
+def _valid_comment_context(result):
+    """Moderation's P2CommentModerationContext, plus the author's account for this module only."""
+    from .comments import Invalid, _comment
+
+    try:
+        if set(result) != CONTEXT_FIELDS | {"author_account_id"}:
+            return False
+        UUID(result["report_id"])
+        _comment(result["comment"])
+        video = result["video"]
+        if (set(video) != {"id", "title", "state"} or str(UUID(video["id"])) != video["id"]
+                or video["id"] != result["comment"]["video_id"] or not isinstance(video["title"], str)
+                or len(video["title"]) > 200 or not isinstance(video["state"], str) or not 1 <= len(video["state"]) <= 80):
+            return False
+        author = result["author_account_id"]
+        if author is not None and str(UUID(author)) != author:
+            return False
+        # Retained text stays withheld until the owner's retention policy authorizes it (fail closed).
+        return (result["retained_text"] is None and result["retention_authorized"] is False
+                and result["evidence_reference"] is None)
+    except (Invalid, KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
 def _valid_result(operation, result):
+    if operation == "comment_context":
+        return isinstance(result, dict) and _valid_comment_context(result)
     if operation in COMMENT_QUEUE_FIELDS:
         return isinstance(result, dict) and _valid_comment_queue(operation, result)
     if operation == "copyright_status":
@@ -242,3 +274,65 @@ def moderation_endpoint(request, operation, target_id=None):
         if json.loads(result.content)["video_id"] != data["video_id"]:
             return _error("Moderation temporarily unavailable", 503)
     return result
+
+
+def _author_standing(request, actor, role, account_id):
+    """One word for the comment's author (CM-R-020): Identity says active, suspended or erased; Creators adds a
+    creator measure. Each answer is checked strictly, and anything else is unavailable (no guessed standing)."""
+    if account_id is None:
+        return "erased"
+    from .accounts import _bearer, _invoke
+
+    identity = _invoke("/internal/auth/account-standing", {"access_token": _bearer(request), "account_id": account_id},
+                       {200})
+    if identity.status_code != 200:
+        return None
+    answer = json.loads(identity.content)
+    if set(answer) != {"account_id", "standing"} or answer["account_id"] != account_id \
+            or answer["standing"] not in {"active", "suspended", "erased"}:
+        return None
+    if answer["standing"] != "active":
+        return answer["standing"]
+    try:
+        with signed_internal_request("creators", "/internal/creators/restrictions/standing", method="POST", timeout=3,
+                                     payload=json.dumps({"actor_id": actor, "role": role,
+                                                         "data": {"account_id": account_id}}).encode()) as response:
+            raw = response.read(1025)
+            creator = json.loads(raw) if response.status == 200 and len(raw) <= 1024 else None
+    except (OSError, ValueError, HTTPError):
+        return None
+    if not isinstance(creator, dict) or set(creator) != {"standing"} or creator["standing"] not in STANDINGS[1:]:
+        return None
+    return creator["standing"]
+
+
+@never_cache
+def comment_context(request, report_id):
+    """GET /api/v1/moderation/reports/{report_id}/comment-context (CM-R-014, CM-R-020): an assigned reviewer with MFA
+    and a verified email. Moderation checks the assignment and resolves the author; the author's account never
+    leaves the Gateway, only the standing word does."""
+    if request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
+    principal = authenticated_actor(request, require_verified_email=False)
+    if isinstance(principal, JsonResponse):
+        return principal
+    actor, role = principal
+    if role not in {"moderator", "administrator"}:
+        return _error("Reviewer role required", 403)
+    from .standing import identity_context
+
+    context = identity_context(request)
+    if isinstance(context, JsonResponse):
+        return context
+    if context["account_id"] != actor or context["mfa_verified"] is not True or context["email_verified"] is not True:
+        return _error("MFA-verified reviewer session required", 403)
+    if request.GET or request.body:
+        return _error("Invalid moderation request", 400)
+    result = _forward("comment_context", actor, role, {"target_id": str(report_id)}, mfa_verified=True)
+    if result.status_code != 200:
+        return result
+    body = json.loads(result.content)
+    standing = _author_standing(request, actor, role, body.pop("author_account_id"))
+    if standing is None:
+        return _error("Moderation temporarily unavailable", 503)
+    return JsonResponse({**body, "author_standing": standing})

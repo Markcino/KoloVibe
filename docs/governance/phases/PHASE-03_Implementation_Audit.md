@@ -165,9 +165,17 @@ Moderation owns reports, decisions and appeals. Engagement owns the comment and 
 - `POST /moderation/appeals/{id}/decisions` decides a comment appeal through the existing operation, with the existing receipt.
 - `POST /comments/{comment_id}/appeals` is new in DOC-205. The FP-CM appeal had no path, so it mirrors the video appeal and takes `{decision_id, reason}`.
 
+**Batch 3c: the reviewer's comment case context (`GET /moderation/reports/{id}/comment-context`, now `local`).** I raised the author-standing question with the owner and said I would build it unless they objected; no objection came. The design keeps what each service learns to the minimum:
+
+1. The Gateway checks the reviewer's role, live MFA and verified email, then asks Moderation, which checks the report assignment and audits the read (`moderation.reviewer_read`).
+2. Moderation reads the comment from Engagement and asks Engagement's new `author` operation for the author's account. It reads the video title and state through Content's existing `detail` operation. A video that is gone gives `state: unavailable` and an empty title, so the case stays reviewable. Moderation stores nothing new.
+3. The Gateway turns the author's account into one word. Identity's new `/internal/auth/account-standing` (Gateway only, MFA reviewer only, audited as `account.standing_read` or `account.standing_read_denied`) answers `active`, `suspended` or `erased`. When Identity says `active`, Creators' new `restrictions/standing` operation adds `warned`, `restricted` or `suspended`. The account id is then dropped, so the reviewer never sees it.
+4. Any unexpected answer from any service is 503, never a guessed standing. `retained_text` stays null and `retention_authorized` false until the owner's retention policy exists (fail closed).
+
+No new service-to-service edge or secret is needed: the Gateway already reaches Identity and Creators for the `comments` capability, and Moderation already reaches Content. The staging policy adds the three routes as privileged, Moderation's `comments` peers add Content, and Identity and Creators carry `comments`.
+
 **Still open.**
 
-- **The comment context (`GET /moderation/reports/{id}/comment-context`) stays `planned`.** `P2CommentModerationContext` requires `author_standing`, so Moderation must learn the comment author's account, which Engagement withholds today. This fits CM-R-020 and Decision F, but it widens what Moderation holds, so I raised it with the owner before building it. The Moderation operation exists (without author standing) and is tested.
 - **Domain events.** DOC-205 lists `kolovibe.moderation.report.created.v1` for comment reports. Like the other Phase 3 producers, it waits on the signed domain-event migration (DEC-P2-21 item 4). Audit evidence is already written.
 
 ## 6. Material engineering decisions
@@ -184,3 +192,5 @@ Moderation owns reports, decisions and appeals. Engagement owns the comment and 
 | P3-TD-08 | A comment shown to the public carries a public account id, never the internal account id | Blocking needs a handle, and the internal id must not leak; the public id is random and unlinkable |
 | P3-TD-09 | Moderation instructs Engagement through a signed synchronous call, not the `decision.applied` event | Same pattern as video decisions with Content; the signed domain event channel (DEC-P2-21 item 4) is not built yet. `comment-report-counts` stays `planned` because the threshold is enforced in Moderation |
 | P3-TD-10 | A platform removal keeps the text hidden in Engagement until an appeal is decided | An upheld appeal must restore the comment; retention beyond that waits on the owner's retention policy |
+| P3-TD-14 | The Gateway composes a comment author's standing from Identity and Creators; Moderation only passes the author's account through | No new service edge or secret, Moderation stores nothing new, and the reviewer sees one word instead of an account |
+| P3-TD-15 | Standing precedence is erased, then suspended, restricted, warned, active. Any creator measure other than a warning counts as restricted | The contract's enum has one restricted value; the strongest measure in force must not be hidden |

@@ -215,6 +215,15 @@ class CommentTests(CommentBase):
         response = comments.moderation_comment(request, uuid.UUID(comment_id))
         return response.status_code, json.loads(response.content)
 
+    def test_the_author_account_goes_to_moderation_only_and_never_in_the_comment_view(self):
+        body = self.post()
+        self.assertEqual(self.moderate(body["id"], "author"),
+                         (200, {"author_account_id": self.viewer["account_id"]}))
+        self.assertNotIn(self.viewer["account_id"], json.dumps(self.moderate(body["id"], "read")[1]))
+        self.assertEqual(self.moderate(body["id"], "author", account_id=self.viewer["account_id"])[0], 400)
+        Comment.objects.filter(pk=body["id"]).update(author_account_id=None)
+        self.assertEqual(self.moderate(body["id"], "author")[1], {"author_account_id": None})
+
     def test_reportable_only_when_the_reporter_can_see_it_and_not_their_own(self):
         body = self.post()
         self.assertEqual(self.moderate(body["id"], "reportable", reporter_account_id=self.other["account_id"]),

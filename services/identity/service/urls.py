@@ -3,12 +3,13 @@ from django.http import JsonResponse
 from .health import liveness
 from . import accounts
 from .mfa import verify_mfa
-from . import account_lookup, legal, moderator_invitations, notifications, privacy_review, step_up
+from . import account_lookup, account_standing, legal, moderator_invitations, notifications, privacy_review, step_up
 from .preferences_privacy import preferences, privacy_requests
 
 urlpatterns = [
     path("internal/auth/moderator-invitations", moderator_invitations.administer),
     path("internal/auth/account-lookup", account_lookup.lookup),
+    path("internal/auth/account-standing", account_standing.lookup),
     path("internal/auth/moderator-invitations/setup", moderator_invitations.accept),
     path("internal/auth/moderator-invitations/complete", moderator_invitations.accept, {"complete": True}),
     path("health/live", liveness, name="liveness"),

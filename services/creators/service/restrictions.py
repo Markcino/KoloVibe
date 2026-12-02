@@ -33,9 +33,11 @@ FIELDS = {
     "appeals": {"cursor"},
     "decide": {"appeal_id", "decision", "reason"},
     "mine": set(), "appeal": {"restriction_id", "reason"}, "capabilities": set(),
+    "standing": {"account_id"},
 }
 ADMIN = {"issue", "lift", "list", "appeals", "decide"}
 OWN = {"mine", "appeal", "capabilities"}
+REVIEW = {"standing"}
 
 
 def _error(detail, status):
@@ -233,6 +235,19 @@ def _appeal(actor, data):
     return JsonResponse({"id": str(appeal.id), "status": appeal.status}, status=201)
 
 
+def _standing(data):
+    """FP-CM (CM-R-020): the creator measure behind a comment author's standing, for an assigned comment review (the
+    Gateway resolves the author through Moderation first). One word: suspended, restricted (any other blocking
+    measure), warned, or active when the account has no creator profile or no measure in force."""
+    profile = CreatorProfile.objects.filter(user_id=UUID(data["account_id"])).only("id").first()
+    kinds = set(active(profile.id).values_list("kind", flat=True)) if profile is not None else set()
+    if "suspension" in kinds:
+        return JsonResponse({"standing": "suspended"})
+    if kinds - {"warning"}:
+        return JsonResponse({"standing": "restricted"})
+    return JsonResponse({"standing": "warned" if kinds else "active"})
+
+
 def _capabilities(actor):
     """Each capability needs an approved creator (the onboarding rules) and no active measure that blocks it."""
     from .onboarding import approved_profile
@@ -262,10 +277,13 @@ def restrictions(request, operation):
             return _error("Forbidden", 403)
         if operation in OWN and role not in {"viewer", "creator"}:
             return _error("Forbidden", 403)
+        if operation in REVIEW and role not in {"moderator", "administrator"}:
+            return _error("Forbidden", 403)
         handlers = {"issue": lambda: _issue(actor, data), "lift": lambda: _lift_operation(actor, data),
                     "list": lambda: _list(data), "appeals": lambda: _appeals(data),
                     "decide": lambda: _decide(actor, data), "mine": lambda: _mine(actor),
-                    "appeal": lambda: _appeal(actor, data), "capabilities": lambda: _capabilities(actor)}
+                    "appeal": lambda: _appeal(actor, data), "capabilities": lambda: _capabilities(actor),
+                    "standing": lambda: _standing(data)}
         return handlers[operation]()
     except (ValueError, TypeError, AttributeError, KeyError):
         return _error("Invalid restriction request", 400)

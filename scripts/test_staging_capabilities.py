@@ -123,6 +123,8 @@ class PolicyDefinitionTests(unittest.TestCase):
                           r"/api/v1/admin/notifications/(?:templates|channels)/[a-z][a-z0-9_]{0,79}",
                           r"/internal/auth/notification-admin",
                       r"/api/v1/admin/comments/configuration",
+                      rf"/api/v1/moderation/reports/{policy.UUID}/comment-context",
+                      r"/internal/auth/account-standing", r"/internal/creators/restrictions/standing",
                       rf"/internal/moderation/comments/{policy.UUID}"})
 
     def test_creator_restriction_admin_routes_need_the_privileged_switch(self):

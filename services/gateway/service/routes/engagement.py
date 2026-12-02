@@ -13,6 +13,7 @@ def _comments():
     if not enabled("comments"):
         return []
     from .. import comments as c
+    from ..moderation import comment_context
 
     me = "api/v1/creators/me/videos/<uuid:video_id>/"
     return [
@@ -30,6 +31,8 @@ def _comments():
         path("api/v1/me/blocks", c.blocks, name="api-blocks"),
         path("api/v1/me/blocks/<uuid:account_id>", c.unblock, name="api-unblock"),
         path("api/v1/admin/comments/configuration", c.configuration, name="api-comment-configuration"),
+        path("api/v1/moderation/reports/<uuid:report_id>/comment-context", comment_context,
+             name="api-comment-moderation-context"),
     ]
 
 

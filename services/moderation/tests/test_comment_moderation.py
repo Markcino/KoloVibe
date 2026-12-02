@@ -27,6 +27,8 @@ class FakeEngagement:
             return {"comment_id": str(comment_id), "video_id": self.video_id, "version": self.version}
         if operation == "read":
             return {"id": str(comment_id), "text": "rude words", "state": "published"}
+        if operation == "author":
+            return {"author_account_id": str(self.author)}
         if operation == "appealable":
             if UUID(data["account_id"]) != self.author or self.removed_by != data["decision_id"]:
                 raise cm.Refused(404, "not_found")
@@ -140,9 +142,25 @@ class CommentModerationTests(TestCase):
         self.assertEqual(self.call("comment_context", self.reviewer, "moderator", data)[0], 403)
         self.assertEqual(self.call("comment_context", uuid4(), "viewer", data)[0], 403)
         ModeratorAssignment.objects.create(moderator_id=self.reviewer, queue_scope="reports", target_id=receipt["id"])
-        status, context = self.call("comment_context", self.reviewer, "moderator", data)
-        self.assertEqual((status, context["comment"]["text"], context["retained_text"], context["open_reporters"]),
-                         (200, "rude words", None, 1))
+        detail = {"id": self.video, "title": "Morning run", "description": "", "state": "published",
+                  "duration_seconds": 30, "rights_status": "attested", "preview_available": False}
+        with patch("service.workflow._content", return_value=detail) as content:
+            status, context = self.call("comment_context", self.reviewer, "moderator", data)
+        content.assert_called_once_with("detail", {"video_id": self.video})
+        self.assertEqual(status, 200)
+        self.assertEqual(set(context), {"report_id", "comment", "video", "author_account_id", "retained_text",
+                                        "retention_authorized", "evidence_reference"})
+        self.assertEqual((context["comment"]["text"], context["video"], context["author_account_id"]),
+                         ("rude words", {"id": self.video, "title": "Morning run", "state": "published"},
+                          str(self.author)))
+        self.assertEqual((context["retained_text"], context["retention_authorized"], context["evidence_reference"]),
+                         (None, False, None))
+        with patch("service.workflow._content", return_value=None):
+            status, context = self.call("comment_context", self.reviewer, "moderator", data)
+        self.assertEqual((status, context["video"]), (200, {"id": self.video, "title": "", "state": "unavailable"}))
+        from service.workflow import ContentUnavailable
+        with patch("service.workflow._content", side_effect=ContentUnavailable):
+            self.assertEqual(self.call("comment_context", self.reviewer, "moderator", data)[0], 503)
         status, page = self.call("comment_reports", self.reviewer, "moderator", {"cursor": None})
         self.assertEqual([item["id"] for item in page["items"]], [receipt["id"]])
 

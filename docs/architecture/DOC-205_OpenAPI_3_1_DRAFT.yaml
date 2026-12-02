@@ -36927,7 +36927,7 @@ paths:
       tags:
       - Engagement
       x-service-owner: moderation
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - CM-R-014
       - CM-R-020

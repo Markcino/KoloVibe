@@ -227,8 +227,12 @@ def queue(operation, actor, role, data):
 
 
 def context(actor, role, data):
-    """CM-R-020 comment context for a report the reviewer may see; the text is shown because a reviewer must judge
-    it. Retained earlier texts need the owner's retention policy, so they stay withheld (fail closed)."""
+    """CM-R-020 comment context (P2CommentModerationContext) for a report the reviewer is assigned to. The text is
+    shown because a reviewer must judge it. Retained earlier texts need the owner's retention policy, so they stay
+    withheld (fail closed). `author_account_id` is for the Gateway only, which turns it into `author_standing` through
+    Identity and Creators and drops it; the reviewer never sees the author's account."""
+    from .workflow import _content
+
     report_id = UUID(data["target_id"])
     if not _assigned(actor, role, "reports", report_id):
         return _denied(actor)
@@ -238,12 +242,16 @@ def context(actor, role, data):
     with transaction.atomic():
         audit_record("moderation.reviewer_read", actor, "report", item.id)
     comment = engagement(item.comment_id, "read", {})
-    return JsonResponse({"report_id": str(item.id), "comment": comment, "reason": item.reason,
-                         "details": item.details,
-                         "open_reporters": Report.objects.filter(comment_id=item.comment_id, target_type="comment",
-                                                                 status="open").values("reporter_id").distinct()
-                         .count(),
-                         "retained_text": None, "retention_authorized": False})
+    author = engagement(item.comment_id, "author", {}).get("author_account_id")
+    if author is not None:
+        author = str(UUID(author))
+    detail = _content("detail", {"video_id": str(item.video_id)})
+    # A video that is gone keeps the case reviewable; its title is no longer available.
+    video = ({"id": str(item.video_id), "title": "", "state": "unavailable"} if detail is None else
+             {"id": detail["id"], "title": detail["title"], "state": detail["state"]})
+    return JsonResponse({"report_id": str(item.id), "comment": comment, "video": video,
+                         "author_account_id": author, "retained_text": None, "retention_authorized": False,
+                         "evidence_reference": None})
 
 
 def decide(actor, role, data):

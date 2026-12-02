@@ -129,3 +129,75 @@ class CommentModerationGatewayTests(SimpleTestCase):
             request = RequestFactory().post("/x", json.dumps(bad), content_type="application/json",
                                             HTTP_IDEMPOTENCY_KEY="decision-key-00002")
             self.assertEqual(moderation_endpoint(request, "report_decision", target_id=report).status_code, 400, bad)
+
+
+class CommentContextGatewayTests(CommentModerationGatewayTests):
+    """CM-R-020: the assigned reviewer's comment context, with the author's standing composed here."""
+
+    def context(self, author):
+        self.report, self.video = str(uuid4()), str(uuid4())
+        comment = {"id": str(uuid4()), "video_id": self.video, "parent_id": None, "text": "rude words",
+                   "state": "published", "version": 1, "created_at": "2026-12-02T00:00:00+00:00",
+                   "author": {"public_account_id": str(uuid4()), "display_name": "Ama", "avatar_asset_id": None},
+                   "removal_source": None, "decision_id": None, "appeal_allowed": False, "pinned": False,
+                   "visible_reply_count": 0}
+        return {"report_id": self.report, "comment": comment,
+                "video": {"id": self.video, "title": "Morning run", "state": "published"},
+                "author_account_id": author, "retained_text": None, "retention_authorized": False,
+                "evidence_reference": None}
+
+    def get(self, moderation, identity=None, creators=None):
+        from service.moderation import comment_context
+
+        answers = [StatusResponse(200, json.dumps(moderation).encode())]
+        if creators is not None:
+            answers.append(StatusResponse(200, json.dumps(creators).encode()))
+        self.peer.side_effect = answers
+        with patch("service.accounts._invoke", return_value=JsonResponse(identity or {}, status=200)) as invoke:
+            response = comment_context(RequestFactory().get("/x", HTTP_AUTHORIZATION="Bearer token"), uuid4())
+        return response, invoke
+
+    def test_the_author_account_becomes_one_standing_word_and_never_leaves_the_gateway(self):
+        author = str(uuid4())
+        for identity, creators, expected in (("active", "active", "active"), ("active", "warned", "warned"),
+                                             ("active", "restricted", "restricted"),
+                                             ("active", "suspended", "suspended"), ("suspended", None, "suspended"),
+                                             ("erased", None, "erased")):
+            response, invoke = self.get(self.context(author), {"account_id": author, "standing": identity},
+                                        {"standing": creators} if creators else None)
+            body = json.loads(response.content)
+            self.assertEqual((response.status_code, body["author_standing"]), (200, expected), (identity, creators))
+            self.assertNotIn("author_account_id", body)
+            self.assertNotIn(author, response.content.decode())
+            self.assertIn("no-store", response["Cache-Control"])
+            self.assertEqual(invoke.call_args.args[:2], ("/internal/auth/account-standing",
+                                                         {"access_token": "token", "account_id": author}))
+        self.assertEqual(self.peer.call_args_list[-3].args[1], "/internal/creators/restrictions/standing")
+        response, invoke = self.get(self.context(None))
+        self.assertEqual((response.status_code, json.loads(response.content)["author_standing"]), (200, "erased"))
+        invoke.assert_not_called()
+
+    def test_anything_unexpected_is_unavailable_rather_than_a_guessed_standing(self):
+        author = str(uuid4())
+        for identity, creators in (({"account_id": str(uuid4()), "standing": "active"}, None),
+                                   ({"account_id": author, "standing": "banned"}, None),
+                                   ({"account_id": author, "standing": "active"}, {"standing": "erased"}),
+                                   ({"account_id": author, "standing": "active"}, {"standing": "active", "x": 1})):
+            self.assertEqual(self.get(self.context(author), identity, creators)[0].status_code, 503)
+        for change in ({"retained_text": "old"}, {"retention_authorized": True}, {"extra": 1},
+                       {"video": {"id": str(uuid4()), "title": "x", "state": "published"}}):
+            self.assertEqual(self.get({**self.context(author), **change})[0].status_code, 503, change)
+
+    def test_only_an_mfa_reviewer_with_a_verified_email_and_no_query_reaches_moderation(self):
+        from service.moderation import comment_context
+
+        with patch("service.moderation.authenticated_actor", return_value=(self.reviewer, "viewer")):
+            self.assertEqual(comment_context(RequestFactory().get("/x"), uuid4()).status_code, 403)
+        for change in ({"mfa_verified": False}, {"email_verified": False}):
+            with patch("service.standing.identity_context", return_value={
+                    "account_id": self.reviewer, "account_status": "active", "mfa_verified": True,
+                    "email_verified": True, **change}):
+                self.assertEqual(comment_context(RequestFactory().get("/x"), uuid4()).status_code, 403)
+        self.assertEqual(comment_context(RequestFactory().get("/x", {"a": "1"}), uuid4()).status_code, 400)
+        self.assertEqual(comment_context(RequestFactory().post("/x"), uuid4()).status_code, 405)
+        self.peer.assert_not_called()
