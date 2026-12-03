@@ -45,5 +45,8 @@ The Events E2a/E2b design (drafts, revisions, claim-then-decide review), applied
 | `services/advertising` (`python manage.py test tests`, as in CI) | 147 run, PASS, 1 skipped (inherited); 48 new |
 | `services/audit` | 57 run, PASS, 1 skipped |
 | `makemigrations --check --dry-run` for advertising | No changes |
+| `python scripts/check_structure.py`, `python scripts/check_mobile_design.py` | Pass |
+| `python -m unittest discover -s scripts -p 'test_*.py'` (domain and identity drift, catalogue audit mirror, contract closure) | 675 run, PASS, 3 skipped |
+| Bandit on the new modules | No findings |
 
 Not run: PostgreSQL integration, Gateway routing (no routes exist), staging. Nothing is deployed.
