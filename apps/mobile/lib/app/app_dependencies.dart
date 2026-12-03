@@ -12,6 +12,8 @@ import '../features/points/live_points_repository.dart';
 import '../features/content/live_content_repository.dart';
 import '../features/business/business_context.dart';
 import '../features/business/live_business_repository.dart';
+import '../features/events/event_screens.dart';
+import '../features/events/live_events_repository.dart';
 
 class AppDependencies {
   const AppDependencies.unavailable()
@@ -22,6 +24,7 @@ class AppDependencies {
         livePoints = null,
         liveContent = null,
         liveBusiness = null,
+        liveEvents = null,
         businessContext = null,
         searchHistory = null,
         api = null,
@@ -35,6 +38,7 @@ class AppDependencies {
       this.livePoints,
       this.liveContent,
       this.liveBusiness,
+      this.liveEvents,
       this.businessContext,
       this.searchHistory,
       this.api,
@@ -45,7 +49,8 @@ class AppDependencies {
       DeviceBridge? device,
       SearchHistoryStore? searchHistoryStore,
       BusinessContextStore? businessContextStore,
-      http.Client? client}) {
+      http.Client? client,
+      bool eventsEnabled = EventsFeature.enabled}) {
     final api = ApiClient(baseUrl, client: client);
     final account = LiveAccountRepository(
         api, credentialStore ?? const PlatformCredentialStore());
@@ -75,6 +80,7 @@ class AppDependencies {
       LivePointsRepository(account),
       LiveContentRepository(account),
       LiveBusinessRepository(api, account),
+      eventsEnabled ? LiveEventsRepository(account) : null,
       context,
       history,
       api,
@@ -89,6 +95,9 @@ class AppDependencies {
   final LivePointsRepository? livePoints;
   final LiveContentRepository? liveContent;
   final LiveBusinessRepository? liveBusiness;
+
+  /// Events attendee flows; null while the Events flag is closed ([EventsFeature]) or no gateway is configured.
+  final LiveEventsRepository? liveEvents;
 
   /// The business the signed-in person is working in; a device-local convenience, never authority.
   final BusinessContext? businessContext;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/network/api_client.dart';
 import '../../core/presentation/design_node.dart';
 import '../../core/theme/kolovibe_theme.dart';
+import '../events/event_screens.dart';
 import '../../shared/widgets/kolo_components.dart';
 import '../../shared/widgets/kolo_media.dart';
 import '../account/live_account_repository.dart';
@@ -46,6 +47,7 @@ class HomeDashboard extends StatefulWidget {
     this.creators,
     this.account,
     this.clock = DateTime.now,
+    this.events = false,
   });
   final LiveVideoRepository videos;
   final LiveCreatorRepository? creators;
@@ -57,6 +59,9 @@ class HomeDashboard extends StatefulWidget {
   /// Bottom-navigation tab selection; defaults to [navigate].
   final ValueChanged<int>? selectTab;
   final DateTime Function() clock;
+
+  /// Shows the Events entry; true only while the closed-by-default Events flag is open.
+  final bool events;
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -420,6 +425,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                       onTap: () => widget.navigate(37))),
                             ]),
                       ),
+                      if (widget.events) ...[
+                        const SizedBox(height: 10),
+                        KoloListRow(
+                            key: const ValueKey('home-events'),
+                            title: 'Events & tickets',
+                            subtitle: 'Find events and reserve tickets',
+                            onTap: () =>
+                                widget.navigate(EventScreens.discover)),
+                      ],
                       const SizedBox(height: 18),
                       KoloSectionHeading(
                           title: 'Creators to know',

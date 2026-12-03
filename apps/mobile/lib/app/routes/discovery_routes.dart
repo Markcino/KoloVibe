@@ -34,7 +34,8 @@ Widget? discoveryRoute(RouteContext context) {
           creators: deps.liveCreators,
           account: deps.liveAccount,
           history: deps.searchHistory,
-          creatorId: route.entityId),
+          creatorId: route.entityId,
+          events: deps.liveEvents != null),
     // M-018 is the account's Following feed; M-024 is the public feed.
     18 || 24 when deps.liveVideos != null => VerticalVideoFeed(
         repository: deps.liveVideos!,

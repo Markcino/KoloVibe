@@ -56,7 +56,8 @@ class DiscoveryCatalogScreen extends StatefulWidget {
       this.creators,
       this.creatorId,
       this.initialQuery,
-      this.initialCategory});
+      this.initialCategory,
+      this.events = false});
   final int screen;
   final LiveVideoRepository repository;
   final DesignCatalog catalog;
@@ -67,6 +68,9 @@ class DiscoveryCatalogScreen extends StatefulWidget {
   final LiveCreatorRepository? creators;
   final String? creatorId;
   final String? initialQuery, initialCategory;
+
+  /// Shows the Events entry on Home; true only while the Events flag is open.
+  final bool events;
   @override
   State<DiscoveryCatalogScreen> createState() => _DiscoveryCatalogState();
 }
@@ -368,6 +372,7 @@ class _DiscoveryCatalogState extends State<DiscoveryCatalogScreen> {
           creators: widget.creators,
           account: widget.account,
           catalog: widget.catalog,
+          events: widget.events,
           navigate: (screen, [id]) => discoveryNavigate(context, screen, id),
           selectTab: (screen) => discoveryTab(context, screen),
           openCategory: openCategory)
