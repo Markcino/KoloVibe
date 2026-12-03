@@ -16,6 +16,7 @@ BUDGETS = {
     "verification": (10, timedelta(days=1)),
     "review": (600, timedelta(hours=1)),
     "public_read": (1200, timedelta(hours=1)),
+    "checkin": (600, timedelta(hours=1)),  # scans per scanner account: the same starting value as "read" and "review"
     "reserve": (30, timedelta(hours=1)),  # holds and releases per account (DR-EV-23 asks for an owner budget later)  # per signed-in account, or per client address (Business DR-BZ-22)
 }
 PAGE_SIZE = 50

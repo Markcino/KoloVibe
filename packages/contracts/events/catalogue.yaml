@@ -65,7 +65,9 @@ transport:
     admission: Online only. A refunded or revoked ticket never admits (EV-R-064).
     verification_required: 'Duplicate, delayed, reordered and contradictory delivery tests in the Finance sandbox saga
       (Phase 3 and the Events implementation phase, issues 305 and 320). Not run.'
-    status: PLANNED, not built
+    status: 'PLANNED. The Events consumer body for payment.succeeded and payment.failed is built in code
+      (services/events/service/finance_facts.py, issue 320); the Finance publisher, the RabbitMQ worker and broker
+      grants are not built, and nothing is cut over'
   retry_policy:
     authority: DEC-P2-08 as clarified by DEC-P2-21
     maximum_delivery_attempts: 10
@@ -3496,6 +3498,10 @@ audit_http:
     - points.review_read
     - points.withheld
     events:
+    - events.checkin_admitted
+    - events.checkin_refused
+    - events.checkin_staff_assigned
+    - events.checkin_staff_removed
     - events.event_cancelled
     - events.event_cancelled_by_staff
     - events.event_created
@@ -3546,6 +3552,21 @@ audit_http:
     - advertising.advertiser_restored
     - advertising.advertiser_suspended
     - advertising.advertiser_updated
+    - advertising.campaign_cancelled
+    - advertising.campaign_created
+    - advertising.campaign_review_case_read
+    - advertising.campaign_review_claimed
+    - advertising.campaign_review_decided
+    - advertising.campaign_review_queue_read
+    - advertising.campaign_submitted
+    - advertising.campaign_updated
+    - advertising.creative_created
+    - advertising.creative_review_case_read
+    - advertising.creative_review_claimed
+    - advertising.creative_review_decided
+    - advertising.creative_review_queue_read
+    - advertising.creative_submitted
+    - advertising.creative_version_created
     - advertising.grant_created
     - advertising.grant_list_read
     - advertising.grant_revoked

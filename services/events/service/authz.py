@@ -34,6 +34,36 @@ def require_member(actor_id, organizer_id, roles=ANY, *, lock=False):
     return membership.organizer, membership
 
 
+def require_scanner(actor_id, event, *, lock=False):
+    """The membership that may scan tickets for `event`, else 404 (DOC-205 checkin: owner or manager of the event's
+    organizer, or a `checkin` member with an active assignment to this event; EV-R-072).
+
+    With `lock`, the membership and assignment rows stay locked until the caller's transaction ends, so a removal
+    that commits first refuses this scan, and a removal that comes later waits for the scan to finish."""
+    from .models import CheckinAssignment
+    query = OrganizerMembership.objects.filter(
+        organizer_id=event.organizer_id, account_id=actor_id, state=ACTIVE, role__in=ANY)
+    if lock:
+        query = query.select_for_update(no_key=True)
+    membership = query.first()
+    if membership is None:
+        raise not_found()
+    if membership.role == CHECKIN:
+        assignments = CheckinAssignment.objects.filter(event_id=event.id, membership=membership,
+                                                       state=CheckinAssignment.State.ACTIVE)
+        if lock:
+            assignments = assignments.select_for_update(no_key=True)
+        if assignments.first() is None:
+            raise not_found()
+    return membership
+
+
+def checkin_member(organizer, account_id):
+    """An active `checkin` member of the organizer, or None: only they are assigned to events."""
+    return OrganizerMembership.objects.filter(organizer=organizer, account_id=account_id, state=ACTIVE,
+                                              role=CHECKIN).first()
+
+
 def gate(actor_id, data, roles=ANY):
     """Authorize before validating: a body naming an organizer the actor is not entitled to is a 404.
 

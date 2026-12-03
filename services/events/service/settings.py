@@ -59,6 +59,11 @@ _policy_file = os.environ.get("KOLOVIBE_EVENTS_POLICY_FILE")
 EVENTS_POLICY = json.loads(Path(_policy_file).read_text()) if _policy_file else {}
 if not isinstance(EVENTS_POLICY, dict):
     raise RuntimeError("Events policy file must hold a JSON object")
+# Signed QR ticket credentials (EV-R-071; DR-EV-40). The keys are a file supplied by deployment, never Git:
+# {"active_key_id": id, "keys": {id: base64 of at least 32 random bytes}}; more than one key overlaps a rotation.
+# Absent, credentials cannot be shown or checked and both answer 503 (service/credentials.py). Nothing is defaulted.
+_ticket_keys_file = os.environ.get("KOLOVIBE_EVENTS_TICKET_KEYS_FILE")
+EVENTS_TICKET_CREDENTIAL_KEYS = json.loads(Path(_ticket_keys_file).read_text()) if _ticket_keys_file else None
 if ENVIRONMENT == "staging":
     from staging_runtime import configure
     configure(globals())

@@ -30,6 +30,23 @@ def to_minor(text, exponent):
     return minor
 
 
+ROUNDING_MODES = ("half_up", "half_even", "down")
+
+
+def divide(numerator, denominator, mode):
+    """numerator / denominator for non-negative integers, rounded once in `mode`. The mode is always a reviewed policy
+    value passed in by the caller; nothing here chooses one."""
+    if mode not in ROUNDING_MODES or type(numerator) is not int or type(denominator) is not int \
+            or numerator < 0 or denominator <= 0:
+        raise MoneyError("division out of range")
+    whole, rest = divmod(numerator, denominator)
+    if mode == "down" or rest == 0:
+        return whole
+    if 2 * rest > denominator or (2 * rest == denominator and (mode == "half_up" or whole % 2)):
+        return whole + 1
+    return whole
+
+
 def from_minor(minor, exponent):
     """1234 with exponent 2 -> '12.34'. The inverse of to_minor for positive amounts."""
     if type(minor) is not int or not 0 < minor <= MAX_MINOR:

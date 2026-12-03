@@ -481,12 +481,16 @@ class Order(models.Model):
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
             models.CheckConstraint(condition=Q(state__in=["pending_payment", "paid", "expired", "cancelled",
                                                           "refund_pending", "partially_refunded", "refunded",
                                                           "exception"]), name="evt_order_state"),
+            # Only a Finance payment fact marks an order paid, so a paid order always names its payment (E5c).
+            models.CheckConstraint(condition=~Q(state="paid") | Q(payment_id__isnull=False, paid_at__isnull=False),
+                                   name="evt_order_paid_has_payment"),
             models.CheckConstraint(condition=Q(subtotal_minor__gte=0, fee_minor__gte=0, total_minor__gt=0),
                                    name="evt_order_amounts"),
             # The buyer pays the fee on top, or the organizer bears it out of the price; nothing else adds up.
@@ -498,6 +502,149 @@ class Order(models.Model):
         ]
         indexes = [models.Index(fields=["account_id", "id"], name="evt_order_account_idx"),
                    models.Index(fields=["event", "id"], name="evt_order_event_idx")]
+
+
+class FinanceFact(models.Model):
+    """The Events inbox of verified Finance facts (catalogue transport.finance_to_events_outcomes).
+
+    One row per producer and event id, written in the same transaction as the fact's effect, so a redelivered fact
+    never applies twice. The body digest lets a redelivery with a changed body be told apart (integrity conflict).
+    Ids and codes only: the envelope itself is never stored.
+    """
+
+    class Outcome(models.TextChoices):
+        APPLIED = "applied", "Applied: order paid and tickets issued"
+        ALREADY_APPLIED = "already_applied", "The order already holds this payment"
+        LATE = "late_exception", "Late success: order moved to exception, no tickets"
+        CONTRADICTORY = "contradictory", "Contradicts an applied fact: order moved to exception"
+        MISMATCH = "mismatch", "Amount or currency differs from the order: order moved to exception"
+        EVENT_CLOSED = "event_closed", "The event is cancelled or over: order moved to exception, no tickets"
+        UNKNOWN_ORDER = "unknown_order", "No such order: recorded, nothing applied"
+        STALE = "stale", "Older than a fact already recorded for the payment: ignored"
+        RECORDED = "recorded", "Recorded with no effect on tickets"
+
+    id = models.BigAutoField(primary_key=True)
+    producer = models.CharField(max_length=40)
+    event_id = models.UUIDField()
+    event_type = models.CharField(max_length=100)
+    aggregate_id = models.UUIDField()
+    aggregate_version = models.PositiveIntegerField()
+    body_digest = models.CharField(max_length=64)
+    order_id = models.UUIDField(null=True, blank=True)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices)
+    received_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["producer", "event_id"], name="evt_finance_fact_once"),
+            models.CheckConstraint(condition=Q(outcome__in=["applied", "already_applied", "late_exception",
+                                                            "contradictory", "mismatch", "event_closed", "unknown_order",
+                                                            "stale", "recorded"]),
+                                   name="evt_finance_fact_outcome"),
+            models.CheckConstraint(condition=Q(aggregate_version__gte=1), name="evt_finance_fact_version"),
+        ]
+        indexes = [models.Index(fields=["aggregate_id", "aggregate_version"], name="evt_finance_fact_agg_idx")]
+
+
+class Ticket(models.Model):
+    """One admission, issued only from a verified Finance payment fact (EV-R-070; DOC-205 ticket lifecycle).
+
+    `sequence` numbers the units of one order from 1, and the database allows each (order, sequence) once, so a
+    replayed or concurrent fact can never issue a second set. The ticket belongs to the buying account for its life
+    (DR-EV-41 recommendation). `credential_version` is bound into the signed QR credential; raising it invalidates
+    every earlier credential for this ticket. No buyer name, email or phone is held here (DR-EV-43 recommendation).
+    """
+
+    class State(models.TextChoices):
+        ISSUED = "issued", "Issued"
+        ADMITTED = "admitted", "Admitted"
+        REVOKED = "revoked", "Revoked"
+        REFUNDED = "refunded", "Refunded"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="tickets")
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="tickets")
+    ticket_type = models.ForeignKey(TicketType, on_delete=models.PROTECT, related_name="tickets")
+    account_id = models.UUIDField()
+    sequence = models.PositiveIntegerField()
+    state = models.CharField(max_length=8, choices=State.choices, default=State.ISSUED)
+    version = models.PositiveIntegerField(default=1)
+    credential_version = models.PositiveIntegerField(default=1)
+    issued_at = models.DateTimeField(default=timezone.now)
+    admitted_at = models.DateTimeField(null=True, blank=True)
+    admitted_gate = models.CharField(max_length=80, blank=True, default="")
+    admitted_by_account_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["order", "sequence"], name="evt_ticket_once_per_unit"),
+            models.CheckConstraint(condition=Q(state__in=["issued", "admitted", "revoked", "refunded"]),
+                                   name="evt_ticket_state"),
+            models.CheckConstraint(condition=Q(sequence__gte=1, version__gte=1, credential_version__gte=1),
+                                   name="evt_ticket_counters"),
+            # Admission is recorded with its time and scanner, and only an admitted ticket has them.
+            models.CheckConstraint(
+                condition=(Q(state="admitted", admitted_at__isnull=False, admitted_by_account_id__isnull=False)
+                           | Q(state="issued", admitted_at__isnull=True, admitted_by_account_id__isnull=True)
+                           | Q(state__in=["revoked", "refunded"])),
+                name="evt_ticket_admission"),
+        ]
+        indexes = [models.Index(fields=["account_id", "id"], name="evt_ticket_account_idx"),
+                   models.Index(fields=["event", "state"], name="evt_ticket_event_idx")]
+
+
+class CheckinAssignment(models.Model):
+    """A check-in member's explicit assignment to one event (DOC-205 checkin-staff; EV-R-072 scanner assignment).
+
+    Owners and managers may scan any of their organizer's events; a `checkin` member only an event they are assigned
+    to, and only while both the membership and the assignment are active."""
+
+    class State(models.TextChoices):
+        ACTIVE = "active", "Active"
+        REMOVED = "removed", "Removed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="checkin_assignments")
+    membership = models.ForeignKey(OrganizerMembership, on_delete=models.PROTECT, related_name="checkin_assignments")
+    account_id = models.UUIDField()
+    state = models.CharField(max_length=8, choices=State.choices, default=State.ACTIVE)
+    assigned_by_account_id = models.UUIDField()
+    assigned_at = models.DateTimeField(default=timezone.now)
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["event", "account_id"], condition=Q(state="active"),
+                                    name="evt_one_active_checkin_assignment"),
+            models.CheckConstraint(condition=Q(state__in=["active", "removed"]), name="evt_checkin_assignment_state"),
+        ]
+
+
+class CheckinAttempt(models.Model):
+    """Append-only record of every scan, admitted or refused (EV-R-075). Ids and codes only: never the credential."""
+
+    class Result(models.TextChoices):
+        ADMITTED = "admitted", "Admitted"
+        ALREADY_ADMITTED = "already_admitted", "Already admitted"
+        REVOKED = "revoked", "Revoked"
+        REFUNDED = "refunded", "Refunded"
+        WRONG_EVENT = "wrong_event", "Wrong event"
+        NOT_OPEN = "not_open", "Not open"
+        INVALID = "invalid", "Invalid"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="checkin_attempts")
+    ticket = models.ForeignKey(Ticket, null=True, blank=True, on_delete=models.PROTECT, related_name="checkin_attempts")
+    scanner_account_id = models.UUIDField()
+    result = models.CharField(max_length=16, choices=Result.choices)
+    gate = models.CharField(max_length=80, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=Q(result__in=["admitted", "already_admitted", "revoked", "refunded", "wrong_event", "not_open",
+                                    "invalid"]), name="evt_checkin_attempt_result")]
+        indexes = [models.Index(fields=["event", "created_at"], name="evt_checkin_attempt_idx")]
 
 
 class IdempotencyRecord(models.Model):

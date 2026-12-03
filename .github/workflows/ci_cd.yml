@@ -59,6 +59,8 @@ jobs:
         run: |
           python scripts/verify_dependency_locks.py --python --flutter
           python scripts/verify_dependency_locks.py --ci
+      - name: Validate agent registry and wrappers
+        run: python scripts/test_agent_configuration.py
       - name: Enforce hashed lockfile
         run: |
           python scripts/verify_dependency_locks.py --python
@@ -73,6 +75,7 @@ jobs:
           python scripts/test_business_postgres.py
           python scripts/test_erasure_restore_drill.py
           python -m unittest scripts.test_r01_remediation
+          python scripts/test_finance_postgres.py
       - name: Isolated gateway, mail and web contract journeys
         run: |
           set -euo pipefail
