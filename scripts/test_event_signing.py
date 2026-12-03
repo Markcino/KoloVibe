@@ -19,7 +19,9 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICES = ("identity", "engagement", "creators", "moderation", "content", "business", "points")
+SERVICES = ("identity", "engagement", "creators", "moderation", "content", "business", "points", "finance", "events")
+# Services that publish the legacy routes through service/events.py (Finance and Events publish domain-v1 only).
+LEGACY_PRODUCERS = ("identity", "engagement", "creators", "moderation", "content", "business", "points")
 CONSUMERS = {"identity": "celery_app.py", "engagement": "celery_app.py", "creators": "celery_app.py",
              "moderation": "celery_app.py", "content": "media_tasks.py", "business": "celery_app.py",
              "points": "celery_app.py"}
@@ -44,7 +46,7 @@ class SharedCodeTests(unittest.TestCase):
         self.assertEqual(len(set(copies.values())), 1, "event_signing.py drifted between services")
 
     def test_every_producer_signs_through_wire_args(self):
-        for service in SERVICES:
+        for service in LEGACY_PRODUCERS:
             text = (ROOT / "services" / service / "service/events.py").read_text()
             with self.subTest(service=service):
                 # FP-NT: an ids-only domain-v1 fact is always signed, through domain_wire_args.
@@ -274,6 +276,65 @@ class DomainEnvelopeTests(unittest.TestCase):
                  if cap == "notifications" for receiver in receivers}
         self.assertLessEqual(built, set(keys))
         self.assertEqual(set(keys) - built, {("content", "creators")})  # the next batch's Content facts
+
+
+class FinanceToEventsTests(unittest.TestCase):
+    """Issue 383: Finance's payment facts reach Events only signed, for Events, and only from Finance."""
+
+    FACTS = ("kolovibe.finance.payment.succeeded.v1", "kolovibe.finance.payment.failed.v1")
+
+    def setUp(self):
+        self.finance_key, finance_public = keypair("finance-1")
+        self.rogue_key, rogue_public = keypair("points-1")
+        env = {"KOLOVIBE_ENV": "local", "KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.finance_key),
+               "KOLOVIBE_EVENT_TRUST": json.dumps({"finance": {"finance-1": finance_public},
+                                                   "points": {"points-1": rogue_public}})}
+        patcher = patch.dict(os.environ, env, clear=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        tree = ast.parse((ROOT / "services/events/service/domain_worker.py").read_text())
+        self.rules = {self.FACTS[0]: frozenset({"finance"}), self.FACTS[1]: frozenset({"finance"})}
+        table = next(node.value for node in tree.body if isinstance(node, ast.Assign)
+                     and getattr(node.targets[0], "id", None) == "PRODUCERS")
+        self.assertEqual(ast.unparse(table), '{SUCCEEDED: frozenset({\'finance\'}), FAILED: frozenset({\'finance\'})}')
+
+    def test_the_publisher_signs_every_fact_for_events_through_domain_wire_args(self):
+        text = (ROOT / "services/finance/service/fact_publisher.py").read_text()
+        self.assertIn("args=domain_wire_args(body, audience=AUDIENCE)", text)
+        self.assertIn('AUDIENCE = "events"', text)
+        self.assertNotIn("wire_args(fact", text)  # never the legacy, possibly unsigned, form
+
+    def test_the_events_worker_verifies_a_domain_fact_first(self):
+        tree = ast.parse((ROOT / "services/events/service/domain_worker.py").read_text())
+        task = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+                    and node.name == "receive_event")
+        self.assertEqual([a.arg for a in task.args.args], ["event_id", "event_type", "payload", "signature"])
+        calls = [node for node in ast.walk(task) if isinstance(node, ast.Call) and hasattr(node.func, "id")]
+        self.assertEqual(calls[0].func.id, "verify_domain")
+        self.assertEqual(next(k.value.value for k in calls[0].keywords if k.arg == "audience"), "events")
+        self.assertNotIn("verify", [call.func.id for call in calls])
+
+    def test_a_finance_fact_verifies_and_anything_else_is_refused(self):
+        payment = str(uuid.uuid4())
+        envelope = signing.domain_envelope(uuid.uuid4(), self.FACTS[1], producer="finance", aggregate_id=payment,
+                                           aggregate_version=2, data={"order_id": str(uuid.uuid4()),
+                                                                      "payment_id": payment,
+                                                                      "reason_code": "sandbox_declined"})
+        args = signing.domain_wire_args(envelope, audience="events")
+        self.assertEqual(signing.verify_domain(*args, audience="events", producers=self.rules), "finance")
+        with self.assertRaises(signing.UnverifiedEvent):
+            signing.verify_domain(*args[:3], None, audience="events", producers=self.rules)
+        with self.assertRaises(signing.UnverifiedEvent):
+            signing.verify_domain(*args, audience="identity", producers=self.rules)
+        with patch.dict(os.environ, {"KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.rogue_key)}):
+            forged = {**envelope, "producer": "points"}
+            rogue = signing.domain_wire_args(forged, audience="events")
+            claimed = rogue[:3] + [{**signing.sign(envelope["event_id"], self.FACTS[1], envelope, producer="points",
+                                                   audience="events"), "producer": "finance"}]
+        with self.assertRaises(signing.UnverifiedEvent):
+            signing.verify_domain(*rogue, audience="events", producers=self.rules)
+        with self.assertRaises(signing.UnverifiedEvent):
+            signing.verify_domain(*[args[0], args[1], envelope, claimed[3]], audience="events", producers=self.rules)
 
 
 if __name__ == "__main__":

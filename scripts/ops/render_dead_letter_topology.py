@@ -16,7 +16,7 @@ import sys
 
 RETENTION_DAYS = 14
 CONSUMER_QUEUES = ("kolovibe.points", "kolovibe.engagement", "kolovibe.identity", "kolovibe.creators",
-                   "kolovibe.moderation", "kolovibe.business", "kolovibe.content.media")
+                   "kolovibe.moderation", "kolovibe.business", "kolovibe.content.media", "kolovibe.events")
 VHOST = "/kolovibe"
 NAME = re.compile(r"kolovibe(\.[a-z]+){1,2}")
 

@@ -23,7 +23,9 @@ CONSUMERS = {  # service -> (module that declares the consumer task, task name)
     "moderation": ("celery_app.py", "kolovibe.moderation.event"),
     "business": ("celery_app.py", "kolovibe.business.event"),
     "content": ("media_tasks.py", "kolovibe.content.event"),
+    "events": ("domain_worker.py", "kolovibe.events.domain_event.v1"),  # issue 383: Finance facts
 }
+QUEUES = {"content": "kolovibe.content.media", "events": "kolovibe.events"}  # where the task name does not say it
 # Load one copy by path under its own name: other script tests import different services' `service` packages.
 _spec = importlib.util.spec_from_file_location(
     "kolovibe_delivery_policy_under_test", ROOT / "services" / "points" / "service" / "delivery_policy.py")
@@ -241,7 +243,7 @@ class TopologyTests(unittest.TestCase):
         self.assertEqual(set(fragment), {"queues", "bindings"})  # never users or permissions
         queues = {q["name"]: q for q in fragment["queues"]}
         for service, (module, task) in CONSUMERS.items():
-            queue = task.rsplit(".", 1)[0] if service != "content" else "kolovibe.content.media"
+            queue = QUEUES.get(service, task.rsplit(".", 1)[0])
             dead = queues[queue + ".deadletter"]
             self.assertEqual(dead["arguments"]["x-message-ttl"], 14 * 86400 * 1000)
             self.assertEqual((dead["arguments"]["x-max-length"], dead["arguments"]["x-overflow"]),
@@ -261,7 +263,8 @@ class TopologyTests(unittest.TestCase):
         import re
         import generate_r1_secrets as gen
 
-        grants = {**gen.BROKER_PERMISSIONS, **gen.PROPOSED_BROKER_PERMISSIONS}
+        grants = {**gen.BROKER_PERMISSIONS, **gen.PROPOSED_BROKER_PERMISSIONS,
+                  **gen.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS}
         for queue in self.render.topology(10)["queues"]:
             for service, (_configure, _write, read) in grants.items():
                 self.assertIsNone(re.search(read, queue["name"]), f"{service} could read {queue['name']}")

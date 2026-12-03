@@ -21,8 +21,8 @@ hold and ticket state, and only on a verified, signed domain-v1 fact from Financ
    any hold still active at once (its stock goes back) and never reacquires inventory. A verified fact older than one already recorded for its payment is ignored. A failure
    fact is recorded; the hold stays until it is cancelled or expires.
 
-The refund that a late success needs, the ticket.issued notification fact, and the RabbitMQ worker that calls this
-function are not built here (issue 319, the Events outbox, and the broker plan of issue 311).
+The RabbitMQ worker that calls this function is service/domain_worker.py (issue 383). The refund that a late success
+needs and the ticket.issued notification fact are not built here (issue 319 and the Events outbox).
 """
 import logging
 import re

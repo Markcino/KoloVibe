@@ -86,6 +86,25 @@ PROPOSED_NOTIFY_BROKER_PERMISSIONS = {
                    r"^(kolovibe\.engagement|kolovibe\.points|kolovibe\.identity|kolovibe\.identity\.notify)$",
                    r"^kolovibe\.engagement$"),
 }
+# Finance payment facts to Events (issue 383, catalogue transport.finance_to_events_outcomes): PROPOSED and not applied.
+# Nothing here generates a key, creates an account or changes a stack, and neither service carries a staging capability.
+# Events' worker gets its own account, limited to its own queue and exchange (a Celery retry and a dead-letter record
+# republish to its exchange). Finance only WRITES signed facts to the Events exchange: it configures and reads nothing,
+# so it can neither declare, consume nor use the default exchange. Finance signs with its own Ed25519 key; Events' trust
+# file names Finance alone for these routes. scripts/verify_finance_events_broker.py proves these grants on a disposable
+# broker. Applying them needs the owner's approved broker plan.
+PROPOSED_FINANCE_EVENTS_BROKER_ACCOUNTS = {"finance": "kolovibe_finance", "events": "kolovibe_events"}
+PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS = {
+    "events": (r"^kolovibe\.events$",) * 3,
+    # "^$" (RabbitMQ's documented synonym for "") matches no resource name: no configure, no read.
+    "finance": (r"^$", r"^kolovibe\.events$", r"^$"),
+}
+PROPOSED_FINANCE_EVENTS_SIGNING = {
+    "finance": {"signing_key": ("kolovibe_event_signing_key_finance", "/run/secrets/event_signing_key",
+                                "KOLOVIBE_EVENT_SIGNING_KEY_FILE")},
+    "events": {"trust": ("kolovibe_event_trust_events", "/run/secrets/event_trust", "KOLOVIBE_EVENT_TRUST_FILE")},
+}
+PROPOSED_FINANCE_EVENTS_TRUST = {"events": ("finance",)}
 # (caller, receiver) service-identity keys; content -> creators serves the Content facts of the next batch.
 PROPOSED_NOTIFY_SERVICE_KEYS = (("identity", "engagement"), ("engagement", "creators"), ("content", "creators"))
 RECEIVERS = ("identity", "content", "creators", "engagement", "points", "moderation")

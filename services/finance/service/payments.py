@@ -10,7 +10,8 @@ refused.
 Only Finance settles a payment, and the only provider is the sandbox simulator (`manage.py sandbox_payment_outcome`).
 A success posts one journal from the reviewed template `finance.ticket_payment_succeeded.v1` and records a
 `kolovibe.finance.payment.succeeded.v1` fact for Events in the same transaction; a failure records
-`payment.failed.v1`. Delivering the facts to Events, and tickets, are E5c. No real provider, card or bank exists.
+`payment.failed.v1`. service/fact_publisher.py delivers the committed facts to Events over RabbitMQ (issue 383); tickets
+are issued by Events (E5c). No real provider, card or bank exists.
 """
 import hashlib
 import json
