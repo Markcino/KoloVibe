@@ -25,6 +25,8 @@ from .validation import uuid_text
 logger = logging.getLogger(__name__)
 ENVELOPE = {"actor_id", "role", "mfa_verified", "email_verified", "idempotency_key", "origin", "data", "step_up"}
 PROOF = {"purpose", "resource_id", "action_digest"}
+ANONYMOUS = "anonymous"  # a public read with no session; the Gateway sends the nil actor and no MFA, email or proof
+NIL_ACTOR = "00000000-0000-0000-0000-000000000000"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{16,128}")
 MAX_BODY = 8192
@@ -40,6 +42,11 @@ class Context:
     idempotency_key: str | None
     origin: str | None = None
     step_up: dict | None = None
+
+    @property
+    def throttle_key(self):
+        """Who a request is counted against: the signed-in account, else the (Gateway-vouched) client address."""
+        return "ip:" + (self.origin or "unknown") if self.role == ANONYMOUS else str(self.actor_id)
 
 
 @dataclass
@@ -140,7 +147,10 @@ def _context(body):
             or not isinstance(envelope["role"], str) or not isinstance(envelope["data"], dict)
             or (key is not None and not isinstance(key, str))
             or (envelope["origin"] is not None and (not isinstance(envelope["origin"], str)
-                                                     or len(envelope["origin"]) > 45))):
+                                                     or len(envelope["origin"]) > 45))
+            or (envelope["role"] == ANONYMOUS) != (envelope["actor_id"] == NIL_ACTOR)
+            or (envelope["role"] == ANONYMOUS and (envelope["mfa_verified"] or envelope["email_verified"]
+                                                   or envelope["step_up"] is not None))):
         raise ValueError
     return Context(uuid_text(envelope["actor_id"]), envelope["role"], envelope["mfa_verified"],
                    envelope["email_verified"], key, envelope["origin"], _proof(envelope["step_up"])), envelope["data"]
@@ -166,7 +176,7 @@ def dispatch(request, operation):
     if op.verified_email and not ctx.email_verified:
         return _error(403, "Verified email required", "verified_email_required")
     try:
-        if op.budget and not throttle.allow(op.budget, ctx.actor_id):
+        if op.budget and not throttle.allow(op.budget, ctx.throttle_key):
             return _error(429, "Too many requests", "rate_limited")
         if op.member_roles is not None:  # entitlement is decided before the body or key is validated
             authz.gate(ctx.actor_id, data, op.member_roles)

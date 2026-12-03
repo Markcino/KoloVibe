@@ -19,7 +19,7 @@ from a client call.
 from django.db import transaction
 from django.utils import timezone
 
-from . import authz, policy, security_audit, step_up
+from . import authz, discovery, policy, security_audit, step_up
 from .api import Result, operation
 from .drafts import ORGANIZER, _event, _event_view, _latest
 from .errors import conflict, invalid, not_found
@@ -43,6 +43,7 @@ def _apply(ctx, event, organizer, side, action, reason_code, target):
     if target == E.CANCELLED:  # a cancelled event leaves the review queue; its open revision is never decided
         event.revisions.filter(state__in=(R.SUBMITTED, R.CLAIMED)).update(state=R.SUPERSEDED,
                                                                           claimed_by_account_id=None)
+    discovery.refresh(event)  # only a restore to published keeps a public listing
     EventEnforcement.objects.create(event=event, action=action, side=side, actor_account_id=ctx.actor_id,
                                     reason_code=reason_code, from_state=before, to_state=target)
     security_audit.record(KINDS[side, action], ctx.actor_id, "organizer", organizer.id)

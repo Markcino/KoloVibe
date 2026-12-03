@@ -13,8 +13,8 @@ only from the reviewed policy file (DR-EV-14) and fail closed.
 
 Publishing needs a verified organizer that is not restricted, an approved latest revision and a start still in the
 future. Unpublishing returns the event to `approved` (the DOC-205 operation transition) and is open to the team in
-any organizer state, because taking an event down is always allowed. There are no public projections yet (E3), so
-there is nothing to invalidate.
+any organizer state, because taking an event down is always allowed. Publishing writes the public listing and
+unpublishing removes it (discovery.py).
 
 Not built here: edits to an approved or published event, claim expiry (needs a DR-EV-14 time limit), cancellation,
 suspension and restoration (step-up, a later slice).
@@ -22,7 +22,7 @@ suspension and restoration (step-up, a later slice).
 from django.db import transaction
 from django.utils import timezone
 
-from . import authz, limits, policy, security_audit
+from . import authz, discovery, limits, policy, security_audit
 from .api import Result, operation
 from .drafts import (
     EDITABLE,
@@ -115,6 +115,7 @@ def event_publish(ctx, data):
             raise conflict("organizer_not_verified", "Only a verified organizer in good standing can publish")
         revalidate(organizer, revision.candidate)
         _bump(event, state=E.PUBLISHED)
+        discovery.refresh(event, revision)
         security_audit.record("events.event_published", ctx.actor_id, "organizer", organizer.id)
     return Result(202, _event_view(event, revision))
 
@@ -126,6 +127,7 @@ def event_unpublish(ctx, data):
         if event.state != E.PUBLISHED:
             raise _state_conflict("Only a published event can be unpublished")
         _bump(event, state=E.APPROVED)
+        discovery.refresh(event)
         security_audit.record("events.event_unpublished", ctx.actor_id, "organizer", organizer.id)
     return Result(202, _event_view(event, revision))
 

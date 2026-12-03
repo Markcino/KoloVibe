@@ -344,6 +344,27 @@ class EventEnforcement(models.Model):
         indexes = [models.Index(fields=["event", "created_at"], name="evt_event_enforcement_idx")]
 
 
+class EventListing(models.Model):
+    """The public projection of a published event (DOC-205 P2PublicEvent): the approved revision's allowlisted fields
+    and a venue snapshot taken at publication. It exists only while the event is published; nothing public is read
+    from drafts or revisions."""
+    event = models.OneToOneField(Event, primary_key=True, on_delete=models.CASCADE, related_name="listing")
+    organizer = models.ForeignKey(Organizer, on_delete=models.CASCADE, related_name="listings")
+    revision = models.ForeignKey(EventRevision, on_delete=models.PROTECT, related_name="+")
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    timezone = models.CharField(max_length=64)
+    venue = models.JSONField(null=True)
+    county = models.CharField(max_length=80, blank=True)
+    version = models.PositiveIntegerField()
+
+    class Meta:
+        indexes = [models.Index(fields=["starts_at", "event"], name="evt_listing_start_idx"),
+                   models.Index(fields=["county", "starts_at"], name="evt_listing_county_idx")]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)

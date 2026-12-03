@@ -3,8 +3,8 @@
 DR-EV-10 (who may register, how many open organizers), DR-EV-11 (verification evidence kinds, reason codes,
 policy version, number of submissions), DR-EV-12 (team size, invitation lifetime), DR-EV-13 (restriction and
 suspension reason codes), DR-EV-14 (publication review reason codes and policy version), DR-EV-15 (counties,
-time zones, maximum event length) and DR-EV-26 (organizer cancellation reason codes) are owner decisions that
-are not yet recorded.
+time zones, maximum event length, public categories, discovery window) and DR-EV-26 (organizer cancellation
+reason codes) are owner decisions that are not yet recorded.
 Nothing here supplies a default: an absent or malformed value refuses the operation that needs it with
 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
@@ -23,6 +23,7 @@ BOUNDS = {
     "invitation_ttl_hours": 24 * 30,
     "max_verification_submissions": 20,
     "max_event_length_hours": 24 * 31,
+    "max_discovery_window_days": 366,
 }
 # name -> the largest number of codes a vocabulary may hold; each entry must be a DOC-205 reason-code string.
 VOCABULARIES = {
@@ -89,3 +90,17 @@ def timezones():
         except (ZoneInfoNotFoundError, ValueError):
             raise unavailable() from None
     return frozenset(raw)
+
+
+def categories():
+    """The reviewed public event categories (DR-EV-15): an ordered list of {key, label}, keys unique."""
+    raw = settings.EVENTS_POLICY.get("event_categories")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 200:
+        raise unavailable()
+    for item in raw:
+        if (not isinstance(item, dict) or set(item) != {"key", "label"} or not _is_code(item["key"])
+                or not isinstance(item["label"], str) or not 1 <= len(item["label"]) <= 120):
+            raise unavailable()
+    if len({item["key"] for item in raw}) != len(raw):
+        raise unavailable()
+    return [{"key": item["key"], "label": item["label"]} for item in raw]
