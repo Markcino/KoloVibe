@@ -224,9 +224,15 @@ class AccessExportTests(TestCase):
         with patch.dict("os.environ", {"KOLOVIBE_ENV": "local",
                                        "KOLOVIBE_RABBITMQ_URL": "amqps://u:p@localhost:5671/kv"}):
             from service import celery_app
-        with patch("service.access_export.deliver", return_value=True) as deliver:
-            self.assertTrue(celery_app.receive_event.run("e", events.EXPORT_DELIVERED, {"a": 1}))
-        deliver.assert_called_once_with("e", {"a": 1})
+        unsigned = {"request_id": str(self.access_request.id), "account_id": str(self.person.id),
+                    "service": "engagement", "data": {}, "withheld": [], "truncated": []}
+        from service.event_signing import UnverifiedEvent
+        with self.assertRaises(UnverifiedEvent):
+            celery_app.receive_event.run("e", events.EXPORT_DELIVERED, unsigned)
+        with patch("service.event_signing.verify", return_value="engagement"), \
+                patch("service.access_export.deliver", return_value=True) as deliver:
+            self.assertTrue(celery_app.receive_event.run("e", events.EXPORT_DELIVERED, unsigned))
+        deliver.assert_called_once_with("e", unsigned)
         with self.assertRaises(ValueError):
             celery_app.receive_event.run("e", events.EXPORT_REQUESTED, {})
 

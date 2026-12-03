@@ -24,8 +24,8 @@ def receive_event(event_id, event_type, payload, signature=None):
     replies, participants = (ERASURE_CONFIRMED, EXPORT_DELIVERED), frozenset(ERASURE_SERVICES)
     # DEC-P2-21 item 4: a reply is accepted only from a participating service, and only about itself.
     producer = verify(event_id, event_type, payload, signature, audience="identity",
-                      producers={t: participants for t in replies}, legacy_default=replies)
-    if producer is not None and (not isinstance(payload, dict) or payload.get("service") != producer):
+                      producers={t: participants for t in replies}, legacy_default=())
+    if producer is None or not isinstance(payload, dict) or payload.get("service") != producer:
         raise UnverifiedEvent("A service may only report its own erasure or export")
     import django
     django.setup()
