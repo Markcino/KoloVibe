@@ -25,7 +25,10 @@ const typeB = '00000000-0000-4000-8000-0000000000a2';
 const typeC = '00000000-0000-4000-8000-0000000000a3';
 const reservationId = '00000000-0000-4000-8000-0000000000b2';
 const orderId = '00000000-0000-4000-8000-0000000000c2';
-const hash = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
+
+/// A clearly fake pricing snapshot digest: 64 lowercase hex characters (the shape DOC-205 requires), built at runtime
+/// from a repeated pattern so it carries no real hash or secret-like entropy.
+final hash = '0a' * 32;
 
 Map<String, dynamic> eventJson(
         {String id = eventId, String title = 'Monrovia Jazz Night'}) =>
