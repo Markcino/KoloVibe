@@ -86,6 +86,14 @@ OPERATIONS = {
     "order_get": ("customer", False, ()),
     "order_cancel": ("customer", False, ()),
     "organizer_order_list": ("customer", False, ("cursor", "limit")),
+    # E6: a buyer's own tickets; the organizer team's check-in staff; online scans by the team or assigned staff.
+    "ticket_list": ("customer", False, ("cursor", "limit")),
+    "ticket_get": ("customer", False, ()),
+    "ticket_credential": ("customer", False, ()),
+    "checkin_staff_assign": ("customer", False, ()),
+    "checkin_staff_remove": ("customer", False, ("account_id",)),  # DELETE carries no body: the member is a query
+    "checkin": ("customer", False, ()),
+    "checkin_summary": ("customer", False, ()),
 }
 PRIVILEGED = ("administrator", "staff")
 

@@ -31,6 +31,27 @@ OPERATIONS = {
     "review_decide": ("staff", True, ()),
     "advertiser_suspend": ("staff", True, ()),
     "advertiser_restore": ("staff", True, ()),
+    # AD E3: campaign drafts and text creatives (team side), and their staff review. The service decides the
+    # membership role (owner, manager, analyst) and the `ad_review` grant.
+    "campaign_list": ("customer", False, ("cursor", "limit")),
+    "campaign_get": ("customer", False, ()),
+    "campaign_create": ("customer", False, ()),
+    "campaign_update": ("customer", False, ()),
+    "campaign_submit": ("customer", False, ()),
+    "campaign_cancel": ("customer", False, ()),
+    "creative_create": ("customer", False, ()),
+    "creative_get": ("customer", False, ()),
+    "creative_version_list": ("customer", False, ("cursor", "limit")),
+    "creative_version_create": ("customer", False, ()),
+    "creative_version_submit": ("customer", False, ()),
+    "campaign_review_queue": ("staff", True, ("cursor", "limit", "assignment")),
+    "campaign_review_case": ("staff", True, ("assignment",)),
+    "campaign_review_claim": ("staff", True, ()),
+    "campaign_review_decide": ("staff", True, ()),
+    "creative_review_queue": ("staff", True, ("cursor", "limit", "assignment")),
+    "creative_review_case": ("staff", True, ("assignment",)),
+    "creative_review_claim": ("staff", True, ()),
+    "creative_review_decide": ("staff", True, ()),
 }
 
 advertising_endpoint = domain_endpoint("advertising", OPERATIONS)

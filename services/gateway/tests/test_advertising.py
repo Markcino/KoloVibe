@@ -113,6 +113,106 @@ class EventsGatewayTests(SimpleTestCase):
         envelope = json.loads(peer.call_args.kwargs["payload"])
         self.assertEqual((envelope["step_up"], envelope["data"]["advertiser_id"]), (None, advertiser))
 
+    def test_campaign_and_creative_routes_follow_the_account_flag_and_review_the_admin_flag(self):
+        team = {"campaign_list", "campaign_get", "campaign_create", "campaign_update", "campaign_submit",
+                "campaign_cancel", "creative_create", "creative_get", "creative_version_list",
+                "creative_version_create", "creative_version_submit"}
+        review = {f"{kind}_review_{step}" for kind in ("campaign", "creative")
+                  for step in ("queue", "case", "claim", "decide")}
+
+        def routed(flags):
+            with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset(flags)):
+                return {name for pattern in event_routes.patterns()
+                        for name in pattern.default_args["operations"].values()}
+
+        self.assertEqual(routed(set()), set())
+        self.assertTrue(team <= routed({"advertiser_accounts"}))
+        self.assertFalse(review & routed({"advertiser_accounts"}))
+        self.assertTrue(review <= routed({"advertising_admin"}))
+        self.assertFalse(team & routed({"advertising_admin"}))
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
+    def test_campaign_and_creative_commands_carry_every_path_id_and_refuse_collisions(self, actor, peer):
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        advertiser, campaign, creative, version = uuid4(), uuid4(), uuid4(), uuid4()
+        ids = {"advertiser_id": str(advertiser), "campaign_id": str(campaign), "creative_id": str(creative),
+               "version_id": str(version)}
+        response = self.call({"POST": "creative_version_submit"}, body={"version": 1},
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, advertiser_id=advertiser, campaign_id=campaign,
+                             creative_id=creative, version_id=version)
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(peer.call_args.args[:2], ("advertising", "/internal/advertising/creative_version_submit"))
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["actor_id"], envelope["mfa_verified"], envelope["step_up"], envelope["data"]),
+                         (ACTOR, False, None, {"version": 1, **ids}))
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], False)
+        self.call({"PATCH": "campaign_update"}, method="PATCH", body={"version": 2, "name": "Launch"},
+                  headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "t" * 40},
+                  advertiser_id=advertiser, campaign_id=campaign)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["step_up"], envelope["data"]),
+                         (None, {"version": 2, "name": "Launch", "advertiser_id": str(advertiser),
+                                 "campaign_id": str(campaign)}))
+        peer.return_value = Response(b'{"items":[],"next_cursor":null}')
+        self.call({"GET": "creative_version_list"}, method="GET", query="?limit=2", advertiser_id=advertiser,
+                  campaign_id=campaign, creative_id=creative)
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"],
+                         {"limit": "2", "advertiser_id": str(advertiser), "campaign_id": str(campaign),
+                          "creative_id": str(creative)})
+        peer.reset_mock()
+        cases = [dict(operations={"POST": "campaign_create"}, body={"advertiser_id": str(uuid4())},
+                      advertiser_id=advertiser),
+                 dict(operations={"POST": "creative_create"}, body={"campaign_id": str(uuid4())},
+                      advertiser_id=advertiser, campaign_id=campaign),
+                 dict(operations={"GET": "campaign_list"}, method="GET", query="?state=active",
+                      advertiser_id=advertiser),
+                 dict(operations={"GET": "campaign_get"}, method="GET", body={"x": 1}, advertiser_id=advertiser,
+                      campaign_id=campaign)]
+        for case in cases:
+            self.assertEqual(self.call(headers={"HTTP_IDEMPOTENCY_KEY": KEY}, **case).status_code, 400, case)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    def test_campaign_and_creative_routes_refuse_anonymous_callers_before_advertising(self, peer):
+        advertiser = uuid4()
+        self.assertEqual(self.call({"GET": "campaign_list"}, method="GET", advertiser_id=advertiser).status_code, 401)
+        self.assertEqual(self.call({"POST": "campaign_create"}, body={}, advertiser_id=advertiser).status_code, 401)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal")
+    def test_campaign_and_creative_review_take_mfa_staff_with_a_verified_email(self, principal, peer):
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)
+        for operation in ("campaign_review_queue", "creative_review_queue"):
+            self.assertEqual(self.call({"GET": operation}, method="GET").status_code, 403)
+        peer.assert_not_called()
+        campaign, version = uuid4(), uuid4()
+        for role in ("moderator", "administrator"):
+            principal.return_value = (ACTOR, role)
+            peer.return_value = Response(b'{"items":[],"next_cursor":null}')
+            for operation in ("campaign_review_queue", "creative_review_queue"):
+                response = self.call({"GET": operation}, method="GET", query="?assignment=me&limit=5")
+                self.assertEqual(response.status_code, 200, (role, operation))
+                self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+                envelope = json.loads(peer.call_args.kwargs["payload"])
+                self.assertEqual((envelope["role"], envelope["mfa_verified"], envelope["email_verified"],
+                                  envelope["data"]), (role, True, True, {"assignment": "me", "limit": "5"}))
+            peer.return_value = Response(b'{"id":"x"}', status=202)
+            self.call({"POST": "campaign_review_decide"}, body={"outcome": "approve", "reason_code": "ok"},
+                      headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "client-sent"},
+                      campaign_id=campaign)
+            envelope = json.loads(peer.call_args.kwargs["payload"])
+            self.assertEqual((envelope["step_up"], envelope["data"]["campaign_id"]), (None, str(campaign)))
+            self.call({"POST": "creative_review_claim"}, body={"version": 1}, headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                      version_id=version)
+            self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"],
+                             {"version": 1, "version_id": str(version)})
+        peer.reset_mock()
+        self.assertEqual(self.call({"GET": "creative_review_case"}, method="GET", query="?advertiser_id=x",
+                                   version_id=version).status_code, 400)
+        peer.assert_not_called()
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "advertiser_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))

@@ -47,6 +47,10 @@ def patterns():
                   PATCH="ticket_type_update"),
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/ticket-types/<uuid:ticket_type_id>/pause",
                   POST="ticket_type_pause"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/checkin-staff", POST="checkin_staff_assign",
+                  DELETE="checkin_staff_remove"),
+            route("events/<uuid:event_id>/checkin", POST="checkin"),
+            route("events/<uuid:event_id>/checkin/summary", GET="checkin_summary"),
         ]
     if enabled("event_discovery"):
         routes += [
@@ -64,6 +68,9 @@ def patterns():
             route("orders/<uuid:order_id>", GET="order_get"),
             route("orders/<uuid:order_id>/cancel", POST="order_cancel"),
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/orders", GET="organizer_order_list"),
+            route("tickets", GET="ticket_list"),
+            route("tickets/<uuid:ticket_id>", GET="ticket_get"),
+            route("tickets/<uuid:ticket_id>/credential", GET="ticket_credential"),
         ]
     if enabled("event_admin"):
         routes += [

@@ -235,6 +235,113 @@ class EventsGatewayTests(SimpleTestCase):
         self.assertEqual(self.call({"GET": "order_list"}, method="GET", query="?buyer=x").status_code, 400)
         peer.assert_not_called()
 
+    def test_ticket_and_checkin_routes_open_only_with_their_own_flag(self):
+        tickets = {"ticket_list", "ticket_get", "ticket_credential"}
+        checkin = {"checkin_staff_assign", "checkin_staff_remove", "checkin", "checkin_summary"}
+
+        def routed(flags):
+            with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset(flags)):
+                return {name for pattern in event_routes.patterns()
+                        for name in pattern.default_args["operations"].values()}
+
+        self.assertEqual(routed(set()), set())
+        self.assertTrue(tickets <= routed({"event_checkout"}))
+        self.assertFalse(checkin & routed({"event_checkout", "event_discovery", "event_admin"}))
+        self.assertTrue(checkin <= routed({"event_organizer"}))
+        self.assertFalse(tickets & routed({"event_organizer", "event_discovery", "event_admin"}))
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_tickets_are_read_by_the_session_account_with_only_the_path_id(self, actor, peer):
+        peer.return_value = Response(b'{"ticket_id":"t","event_id":"e","credential":"c","expires_at":"x"}')
+        ticket = uuid4()
+        for operation in ("ticket_get", "ticket_credential"):
+            response = self.call({"GET": operation}, method="GET", ticket_id=ticket)
+            self.assertEqual(response.status_code, 200, operation)
+            self.assertIn("no-store", response["Cache-Control"])
+            self.assertEqual(peer.call_args.args[:2], ("events", f"/internal/events/{operation}"))
+            envelope = json.loads(peer.call_args.kwargs["payload"])
+            self.assertEqual((envelope["actor_id"], envelope["mfa_verified"], envelope["data"]),
+                             (ACTOR, False, {"ticket_id": str(ticket)}))
+            self.assertIs(actor.call_args.kwargs["require_verified_email"], False)
+        self.call({"GET": "ticket_list"}, method="GET", query="?limit=5")
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {"limit": "5"})
+        peer.reset_mock()
+        for case in [dict(operations={"GET": "ticket_list"}, method="GET", query="?account_id=" + str(uuid4())),
+                     dict(operations={"GET": "ticket_get"}, method="GET", query="?ticket_id=" + str(uuid4()),
+                          ticket_id=ticket),
+                     dict(operations={"GET": "ticket_credential"}, method="GET", body={"x": 1}, ticket_id=ticket)]:
+            self.assertEqual(self.call(**case).status_code, 400, case)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    def test_ticket_and_checkin_routes_refuse_anonymous_callers_before_events(self, peer):
+        ids = {"event_id": uuid4()}
+        for operations, method, extra in [({"GET": "ticket_list"}, "GET", {}),
+                                          ({"GET": "ticket_credential"}, "GET", {"ticket_id": uuid4()}),
+                                          ({"POST": "checkin"}, "POST", ids),
+                                          ({"GET": "checkin_summary"}, "GET", ids),
+                                          ({"DELETE": "checkin_staff_remove"}, "DELETE",
+                                           {**ids, "organizer_id": uuid4()})]:
+            self.assertEqual(self.call(operations, method=method, **extra).status_code, 401, operations)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
+    def test_checkin_staff_are_assigned_in_the_body_and_removed_by_query(self, actor, peer):
+        organizer, event, member = uuid4(), uuid4(), str(uuid4())
+        ids = {"organizer_id": organizer, "event_id": event}
+        path_ids = {"organizer_id": str(organizer), "event_id": str(event)}
+        peer.return_value = Response(b'{"id":"m"}', status=202)
+        response = self.call({"POST": "checkin_staff_assign"}, body={"account_id": member},
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, **ids)
+        self.assertEqual(response.status_code, 202)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["idempotency_key"], envelope["data"]), (KEY, {"account_id": member, **path_ids}))
+        peer.return_value = Response(b"", status=204)
+        response = self.call({"DELETE": "checkin_staff_remove"}, method="DELETE", query="?account_id=" + member,
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, **ids)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(peer.call_args.args[:2], ("events", "/internal/events/checkin_staff_remove"))
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {"account_id": member, **path_ids})
+        peer.reset_mock()
+        for case in [dict(method="DELETE", body={"account_id": member}),  # a DELETE carries no body
+                     dict(method="DELETE", query=f"?account_id={member}&account_id={member}"),
+                     dict(method="DELETE", query=f"?account_id={member}&role=manager"),
+                     dict(method="DELETE", query=f"?account_id={member}&event_id={uuid4()}")]:
+            self.assertEqual(self.call({"DELETE": "checkin_staff_remove"}, headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                                       **case, **ids).status_code, 400, case)
+        self.assertEqual(self.call({"POST": "checkin_staff_assign"}, body={"account_id": member,
+                                                                           "organizer_id": str(uuid4())},
+                                   headers={"HTTP_IDEMPOTENCY_KEY": KEY}, **ids).status_code, 400)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_a_scan_forwards_the_credential_for_the_path_event_and_returns_the_answer(self, actor, peer):
+        answer = {"result": "already_admitted", "admitted_at": "2026-12-03T10:00:00+00:00", "gate": "north",
+                  "ticket_type": {"id": str(uuid4()), "name": "General"}}
+        peer.return_value = Response(json.dumps(answer).encode(), status=202)
+        event = uuid4()
+        response = self.call({"POST": "checkin"}, body={"credential": "v1.abc", "gate": "north"},
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, event_id=event)
+        self.assertEqual((response.status_code, json.loads(response.content)), (202, answer))
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["role"], envelope["mfa_verified"], envelope["step_up"], envelope["data"]),
+                         ("viewer", False, None, {"credential": "v1.abc", "gate": "north", "event_id": str(event)}))
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], False)
+        peer.return_value = Response(b'{"as_of":"x","counts":{}}')
+        self.assertEqual(self.call({"GET": "checkin_summary"}, method="GET", event_id=event).status_code, 200)
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {"event_id": str(event)})
+        peer.reset_mock()
+        other = str(uuid4())
+        for case in [dict(operations={"POST": "checkin"}, body={"credential": "c", "event_id": other}),
+                     dict(operations={"GET": "checkin_summary"}, method="GET", query="?event_id=" + other),
+                     dict(operations={"POST": "checkin"}, body=["c"])]:
+            self.assertEqual(self.call(headers={"HTTP_IDEMPOTENCY_KEY": KEY}, event_id=event, **case).status_code,
+                             400, case)
+        peer.assert_not_called()
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "organizer_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))

@@ -11,8 +11,9 @@ admission's time and gate (EV-R-073). A forged, altered, superseded or unknown c
 another event is `wrong_event`; revoked and refunded tickets never admit (EV-R-064, EV-R-074); outside the event's
 check-in window, or while the event or its organizer is not in good standing, the answer is `not_open`. Every scan is
 recorded, admitted or refused, ids and codes only (EV-R-075), with Audit evidence. Scan answers carry the result and
-the prior admission's time and gate only, never the buyer (EV-R-076). EV-R-076 also names the ticket type, which
-DOC-205 P2CheckinResult (additionalProperties false) cannot carry yet: that is a contract question, not added here.
+the prior admission's time and gate, and the ticket type, never the buyer (EV-R-076). The ticket type (id and name)
+is shown only when the ticket is for the scanned event and is admitted now or was before; a ticket of another event
+or a refused ticket shows nothing about itself.
 """
 from django.db import transaction
 from django.db.models import Count
@@ -243,6 +244,7 @@ def checkin(ctx, data):
         body["admitted_at"] = ticket.admitted_at.isoformat()
         if ticket.admitted_gate:
             body["gate"] = ticket.admitted_gate
+        body["ticket_type"] = {"id": str(ticket.ticket_type_id), "name": ticket.ticket_type.name}
     return Result(202, body)
 
 

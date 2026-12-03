@@ -3,6 +3,9 @@ from django.urls import path
 
 from ..capabilities import enabled
 
+CAMPAIGN = "advertisers/<uuid:advertiser_id>/campaigns/<uuid:campaign_id>"
+CREATIVE = CAMPAIGN + "/creatives/<uuid:creative_id>"
+
 
 def patterns():
     routes = []
@@ -28,6 +31,14 @@ def patterns():
             route("advertisers/<uuid:advertiser_id>/verification", GET="verification_get",
                   POST="verification_submit"),
             route("advertisers/<uuid:advertiser_id>/verification/respond", POST="verification_respond"),
+            route("advertisers/<uuid:advertiser_id>/campaigns", GET="campaign_list", POST="campaign_create"),
+            route(CAMPAIGN, GET="campaign_get", PATCH="campaign_update"),
+            route(CAMPAIGN + "/submit", POST="campaign_submit"),
+            route(CAMPAIGN + "/cancel", POST="campaign_cancel"),
+            route(CAMPAIGN + "/creatives", POST="creative_create"),
+            route(CREATIVE, GET="creative_get"),
+            route(CREATIVE + "/versions", GET="creative_version_list", POST="creative_version_create"),
+            route(CREATIVE + "/versions/<uuid:version_id>/submit", POST="creative_version_submit"),
         ]
     if enabled("advertising_admin"):
         routes += [route("admin/ad-grants", GET="grant_list", POST="grant_create"),
@@ -37,5 +48,13 @@ def patterns():
                    route("admin/advertisers/verification/<uuid:case_id>/claim", POST="review_claim"),
                    route("admin/advertisers/verification/<uuid:case_id>/decision", POST="review_decide"),
                    route("admin/advertisers/<uuid:advertiser_id>/suspend", POST="advertiser_suspend"),
-                   route("admin/advertisers/<uuid:advertiser_id>/restore", POST="advertiser_restore")]
+                   route("admin/advertisers/<uuid:advertiser_id>/restore", POST="advertiser_restore"),
+                   route("admin/campaigns/review", GET="campaign_review_queue"),
+                   route("admin/campaigns/review/<uuid:campaign_id>", GET="campaign_review_case"),
+                   route("admin/campaigns/review/<uuid:campaign_id>/claim", POST="campaign_review_claim"),
+                   route("admin/campaigns/review/<uuid:campaign_id>/decision", POST="campaign_review_decide"),
+                   route("admin/creatives/review", GET="creative_review_queue"),
+                   route("admin/creatives/review/<uuid:version_id>", GET="creative_review_case"),
+                   route("admin/creatives/review/<uuid:version_id>/claim", POST="creative_review_claim"),
+                   route("admin/creatives/review/<uuid:version_id>/decision", POST="creative_review_decide")]
     return routes
