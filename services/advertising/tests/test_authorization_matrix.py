@@ -33,6 +33,26 @@ MATRIX = {
     "review_decide": (("moderator", "administrator"), True, None, None),
     "advertiser_suspend": (("moderator", "administrator"), True, None, "p2_post_admin_advertisers_id_suspend"),
     "advertiser_restore": (("moderator", "administrator"), True, None, "p2_post_admin_advertisers_id_restore"),
+    # AD E3: campaigns and creatives (team), and their review (staff with an ad_review grant).
+    "campaign_list": (("viewer", "creator"), False, ("owner", "manager", "analyst"), None),
+    "campaign_get": (("viewer", "creator"), False, ("owner", "manager", "analyst"), None),
+    "campaign_create": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "campaign_update": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "campaign_submit": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "campaign_cancel": (("viewer", "creator"), False, ("owner",), None),
+    "creative_get": (("viewer", "creator"), False, ("owner", "manager", "analyst"), None),
+    "creative_version_list": (("viewer", "creator"), False, ("owner", "manager", "analyst"), None),
+    "creative_create": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "creative_version_create": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "creative_version_submit": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "campaign_review_queue": (("moderator", "administrator"), True, None, None),
+    "campaign_review_case": (("moderator", "administrator"), True, None, None),
+    "campaign_review_claim": (("moderator", "administrator"), True, None, None),
+    "campaign_review_decide": (("moderator", "administrator"), True, None, None),
+    "creative_review_queue": (("moderator", "administrator"), True, None, None),
+    "creative_review_case": (("moderator", "administrator"), True, None, None),
+    "creative_review_claim": (("moderator", "administrator"), True, None, None),
+    "creative_review_decide": (("moderator", "administrator"), True, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

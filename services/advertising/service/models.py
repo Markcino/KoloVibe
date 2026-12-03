@@ -221,6 +221,173 @@ class AdvertiserEnforcement(models.Model):
         indexes = [models.Index(fields=["advertiser", "created_at"], name="ad_enforcement_idx")]
 
 
+CAMPAIGN_STATES = ("draft", "in_review", "approved", "scheduled", "active", "paused", "completed", "cancelled",
+                   "suspended", "rejected")
+REVIEW_STATES = ("not_submitted", "submitted", "claimed", "approved", "changes_requested", "rejected")
+CREATIVE_STATES = ("draft", "submitted", "approved", "changes_requested", "rejected", "appealed", "suspended",
+                   "superseded")
+REVIEW_OUTCOMES = ("approve", "reject", "changes_requested")
+
+
+class Campaign(models.Model):
+    """A direct-sold campaign (AD-R-010 to 016; DOC-205 campaign lifecycle). Only the server changes `state`.
+
+    `review_state` carries the review outcome the lifecycle has no state for: a request for changes returns the
+    campaign to `draft` with `review_state` `changes_requested` (contract gap AD-G-5). The budget is the advertiser's
+    total limit in integer minor units; nothing is spent or reserved while delivery is closed (flags.py).
+    """
+
+    class State(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        IN_REVIEW = "in_review", "In review"
+        APPROVED = "approved", "Approved"
+        SCHEDULED = "scheduled", "Scheduled"
+        ACTIVE = "active", "Active"
+        PAUSED = "paused", "Paused"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+        SUSPENDED = "suspended", "Suspended"
+        REJECTED = "rejected", "Rejected"
+
+    class Review(models.TextChoices):
+        NOT_SUBMITTED = "not_submitted", "Not submitted"
+        SUBMITTED = "submitted", "Submitted"
+        CLAIMED = "claimed", "Claimed"
+        APPROVED = "approved", "Approved"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        REJECTED = "rejected", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    advertiser = models.ForeignKey(Advertiser, on_delete=models.PROTECT, related_name="campaigns")
+    name = models.CharField(max_length=160)
+    state = models.CharField(max_length=16, choices=State.choices, default=State.DRAFT)
+    review_state = models.CharField(max_length=24, choices=Review.choices, default=Review.NOT_SUBMITTED)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    placement_id = models.UUIDField()
+    budget_currency = models.CharField(max_length=3)
+    budget_total_minor = models.BigIntegerField()
+    created_by_account_id = models.UUIDField()
+    created_at = models.DateTimeField(default=timezone.now)
+    submitted_by_account_id = models.UUIDField(null=True, blank=True)
+    claimed_by_account_id = models.UUIDField(null=True, blank=True)
+    reason_code = models.CharField(max_length=80, blank=True, default="")
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=CAMPAIGN_STATES), name="ad_campaign_state"),
+            models.CheckConstraint(condition=Q(review_state__in=REVIEW_STATES), name="ad_campaign_review_state"),
+            models.CheckConstraint(condition=Q(ends_at__gt=models.F("starts_at")), name="ad_campaign_schedule"),
+            models.CheckConstraint(condition=Q(budget_total_minor__gt=0), name="ad_campaign_budget"),
+            models.CheckConstraint(condition=Q(version__gte=1), name="ad_campaign_version"),
+        ]
+        indexes = [models.Index(fields=["advertiser", "state"], name="ad_campaign_by_adv_idx"),
+                   models.Index(fields=["review_state", "id"], name="ad_campaign_queue_idx")]
+
+
+class CampaignStateEvent(models.Model):
+    """Append-only campaign history: every state change, who made it and why (AD-R-071)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="history")
+    from_state = models.CharField(max_length=16)
+    to_state = models.CharField(max_length=16)
+    actor_account_id = models.UUIDField()
+    reason_code = models.CharField(max_length=80, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["campaign", "created_at"], name="ad_campaign_history_idx")]
+
+
+class CampaignReviewDecision(models.Model):
+    """Append-only reviewer decisions on a campaign, with reason code and cited policy version."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="decisions")
+    decided_by_account_id = models.UUIDField()
+    outcome = models.CharField(max_length=24)
+    reason_code = models.CharField(max_length=80)
+    policy_version = models.CharField(max_length=80)
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(outcome__in=REVIEW_OUTCOMES),
+                                              name="ad_campaign_decision_outcome")]
+
+
+class Creative(models.Model):
+    """A creative of a campaign. Its reviewable content lives only in immutable versions (AD-R-020)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="creatives")
+    created_by_account_id = models.UUIDField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class CreativeVersion(models.Model):
+    """One immutable text version (DR-AD-26 text-only until the Content image pipeline serves `ad_creative`).
+
+    Content fields are written once, at creation; a change is a new version. Only `state`, the review fields and
+    `version` ever change. `destination_host` is the normalised host of an outward destination, kept for review.
+    """
+
+    class State(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted"
+        APPROVED = "approved", "Approved"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        REJECTED = "rejected", "Rejected"
+        APPEALED = "appealed", "Appealed"
+        SUSPENDED = "suspended", "Suspended"
+        SUPERSEDED = "superseded", "Superseded"
+
+    class Destination(models.TextChoices):
+        BUSINESS_LISTING = "business_listing", "Business listing"
+        EVENT = "event", "Event"
+        EXTERNAL_HTTPS = "external_https", "External https"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    creative = models.ForeignKey(Creative, on_delete=models.PROTECT, related_name="versions")
+    number = models.PositiveIntegerField()
+    state = models.CharField(max_length=24, choices=State.choices, default=State.DRAFT)
+    headline = models.CharField(max_length=120)
+    body = models.CharField(max_length=500, blank=True, default="")
+    destination_kind = models.CharField(max_length=24, choices=Destination.choices)
+    destination_ref = models.CharField(max_length=2048)
+    destination_host = models.CharField(max_length=253, blank=True, default="")
+    created_by_account_id = models.UUIDField()
+    created_at = models.DateTimeField(default=timezone.now)
+    submitted_by_account_id = models.UUIDField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    claimed_by_account_id = models.UUIDField(null=True, blank=True)
+    reason_code = models.CharField(max_length=80, blank=True, default="")
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["creative", "number"], name="ad_creative_version_number"),
+            models.CheckConstraint(condition=Q(state__in=CREATIVE_STATES), name="ad_creative_version_state"),
+            models.CheckConstraint(condition=Q(destination_kind__in=["business_listing", "event", "external_https"]),
+                                   name="ad_creative_destination_kind"),
+            models.CheckConstraint(condition=Q(number__gte=1) & Q(version__gte=1), name="ad_creative_version_counts"),
+        ]
+        indexes = [models.Index(fields=["state", "id"], name="ad_creative_queue_idx")]
+
+
+class CreativeReviewDecision(models.Model):
+    """Append-only reviewer decisions on a creative version (AD-R-023)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    creative_version = models.ForeignKey(CreativeVersion, on_delete=models.PROTECT, related_name="decisions")
+    decided_by_account_id = models.UUIDField()
+    outcome = models.CharField(max_length=24)
+    reason_code = models.CharField(max_length=80)
+    policy_version = models.CharField(max_length=80)
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(outcome__in=REVIEW_OUTCOMES),
+                                              name="ad_creative_decision_outcome")]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)
