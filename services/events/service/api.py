@@ -67,13 +67,16 @@ class Operation:
     budget: str | None
     member_roles: tuple | None = None  # organizer roles entitled to the organizer named in `data`
     secret_once: bool = False  # the answer carries a one-time secret: a replay is refused, never re-issued
+    # Object entitlement decided before the body, the idempotency key or a replay is looked at, for operations whose
+    # organizer is not named in `data` (check-in resolves it from the event). Raises 404 when not entitled.
+    authorize: object = None
 
 
 def operation(name, *, roles, mfa=False, verified_email=False, idempotent=False, budget=None, member_roles=None,
-              secret_once=False):
+              secret_once=False, authorize=None):
     def register(handler):
         OPERATIONS[name] = Operation(name, handler, tuple(roles), mfa, verified_email, idempotent, budget,
-                                     None if member_roles is None else tuple(member_roles), secret_once)
+                                     None if member_roles is None else tuple(member_roles), secret_once, authorize)
         return handler
     return register
 
@@ -180,6 +183,8 @@ def dispatch(request, operation):
             return _error(429, "Too many requests", "rate_limited")
         if op.member_roles is not None:  # entitlement is decided before the body or key is validated
             authz.gate(ctx.actor_id, data, op.member_roles)
+        if op.authorize is not None:
+            op.authorize(ctx.actor_id, data)
         result, secret = _run(op, ctx, data)
         return _respond(result, secret)
     except ApiError as error:

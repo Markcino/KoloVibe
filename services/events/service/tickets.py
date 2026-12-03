@@ -21,7 +21,7 @@ from django.utils import timezone
 from . import authz, credentials, policy, security_audit
 from .api import Result, operation
 from .drafts import ORGANIZER, _event, _writable
-from .errors import conflict, invalid, not_found
+from .errors import ApiError, conflict, invalid, not_found
 from .models import CheckinAssignment, CheckinAttempt, Event, EventRevision, Order, Organizer, Ticket
 from .ticketing import _page
 from .validation import PAGE, code_text, instant, parse, uuid_text
@@ -37,12 +37,16 @@ ASSIGNABLE_EVENT = (E.DRAFT, E.IN_REVIEW, E.CHANGES_REQUESTED, E.APPROVED, E.PUB
 
 
 def _schedule(event_id, cache=None):
-    """(title, starts_at, ends_at) from the event's approved content: the latest approved revision."""
+    """(title, starts_at, ends_at) from the event's approved content only: the latest approved revision.
+
+    Unreviewed content is never shown or used. An event without an approved revision cannot have sold tickets; if one
+    is ever met, the caller refuses (503 for a read, `not_open` for a scan) rather than guess."""
     if cache is not None and event_id in cache:
         return cache[event_id]
     revision = (EventRevision.objects.filter(event_id=event_id, state=EventRevision.State.APPROVED)
-                .order_by("-number").first()
-                or EventRevision.objects.filter(event_id=event_id).order_by("-number").first())
+                .order_by("-number").first())
+    if revision is None:
+        raise ApiError(503, "Event details are unavailable", "service_unavailable")
     candidate = revision.candidate
     value = (candidate["title"], instant(candidate["starts_at"]), instant(candidate["ends_at"]))
     if cache is not None:
@@ -55,6 +59,12 @@ def ticket_view(ticket, cache=None):
     return {"id": str(ticket.id), "state": ticket.state, "version": ticket.version, "event_id": str(ticket.event_id),
             "order_id": str(ticket.order_id), "ticket_type_id": str(ticket.ticket_type_id), "event_title": title,
             "starts_at": starts_at.isoformat(), "admission_state": ADMISSION[ticket.state]}
+
+
+def _order_in_exception(ticket):
+    """A contradictory or mismatched Finance fact put the order in exception: its tickets do not admit until
+    reconciliation decides (fail closed)."""
+    return Order.objects.filter(pk=ticket.order_id, state=Order.State.EXCEPTION).exists()
 
 
 def _own(ctx, ticket_id):
@@ -84,7 +94,8 @@ def ticket_credential(ctx, data):
     """The signed credential the app renders as a QR code (DOC-205 P2Credential). Not stored and not replayed."""
     fields = parse(data, {"ticket_id": (uuid_text, True)})
     ticket = _own(ctx, fields["ticket_id"])
-    if ticket.state in (TS.REVOKED, TS.REFUNDED):
+    if ticket.state in (TS.REVOKED, TS.REFUNDED) or _order_in_exception(ticket):
+        # The same tickets a scan refuses: the buyer is told now, not at the door.
         raise conflict("ticket_not_valid", "This ticket can no longer admit")
     _, closes_after_end = policy.checkin_window()
     _, _, ends_at = _schedule(ticket.event_id)
@@ -144,15 +155,24 @@ def checkin_staff_remove(ctx, data):
 
 
 # ---- scanning -------------------------------------------------------------------------------------------------------
-def _scan_event(ctx, data):
-    """Authorize before validating the rest of the body: an event the caller may not scan is a 404."""
-    if not isinstance(data, dict):
-        raise invalid()
-    event = Event.objects.select_related("organizer").filter(pk=uuid_text(data.get("event_id"))).first()
+def _scan_event(actor_id, data, *, lock=False):
+    """The event the caller may scan, else 404. A body that names no well-formed event id is 404 too, so nothing about
+    the request is judged before entitlement."""
+    event_id = data.get("event_id") if isinstance(data, dict) else None
+    try:
+        event_id = uuid_text(event_id)
+    except ApiError:
+        raise not_found() from None
+    event = Event.objects.select_related("organizer").filter(pk=event_id).first()
     if event is None:
         raise not_found()
-    authz.require_scanner(ctx.actor_id, event)
+    authz.require_scanner(actor_id, event, lock=lock)
     return event
+
+
+def _may_scan(actor_id, data):
+    """Dispatcher pre-gate: runs before the body, the idempotency key or a stored replay is looked at."""
+    _scan_event(actor_id, data)
 
 
 def _gate(value):
@@ -163,7 +183,10 @@ def _open(event, now):
     if event.state not in ADMITTING_EVENT or event.organizer.state in NOT_ADMITTING_ORGANIZER:
         return False
     opens_before, closes_after = policy.checkin_window()
-    _, starts_at, ends_at = _schedule(event.id)
+    try:
+        _, starts_at, ends_at = _schedule(event.id)
+    except ApiError:
+        return False  # no approved schedule: never admit on a guess
     return starts_at - opens_before <= now <= ends_at + closes_after
 
 
@@ -181,8 +204,7 @@ def _judge(event, parsed, now):
         return RES.REVOKED, ticket
     if ticket.state == TS.REFUNDED:
         return RES.REFUNDED, ticket
-    if Order.objects.filter(pk=ticket.order_id, state=Order.State.EXCEPTION).exists():
-        # A contradictory Finance fact put the order in exception: fail closed until reconciliation decides.
+    if _order_in_exception(ticket):
         return RES.REVOKED, ticket
     if not _open(event, now):
         return RES.NOT_OPEN, ticket
@@ -191,18 +213,22 @@ def _judge(event, parsed, now):
     return RES.ADMITTED, ticket
 
 
-@operation("checkin", roles=CUSTOMER, idempotent=True, budget="checkin")
+@operation("checkin", roles=CUSTOMER, idempotent=True, budget="checkin", authorize=_may_scan)
 def checkin(ctx, data):
-    """One online scan (DOC-205 p2_post_events_event_checkin). Refusals are answers, not errors: 202 either way."""
-    event = _scan_event(ctx, data)
+    """One online scan (DOC-205 p2_post_events_event_checkin). Refusals are answers, not errors: 202 either way.
+
+    The dispatcher has already refused anyone who may not scan this event, before any replay. Inside the transaction
+    the entitlement is checked again with the membership and assignment rows locked, so a removal and a scan are
+    ordered: whichever commits first decides."""
     fields = parse(data, {"event_id": (uuid_text, True), "credential": (lambda v: v, True), "gate": (_gate, False)})
     if not isinstance(fields["credential"], str) or not 1 <= len(fields["credential"]) <= 4096:
         raise invalid()
     parsed = credentials.read(fields["credential"])  # 503 when no key is configured: nothing is judged or recorded
     gate = fields.get("gate", "")
-    now = timezone.now()
     with transaction.atomic():
-        result, ticket = _judge(event, parsed, now)
+        event = _scan_event(ctx.actor_id, data, lock=True)
+        result, ticket = _judge(event, parsed, timezone.now())
+        now = timezone.now()  # after every lock is held: the admission time is when it became true
         if result == RES.ADMITTED:
             ticket.state, ticket.admitted_at, ticket.admitted_gate = TS.ADMITTED, now, gate
             ticket.admitted_by_account_id = ctx.actor_id
@@ -220,10 +246,10 @@ def checkin(ctx, data):
     return Result(202, body)
 
 
-@operation("checkin_summary", roles=CUSTOMER, budget="read")
+@operation("checkin_summary", roles=CUSTOMER, budget="read", authorize=_may_scan)
 def checkin_summary(ctx, data):
     """Counts only (DOC-205 P2Counters): tickets by admission state and refused scans; never a buyer."""
-    event = _scan_event(ctx, data)
+    event = _scan_event(ctx.actor_id, data)
     parse(data, {"event_id": (uuid_text, True)})
     counts = {state: 0 for state in ("issued", "admitted", "revoked", "refunded")}
     for row in Ticket.objects.filter(event=event).values("state").annotate(n=Count("id")):

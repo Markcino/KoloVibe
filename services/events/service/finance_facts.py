@@ -17,8 +17,8 @@ hold and ticket state, and only on a verified, signed domain-v1 fact from Financ
    the database's no-oversell check holds, and the database allows each (order, unit) once, so no fact, repeated or
    concurrent, can issue a second set.
 4. Nothing else issues a ticket. A success that arrives after the hold or the order ended, for a cancelled event, for
-   a different amount, or that contradicts an earlier fact for the same payment moves the order to `exception` and
-   never reacquires inventory. A verified fact older than one already recorded for its payment is ignored. A failure
+   a different amount, or that contradicts an earlier fact for the same payment moves the order to `exception`, ends
+   any hold still active at once (its stock goes back) and never reacquires inventory. A verified fact older than one already recorded for its payment is ignored. A failure
    fact is recorded; the hold stays until it is cancelled or expires.
 
 The refund that a late success needs, the ticket.issued notification fact, and the RabbitMQ worker that calls this
@@ -131,7 +131,14 @@ def _earlier(fact, row):
     return FinanceFact.objects.filter(producer=fact.producer, aggregate_id=fact.payment_id).exclude(pk=row.pk)
 
 
-def _exception(order, now):
+def _exception(order, reservation, now):
+    """Move the order to exception for reconciliation. A hold still active ends at once (expired), so its stock goes
+    back now rather than at the sweep; the caller holds the ticket-type, hold and order locks, in that order."""
+    if reservation is not None and reservation.state == RS.ACTIVE:
+        _end(reservation, RS.EXPIRED, now)
+        order.refresh_from_db()
+    if order.state == OS.EXCEPTION:
+        return
     order.state = OS.EXCEPTION
     order.ended_at = order.ended_at or now
     order.version += 1
@@ -170,8 +177,7 @@ def _succeeded(fact, row, now):
     if verdict == OUT.STALE:
         return verdict
     if verdict == OUT.CONTRADICTORY:
-        if order.state != OS.EXCEPTION:
-            _exception(order, now)
+        _exception(order, reservation, now)
         return verdict
     if order.state == OS.EXCEPTION:
         return OUT.RECORDED  # already waiting for reconciliation
@@ -187,21 +193,15 @@ def _succeeded(fact, row, now):
             raise  # transient configuration problem: roll back and let the delivery retry
         currency, amount = None, None
     if (currency, amount) != (order.currency, order.total_minor):
-        _exception(order, now)
+        _exception(order, reservation, now)
         return OUT.MISMATCH
     if order.event.state in CLOSED_EVENT:
-        if reservation.state == RS.ACTIVE:
-            _end(reservation, RS.EXPIRED, now)  # return the held inventory; never sell for a closed event
-            order.refresh_from_db()
-        _exception(order, now)
+        _exception(order, reservation, now)  # return the held inventory; never sell for a closed event
         return OUT.EVENT_CLOSED
     if (order.state != OS.PENDING_PAYMENT or reservation.state != RS.ACTIVE
             or fact.occurred_at > order.expires_at):
         # Late: the hold or the order had ended, or Finance settled after the hold's end. Never reacquire inventory.
-        if reservation.state == RS.ACTIVE:
-            _end(reservation, RS.EXPIRED, now)
-            order.refresh_from_db()
-        _exception(order, now)
+        _exception(order, reservation, now)
         return OUT.LATE
     _issue(order, reservation, fact, now)
     return OUT.APPLIED
@@ -228,15 +228,13 @@ def _issue(order, reservation, fact, now):
 
 def _failed(fact, row, now):
     """A failure issues nothing. It contradicts an applied success for the same payment (first terminal fact wins)."""
-    found = Order.objects.filter(pk=fact.order_id).first()
-    if found is None:
+    order, reservation = _locked_order(fact)  # the same lock order as a success, so the two serialize
+    if order is None:
         return OUT.UNKNOWN_ORDER
-    order = Order.objects.select_for_update().get(pk=found.pk)
     verdict = _contradicts(fact, row, order)
     if verdict == OUT.STALE:
         return verdict
     if verdict == OUT.CONTRADICTORY:
-        if order.state != OS.EXCEPTION:
-            _exception(order, now)
+        _exception(order, reservation, now)
         return verdict
     return OUT.RECORDED

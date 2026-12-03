@@ -36,18 +36,25 @@ def require_member(actor_id, organizer_id, roles=ANY, *, lock=False):
 
 def require_scanner(actor_id, event, *, lock=False):
     """The membership that may scan tickets for `event`, else 404 (DOC-205 checkin: owner or manager of the event's
-    organizer, or a `checkin` member with an active assignment to this event; EV-R-072)."""
+    organizer, or a `checkin` member with an active assignment to this event; EV-R-072).
+
+    With `lock`, the membership and assignment rows stay locked until the caller's transaction ends, so a removal
+    that commits first refuses this scan, and a removal that comes later waits for the scan to finish."""
     from .models import CheckinAssignment
-    query = OrganizerMembership.objects.select_related("organizer").filter(
+    query = OrganizerMembership.objects.filter(
         organizer_id=event.organizer_id, account_id=actor_id, state=ACTIVE, role__in=ANY)
     if lock:
-        query = query.select_for_update(of=("self",))
+        query = query.select_for_update(no_key=True)
     membership = query.first()
     if membership is None:
         raise not_found()
-    if membership.role == CHECKIN and not CheckinAssignment.objects.filter(
-            event_id=event.id, membership=membership, state=CheckinAssignment.State.ACTIVE).exists():
-        raise not_found()
+    if membership.role == CHECKIN:
+        assignments = CheckinAssignment.objects.filter(event_id=event.id, membership=membership,
+                                                       state=CheckinAssignment.State.ACTIVE)
+        if lock:
+            assignments = assignments.select_for_update(no_key=True)
+        if assignments.first() is None:
+            raise not_found()
     return membership
 
 

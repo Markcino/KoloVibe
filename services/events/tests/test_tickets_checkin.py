@@ -120,6 +120,18 @@ class BuyerTicketTests(CheckinTestCase):
             Ticket.objects.filter(pk=ticket.pk).update(state=state)
             status, body = self.call("ticket_credential", {"ticket_id": str(ticket.id)}, actor=self.buyer)
             self.assertEqual((status, body["code"]), (409, "ticket_not_valid"))
+        Order.objects.filter(pk=self.paid["id"]).update(state="exception")  # an issued ticket of an order in exception
+        status, body = self.call("ticket_credential", {"ticket_id": str(self.tickets[1].id)}, actor=self.buyer)
+        self.assertEqual((status, body["code"]), (409, "ticket_not_valid"))
+
+    def test_only_approved_content_is_ever_shown_or_used(self):
+        self.happening()
+        credential = self.credential(self.tickets[0])
+        EventRevision.objects.filter(event_id=self.event).update(state="draft")  # no approved revision remains
+        for operation in ("ticket_get", "ticket_credential"):
+            status, body = self.call(operation, {"ticket_id": str(self.tickets[0].id)}, actor=self.buyer)
+            self.assertEqual((status, body["code"]), (503, "service_unavailable"), operation)
+        self.assertEqual(self.scan(credential)[1], {"result": "not_open"})
 
 
 class CheckinTests(CheckinTestCase):
@@ -325,6 +337,26 @@ class ScannerAuthorizationTests(CheckinTestCase):
         self.assertEqual((status, body["code"]), (409, "state_conflict"))
         kinds = set(AuditEvent.objects.values_list("kind", flat=True))
         self.assertLessEqual({"events.checkin_staff_assigned", "events.checkin_staff_removed"}, kinds)
+
+    def test_entitlement_is_checked_before_any_replay_or_body_validation(self):
+        self.happening()
+        checkin_member, _ = self.add_member(self.owner, self.org, "checkin")
+        self.assign(checkin_member)
+        credential = self.credential(self.tickets[0])
+        first = self.scan(credential, actor=checkin_member, key="member-key-0123456789")
+        self.assertEqual(first[1]["result"], "admitted")
+        self.call("checkin_staff_remove", {"organizer_id": self.org, "event_id": self.event,
+                                           "account_id": str(checkin_member)}, actor=self.owner)
+        # The same key and body would replay the stored answer; after removal the caller learns nothing at all.
+        status, body = self.scan(credential, actor=checkin_member, key="member-key-0123456789")
+        self.assertEqual((status, body), (404, {"detail": "Not found", "code": "not_found"}))
+        status, body = self.call("checkin", {"event_id": self.event, "credential": "x"}, actor=checkin_member,
+                                 key="member-key-0123456789")  # a different payload under the same key: not 409
+        self.assertEqual((status, body["code"]), (404, "not_found"))
+        for event_id in ("not-a-uuid", None, str(uuid4())):
+            status, body = self.call("checkin", {"event_id": event_id, "credential": credential}, actor=uuid4())
+            self.assertEqual((status, body["code"]), (404, "not_found"), event_id)
+        self.assertEqual(CheckinAttempt.objects.count(), 1)
 
     def test_a_removed_member_loses_their_assignment_at_once(self):
         self.happening()

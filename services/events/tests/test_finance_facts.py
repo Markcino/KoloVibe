@@ -202,7 +202,8 @@ class RefusalTests(FactTestCase):
                 row = Order.objects.get(pk=order["id"])
                 self.assertEqual(row.state, "exception")
                 self.assertFalse(Ticket.objects.filter(order=row).exists())
-        self.assertEqual(self.stock(self.general), (3, 0))  # still held; the sweep returns it, never sells it
+                self.assertEqual(Reservation.objects.get(pk=order["reservation_id"]).state, "expired")
+        self.assertEqual(self.stock(self.general), (0, 0))  # each hold ended at once: nothing held, nothing sold
 
     def test_a_missing_currency_policy_rolls_back_for_a_retry(self):
         order = self.ordered()
@@ -261,6 +262,8 @@ class LateAndContradictoryTests(FactTestCase):
         self.assertEqual(self.deliver(self.fact(order)), "contradictory")
         self.assertEqual(Order.objects.get(pk=order["id"]).state, "exception")
         self.assertFalse(Ticket.objects.exists())
+        self.assertEqual(Reservation.objects.get(pk=order["reservation_id"]).state, "expired")
+        self.assertEqual((self.stock(self.general), self.stock(self.vip)), ((0, 0), (0, 0)))  # returned at once
 
     def test_a_failure_after_an_applied_success_is_contradictory_and_never_undoes_it(self):
         order = self.ordered()
