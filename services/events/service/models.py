@@ -365,6 +365,86 @@ class EventListing(models.Model):
                    models.Index(fields=["county", "starts_at"], name="evt_listing_county_idx")]
 
 
+class TicketType(models.Model):
+    """A kind of ticket for one event (DOC-205 P2TicketType). Money is integer minor units of one currency.
+
+    `quantity_reserved` counts active holds and `quantity_sold` issued tickets (E5/E6); the database keeps
+    reserved + sold within the total, so inventory can never be oversold.
+    """
+
+    class State(models.TextChoices):
+        ACTIVE = "active", "Active"
+        PAUSED = "paused", "Paused"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="ticket_types")
+    state = models.CharField(max_length=8, choices=State.choices, default=State.ACTIVE)
+    name = models.CharField(max_length=200)
+    currency = models.CharField(max_length=3)
+    price_minor = models.BigIntegerField()
+    quantity_total = models.PositiveIntegerField()
+    quantity_reserved = models.PositiveIntegerField(default=0)
+    quantity_sold = models.PositiveIntegerField(default=0)
+    sales_start = models.DateTimeField(null=True, blank=True)
+    sales_end = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["active", "paused"]), name="evt_ticket_type_state"),
+            models.CheckConstraint(condition=Q(price_minor__gte=0), name="evt_ticket_type_price"),
+            models.CheckConstraint(condition=Q(quantity_total__gte=1), name="evt_ticket_type_total"),
+            models.CheckConstraint(
+                condition=Q(quantity_reserved__lte=models.F("quantity_total") - models.F("quantity_sold")),
+                name="evt_ticket_type_no_oversell"),
+        ]
+
+
+class Reservation(models.Model):
+    """A short hold on inventory for one account (DOC-205 reservation lifecycle). Expired holds never revive."""
+
+    class State(models.TextChoices):
+        ACTIVE = "active", "Active"
+        CONVERTED = "converted", "Converted"
+        RELEASED = "released", "Released"
+        EXPIRED = "expired", "Expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="reservations")
+    account_id = models.UUIDField()
+    state = models.CharField(max_length=9, choices=State.choices, default=State.ACTIVE)
+    currency = models.CharField(max_length=3)
+    total_minor = models.BigIntegerField()
+    pricing_snapshot_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["active", "converted", "released", "expired"]),
+                                   name="evt_reservation_state"),
+            models.CheckConstraint(condition=Q(total_minor__gte=0), name="evt_reservation_total"),
+        ]
+        indexes = [models.Index(fields=["state", "expires_at"], name="evt_reservation_expiry_idx"),
+                   models.Index(fields=["event", "account_id", "state"], name="evt_reservation_account_idx")]
+
+
+class ReservationItem(models.Model):
+    reservation = models.ForeignKey(Reservation, on_delete=models.CASCADE, related_name="items")
+    ticket_type = models.ForeignKey(TicketType, on_delete=models.PROTECT, related_name="+")
+    quantity = models.PositiveIntegerField()
+    unit_price_minor = models.BigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["reservation", "ticket_type"], name="evt_reservation_item_once"),
+            models.CheckConstraint(condition=Q(quantity__gte=1), name="evt_reservation_item_quantity"),
+        ]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)

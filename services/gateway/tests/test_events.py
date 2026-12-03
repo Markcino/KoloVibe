@@ -194,6 +194,25 @@ class EventsGatewayTests(SimpleTestCase):
         self.assertEqual(self.call({"GET": "public_event_list"}, method="GET", query="?sort=price").status_code, 400)
         peer.assert_not_called()
 
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_reservations_need_a_verified_email_and_carry_only_path_ids(self, actor, peer):
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        event = uuid4()
+        body = {"items": [{"ticket_type_id": str(uuid4()), "quantity": 2}]}
+        response = self.call({"POST": "reservation_create"}, body=body, headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                             event_id=event)
+        self.assertEqual(response.status_code, 202)
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], True)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["actor_id"], envelope["data"]), (ACTOR, {**body, "event_id": str(event)}))
+        peer.return_value = Response(b"", status=204)
+        reservation = uuid4()
+        self.call({"DELETE": "reservation_release"}, method="DELETE", headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                  reservation_id=reservation)
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {"reservation_id": str(reservation)})
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], False)
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "organizer_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))

@@ -162,6 +162,7 @@ class GatewayRouteContractTests(unittest.TestCase):
              "GET /business-categories", "GET /businesses", "GET /businesses/{id}",
              "GET /businesses/{id}/reviews",
              "GET /event-categories", "GET /events", "GET /events/{id}",  # P7-E3a public event discovery
+             "GET /events/{id}/ticket-types",  # P7-E4 public availability bands
              "GET /legal/terms", "GET /legal/privacy", "GET /legal/marketing"})
 
 

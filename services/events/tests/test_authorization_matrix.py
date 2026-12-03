@@ -60,6 +60,14 @@ MATRIX = {
     "public_event_list": (PUBLIC, False, None, None),
     "public_event_get": (PUBLIC, False, None, None),
     "event_category_list": (PUBLIC, False, None, None),
+    "ticket_type_list": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "ticket_type_create": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "ticket_type_update": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "ticket_type_pause": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "public_ticket_type_list": (PUBLIC, False, None, None),
+    "reservation_create": (("viewer", "creator"), False, None, None),
+    "reservation_get": (("viewer", "creator"), False, None, None),
+    "reservation_release": (("viewer", "creator"), False, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

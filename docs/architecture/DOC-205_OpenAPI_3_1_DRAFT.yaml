@@ -14871,7 +14871,7 @@ paths:
       - Events
       summary: GET /events/{event}/ticket-types
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-020..024
       x-authorization: roles=anonymous,viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=;
@@ -14970,7 +14970,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/events/{event}/ticket-types
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -15072,7 +15072,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/ticket-types
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -15170,7 +15170,7 @@ paths:
       - Events
       summary: PATCH /organizers/{id}/events/{event}/ticket-types/{ticket_type}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -15272,7 +15272,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/ticket-types/{ticket_type}/pause
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -15375,7 +15375,7 @@ paths:
       - Events
       summary: POST /events/{event}/reservations
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -15467,7 +15467,7 @@ paths:
       - Events
       summary: GET /reservations/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -15550,7 +15550,7 @@ paths:
       - Events
       summary: DELETE /reservations/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;

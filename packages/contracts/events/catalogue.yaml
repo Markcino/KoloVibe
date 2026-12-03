@@ -3525,6 +3525,11 @@ audit_http:
     - events.organizer_restricted
     - events.organizer_suspended
     - events.organizer_updated
+    - events.reservation_created
+    - events.reservation_released
+    - events.ticket_type_created
+    - events.ticket_type_paused
+    - events.ticket_type_updated
     - events.venue_created
     - events.venue_updated
     - events.verification_case_read
