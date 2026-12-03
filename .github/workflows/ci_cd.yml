@@ -73,6 +73,7 @@ jobs:
           python scripts/test_business_postgres.py
           python scripts/test_erasure_restore_drill.py
           python -m unittest scripts.test_r01_remediation
+          python scripts/test_finance_postgres.py
       - name: Isolated gateway, mail and web contract journeys
         run: |
           set -euo pipefail
