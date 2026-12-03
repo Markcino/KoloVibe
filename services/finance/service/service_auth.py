@@ -17,6 +17,8 @@ from django.http import JsonResponse
 # caller -> exact paths ("/x") or path prefixes ("/x/") that caller may reach on this service.
 CALLER_PATHS = {
     "gateway": ('/internal/probe',),
+    # P9-F2a: Events sends each ticket sale to the business-event inbox; it reaches nothing else in Finance.
+    "events": ('/internal/finance/business-events',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)
