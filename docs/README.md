@@ -8,7 +8,7 @@
 | --- | --- |
 | Mandate and phase rules | [Full application mandate, 27 November](governance/Full_Application_Mandate_2026-11-27.md) |
 | Where execution stands, phase plan, carry-over | [Phase execution tracker](governance/PHASE_EXECUTION_TRACKER.md) and GitHub issue [#301](https://github.com/Markcino/KoloVibe/issues/301) |
-| Agent instructions | [`AGENTS.md`](../AGENTS.md) (`CLAUDE.md` and `.github/CLAUDE.md` point to it) |
+| Agent instructions | [`AGENTS.md`](../AGENTS.md); `CLAUDE.md` and `.github/CLAUDE.md` point to it, with native role adapters in `.claude/agents/` and `.github/agents/` |
 | Work and defect tracking | GitHub Issues, Phase 2 to 11 milestones |
 | Approval gates and open decisions | [Governance gate register](governance/phase1/PHASE-01_Governance_Gate_Register.md), pointing to the source decision registers below |
 
