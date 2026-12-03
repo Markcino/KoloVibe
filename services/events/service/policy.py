@@ -4,8 +4,8 @@ DR-EV-10 (who may register, how many open organizers), DR-EV-11 (verification ev
 policy version, number of submissions), DR-EV-12 (team size, invitation lifetime), DR-EV-13 (restriction and
 suspension reason codes), DR-EV-14 (publication review reason codes and policy version), DR-EV-15 (counties,
 time zones, maximum event length, public categories, discovery window), DR-EV-20 (ticket currencies), DR-EV-23
-(hold time and purchase limits) and DR-EV-26 (organizer cancellation reason codes) are owner decisions that are not
-yet recorded.
+(hold time and purchase limits), DR-EV-26 (organizer cancellation reason codes) and the check-in window around an
+event (EV-R-072, E6) are owner decisions that are not yet recorded.
 Nothing here supplies a default: an absent or malformed value refuses the operation that needs it with
 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
@@ -50,6 +50,24 @@ def value(name):
     if type(raw) is not int or not 1 <= raw <= BOUNDS[name]:
         raise unavailable()
     return raw
+
+
+# name -> technical upper bound in minutes; 0 is a valid owner choice ("not before the start", "not after the end").
+CHECKIN_WINDOW = {
+    "checkin_opens_minutes_before_start": 24 * 60,
+    "checkin_closes_minutes_after_end": 24 * 60,
+}
+
+
+def checkin_window():
+    """(opens before start, closes after end) for online check-in (EV-R-072 "event window"; E6). No default."""
+    bounds = []
+    for name, bound in CHECKIN_WINDOW.items():
+        raw = settings.EVENTS_POLICY.get(name)
+        if type(raw) is not int or not 0 <= raw <= bound:
+            raise unavailable()
+        bounds.append(timedelta(minutes=raw))
+    return tuple(bounds)
 
 
 def invitation_ttl():
