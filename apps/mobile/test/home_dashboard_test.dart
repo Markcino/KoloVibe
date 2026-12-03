@@ -130,6 +130,7 @@ void main() {
     AuditViewport viewport = AuditViewport.standard,
     double textScale = 1,
     double keyboard = 0,
+    bool events = false,
   }) async {
     useViewport(tester, viewport, textScale: textScale, keyboard: keyboard);
     destinations.clear();
@@ -138,7 +139,8 @@ void main() {
         repository: videos,
         catalog: catalog,
         creators: creators ?? HomeCreators(),
-        account: account?.account)));
+        account: account?.account,
+        events: events)));
     await settleAsync(tester);
   }
 
@@ -149,6 +151,29 @@ void main() {
     await tester.tap(target);
     await settleAsync(tester);
   }
+
+  group('Events entry (closed flag)', () {
+    testWidgets('Home shows no Events entry while the Events flag is closed',
+        (tester) async {
+      await pumpHome(tester,
+          videos: HomeVideos(trending: () async => twoVideos()),
+          account: signedIn());
+      expect(find.byKey(const ValueKey('home-events')), findsNothing);
+      expect(find.text('Events & tickets'), findsNothing);
+    });
+
+    testWidgets('with the flag open, Home links to Discover events (M-145)',
+        (tester) async {
+      await pumpHome(tester,
+          videos: HomeVideos(trending: () async => twoVideos()),
+          account: signedIn(),
+          events: true);
+      expect(find.byKey(const ValueKey('home-events')), findsOneWidget);
+      await tapText(tester, 'Events & tickets');
+      expect(destinations.last, '/mobile/M-145:');
+      noException(tester);
+    });
+  });
 
   group('signed in with real data', () {
     testWidgets('shows the real name, hero, creators, trending and chips',

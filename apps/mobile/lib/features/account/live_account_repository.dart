@@ -308,6 +308,22 @@ class LiveAccountRepository implements AccountRepository {
   Future<UiResult> execute(UiRequest request) =>
       _serialized(() => _execute(request));
 
+  /// A read that is public but better with a session (for example, a contact reveal that needs a verified
+  /// account). A session that has ended falls back to the anonymous answer instead of failing the page.
+  Future<Map<String, dynamic>> publicRequest(String path,
+      {Map<String, String>? query, int maxBytes = 65536}) async {
+    // A saved session counts even before the first request of this launch has put an access token in memory.
+    if (signedInAccountId != null || await store.readRefreshToken() != null) {
+      try {
+        return await authenticatedRequest(path,
+            query: query, maxBytes: maxBytes);
+      } on ApiFailure catch (failure) {
+        if (failure.status != 401) rethrow;
+      }
+    }
+    return api.request(path, query: query, maxBytes: maxBytes);
+  }
+
   /// Typed failures for live flows; the legacy execute adapter remains compatible.
   Future<UiResult> executeChecked(UiRequest request) =>
       _serialized(() => _perform(request));

@@ -58,21 +58,10 @@ class LiveBusinessRepository {
 
   // ---- transport ----------------------------------------------------------------------------------------------
 
-  /// A read that is public but better with a session (contact reveal needs a verified account). A session that has
-  /// ended falls back to the anonymous answer instead of failing the page.
+  /// A read that is public but better with a session (contact reveal needs a verified account).
   Future<Map<String, dynamic>> _public(String path,
-      {Map<String, String>? query}) async {
-    // A saved session counts even before the first request of this launch has put an access token in memory.
-    if (account.signedInAccountId != null ||
-        await account.store.readRefreshToken() != null) {
-      try {
-        return await account.authenticatedRequest(path, query: query);
-      } on ApiFailure catch (failure) {
-        if (failure.status != 401) rethrow;
-      }
-    }
-    return api.request(path, query: query);
-  }
+          {Map<String, String>? query}) =>
+      account.publicRequest(path, query: query);
 
   Future<Map<String, dynamic>> _send(String path,
           {String method = 'GET',

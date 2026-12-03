@@ -19,6 +19,7 @@ import 'routes/account_routes.dart';
 import 'routes/business_routes.dart';
 import 'routes/creator_routes.dart';
 import 'routes/discovery_routes.dart';
+import 'routes/events_routes.dart';
 import 'routes/route_context.dart';
 import 'routes/settings_routes.dart';
 import 'routes/trust_routes.dart';
@@ -222,6 +223,7 @@ class _KoloVibeAppState extends State<KoloVibeApp> {
     trustRoute,
     settingsRoute,
     businessRoute,
+    eventsRoute,
   ];
 
   Widget featureScreen(ScreenRoute route, DesignCatalog catalog) {

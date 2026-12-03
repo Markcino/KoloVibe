@@ -38,7 +38,8 @@ void main() {
     expect(BusinessScreens.first, 109);
     expect(BusinessScreens.last, 144);
     expect(const ScreenRoute(108).isBusiness, isFalse);
-    expect(const ScreenRoute(145).valid, isFalse);
+    expect(const ScreenRoute(145).isBusiness, isFalse);
+    expect(const ScreenRoute(153).valid, isFalse);
     expect(const ScreenRoute(0).valid, isFalse);
     for (var screen = 109; screen <= 144; screen++) {
       final route = ScreenRoute(screen);

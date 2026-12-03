@@ -1,5 +1,6 @@
 import '../core/network/api_client.dart';
 import '../features/business/business_screens.dart';
+import '../features/events/event_screens.dart';
 
 /// Typed arguments accepted by the application Navigator.
 class ScreenRoute {
@@ -8,9 +9,11 @@ class ScreenRoute {
   final String? entityId;
   final int? returnTo;
 
-  /// M-001 to M-108 are the designed creator-content screens; M-109 onward are the Business screens.
-  bool get valid => screen >= 1 && screen <= BusinessScreens.last;
+  /// M-001 to M-108 are the designed creator-content screens, M-109 to M-144 the Business screens, and M-145
+  /// onward the Events screens.
+  bool get valid => screen >= 1 && screen <= EventScreens.last;
   bool get isBusiness => BusinessScreens.contains(screen);
+  bool get isEvents => EventScreens.contains(screen);
   String get name => '/mobile/M-${screen.toString().padLeft(3, '0')}';
 
   /// Owner decision SIM-02: a shared video link (`/open/videos/<id>`) that the
