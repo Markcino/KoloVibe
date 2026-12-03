@@ -47,6 +47,7 @@
 | Current staging evidence | [27 November read-only check](operations/R1_AWS_Staging_Readonly_Check_2026-11-27.md) | Current for v0.542.1 (69 commits behind `main`) | [26 November staging verification](operations/R1_AWS_Staging_Verification_2026-11-26.md), release reconciliation records |
 | Testing strategy and acceptance criteria | [Phase execution tracker](governance/PHASE_EXECUTION_TRACKER.md) phase exit criteria; mandate section 10 | Active; the full test strategy is a Phase 10 deliverable | Phase 12 matrix (historical) |
 | Engineering standards | [Engineering standards](engineering-standards.md) | Active | [Dependency and security checks](engineering/dependency-and-security.md), [FND-01](engineering/FND-01_repository_governance.md) |
+| Commercial launch materials (positioning, campaigns, store copy, support, metrics, claims-to-evidence) | [Commercial index](commercial/README.md) | DRAFT for owner review (#385); nothing published, sent or spent | [Claims-to-evidence register](commercial/Claims_to_Evidence.md) |
 
 ## Document control
 
