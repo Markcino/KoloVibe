@@ -130,6 +130,17 @@ class CreativeReviewTests(CampaignTestCase):
         status, body = self.decide(claimed, "reject", reason_code="prohibited_category")
         self.assertEqual((status, body["state"]), (202, "rejected"))  # rejecting needs no standing check
 
+    def test_no_claim_or_approval_once_the_campaign_is_closed(self):
+        Campaign.objects.filter(pk=self.campaign["id"]).update(state="cancelled")
+        self.assertEqual(self.claim(self.submitted)[1]["code"], "campaign_closed")
+        Campaign.objects.filter(pk=self.campaign["id"]).update(state="draft")
+        claimed = self.claim(self.submitted)[1]
+        for state in ("cancelled", "rejected"):
+            Campaign.objects.filter(pk=self.campaign["id"]).update(state=state)
+            self.assertEqual(self.decide(claimed)[1]["code"], "campaign_closed", state)
+        status, body = self.decide(claimed, "reject", reason_code="prohibited_category")
+        self.assertEqual((status, body["state"]), (202, "rejected"))  # the item can still be closed out
+
     def test_reviewers_need_mfa_and_a_verified_email(self):
         status, _ = self.call("creative_review_queue", {}, actor=self.reviewer, role="moderator", mfa=False)
         self.assertEqual(status, 403)

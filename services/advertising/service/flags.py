@@ -1,8 +1,9 @@
 """Closed capability flags for Advertising (DEC-P2-25; DR-AD-01, DR-AD-27; DEC-P2-10).
 
 Each flag is a reviewed constant, not an environment setting: opening one needs an owner decision and a reviewed
-code change, so no deployment file or variable can turn live advertising on. While a flag is closed, the code path it
-guards refuses to run.
+code change, so no deployment file or variable can turn live advertising on. EXTERNAL_DESTINATIONS guards a built
+path (destinations.py refuses while it is closed). The other three guard paths that do not exist yet: they are closed
+because nothing they would open is built, and each path must check its flag when it lands (A4, A5, A7).
 """
 
 # Ad decisions, impressions and clicks (A4, A5). Approved campaigns stay `approved`; none becomes scheduled or active.

@@ -10,15 +10,15 @@ purpose is planned and disabled), so `asset_id` is refused with `field_not_suppo
 asset belongs to the advertiser. Advertising builds no image handling of its own.
 
 Disclosure: the "Sponsored" label and the advertiser's name are applied by the server at delivery (A4), never taken
-from the creative. Creative text may not use any term the owner reserves (DR-AD-62), so it cannot imitate the label,
-and it cannot carry markup.
+from the creative. Creative text may not spell any term the owner reserves (DR-AD-62), hide characters or mix scripts
+(disclosure.py), so it cannot imitate the label, and it cannot carry markup.
 """
 import unicodedata
 
 from django.db import transaction
 from django.utils import timezone
 
-from . import authz, destinations, limits, policy, security_audit
+from . import authz, destinations, disclosure, limits, policy, security_audit
 from .api import Result, operation
 from .campaigns import CAMPAIGN, find, verified
 from .errors import ApiError, conflict, invalid, not_found
@@ -44,17 +44,11 @@ CONTENT = {"headline": (lambda v: v, True), "body": (lambda v: v, False), "asset
            "destination": (lambda v: v, True)}
 
 
-def _words(text):
-    folded = unicodedata.normalize("NFKC", text).casefold()
-    return set("".join(char if char.isalnum() else " " for char in folded).split())
-
-
 def _text(value, limit_name, *, multiline):
     text = clean_text(value, 0 if multiline else 1, policy.value(limit_name), multiline=multiline)
-    if MARKUP & set(text):
+    if MARKUP & set(unicodedata.normalize("NFKC", text)):  # NFKC: fullwidth and small forms of < and > too
         raise invalid()
-    if _words(text) & policy.vocabulary("creative_reserved_terms"):
-        raise conflict("reserved_term", "Creative text cannot use a reserved term such as the sponsored label")
+    disclosure.check(text)
     return text
 
 

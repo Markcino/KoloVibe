@@ -14,14 +14,15 @@ The Events E2a/E2b design (drafts, revisions, claim-then-decide review), applied
 | Lifecycle | Campaign: `draft -> in_review -> approved / rejected`, or back to `draft` with `review_state` `changes_requested`; `draft` or `approved -> cancelled`. Submission needs a creative version submitted or approved; approval needs an approved creative version, a verified advertiser and today's policy (lead time, placement, budget bounds). Creative version: `draft -> submitted -> approved / changes_requested / rejected`; an unsubmitted draft replaced by a newer one, and an approved version replaced by a newly approved one, become `superseded` |
 | Closed flags (`flags.py`) | `LIVE_DELIVERY`, `PAID_DELIVERY`, `PAYMENT_CHANNELS`, `EXTERNAL_DESTINATIONS`: reviewed constants, not settings. An approved campaign stays `approved`; nothing schedules, activates, spends or reserves |
 | Destinations (`destinations.py`) | `business_listing` and `event` are typed ids. `external_https` is fully validated (https only; no userinfo, port, IP literal, local or private name, punycode, owner-listed shortener or redirector, or an address carried inside the address) but refused with `409 external_destination_disabled` while its flag is closed, at creation and again at submission and approval |
-| Disclosure | The "Sponsored" label and the advertiser's name are server-applied at delivery (A4), never creative fields. Creative text is plain (no markup, no control characters), bounded by policy within the DOC-205 maxima, and may not use an owner-reserved term such as the label (`409 reserved_term`, NFKC case-folded) |
+| Disclosure (`disclosure.py`) | The "Sponsored" label and the advertiser's name are server-applied at delivery (A4), never creative fields. Creative text is plain (no markup, including fullwidth forms) and bounded by policy within the DOC-205 maxima. After the independent review (#378): invisible and layout characters (category Cf such as zero-width space, soft hyphen and bidirectional controls; private-use, unassigned, separators, non-ASCII spaces, blank letters) are refused (400); every letter must be in a script the policy accepts and each word in one script, so look-alikes such as Cyrillic DZE in a Latin word are refused (`409 script_not_accepted`); reserved terms match on an NFKC, mark-stripped, case-folded skeleton, across separators, with `_` in a term as a word boundary (`409 reserved_term`). Residual: look-alike digits ("sp0nsored") and whole-word look-alikes in another accepted script are left to the reviewer |
 | Images | `asset_id` answers `400 field_not_supported`. Images wait for the Content-owned shared image pipeline (DEC-P2-02, GD-05; purpose `ad_creative` is planned and disabled). Advertising builds no image handling |
+| Review of a closed campaign | A creative version cannot be claimed or approved once its campaign is cancelled, rejected, completed or suspended (`409 campaign_closed`); rejecting or asking for changes stays possible |
 | Closure | `advertiser_close` now refuses with `409 campaigns_open` while a campaign is in review, approved or beyond |
 | Audit | 15 new `advertising.*` kinds (subject `advertiser` or `account`, ids only), mirrored in Audit's producer allowlist and the catalogue `audit_http` list |
 
 ## Policy keys (all required, no defaults)
 
-`campaign_currencies` (DR-AD-21: code, exponent, minimum and maximum total budget in minor units), `campaign_max_flight_days` and `campaign_min_start_lead_hours` (DR-AD-23), `approved_placement_ids` (DR-AD-30), `creative_headline_max_length` and `creative_body_max_length` (DR-AD-26, at most 120 and 500), `creative_reserved_terms` (DR-AD-62), `campaign_review_reason_codes`, `creative_review_reason_codes`, `campaign_review_policy_version`, `creative_review_policy_version` (DR-AD-24, DR-AD-25; the reason codes carry the prohibited categories), `destination_blocked_hosts` (DR-AD-27, read only while the outward flag is open). The test fixture values are labelled as fixtures and are not proposals.
+`campaign_currencies` (DR-AD-21: code, exponent, minimum and maximum total budget in minor units), `campaign_max_flight_days` and `campaign_min_start_lead_hours` (DR-AD-23), `approved_placement_ids` (DR-AD-30), `creative_headline_max_length` and `creative_body_max_length` (DR-AD-26, at most 120 and 500), `creative_text_scripts` (DR-AD-26: script names such as `latin`), `creative_reserved_terms` (DR-AD-62), `campaign_review_reason_codes`, `creative_review_reason_codes`, `campaign_review_policy_version`, `creative_review_policy_version` (DR-AD-24, DR-AD-25; the reason codes carry the prohibited categories), `destination_blocked_hosts` (DR-AD-27, read only while the outward flag is open). The test fixture values are labelled as fixtures and are not proposals.
 
 ## Contract gaps recorded
 
@@ -42,11 +43,12 @@ The Events E2a/E2b design (drafts, revisions, claim-then-decide review), applied
 
 | Suite | Result |
 | --- | --- |
-| `services/advertising` (`python manage.py test tests`, as in CI) | 147 run, PASS, 1 skipped (inherited); 48 new |
+| `services/advertising` (`python manage.py test tests`, as in CI) | 153 run, PASS, 1 skipped (inherited); 54 new |
 | `services/audit` | 57 run, PASS, 1 skipped |
 | `makemigrations --check --dry-run` for advertising | No changes |
 | `python scripts/check_structure.py`, `python scripts/check_mobile_design.py` | Pass |
 | `python -m unittest discover -s scripts -p 'test_*.py'` (domain and identity drift, catalogue audit mirror, contract closure) | 675 run, PASS, 3 skipped |
 | Bandit on the new modules | No findings |
+| `detect-secrets scan --all-files` then `scripts/check_secret_findings.py` | Pass (after the fixture fix in `6f333bf`) |
 
 Not run: PostgreSQL integration, Gateway routing (no routes exist), staging. Nothing is deployed.

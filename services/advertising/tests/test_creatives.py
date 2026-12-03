@@ -142,6 +142,62 @@ class CreativeTests(CampaignTestCase):
             self.assertEqual((status, body["code"]), (503, "policy_unavailable"))  # wider than DOC-205 allows
 
 
+class DisclosureBypassTests(CampaignTestCase):
+    """DR-AD-62: text cannot read as a reserved term through hidden characters, look-alikes or separators."""
+
+    def setUp(self):
+        super().setUp()
+        self.campaign = self.create_campaign()
+
+    def attempt(self, headline=None, body=None):
+        extra = {} if headline is None else {"headline": headline}
+        if body is not None:
+            extra["body"] = body
+        return self.call("creative_create", self.creative_body(self.campaign, **extra), actor=self.owner)
+
+    def test_invisible_and_layout_characters_are_refused(self):
+        for text in ("Spon​sored", "Sp­onsored", "Spon⁠sored", "Spon﻿sored",
+                     "‮derosnopS", "Fresh bread", "Fresh　bread", "Breadㅤ", "Bread⠀",
+                     "Bread\U000e0041", "Bread now", "Bread"):
+            with self.subTest(text=ascii(text)):
+                status, body = self.attempt(text)
+                self.assertEqual((status, body["code"]), (400, "invalid_request"))
+        status, body = self.attempt(body="Spon​sored offer")
+        self.assertEqual(status, 400)
+
+    def test_look_alike_letters_from_another_script_are_refused(self):
+        for text in ("Ѕponsored", "Spоnsored", "Sponsοred", "Коло Vibe",
+                     "привет", "Bread ٣"):
+            with self.subTest(text=ascii(text)):
+                status, body = self.attempt(text)
+                self.assertEqual((status, body["code"]), (409, "script_not_accepted"))
+
+    def test_other_scripts_are_policy_and_never_mixed_into_a_word(self):
+        policy = {**POLICY, "creative_text_scripts": ["latin", "cyrillic"]}
+        with override_settings(ADVERTISING_POLICY=policy):
+            self.assertEqual(self.attempt("привет Monrovia")[0], 202)
+            self.assertEqual(self.attempt("Ѕponsored")[1]["code"], "script_not_accepted")
+        without = {k: v for k, v in POLICY.items() if k != "creative_text_scripts"}
+        with override_settings(ADVERTISING_POLICY=without):
+            self.assertEqual(self.attempt()[1]["code"], "policy_unavailable")
+
+    def test_reserved_terms_match_across_separators_case_and_marks(self):
+        for text in ("Spon sored", "S.P.O.N.S.O.R.E.D", "spon-sored deal", "Spónsored", "Spónsored",
+                     "\U0001d412ponsored", "Paid partnership", "paid-partnership", "PaidPartnership",
+                     "Our PAID   PARTNERSHIP offer", "Kolo vibe official"):
+            with self.subTest(text=ascii(text)):
+                status, body = self.attempt(text)
+                self.assertEqual((status, body["code"]), (409, "reserved_term"))
+
+    def test_ordinary_text_still_passes(self):
+        for text in ("Café crème on Broad St", "Sponsorship packages", "Partnership, paid weekly",
+                     "Fresh bread 24/7", "Advert of the day"):
+            with self.subTest(text=text):
+                self.assertEqual(self.attempt(text)[0], 202)
+        self.assertEqual(self.attempt(body="Line one\nLine two")[0], 202)
+        self.assertEqual(self.attempt("＜b＞ Bread")[0], 400)  # fullwidth markup
+
+
 def with_userinfo(*parts):
     """An address carrying userinfo, assembled at run time so the source holds no credential-shaped literal."""
     return "https://" + ":".join(parts) + "@shop.example.org/"

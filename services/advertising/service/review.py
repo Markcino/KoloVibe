@@ -171,10 +171,16 @@ def _version(ctx, version_id, *, lock=False):
         return None, found
     advertiser = authz.lock_advertiser(found.creative.campaign.advertiser_id)
     Campaign.objects.select_for_update().filter(pk=found.creative.campaign_id).first()
-    row = CreativeVersion.objects.select_for_update().select_related("creative").get(pk=found.pk)
+    row = CreativeVersion.objects.select_for_update().select_related("creative__campaign").get(pk=found.pk)
     if not authz.may_review(ctx.actor_id, GRANT, advertiser.id, row.submitted_by_account_id):
         raise not_found()
     return advertiser, row
+
+
+def _campaign_open(row):
+    """No claim or approval for a version whose campaign is cancelled, rejected, completed or suspended."""
+    if row.creative.campaign.state not in creatives.CREATIVE_OPEN:
+        raise conflict("campaign_closed", "The creative's campaign is closed")
 
 
 @operation("creative_review_queue", roles=STAFF, mfa=True, verified_email=True, budget="review")
@@ -206,6 +212,7 @@ def creative_review_claim(ctx, data):
             raise conflict("state_conflict", "The version is not waiting for a reviewer")
         if row.version != fields["version"]:
             raise conflict("stale_version", "The version changed; reload and retry")
+        _campaign_open(row)
         row.claimed_by_account_id = ctx.actor_id
         row.version += 1
         row.save(update_fields=["claimed_by_account_id", "version"])
@@ -222,7 +229,8 @@ def creative_review_decide(ctx, data):
         if row.state != V.SUBMITTED:
             raise conflict("state_conflict", "The version is not in review")
         _decidable(ctx, row, fields)
-        if fields["outcome"] == "approve":
+        if fields["outcome"] == "approve":  # rejecting or asking for changes stays possible, to close the item
+            _campaign_open(row)
             campaigns.verified(advertiser)
             creatives.recheck(row)
             for earlier in row.creative.versions.select_for_update().filter(state=V.APPROVED).exclude(pk=row.pk):

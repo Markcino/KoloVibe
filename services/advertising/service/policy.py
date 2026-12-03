@@ -8,8 +8,9 @@ operation that needs it with 503 policy_unavailable, exactly as DOC-205 declares
 AD E3 adds the campaign and creative values, all undecided too: DR-AD-21 (campaign currencies and the minimum and
 maximum budget), DR-AD-23 (schedule: lead time before the start, longest flight), DR-AD-30 (approved placements),
 DR-AD-24 and DR-AD-25 (review reason codes, which carry the prohibited categories, and the review policy versions),
-DR-AD-26 (text limits, which may only narrow the DOC-205 bounds), DR-AD-62 (terms creative text may not use, such as
-the "Sponsored" label) and DR-AD-27 (hosts an outward destination may never use; read only while that flag is open).
+DR-AD-26 (text limits, which may only narrow the DOC-205 bounds, and the scripts creative text may use), DR-AD-62
+(terms creative text may not spell, such as the "Sponsored" label) and DR-AD-27 (hosts an outward destination may
+never use; read only while that flag is open).
 """
 import re
 from datetime import timedelta
@@ -43,6 +44,7 @@ VOCABULARIES = {
     "campaign_review_reason_codes": 200,
     "creative_review_reason_codes": 200,
     "creative_reserved_terms": 200,
+    "creative_text_scripts": 50,
 }
 MAX_BUDGET_MINOR = 10 ** 15  # engineering bound on a stored amount, not a budget policy
 HOST = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
