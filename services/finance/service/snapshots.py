@@ -1,0 +1,86 @@
+"""Load a finalized eligible-Points snapshot's weights (P5-02, #314; Decision J; DEC-P2-05; FIN design 10 BasisProvider).
+
+Points signs only the snapshot's id, period, rule version and hash (`kolovibe.points.eligible_snapshot.finalized.v1`,
+service/inbox.py). The rows arrive separately; they are stored only when they reproduce the signed hash exactly, all
+at once, and never change afterwards. A row is an account id and its eligible points: a relative weight with no money
+value. Nothing here reads the Points database, and no function in Finance turns points into an amount.
+
+The row digest below is Finance's proposed verification rule. Points' snapshot read contract (canonical
+`/internal/points/eligible-snapshots/{id}`, FIN design 10) is not yet in DOC-205 or built; until both sides agree on
+it, no real snapshot can load, which fails closed.
+"""
+import hashlib
+from uuid import UUID
+
+from django.db import IntegrityError, transaction
+
+from .event_signing import canonical
+from .models import PointsSnapshot, PointsSnapshotLoad, PointsSnapshotRow
+
+MAX_ROWS = 100_000          # engineering bound on one snapshot load, not a policy value
+MAX_POINTS = 2 ** 53        # per row, and MAX_TOTAL for the snapshot: both fit the database's 64-bit integers
+MAX_TOTAL = 2 ** 62
+
+
+class SnapshotRefused(ValueError):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def row_digest(snapshot_id, period_id, rule_version, rows):
+    """SHA-256 of the canonical snapshot: its identity and every (account id, points) pair in account order."""
+    ordered = sorted([str(account), points] for account, points in rows)
+    return hashlib.sha256(canonical({"snapshot_id": str(snapshot_id), "period_id": str(period_id),
+                                     "rule_version": rule_version, "rows": ordered})).hexdigest()
+
+
+def _rows(raw):
+    if not isinstance(raw, list) or len(raw) > MAX_ROWS:
+        raise SnapshotRefused("snapshot_rows_invalid")
+    rows, seen = [], set()
+    for row in raw:
+        if not isinstance(row, dict) or set(row) != {"account_id", "eligible_points"}:
+            raise SnapshotRefused("snapshot_rows_invalid")
+        try:
+            account = UUID(row["account_id"])
+        except (ValueError, TypeError, AttributeError):
+            raise SnapshotRefused("snapshot_rows_invalid") from None
+        points = row["eligible_points"]
+        if str(account) != row["account_id"] or type(points) is not int or not 0 < points <= MAX_POINTS:
+            raise SnapshotRefused("snapshot_rows_invalid")
+        if account in seen:
+            raise SnapshotRefused("snapshot_rows_duplicate")
+        seen.add(account)
+        rows.append((account, points))
+    if sum(points for _, points in rows) > MAX_TOTAL:
+        raise SnapshotRefused("snapshot_rows_invalid")
+    return rows
+
+
+def load(snapshot_id, raw_rows):
+    """Verify `raw_rows` ([{"account_id", "eligible_points"}]) against the signed hash and store them once. Loading the
+    same rows again returns the existing load; anything that does not reproduce the hash is refused."""
+    snapshot = PointsSnapshot.objects.filter(snapshot_id=snapshot_id).first()
+    if snapshot is None:
+        raise SnapshotRefused("snapshot_unknown")
+    rows = _rows(raw_rows)
+    digest = row_digest(snapshot.snapshot_id, snapshot.period_id, snapshot.rule_version, rows)
+    if digest != snapshot.snapshot_hash:
+        raise SnapshotRefused("snapshot_hash_mismatch")
+    existing = PointsSnapshotLoad.objects.filter(snapshot=snapshot).first()
+    if existing is not None:
+        return existing  # the rows that reproduce this hash are, by construction, the rows already stored
+    try:
+        with transaction.atomic():
+            loaded = PointsSnapshotLoad.objects.create(snapshot=snapshot, row_count=len(rows),
+                                                       total_points=sum(points for _, points in rows))
+            PointsSnapshotRow.objects.bulk_create(
+                [PointsSnapshotRow(snapshot=snapshot, account_id=account, eligible_points=points)
+                 for account, points in sorted(rows)])
+            return loaded
+    except IntegrityError:  # a concurrent load of the same verified rows won
+        existing = PointsSnapshotLoad.objects.filter(snapshot=snapshot).first()
+        if existing is None:
+            raise
+        return existing

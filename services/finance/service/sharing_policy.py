@@ -1,0 +1,143 @@
+"""Revenue-sharing policy versions (P5-02, #314; FIN accounting design 5.1 and 5.2; FN-R-030, FN-R-031; DEC-P2-05,
+DEC-P2-17).
+
+A version holds every parameter the allocation engine reads, and nothing has a default: not here, not in settings,
+not in the database. A draft may leave a parameter null; approval refuses while any is null (`parameter_not_approved`)
+and the engine re-checks the same rules on every run. The 40/60 creator/platform split is a provisional owner
+direction (DEC-P2-05): it becomes usable only inside an approved version, like every other value.
+
+What is undecided is refused, not guessed. Net revenue, reserve, tax, FX, holds and the minimum allocation
+(DR-FIN-12, 14, 17, 18; AC-04, AC-05) have no implementation in the engine, so a version may only declare each of them
+explicitly not applicable with a justification code; any other value is `parameter_unsupported` until that rule is
+approved and built. The pool rounding mode is the policy's own value, from a closed list.
+
+Approval requires a submitted version, an approver who is not the author (FN-R-030), an independent accountant's
+evidence reference (DR-FIN-04) and an effective date strictly in the future. It then needs the approver's Finance grant
+under step-up (DR-FIN-06, DR-FIN-41). Neither exists yet, so `require_approver` refuses every approval: activation fails
+closed until that slice is built. Only `sandbox_fixture` versions can exist (DR-FIN-07).
+"""
+import hashlib
+import re
+
+from django.db import transaction
+from django.utils import timezone
+
+from . import money
+from .event_signing import canonical
+from .models import REVENUE_SOURCE_CLASSES, SharingPolicyVersion
+
+ALLOCATION_METHOD = "largest_remainder_ascending_account_id"  # DEC-P2-17 principle 6; still declared per version
+NOT_APPLICABLE_ONLY = ("net_revenue_policy", "reserve_policy", "tax_policy", "fx_policy", "hold_policy",
+                       "minimum_allocation")
+PARAMETERS = ("creator_share_bps", "platform_share_bps", "shareable_classes", "pool_rounding", "allocation_method",
+              *NOT_APPLICABLE_ONLY)
+CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
+LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")
+EVIDENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,127}")
+
+
+class PolicyRefused(ValueError):
+    def __init__(self, code, parameters=()):
+        super().__init__(code)
+        self.code, self.parameters = code, tuple(parameters)
+
+
+def content_hash(parameters):
+    return hashlib.sha256(canonical(parameters)).hexdigest()
+
+
+def _valid(name, value):
+    """Whether a non-null value is one the engine implements."""
+    if name in ("creator_share_bps", "platform_share_bps"):
+        return type(value) is int and 0 <= value <= 10000
+    if name == "shareable_classes":
+        return (isinstance(value, list) and 1 <= len(value) == len(set(value))
+                and all(item in REVENUE_SOURCE_CLASSES and item != "ticket_face_value" for item in value))
+    if name == "pool_rounding":
+        return value in money.ROUNDING_MODES
+    if name == "allocation_method":
+        return value == ALLOCATION_METHOD
+    # NOT_APPLICABLE_ONLY: the only supported form names why the rule does not apply.
+    return isinstance(value, dict) and set(value) == {"not_applicable"} and isinstance(value["not_applicable"], str) \
+        and CODE.fullmatch(value["not_applicable"]) is not None
+
+
+def check(parameters, *, complete):
+    """Refuse a malformed document; with `complete`, also any null (`parameter_not_approved`) parameter."""
+    if not isinstance(parameters, dict) or set(parameters) != set(PARAMETERS):
+        raise PolicyRefused("policy_malformed")
+    missing = [name for name in PARAMETERS if parameters[name] is None]
+    unsupported = [name for name in PARAMETERS if parameters[name] is not None and not _valid(name, parameters[name])]
+    if unsupported:
+        raise PolicyRefused("parameter_unsupported", unsupported)
+    if complete and missing:
+        raise PolicyRefused("parameter_not_approved", missing)
+    if not missing and parameters["creator_share_bps"] + parameters["platform_share_bps"] != 10000:
+        raise PolicyRefused("parameter_unsupported", ["creator_share_bps", "platform_share_bps"])
+    return parameters
+
+
+def draft(parameters, *, label, author_id):
+    """A new draft version. Parameters may be null here; they can never be changed afterwards."""
+    if not isinstance(label, str) or not LABEL.fullmatch(label):
+        raise PolicyRefused("policy_malformed")
+    check(parameters, complete=False)
+    return SharingPolicyVersion.objects.create(label=label, parameters=parameters,
+                                               content_hash=content_hash(parameters), author_id=author_id)
+
+
+def submit(version_id, *, actor_id):
+    with transaction.atomic():
+        version = SharingPolicyVersion.objects.select_for_update().get(pk=version_id)
+        if version.status != SharingPolicyVersion.Status.DRAFT:
+            raise PolicyRefused("policy_state")
+        if version.author_id != actor_id:
+            raise PolicyRefused("not_author")
+        version.status = SharingPolicyVersion.Status.SUBMITTED
+        version.save(update_fields=["status"])
+    return version
+
+
+def require_approver(approver_id):
+    """The approver's `fin_policy_approver` grant under step-up (DR-FIN-06, DR-FIN-41). Finance grants and the Identity
+    step-up proof are not built, so every approval is refused here."""
+    raise PolicyRefused("approver_authority_unavailable")
+
+
+def approve(version_id, *, approver_id, evidence_ref, effective_from, now=None):
+    now = now or timezone.now()
+    with transaction.atomic():
+        version = SharingPolicyVersion.objects.select_for_update().get(pk=version_id)
+        if version.status != SharingPolicyVersion.Status.SUBMITTED:
+            raise PolicyRefused("policy_state")
+        if approver_id == version.author_id:
+            raise PolicyRefused("self_approval")
+        if not isinstance(evidence_ref, str) or not EVIDENCE.fullmatch(evidence_ref):
+            raise PolicyRefused("independent_evidence_missing")
+        if effective_from is None or effective_from <= now:
+            raise PolicyRefused("retroactive_effect")
+        if content_hash(version.parameters) != version.content_hash:
+            raise PolicyRefused("policy_tampered")
+        check(version.parameters, complete=True)
+        require_approver(approver_id)
+        version.status = SharingPolicyVersion.Status.APPROVED
+        version.approver_id, version.independent_evidence_ref = approver_id, evidence_ref
+        version.effective_from, version.approved_at = effective_from, now
+        version.save(update_fields=["status", "approver_id", "independent_evidence_ref", "effective_from",
+                                    "approved_at"])
+    return version
+
+
+def active_parameters(version, now):
+    """The parameters of an approved, effective, untampered version, re-checked in full; or PolicyRefused."""
+    if version.environment != "sandbox_fixture":
+        raise PolicyRefused("policy_environment")
+    if version.status != SharingPolicyVersion.Status.APPROVED:
+        raise PolicyRefused("policy_not_approved")
+    if version.approver_id is None or version.approver_id == version.author_id or not version.independent_evidence_ref:
+        raise PolicyRefused("policy_not_approved")
+    if version.effective_from is None or version.effective_from > now:
+        raise PolicyRefused("policy_not_effective")
+    if content_hash(version.parameters) != version.content_hash:
+        raise PolicyRefused("policy_tampered")
+    return check(version.parameters, complete=True)

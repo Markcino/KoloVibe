@@ -134,11 +134,18 @@ class GuardTests(LedgerTestCase):
 @override_settings(FINANCE_POLICY=POLICY)
 class ScanTests(LedgerTestCase):
     def test_no_float_and_no_points_reference_in_finance_code(self):
-        """INV-05 and INV-19: the service code (not its prose) never names float or Points.
+        """INV-05 and INV-19: the service code (not its prose) never names float, and never names Points outside the
+        allocation basis.
+
+        Decision J (ADR-FIN-001; FIN accounting design 1.8) supersedes the original INV-19 wording: Finance holds a
+        finalized eligible-Points snapshot, received as a signed event, as relative allocation weights only. Only
+        the modules in WEIGHT_MODULES may name it; the ledger, posting, payment, fee, money and policy code may not,
+        and no module imports Points code (the inbox reads only the signed event; see also test_allocation).
 
         The service-identity modules are verbatim shared copies with timing floats and no money path; their drift
         test keeps them identical, so they are excluded here by name.
         """
+        weight_modules = ("models.py", "inbox.py", "snapshots.py", "allocation.py")
         import ast
         import pathlib
         root = pathlib.Path(__file__).resolve().parents[1] / "service"
@@ -158,4 +165,9 @@ class ScanTests(LedgerTestCase):
                     self.assertFalse(isinstance(node, ast.Constant) and isinstance(node.value, float), path)
                     for name in names:
                         self.assertNotIn(name, ("float", "FloatField"), path)
-                        self.assertNotIn("points", name.lower(), path)
+                        if path.name not in weight_modules:
+                            self.assertNotIn("points", name.lower(), path)
+                    if isinstance(node, ast.ImportFrom):  # Finance's own models may be imported; Points code never
+                        self.assertNotIn("points", (node.module or "").lower(), path)
+                    elif isinstance(node, ast.Import):
+                        self.assertFalse(any("points" in alias.name.lower() for alias in node.names), path)

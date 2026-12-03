@@ -203,3 +203,194 @@ class PaymentFact(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["payment", "aggregate_version"], name="fin_payment_fact_once")]
+
+
+# ---- P5-02: revenue records, Points snapshots and allocation runs (#314; FN-R-009, 020, 021, 030 to 034) -------------
+class InboxEvent(models.Model):
+    """One signed domain-v1 event Finance accepted (service/inbox.py). Append-only (migration 0006): the row and its
+    effect commit together, so a redelivery finds it and never repeats the effect."""
+    id = models.BigAutoField(primary_key=True)
+    producer = models.CharField(max_length=40)
+    event_id = models.UUIDField()
+    type = models.CharField(max_length=100)
+    envelope_digest = models.CharField(max_length=64)
+    received_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["producer", "event_id"], name="fin_inbox_event_once")]
+
+
+REVENUE_SOURCE_CLASSES = ("network_advertising", "direct_advertising", "sponsorship", "ticket_platform_fee",
+                          "ticket_face_value", "refund_or_chargeback", "other")
+
+
+class RevenueRecord(models.Model):
+    """A revenue record from a signed producer event (FN-R-020), unique per producer reference (FN-R-021).
+
+    `recorded` is the only state any code reaches today: recognition, collection and reconciliation need the
+    recognition rule (DR-FIN-12) and the reconciliation slice, so no journal is posted for a record. Its source,
+    amount and currency can never change, and it cannot be deleted (migration 0006)."""
+
+    class State(models.TextChoices):
+        RECORDED = "recorded", "Recorded"
+        RECOGNIZED = "recognized", "Recognized"
+        COLLECTED = "collected", "Collected"
+        RECONCILED = "reconciled", "Reconciled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    source_class = models.CharField(max_length=24)
+    producer = models.CharField(max_length=40)
+    provider_reference = models.CharField(max_length=128)
+    evidence_id = models.UUIDField()
+    evidence_hash = models.CharField(max_length=64)
+    currency = models.CharField(max_length=3)
+    amount_minor = models.BigIntegerField()
+    state = models.CharField(max_length=10, choices=State.choices, default=State.RECORDED)
+    inbox_event = models.OneToOneField(InboxEvent, on_delete=models.PROTECT, related_name="revenue_record")
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["producer", "provider_reference"], name="fin_revenue_reference_once"),
+            models.CheckConstraint(condition=Q(amount_minor__gt=0), name="fin_revenue_positive"),
+            models.CheckConstraint(condition=Q(source_class__in=REVENUE_SOURCE_CLASSES), name="fin_revenue_class"),
+            models.CheckConstraint(condition=Q(state__in=["recorded", "recognized", "collected", "reconciled"]),
+                                   name="fin_revenue_state"),
+        ]
+
+
+class PointsSnapshot(models.Model):
+    """A finalized eligible-Points snapshot announced by a signed Points event (Decision J; DEC-P2-05).
+
+    Points are relative, non-cash allocation weights only: nothing here or anywhere in Finance gives a point a money
+    value. The weights are accepted only when they hash to the signed `snapshot_hash` (PointsSnapshotLoad)."""
+    snapshot_id = models.UUIDField(primary_key=True)
+    period_id = models.UUIDField()
+    rule_version = models.CharField(max_length=80)
+    snapshot_hash = models.CharField(max_length=64)
+    inbox_event = models.OneToOneField(InboxEvent, on_delete=models.PROTECT, related_name="points_snapshot")
+    announced_at = models.DateTimeField(default=timezone.now)
+
+
+class PointsSnapshotLoad(models.Model):
+    """Exists only once the snapshot's rows have been verified against its signed hash and stored. Append-only."""
+    snapshot = models.OneToOneField(PointsSnapshot, primary_key=True, on_delete=models.PROTECT, related_name="load")
+    row_count = models.PositiveIntegerField()
+    total_points = models.BigIntegerField()
+    loaded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(total_points__gte=0), name="fin_snapshot_total")]
+
+
+class PointsSnapshotRow(models.Model):
+    """One account's eligible points in a snapshot: a weight, never an amount. Append-only."""
+    id = models.BigAutoField(primary_key=True)
+    snapshot = models.ForeignKey(PointsSnapshot, on_delete=models.PROTECT, related_name="rows")
+    account_id = models.UUIDField()
+    eligible_points = models.BigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["snapshot", "account_id"], name="fin_snapshot_row_once"),
+            models.CheckConstraint(condition=Q(eligible_points__gt=0), name="fin_snapshot_row_positive"),
+        ]
+
+
+class SharingPolicyVersion(models.Model):
+    """A revenue-sharing policy version (FIN accounting design 5.1; FN-R-030, FN-R-031).
+
+    Every parameter is required and nothing is defaulted, in code or here. The 40/60 split is a provisional owner
+    direction (DEC-P2-05) that only an approved version can carry. Only `sandbox_fixture` versions can exist. The
+    parameters, their hash and the author can never change (migration 0006); a change is a new version."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted"
+        APPROVED = "approved", "Approved"
+        SUPERSEDED = "superseded", "Superseded"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    label = models.CharField(max_length=80, unique=True)
+    environment = models.CharField(max_length=16, default="sandbox_fixture")
+    parameters = models.JSONField()
+    content_hash = models.CharField(max_length=64)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    author_id = models.UUIDField()
+    approver_id = models.UUIDField(null=True, blank=True)
+    independent_evidence_ref = models.CharField(max_length=128, blank=True, default="")
+    effective_from = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(environment="sandbox_fixture"), name="fin_sharing_policy_sandbox"),
+            models.CheckConstraint(condition=Q(status__in=["draft", "submitted", "approved", "superseded"]),
+                                   name="fin_sharing_policy_status"),
+            # An approved version names a different approver, independent evidence and a start date.
+            models.CheckConstraint(
+                condition=~Q(status="approved") | (Q(approver_id__isnull=False, effective_from__isnull=False,
+                                                     approved_at__isnull=False)
+                                                   & ~Q(independent_evidence_ref="") & ~Q(approver_id=F("author_id"))),
+                name="fin_sharing_policy_approval"),
+        ]
+
+
+class AllocationRun(models.Model):
+    """A computed creator-pool allocation (FIN accounting design 5.3). Immutable and append-only: review, approval and
+    posting (T5) are later, separate records, and an operator can never edit a figure (FN-R-040)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idempotency_key = models.CharField(max_length=128, unique=True)
+    policy_version = models.ForeignKey(SharingPolicyVersion, on_delete=models.PROTECT, related_name="runs")
+    policy_hash = models.CharField(max_length=64)
+    snapshot = models.ForeignKey(PointsSnapshot, on_delete=models.PROTECT, related_name="runs")
+    snapshot_hash = models.CharField(max_length=64)
+    currency = models.CharField(max_length=3)
+    revenue_total_minor = models.BigIntegerField()
+    creator_pool_minor = models.BigIntegerField()
+    platform_share_minor = models.BigIntegerField()
+    total_weight = models.BigIntegerField()
+    inputs_hash = models.CharField(max_length=64)
+    run_hash = models.CharField(max_length=64)
+    computed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(revenue_total_minor__gt=0, creator_pool_minor__gte=0, platform_share_minor__gte=0,
+                            total_weight__gt=0,
+                            revenue_total_minor=F("creator_pool_minor") + F("platform_share_minor")),
+                name="fin_allocation_run_conserves"),
+        ]
+
+
+class AllocationRunRevenue(models.Model):
+    """The revenue records a run allocated. A record enters at most one run. Append-only."""
+    id = models.BigAutoField(primary_key=True)
+    run = models.ForeignKey(AllocationRun, on_delete=models.PROTECT, related_name="revenue")
+    revenue_record = models.OneToOneField(RevenueRecord, on_delete=models.PROTECT, related_name="allocation")
+
+
+class AllocationLine(models.Model):
+    """One payee's share: floor(pool x weight / total weight), plus one minor unit when its remainder ranks within the
+    units left over (largest remainder, ties by ascending account id). Append-only."""
+    id = models.BigAutoField(primary_key=True)
+    run = models.ForeignKey(AllocationRun, on_delete=models.PROTECT, related_name="lines")
+    account_id = models.UUIDField()
+    weight = models.BigIntegerField()
+    floor_minor = models.BigIntegerField()
+    remainder = models.BigIntegerField()
+    rank = models.PositiveIntegerField()
+    adjustment_minor = models.PositiveSmallIntegerField()
+    amount_minor = models.BigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["run", "account_id"], name="fin_allocation_line_once"),
+            models.UniqueConstraint(fields=["run", "rank"], name="fin_allocation_line_rank"),
+            models.CheckConstraint(condition=Q(weight__gt=0, floor_minor__gte=0, remainder__gte=0,
+                                               adjustment_minor__lte=1,
+                                               amount_minor=F("floor_minor") + F("adjustment_minor")),
+                                   name="fin_allocation_line_sum"),
+        ]
