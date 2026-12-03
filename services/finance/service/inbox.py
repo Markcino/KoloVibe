@@ -120,7 +120,6 @@ def receive(event_id, event_type, envelope, signature, *, now=None):
     producer = event_signing.verify_domain(event_id, event_type, envelope, signature, audience=AUDIENCE,
                                            producers=PRODUCERS, now=now)
     parse, apply = HANDLERS[event_type]  # verify_domain refused every type PRODUCERS does not list
-    fact = parse(envelope["data"])
     digest = event_signing.body_digest(envelope)
     ident = UUID(envelope["event_id"])
 
@@ -132,6 +131,11 @@ def receive(event_id, event_type, envelope, signature, *, now=None):
             raise EventConflict("event_conflict")
         return "replayed"
 
+    # An exact replay is answered before parsing, so a later policy change cannot turn it into a refusal.
+    answer = replay()
+    if answer is not None:
+        return answer
+    fact = parse(envelope["data"])
     for attempt in (1, 2):
         answer = replay()
         if answer is not None:

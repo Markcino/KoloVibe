@@ -139,8 +139,9 @@ class ScanTests(LedgerTestCase):
 
         Decision J (ADR-FIN-001; FIN accounting design 1.8) supersedes the original INV-19 wording: Finance holds a
         finalized eligible-Points snapshot, received as a signed event, as relative allocation weights only. Only
-        the modules in WEIGHT_MODULES may name it; the ledger, posting, payment, fee, money and policy code may not,
-        and no module imports Points code (the inbox reads only the signed event; see also test_allocation).
+        the modules listed in `weight_modules` (paths relative to service/, so a same-named file in a subpackage is
+        not exempt) may name it; the ledger, posting, payment, fee, money and policy code may not, and no module
+        imports Points code (the inbox reads only the signed event; see also test_allocation).
 
         The service-identity modules are verbatim shared copies with timing floats and no money path; their drift
         test keeps them identical, so they are excluded here by name.
@@ -150,7 +151,7 @@ class ScanTests(LedgerTestCase):
         import pathlib
         root = pathlib.Path(__file__).resolve().parents[1] / "service"
         for path in root.rglob("*.py"):
-            if path.name in ("service_auth.py", "internal_client.py"):
+            if path.relative_to(root).as_posix() in ("service_auth.py", "internal_client.py"):
                 continue
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
@@ -165,7 +166,7 @@ class ScanTests(LedgerTestCase):
                     self.assertFalse(isinstance(node, ast.Constant) and isinstance(node.value, float), path)
                     for name in names:
                         self.assertNotIn(name, ("float", "FloatField"), path)
-                        if path.name not in weight_modules:
+                        if path.relative_to(root).as_posix() not in weight_modules:
                             self.assertNotIn("points", name.lower(), path)
                     if isinstance(node, ast.ImportFrom):  # Finance's own models may be imported; Points code never
                         self.assertNotIn("points", (node.module or "").lower(), path)

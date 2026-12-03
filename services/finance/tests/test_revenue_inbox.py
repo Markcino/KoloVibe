@@ -43,6 +43,13 @@ class RevenueRecordTests(SignedEvents, LedgerTestCase):
         self.assertEqual(inbox.receive(*message), "replayed")
         self.assertEqual(self.counts(), (1, 1, 0))
 
+    def test_an_exact_replay_is_answered_even_after_the_currency_policy_changes(self):
+        message = self.invoice()
+        inbox.receive(*message)
+        with override_settings(FINANCE_POLICY={}):
+            self.assertEqual(inbox.receive(*message), "replayed")
+        self.assertEqual(self.counts(), (1, 1, 0))
+
     def test_the_same_event_id_with_a_different_envelope_is_a_conflict(self):
         first = self.invoice("10.00")
         inbox.receive(*first)

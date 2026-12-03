@@ -15,11 +15,16 @@ Approval requires a submitted version, an approver who is not the author (FN-R-0
 evidence reference (DR-FIN-04) and an effective date strictly in the future. It then needs the approver's Finance grant
 under step-up (DR-FIN-06, DR-FIN-41). Neither exists yet, so `require_approver` refuses every approval: activation fails
 closed until that slice is built. Only `sandbox_fixture` versions can exist (DR-FIN-07).
+
+One version is in force at a time. Approving a version supersedes the approved one, which stays in force until the new
+version's start (`effective_until`) and never after; a new start must be later than the replaced version's start. The
+engine uses a version only when it is the one in force (`in_force`), and the database freezes every approval column.
 """
 import hashlib
 import re
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from . import money
@@ -119,7 +124,15 @@ def approve(version_id, *, approver_id, evidence_ref, effective_from, now=None):
         if content_hash(version.parameters) != version.content_hash:
             raise PolicyRefused("policy_tampered")
         check(version.parameters, complete=True)
+        current = SharingPolicyVersion.objects.select_for_update().filter(
+            environment=version.environment, status=SharingPolicyVersion.Status.APPROVED).first()
+        if current is not None and effective_from <= current.effective_from:
+            raise PolicyRefused("effective_overlap")  # the new version must start after the one it replaces
         require_approver(approver_id)
+        if current is not None:
+            # The version in force keeps applying until the new one starts, then never again.
+            current.status, current.effective_until = SharingPolicyVersion.Status.SUPERSEDED, effective_from
+            current.save(update_fields=["status", "effective_until"])
         version.status = SharingPolicyVersion.Status.APPROVED
         version.approver_id, version.independent_evidence_ref = approver_id, evidence_ref
         version.effective_from, version.approved_at = effective_from, now
@@ -128,16 +141,33 @@ def approve(version_id, *, approver_id, evidence_ref, effective_from, now=None):
     return version
 
 
+IN_FORCE_STATUSES = (SharingPolicyVersion.Status.APPROVED, SharingPolicyVersion.Status.SUPERSEDED)
+
+
+def in_force(now, environment="sandbox_fixture"):
+    """The one version in force at `now`: approved or superseded, started, and not yet ended. Windows never overlap
+    (approval supersedes the previous version at the new start), so there is at most one; more is refused."""
+    candidates = list(SharingPolicyVersion.objects.filter(environment=environment, status__in=IN_FORCE_STATUSES,
+                                                          effective_from__lte=now)
+                      .filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now))[:2])
+    if len(candidates) > 1:
+        raise PolicyRefused("policy_overlap")
+    return candidates[0] if candidates else None
+
+
 def active_parameters(version, now):
-    """The parameters of an approved, effective, untampered version, re-checked in full; or PolicyRefused."""
+    """The parameters of the version in force at `now`, untampered and re-checked in full; or PolicyRefused."""
     if version.environment != "sandbox_fixture":
         raise PolicyRefused("policy_environment")
-    if version.status != SharingPolicyVersion.Status.APPROVED:
+    if version.status not in IN_FORCE_STATUSES:
         raise PolicyRefused("policy_not_approved")
     if version.approver_id is None or version.approver_id == version.author_id or not version.independent_evidence_ref:
         raise PolicyRefused("policy_not_approved")
     if version.effective_from is None or version.effective_from > now:
         raise PolicyRefused("policy_not_effective")
+    current = in_force(now, version.environment)
+    if current is None or current.pk != version.pk:
+        raise PolicyRefused("policy_not_in_force")  # superseded, or not the version this instant falls in
     if content_hash(version.parameters) != version.content_hash:
         raise PolicyRefused("policy_tampered")
     return check(version.parameters, complete=True)

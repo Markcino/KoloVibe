@@ -1,9 +1,17 @@
 """P5-02 (#314): the signed inbox, revenue records, Points snapshots, sharing policy versions and allocation runs.
 
-The database refuses what the code never does (INV-02, FN-R-003, FN-R-040): inbox events, snapshots, their rows and
-loads, and allocation runs, their lines and revenue links are append-only; a revenue record and a policy version can
-never be deleted, and their identifying and monetary columns (a policy's parameters, hash and author) never change.
-On PostgreSQL the triggers reuse finance_refuse_change() from 0003; SQLite gets the same refusals for tests.
+The database refuses what the code never does (INV-02, FN-R-003, FN-R-030, FN-R-040):
+
+- inbox events, snapshots, their rows and loads, and allocation runs, their lines and revenue links are append-only;
+- a revenue record and a policy version can never be deleted, and their identifying and monetary columns (a policy's
+  parameters, hash and author) never change;
+- a revenue record's state moves only one step forward: recorded -> recognized -> collected -> reconciled;
+- a policy version's status moves only draft -> submitted -> approved -> superseded; once approved its approval
+  columns (approver, evidence, effective_from, approved_at) never change; superseding sets only `effective_until`;
+  a superseded version never changes again.
+
+On PostgreSQL every trigger calls finance_refuse_change() from 0003; SQLite gets the same refusals for tests. A
+frozen column named in an UPDATE (`UPDATE OF`) is refused even when its value is unchanged.
 """
 
 import django.db.models.deletion
@@ -21,6 +29,35 @@ FROZEN = {
     "service_sharingpolicyversion": ("id", "label", "environment", "parameters", "content_hash", "author_id",
                                      "created_at"),
 }
+REVENUE_STEPS = (("recorded", "recognized"), ("recognized", "collected"), ("collected", "reconciled"))
+POLICY_STEPS = (("draft", "submitted"), ("submitted", "approved"), ("approved", "superseded"))
+APPROVAL_COLUMNS = ("approver_id", "independent_evidence_ref", "effective_from", "approved_at")
+
+
+def _steps(column, steps):
+    allowed = " OR ".join(f"(OLD.{column} = '{old}' AND NEW.{column} = '{new}')" for old, new in steps)
+    return f"OLD.{column} <> NEW.{column} AND NOT ({allowed})"
+
+
+def _changed(columns, vendor):
+    differs = "IS DISTINCT FROM" if vendor == "postgresql" else "IS NOT"
+    return "(" + " OR ".join(f"OLD.{column} {differs} NEW.{column}" for column in columns) + ")"
+
+
+def _guards(vendor):
+    """(table, name, condition) for every conditional refusal."""
+    policy = "service_sharingpolicyversion"
+    return (
+        ("service_revenuerecord", "state_forward", _steps("state", REVENUE_STEPS)),
+        (policy, "status_forward", _steps("status", POLICY_STEPS)),
+        # Approved or superseded: the approval itself is fixed.
+        (policy, "approval_frozen",
+         f"OLD.status IN ('approved', 'superseded') AND {_changed(APPROVAL_COLUMNS, vendor)}"),
+        # Only superseding sets the end; nothing changes after that.
+        (policy, "window_frozen",
+         f"{_changed(('effective_until',), vendor)} AND NOT (OLD.status = 'approved' AND NEW.status = 'superseded')"),
+        (policy, "superseded_final", "OLD.status = 'superseded'"),
+    )
 
 
 def _triggers(vendor):
@@ -50,6 +87,16 @@ def _triggers(vendor):
         statements.append((f"CREATE TRIGGER finance_{table}_no_delete BEFORE DELETE ON {table} "
                            "BEGIN SELECT RAISE(ABORT, 'finance record is immutable'); END",
                            f"DROP TRIGGER finance_{table}_no_delete"))
+    for table, guard, condition in _guards(vendor):
+        name = f"finance_{table}_{guard}"
+        if vendor == "postgresql":
+            statements.append((f"CREATE TRIGGER {name} BEFORE UPDATE ON {table} FOR EACH ROW WHEN ({condition}) "
+                               "EXECUTE FUNCTION finance_refuse_change();",
+                               f"DROP TRIGGER {name} ON {table};"))
+            continue
+        statements.append((f"CREATE TRIGGER {name} BEFORE UPDATE ON {table} FOR EACH ROW WHEN {condition} "
+                           "BEGIN SELECT RAISE(ABORT, 'finance record transition refused'); END",
+                           f"DROP TRIGGER {name}"))
     return statements
 
 
@@ -150,11 +197,12 @@ class Migration(migrations.Migration):
                 ('approver_id', models.UUIDField(blank=True, null=True)),
                 ('independent_evidence_ref', models.CharField(blank=True, default='', max_length=128)),
                 ('effective_from', models.DateTimeField(blank=True, null=True)),
+                ('effective_until', models.DateTimeField(blank=True, null=True)),
                 ('created_at', models.DateTimeField(default=django.utils.timezone.now)),
                 ('approved_at', models.DateTimeField(blank=True, null=True)),
             ],
             options={
-                'constraints': [models.CheckConstraint(condition=models.Q(('environment', 'sandbox_fixture')), name='fin_sharing_policy_sandbox'), models.CheckConstraint(condition=models.Q(('status__in', ['draft', 'submitted', 'approved', 'superseded'])), name='fin_sharing_policy_status'), models.CheckConstraint(condition=models.Q(models.Q(('status', 'approved'), _negated=True), models.Q(('approved_at__isnull', False), ('approver_id__isnull', False), ('effective_from__isnull', False), models.Q(('independent_evidence_ref', ''), _negated=True), models.Q(('approver_id', models.F('author_id')), _negated=True)), _connector='OR'), name='fin_sharing_policy_approval')],
+                'constraints': [models.UniqueConstraint(condition=models.Q(('status', 'approved')), fields=('environment',), name='fin_sharing_policy_one_approved'), models.CheckConstraint(condition=models.Q(models.Q(('effective_until__gt', models.F('effective_from')), ('status', 'superseded')), models.Q(models.Q(('status', 'superseded'), _negated=True), ('effective_until__isnull', True)), _connector='OR'), name='fin_sharing_policy_window'), models.CheckConstraint(condition=models.Q(('environment', 'sandbox_fixture')), name='fin_sharing_policy_sandbox'), models.CheckConstraint(condition=models.Q(('status__in', ['draft', 'submitted', 'approved', 'superseded'])), name='fin_sharing_policy_status'), models.CheckConstraint(condition=models.Q(models.Q(('status__in', ['approved', 'superseded']), _negated=True), models.Q(('approved_at__isnull', False), ('approver_id__isnull', False), ('effective_from__isnull', False), models.Q(('independent_evidence_ref', ''), _negated=True), models.Q(('approver_id', models.F('author_id')), _negated=True)), _connector='OR'), name='fin_sharing_policy_approval')],
             },
         ),
         migrations.AddField(

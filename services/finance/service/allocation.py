@@ -4,8 +4,7 @@ FN-R-034, FN-R-040; Decision J; DEC-P2-05, DEC-P2-17).
 A run divides money that already exists as revenue; points only decide the proportions. Per currency:
 
 1. R = the sum of the chosen revenue records. Each must be reconciled, in that currency, of a class the policy lists
-   as shareable, and not already in another run. Today no code path reconciles a record (DR-FIN-12), so no real run
-   can be computed yet: the engine refuses rather than estimate.
+   as shareable, and not already in another run.
 2. Creator pool = R x creator_share_bps / 10000, rounded once in the policy's `pool_rounding`; the platform share is
    the complement, so pool + platform = R exactly.
 3. Each eligible account's share = floor(pool x points / total points); the minor units left over go one each by
@@ -15,6 +14,12 @@ Points never become money: no rate, value or conversion per point exists, multip
 leaves every share unchanged, and without revenue there is nothing to allocate. Every input is fixed and hashed: the
 same inputs reproduce the same `run_hash` whatever order they arrive in. A run is immutable, computed at most once per
 idempotency key, and posts nothing: review, two-person approval and the T5 journal (FIN design 6) come later.
+
+The engine refuses every run on its own while two of FIN design 5.3's fixed inputs do not exist: the allocation period
+with its ledger cut-off (DR-FIN-13; `require_period_cutoff`), and the signed payee-eligibility snapshot (DR-FIN-16;
+`require_eligibility_snapshot`). When they are decided and built they become hashed inputs of the run, the snapshot's
+period must match the run's, and only eligible payees are allocated. Until then no run is computed, whatever state
+revenue reaches.
 """
 import hashlib
 from uuid import UUID
@@ -38,6 +43,18 @@ class AllocationRefused(ValueError):
 
 def _sha(value):
     return hashlib.sha256(canonical(value)).hexdigest()
+
+
+def require_period_cutoff(snapshot):
+    """The allocation period, its match to the snapshot's period and the ledger cut-off (FIN design 5.3; DR-FIN-13).
+    The period and cut-off rule is undecided, so every run is refused here."""
+    raise AllocationRefused("period_cutoff_undecided")
+
+
+def require_eligibility_snapshot(snapshot):
+    """The signed payee-eligibility snapshot recorded in each run (FIN design 5.3; DR-FIN-16; FN-R-032). It is
+    undecided and not built, so every run is refused here."""
+    raise AllocationRefused("eligibility_snapshot_unavailable")
 
 
 def largest_remainder(pool, weights):
@@ -112,9 +129,13 @@ def compute(*, policy_version_id, snapshot_id, currency, revenue_record_ids, ide
                 raise AllocationRefused("currency_not_approved") from None
             if not PointsSnapshotLoad.objects.filter(snapshot=snapshot).exists():
                 raise AllocationRefused("snapshot_not_verified")
+            require_period_cutoff(snapshot)
+            require_eligibility_snapshot(snapshot)
             weights = list(snapshot.rows.values_list("account_id", "eligible_points"))
             records = _revenue(ids, currency, parameters["shareable_classes"])
             revenue = sum(record.amount_minor for record in records)
+            if revenue > money.MAX_MINOR:
+                raise AllocationRefused("revenue_out_of_range")
             pool = money.divide(revenue * parameters["creator_share_bps"], 10000, parameters["pool_rounding"])
             lines = largest_remainder(pool, weights)
             outputs = {"revenue_total": revenue, "creator_pool": pool, "platform_share": revenue - pool,
@@ -134,11 +155,16 @@ def compute(*, policy_version_id, snapshot_id, currency, revenue_record_ids, ide
                 for account, weight, floor, remainder, rank, adjustment, amount in lines])
             return run
     except IntegrityError:
-        # A concurrent run took this key, or one of these records: answer with the winner or refuse.
+        # A concurrent run took this key, or one of these records: answer with the winner or refuse. Any other
+        # integrity failure (a check constraint) is a defect and is raised as it is.
         existing = AllocationRun.objects.filter(idempotency_key=idempotency_key).first()
-        if existing is not None and existing.inputs_hash == inputs_hash:
-            return existing
-        raise AllocationRefused("revenue_already_allocated" if existing is None else "idempotency_conflict") from None
+        if existing is not None:
+            if existing.inputs_hash == inputs_hash:
+                return existing
+            raise AllocationRefused("idempotency_conflict") from None
+        if AllocationRunRevenue.objects.filter(revenue_record_id__in=ids).exists():
+            raise AllocationRefused("revenue_already_allocated") from None
+        raise
 
 
 def recompute_hash(run):

@@ -3,7 +3,9 @@ FN-R-040; Decision J; DEC-P2-05, DEC-P2-17).
 
 Every policy value here is an obviously artificial sandbox fixture, not a recommendation. The one exception is the
 test that loads the provisional 40/60 owner direction to show it cannot be activated while the other rules are open.
-Revenue records are marked reconciled directly because no reconciliation slice exists yet; that stands in for it.
+Revenue records are stepped to reconciled directly because no reconciliation slice exists yet; that stands in for it.
+The allocation period, ledger cut-off and payee-eligibility snapshot (DR-FIN-13, DR-FIN-16) are undecided, so the
+engine refuses every run on its own; AllocationTestCase stands in for them, and UndecidedInputTests proves the refusal.
 """
 import random
 import re
@@ -35,18 +37,29 @@ class _Rollback(Exception):
 
 
 class AllocationTestCase(SignedEvents, LedgerTestCase):
+    stand_in_for_undecided_inputs = True
+
     def setUp(self):
         super().setUp()
         self.now = timezone.now()
+        self.approvals = 0
+        if self.stand_in_for_undecided_inputs:
+            for name in ("require_period_cutoff", "require_eligibility_snapshot"):
+                patcher = patch.object(allocation, name)
+                patcher.start()
+                self.addCleanup(patcher.stop)
 
     def policy(self, label="fixture-1", **changes):
         """An approved sandbox-fixture version. Approval authority (grants, step-up) is not built, so the test stands
-        in for it; every other approval rule still runs."""
+        in for it; every other approval rule still runs. Each new version starts 10 s after the previous one and
+        supersedes it from then on."""
         version = sharing_policy.draft({**FIXTURE, **changes}, label=label, author_id=AUTHOR)
         sharing_policy.submit(version.id, actor_id=AUTHOR)
+        self.approvals += 1
         with patch.object(sharing_policy, "require_approver"):
             return sharing_policy.approve(version.id, approver_id=APPROVER, evidence_ref="test-evidence:fixture",
-                                          effective_from=self.now + timedelta(seconds=1), now=self.now)
+                                          effective_from=self.now + timedelta(seconds=10 * self.approvals),
+                                          now=self.now)
 
     def snapshot(self, rows):
         snapshot_id, period_id = uuid.uuid4(), uuid.uuid4()
@@ -62,15 +75,18 @@ class AllocationTestCase(SignedEvents, LedgerTestCase):
             message = self.invoice(amount, currency)
             inbox.receive(*message)
             record = RevenueRecord.objects.get(provider_reference=f"invoice:{message[2]['data']['invoice_id']}")
-            if reconciled:  # stands in for the reconciliation slice (FN-R-023); only the state column may change
-                RevenueRecord.objects.filter(pk=record.pk).update(state=RevenueRecord.State.RECONCILED)
+            if reconciled:  # stands in for the reconciliation slice (FN-R-023): one forward step at a time
+                for state in ("recognized", "collected", "reconciled"):
+                    RevenueRecord.objects.filter(pk=record.pk).update(state=state)
             ids.append(record.id)
         return ids
 
-    def compute(self, version, snapshot_id, ids, key="allocation-run-000001", currency="USD", later=True):
+    def compute(self, version, snapshot_id, ids, key="allocation-run-000001", currency="USD", later=True, at=None):
+        """By default, 1 s into `version`'s own window; `later=False` is before any version starts."""
+        if at is None:
+            at = (version.effective_from or self.now) + timedelta(seconds=1) if later else self.now
         return allocation.compute(policy_version_id=version.id, snapshot_id=snapshot_id, currency=currency,
-                                  revenue_record_ids=ids, idempotency_key=key,
-                                  now=self.now + timedelta(seconds=2) if later else self.now)
+                                  revenue_record_ids=ids, idempotency_key=key, now=at)
 
     def refused(self, code, **kwargs):
         with self.assertRaises(allocation.AllocationRefused) as caught:
@@ -330,6 +346,119 @@ class SharingPolicyTests(AllocationTestCase):
                                                 content_hash=sharing_policy.content_hash(FIXTURE), author_id=AUTHOR,
                                                 approver_id=AUTHOR, independent_evidence_ref="x",
                                                 effective_from=self.now, approved_at=self.now)
+
+
+def _refused_by_database(test, queryset, **change):
+    with test.assertRaises((IntegrityError, DatabaseError)), transaction.atomic():
+        queryset.update(**change)
+
+
+class ApprovalImmutabilityTests(AllocationTestCase):
+    """Review finding 1: once approved, nothing about the approval can change, in the database itself."""
+
+    def test_an_approved_version_cannot_be_backdated_reset_or_reattributed(self):
+        version = self.policy()
+        approved = SharingPolicyVersion.objects.filter(pk=version.pk)
+        for change in ({"effective_from": self.now - timedelta(days=30)}, {"status": "draft"},
+                       {"status": "submitted"}, {"approver_id": uuid.UUID(int=3)},
+                       {"independent_evidence_ref": "test-evidence:other"},
+                       {"approved_at": self.now - timedelta(days=1)},
+                       {"effective_until": self.now + timedelta(days=1)}):
+            with self.subTest(change=change):
+                _refused_by_database(self, approved, **change)
+        stored = approved.get()
+        self.assertEqual((stored.status, stored.effective_from, stored.approver_id, stored.effective_until),
+                         ("approved", version.effective_from, APPROVER, None))
+
+    def test_status_moves_only_forward_one_step_and_a_superseded_version_is_final(self):
+        draft = sharing_policy.draft(FIXTURE, label="direct-jump", author_id=AUTHOR)
+        drafts = SharingPolicyVersion.objects.filter(pk=draft.pk)
+        _refused_by_database(self, drafts, status="approved", approver_id=APPROVER,
+                             independent_evidence_ref="test-evidence:x", effective_from=self.now,
+                             approved_at=self.now)
+        _refused_by_database(self, drafts, status="superseded")
+        first = self.policy("first")
+        self.policy("second")  # supersedes the first from its own start
+        superseded = SharingPolicyVersion.objects.filter(pk=first.pk)
+        self.assertEqual(superseded.get().status, "superseded")
+        for change in ({"status": "approved"}, {"effective_until": self.now + timedelta(days=9)},
+                       {"effective_from": self.now}):
+            with self.subTest(change=change):
+                _refused_by_database(self, superseded, **change)
+
+
+class PolicyInForceTests(AllocationTestCase):
+    """Review finding 2: exactly one version is in force at any instant, and only it can be used."""
+
+    def setUp(self):
+        super().setUp()
+        self.snapshot_id = self.snapshot(rows((A, 1), (B, 1)))
+
+    def test_approval_supersedes_the_previous_version_at_the_new_start(self):
+        old, new = self.policy("old"), self.policy("new", creator_share_bps=2000, platform_share_bps=8000)
+        old.refresh_from_db()
+        self.assertEqual((old.status, old.effective_until), ("superseded", new.effective_from))
+        self.assertEqual(sharing_policy.in_force(old.effective_from + timedelta(seconds=1)).pk, old.pk)
+        self.assertEqual(sharing_policy.in_force(new.effective_from).pk, new.pk)
+        self.assertIsNone(sharing_policy.in_force(self.now))
+        # The old version applies only inside its window; the new one only inside its own.
+        self.refused("policy_not_in_force", version=old, snapshot_id=self.snapshot_id, ids=self.records("10.00"),
+                     at=new.effective_from + timedelta(seconds=1))
+        self.refused("policy_not_effective", version=new, snapshot_id=self.snapshot_id, ids=self.records("10.00"),
+                     at=old.effective_from + timedelta(seconds=1))
+        run = self.compute(old, self.snapshot_id, self.records("10.00"), key="allocation-run-old-window")
+        self.assertEqual(run.creator_pool_minor, 500)
+        run = self.compute(new, self.snapshot_id, self.records("10.00"), key="allocation-run-new-window")
+        self.assertEqual(run.creator_pool_minor, 200)
+
+    def test_a_new_version_must_start_after_the_one_it_replaces_and_two_cannot_be_approved(self):
+        current = self.policy("current")
+        later = sharing_policy.draft(FIXTURE, label="overlapping", author_id=AUTHOR)
+        sharing_policy.submit(later.id, actor_id=AUTHOR)
+        with patch.object(sharing_policy, "require_approver"), \
+                self.assertRaises(sharing_policy.PolicyRefused) as caught:
+            sharing_policy.approve(later.id, approver_id=APPROVER, evidence_ref="test-evidence:fixture",
+                                   effective_from=current.effective_from, now=self.now)
+        self.assertEqual(caught.exception.code, "effective_overlap")
+        current.refresh_from_db()
+        self.assertEqual(current.status, "approved")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            SharingPolicyVersion.objects.create(
+                label="second-approved", status="approved", parameters=FIXTURE,
+                content_hash=sharing_policy.content_hash(FIXTURE), author_id=AUTHOR, approver_id=APPROVER,
+                independent_evidence_ref="test-evidence:x", effective_from=self.now, approved_at=self.now)
+
+
+class UndecidedInputTests(AllocationTestCase):
+    """Review finding 3: the engine refuses on its own while the period, ledger cut-off and payee-eligibility snapshot
+    (FIN design 5.3; DR-FIN-13, DR-FIN-16) are undecided, even with reconciled revenue and an approved policy."""
+    stand_in_for_undecided_inputs = False
+
+    def test_every_run_is_refused_until_the_period_cutoff_and_eligibility_exist(self):
+        version, snapshot_id, ids = self.policy(), self.snapshot(rows((A, 1))), self.records("10.00")
+        self.refused("period_cutoff_undecided", version=version, snapshot_id=snapshot_id, ids=ids)
+        with patch.object(allocation, "require_period_cutoff"):
+            self.refused("eligibility_snapshot_unavailable", version=version, snapshot_id=snapshot_id, ids=ids)
+        self.assertEqual((AllocationRun.objects.count(), AllocationRunRevenue.objects.count()), (0, 0))
+
+
+class RevenueStateTests(AllocationTestCase):
+    def test_a_revenue_record_moves_only_one_step_forward(self):
+        record = RevenueRecord.objects.filter(pk=self.records("1.00", reconciled=False)[0])
+        for state in ("collected", "reconciled"):  # skipping a step
+            with self.subTest(state=state):
+                _refused_by_database(self, record, state=state)
+        record.update(state="recognized")
+        _refused_by_database(self, record, state="recorded")  # backwards
+        record.update(state="collected")
+        record.update(state="reconciled")
+        _refused_by_database(self, record, state="collected")
+        self.assertEqual(record.get().state, "reconciled")
+
+    def test_a_pool_beyond_the_largest_amount_is_refused(self):
+        version, snapshot_id = self.policy(), self.snapshot(rows((A, 1)))
+        ids = self.records("46116860184273879.04", "46116860184273879.04")  # 2 x 2^62 minor units > 2^63 - 1
+        self.refused("revenue_out_of_range", version=version, snapshot_id=snapshot_id, ids=ids)
 
 
 class NoPointsToCashTests(LedgerTestCase):

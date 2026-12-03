@@ -229,7 +229,9 @@ class RevenueRecord(models.Model):
 
     `recorded` is the only state any code reaches today: recognition, collection and reconciliation need the
     recognition rule (DR-FIN-12) and the reconciliation slice, so no journal is posted for a record. Its source,
-    amount and currency can never change, and it cannot be deleted (migration 0006)."""
+    amount and currency can never change, it cannot be deleted, and its state only moves one step forward
+    (migration 0006). A frozen column named in an UPDATE is refused even with its old value: save with
+    `update_fields`."""
 
     class State(models.TextChoices):
         RECORDED = "recorded", "Recorded"
@@ -302,7 +304,12 @@ class SharingPolicyVersion(models.Model):
 
     Every parameter is required and nothing is defaulted, in code or here. The 40/60 split is a provisional owner
     direction (DEC-P2-05) that only an approved version can carry. Only `sandbox_fixture` versions can exist. The
-    parameters, their hash and the author can never change (migration 0006); a change is a new version."""
+    parameters, their hash and the author can never change (migration 0006); a change is a new version.
+
+    Status moves only draft -> submitted -> approved -> superseded. Once approved, the approval columns never change;
+    superseding sets only `effective_until` (the next version's start), after which nothing changes. At most one
+    version is approved at a time, so the version in force at any instant is unique. The database refuses any other
+    change, and a frozen column named in an UPDATE is refused even with its old value: save with `update_fields`."""
 
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
@@ -320,17 +327,25 @@ class SharingPolicyVersion(models.Model):
     approver_id = models.UUIDField(null=True, blank=True)
     independent_evidence_ref = models.CharField(max_length=128, blank=True, default="")
     effective_from = models.DateTimeField(null=True, blank=True)
+    effective_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     approved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(fields=["environment"], condition=Q(status="approved"),
+                                    name="fin_sharing_policy_one_approved"),
+            # Only a superseded version has an end, and it ends after it starts.
+            models.CheckConstraint(
+                condition=Q(status="superseded", effective_until__gt=F("effective_from"))
+                | (~Q(status="superseded") & Q(effective_until__isnull=True)),
+                name="fin_sharing_policy_window"),
             models.CheckConstraint(condition=Q(environment="sandbox_fixture"), name="fin_sharing_policy_sandbox"),
             models.CheckConstraint(condition=Q(status__in=["draft", "submitted", "approved", "superseded"]),
                                    name="fin_sharing_policy_status"),
-            # An approved version names a different approver, independent evidence and a start date.
+            # An approved (or later superseded) version names a different approver, independent evidence and a start.
             models.CheckConstraint(
-                condition=~Q(status="approved") | (Q(approver_id__isnull=False, effective_from__isnull=False,
+                condition=~Q(status__in=["approved", "superseded"]) | (Q(approver_id__isnull=False, effective_from__isnull=False,
                                                      approved_at__isnull=False)
                                                    & ~Q(independent_evidence_ref="") & ~Q(approver_id=F("author_id"))),
                 name="fin_sharing_policy_approval"),
