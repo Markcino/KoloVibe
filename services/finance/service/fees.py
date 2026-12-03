@@ -5,15 +5,7 @@ payment whose total does not match. The formula shape (a percentage per line rou
 part once per order) mirrors services/events/service/orders.py and awaits DR-EV-21 confirmation.
 """
 from . import policy
-
-
-def _round(numerator, denominator, mode):
-    whole, rest = divmod(numerator, denominator)
-    if mode == "down" or rest == 0:
-        return whole
-    if 2 * rest > denominator or (2 * rest == denominator and (mode == "half_up" or whole % 2)):
-        return whole + 1
-    return whole
+from .money import divide as _round
 
 
 def split(lines, currency, policy_id):
