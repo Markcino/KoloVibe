@@ -4,6 +4,11 @@ that every journal has at least two postings and balances per currency (INV-01).
 The application already refuses these cases (service/ledger.py); the triggers stop a direct SQL write or a future
 code path from doing what the ledger forbids. A least-privilege INSERT-only runtime role (DR-EV-06 model) remains a
 deployment task and is not configured here.
+
+Corrected in place for #313: as first merged, this migration could not apply on PostgreSQL (the `%` in RAISE was read
+as a query placeholder, and the CASE in finance_check_journal() failed on service_journal rows). Finance had never been
+deployed, so no PostgreSQL database ever recorded it; the SQLite branch is unchanged. The SQL is therefore executed
+with params=None, so it reaches PostgreSQL verbatim.
 """
 from django.db import migrations
 
@@ -21,8 +26,14 @@ CREATE TRIGGER finance_posting_append_only BEFORE UPDATE OR DELETE ON service_po
   FOR EACH ROW EXECUTE FUNCTION finance_refuse_change();
 CREATE FUNCTION finance_check_journal() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-  journal uuid := CASE WHEN TG_TABLE_NAME = 'service_journal' THEN NEW.id ELSE NEW.journal_id END;
+  journal uuid;
 BEGIN
+  -- Separate branches: PL/pgSQL plans a whole CASE expression, and service_journal rows have no journal_id field.
+  IF TG_TABLE_NAME = 'service_journal' THEN
+    journal := NEW.id;
+  ELSE
+    journal := NEW.journal_id;
+  END IF;
   IF (SELECT count(*) FROM service_posting WHERE journal_id = journal) < 2 THEN
     RAISE EXCEPTION 'finance journal % has fewer than two postings', journal
       USING ERRCODE = 'integrity_constraint_violation';
@@ -59,7 +70,7 @@ def _sqlite(table, operation):
 
 def forwards(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        schema_editor.execute(POSTGRES)
+        schema_editor.execute(POSTGRES, params=None)
         return
     for table in TABLES:
         for operation in ("UPDATE", "DELETE"):
@@ -68,7 +79,7 @@ def forwards(apps, schema_editor):
 
 def backwards(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        schema_editor.execute(POSTGRES_REVERSE)
+        schema_editor.execute(POSTGRES_REVERSE, params=None)
         return
     for table in TABLES:
         for operation in ("UPDATE", "DELETE"):

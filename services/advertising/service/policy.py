@@ -4,8 +4,17 @@ DR-AD-10 to DR-AD-15 (how many open advertisers per account, team size, invitati
 decisions that are not yet recorded, and so are DR-AD-12 (verification evidence kinds, reason codes, policy
 version, number of submissions) and DR-AD-14 (suspension reason codes). Nothing here supplies a default: an absent or malformed value refuses the
 operation that needs it with 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
+
+AD E3 adds the campaign and creative values, all undecided too: DR-AD-21 (campaign currencies and the minimum and
+maximum budget), DR-AD-23 (schedule: lead time before the start, longest flight), DR-AD-30 (approved placements),
+DR-AD-24 and DR-AD-25 (review reason codes, which carry the prohibited categories, and the review policy versions),
+DR-AD-26 (text limits, which may only narrow the DOC-205 bounds, and the scripts creative text may use), DR-AD-62
+(terms creative text may not spell, such as the "Sponsored" label) and DR-AD-27 (hosts an outward destination may
+never use; read only while that flag is open).
 """
+import re
 from datetime import timedelta
+from uuid import UUID
 
 from django.conf import settings
 
@@ -19,13 +28,26 @@ BOUNDS = {
     "max_pending_invitations_per_advertiser": 1000,
     "invitation_ttl_hours": 24 * 30,
     "max_verification_submissions": 20,
+    "campaign_max_flight_days": 366,
+    "creative_headline_max_length": 120,  # DOC-205 P2Creative.headline maxLength
+    "creative_body_max_length": 500,  # DOC-205 P2Creative.body maxLength
+}
+# name -> technical upper bound for values where zero is a meaningful owner answer.
+COUNTS = {
+    "campaign_min_start_lead_hours": 24 * 90,
 }
 # name -> the largest number of codes a vocabulary may hold; each entry must be a DOC-205 reason-code string.
 VOCABULARIES = {
     "verification_evidence_kinds": 50,
     "verification_reason_codes": 200,
     "enforcement_reason_codes": 200,
+    "campaign_review_reason_codes": 200,
+    "creative_review_reason_codes": 200,
+    "creative_reserved_terms": 200,
+    "creative_text_scripts": 50,
 }
+MAX_BUDGET_MINOR = 10 ** 15  # engineering bound on a stored amount, not a budget policy
+HOST = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 
 def unavailable():
@@ -35,6 +57,13 @@ def unavailable():
 def value(name):
     raw = settings.ADVERTISING_POLICY.get(name)
     if type(raw) is not int or not 1 <= raw <= BOUNDS[name]:
+        raise unavailable()
+    return raw
+
+
+def count(name):
+    raw = settings.ADVERTISING_POLICY.get(name)
+    if type(raw) is not int or not 0 <= raw <= COUNTS[name]:
         raise unavailable()
     return raw
 
@@ -56,9 +85,55 @@ def vocabulary(name):
     return frozenset(raw)
 
 
-def verification_policy_version():
-    """The version label of the verification policy a reviewer must cite when deciding."""
-    raw = settings.ADVERTISING_POLICY.get("verification_policy_version")
+def policy_version(name):
+    """The version label of a reviewed policy that a reviewer must cite when deciding."""
+    raw = settings.ADVERTISING_POLICY.get(name)
     if not _is_code(raw):
         raise unavailable()
     return raw
+
+
+def verification_policy_version():
+    """The version label of the verification policy a reviewer must cite when deciding."""
+    return policy_version("verification_policy_version")
+
+
+def campaign_currencies():
+    """DR-AD-21 as {ISO code: (minor-unit exponent, minimum total budget, maximum total budget)} in minor units."""
+    raw = settings.ADVERTISING_POLICY.get("campaign_currencies")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
+        raise unavailable()
+    currencies = {}
+    for item in raw:
+        if (not isinstance(item, dict) or set(item) != {"code", "exponent", "min_total_minor", "max_total_minor"}
+                or not isinstance(item["code"], str) or not re.fullmatch(r"[A-Z]{3}", item["code"])
+                or type(item["exponent"]) is not int or not 0 <= item["exponent"] <= 4
+                or type(item["min_total_minor"]) is not int or type(item["max_total_minor"]) is not int
+                or not 1 <= item["min_total_minor"] <= item["max_total_minor"] <= MAX_BUDGET_MINOR
+                or item["code"] in currencies):
+            raise unavailable()
+        currencies[item["code"]] = (item["exponent"], item["min_total_minor"], item["max_total_minor"])
+    return currencies
+
+
+def approved_placements():
+    """DR-AD-30: the placement ids a campaign may name, as canonical UUID strings."""
+    raw = settings.ADVERTISING_POLICY.get("approved_placement_ids")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 100 or len(set(raw)) != len(raw):
+        raise unavailable()
+    for item in raw:
+        try:
+            if not isinstance(item, str) or str(UUID(item)) != item:
+                raise unavailable()
+        except ValueError:
+            raise unavailable() from None
+    return frozenset(raw)
+
+
+def blocked_destination_hosts():
+    """DR-AD-27: hosts (shorteners, redirectors) an outward destination may never use, nor any subdomain of them."""
+    raw = settings.ADVERTISING_POLICY.get("destination_blocked_hosts")
+    if (not isinstance(raw, list) or not 1 <= len(raw) <= 1000 or len(set(raw)) != len(raw)
+            or not all(isinstance(item, str) and HOST.fullmatch(item) for item in raw)):
+        raise unavailable()
+    return frozenset(raw)
