@@ -15630,7 +15630,7 @@ paths:
       - Events
       summary: POST /events/{event}/orders
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - PAY-R-003; EV-R-030..065
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -15723,7 +15723,7 @@ paths:
       - Events
       summary: GET /orders
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -15816,7 +15816,7 @@ paths:
       - Events
       summary: GET /orders/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -15900,7 +15900,7 @@ paths:
       - Events
       summary: POST /orders/{id}/cancel
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -16173,7 +16173,7 @@ paths:
       - Events
       summary: GET /organizers/{id}/events/{event}/orders
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;

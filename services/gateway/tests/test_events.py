@@ -213,6 +213,28 @@ class EventsGatewayTests(SimpleTestCase):
         self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {"reservation_id": str(reservation)})
         self.assertIs(actor.call_args.kwargs["require_verified_email"], False)
 
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_orders_need_a_verified_email_to_create_and_carry_only_path_ids(self, actor, peer):
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        event, reservation = uuid4(), uuid4()
+        response = self.call({"POST": "order_create"}, body={"reservation_id": str(reservation)},
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, event_id=event)
+        self.assertEqual(response.status_code, 202)
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], True)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["actor_id"], envelope["data"]),
+                         (ACTOR, {"reservation_id": str(reservation), "event_id": str(event)}))
+        order = uuid4()
+        self.call({"POST": "order_cancel"}, body={"version": 1, "reason_code": "changed_mind"},
+                  headers={"HTTP_IDEMPOTENCY_KEY": KEY}, order_id=order)
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"],
+                         {"version": 1, "reason_code": "changed_mind", "order_id": str(order)})
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], False)
+        peer.reset_mock()
+        self.assertEqual(self.call({"GET": "order_list"}, method="GET", query="?buyer=x").status_code, 400)
+        peer.assert_not_called()
+
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "organizer_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))

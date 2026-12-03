@@ -2,7 +2,7 @@
 import uuid
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 
@@ -443,6 +443,61 @@ class ReservationItem(models.Model):
             models.UniqueConstraint(fields=["reservation", "ticket_type"], name="evt_reservation_item_once"),
             models.CheckConstraint(condition=Q(quantity__gte=1), name="evt_reservation_item_quantity"),
         ]
+
+
+class Order(models.Model):
+    """A buyer's order for one reservation (DOC-205 order lifecycle). Its pricing snapshot is frozen at creation.
+
+    Only a Finance-verified payment success may mark it paid (DEC-P2-24); Events never posts or infers money.
+    """
+
+    class State(models.TextChoices):
+        PENDING_PAYMENT = "pending_payment", "Pending payment"
+        PAID = "paid", "Paid"
+        EXPIRED = "expired", "Expired"
+        CANCELLED = "cancelled", "Cancelled"
+        REFUND_PENDING = "refund_pending", "Refund pending"
+        PARTIALLY_REFUNDED = "partially_refunded", "Partially refunded"
+        REFUNDED = "refunded", "Refunded"
+        EXCEPTION = "exception", "Exception"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="orders")
+    organizer = models.ForeignKey(Organizer, on_delete=models.PROTECT, related_name="orders")
+    reservation = models.OneToOneField(Reservation, on_delete=models.PROTECT, related_name="order")
+    account_id = models.UUIDField()
+    state = models.CharField(max_length=18, choices=State.choices, default=State.PENDING_PAYMENT)
+    version = models.PositiveIntegerField(default=1)
+    currency = models.CharField(max_length=3)
+    subtotal_minor = models.BigIntegerField()
+    fee_minor = models.BigIntegerField()
+    total_minor = models.BigIntegerField()
+    fee_bearer = models.CharField(max_length=9)
+    fee_policy_id = models.UUIDField()
+    refund_policy_id = models.UUIDField()
+    pricing_snapshot = models.JSONField()
+    pricing_snapshot_hash = models.CharField(max_length=64)
+    payment_id = models.UUIDField(null=True, blank=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["pending_payment", "paid", "expired", "cancelled",
+                                                          "refund_pending", "partially_refunded", "refunded",
+                                                          "exception"]), name="evt_order_state"),
+            models.CheckConstraint(condition=Q(subtotal_minor__gte=0, fee_minor__gte=0, total_minor__gt=0),
+                                   name="evt_order_amounts"),
+            # The buyer pays the fee on top, or the organizer bears it out of the price; nothing else adds up.
+            models.CheckConstraint(
+                condition=(Q(fee_bearer="buyer", total_minor=F("subtotal_minor") + F("fee_minor"))
+                           | Q(fee_bearer="organizer", total_minor=F("subtotal_minor"),
+                               fee_minor__lte=F("subtotal_minor"))),
+                name="evt_order_total"),
+        ]
+        indexes = [models.Index(fields=["account_id", "id"], name="evt_order_account_idx"),
+                   models.Index(fields=["event", "id"], name="evt_order_event_idx")]
 
 
 class IdempotencyRecord(models.Model):

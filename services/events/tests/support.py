@@ -19,7 +19,12 @@ POLICY = {"max_open_organizers_per_account": 3, "max_active_members_per_organize
           "event_review_policy_version": "evt_review_v1",
           "event_cancellation_reason_codes": ["venue_unavailable", "organizer_decision"],
           "ticket_currencies": [{"code": "USD", "exponent": 2}, {"code": "LRD", "exponent": 2}],
-          "reservation_hold_minutes": 10, "max_tickets_per_order": 6, "max_tickets_per_account_per_event": 10}
+          "reservation_hold_minutes": 10, "max_tickets_per_order": 6, "max_tickets_per_account_per_event": 10,
+          # Test data only: DR-EV-21 (fees) and DR-EV-25 (refunds) have no owner values yet.
+          "ticket_fee_policy": {"id": "5f0c6d1e-0000-4000-8000-00000000fee1", "percent_bps": 500,
+                                "fixed_minor": {"USD": 25, "LRD": 0}, "bearer": "buyer", "rounding": "half_up"},
+          "ticket_refund_policy_id": "5f0c6d1e-0000-4000-8000-0000000a0ef1",
+          "order_cancellation_reason_codes": ["changed_mind", "duplicate_order"]}
 
 
 def proof(operation_id, resource_id, command):

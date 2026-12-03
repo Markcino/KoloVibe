@@ -59,6 +59,11 @@ def patterns():
         routes += [
             route("events/<uuid:event_id>/reservations", POST="reservation_create"),
             route("reservations/<uuid:reservation_id>", GET="reservation_get", DELETE="reservation_release"),
+            route("events/<uuid:event_id>/orders", POST="order_create"),
+            route("orders", GET="order_list"),
+            route("orders/<uuid:order_id>", GET="order_get"),
+            route("orders/<uuid:order_id>/cancel", POST="order_cancel"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/orders", GET="organizer_order_list"),
         ]
     if enabled("event_admin"):
         routes += [

@@ -280,9 +280,13 @@ class DeliveryTests(Base):
             "enabled": True, "timezone": "UTC", "start": "00:00", "end": "23:59"})
         self.notify()
         self.notify(key="NT-MOD-OUTCOME")
-        # Noon on the next day: inside the quiet hours and after the notifications were created, whatever time the
-        # suite runs (noon today is in the past for a run after midday UTC, so nothing would be due).
-        noon = (timezone.now() + timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
+        # The next noon UTC: inside the quiet hours, after the notifications were created and, whatever time the
+        # suite runs, within the one-day test session (noon tomorrow is more than a day away before midday UTC, which
+        # would expire the device's session and suppress the activity item as no_device instead).
+        now = timezone.now()
+        noon = now.replace(hour=12, minute=0, second=0, microsecond=0)
+        if noon <= now:
+            noon += timedelta(days=1)
         with patch("django.utils.timezone.now", return_value=noon):
             notifications.dispatch_due(self.providers(), now=noon + timedelta(seconds=1))
         states = dict(NotificationDelivery.objects.values_list("notification__key", "reason"))

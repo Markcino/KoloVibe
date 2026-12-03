@@ -37,6 +37,7 @@ VOCABULARIES = {
     "counties": 200,
     "event_review_reason_codes": 200,
     "event_cancellation_reason_codes": 200,
+    "order_cancellation_reason_codes": 200,
 }
 
 
@@ -124,3 +125,44 @@ def ticket_currencies():
             raise unavailable()
         currencies[item["code"]] = item["exponent"]
     return currencies
+
+
+FEE_BEARERS = ("buyer", "organizer")
+FEE_ROUNDING = ("half_up", "half_even", "down")
+MAX_FIXED_FEE_MINOR = 10 ** 9  # engineering bound on a stored amount, not a fee policy
+
+
+def _policy_id(raw):
+    from uuid import UUID
+    try:
+        return str(UUID(raw)) == raw
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+def ticket_fee_policy():
+    """The reviewed ticket fee policy (DR-EV-21), applied server-side and frozen into each order's snapshot.
+
+    `{"id": uuid, "percent_bps": 0..10000, "fixed_minor": {currency: minor units}, "bearer": "buyer"|"organizer",
+    "rounding": "half_up"|"half_even"|"down"}`. The percentage applies to each line and is rounded per line in the
+    named mode; the fixed part applies once per order in the order's currency. No value is supplied here: until the
+    file has one, no order can be created. Tax is not modelled at all (DR-EV-21 needs legal input).
+    """
+    raw = settings.EVENTS_POLICY.get("ticket_fee_policy")
+    if (not isinstance(raw, dict) or set(raw) != {"id", "percent_bps", "fixed_minor", "bearer", "rounding"}
+            or not _policy_id(raw["id"]) or type(raw["percent_bps"]) is not int or not 0 <= raw["percent_bps"] <= 10000
+            or raw["bearer"] not in FEE_BEARERS or raw["rounding"] not in FEE_ROUNDING
+            or not isinstance(raw["fixed_minor"], dict) or len(raw["fixed_minor"]) > 20):
+        raise unavailable()
+    for code, amount in raw["fixed_minor"].items():
+        if not isinstance(code, str) or len(code) != 3 or type(amount) is not int or not 0 <= amount <= MAX_FIXED_FEE_MINOR:
+            raise unavailable()
+    return dict(raw)
+
+
+def ticket_refund_policy_id():
+    """The id of the reviewed buyer refund policy (DR-EV-25) that each order cites; the rules themselves are E6."""
+    raw = settings.EVENTS_POLICY.get("ticket_refund_policy_id")
+    if not _policy_id(raw):
+        raise unavailable()
+    return raw
