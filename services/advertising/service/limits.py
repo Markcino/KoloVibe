@@ -18,3 +18,8 @@ BUDGETS = {
 }
 PAGE_SIZE = 50
 MAX_EVIDENCE_ITEMS = 20  # DOC-205 P2Verification.evidence maxItems
+# Abuse bounds on stored rows (engineering, like PAGE_SIZE and the Events bounds), not product policy: an advertiser far
+# beyond these is automated, and the bound keeps one tenant from filling the table.
+MAX_DRAFT_CAMPAIGNS_PER_ADVERTISER = 200
+MAX_CREATIVES_PER_CAMPAIGN = 100  # DOC-205 P2CampaignView.creative_ids maxItems
+MAX_VERSIONS_PER_CREATIVE = 100

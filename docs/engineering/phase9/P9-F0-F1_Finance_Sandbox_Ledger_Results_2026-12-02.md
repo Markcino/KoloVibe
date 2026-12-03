@@ -36,7 +36,7 @@ INV-01, INV-02, INV-03, INV-04, INV-05 (an AST scan; the verbatim service-identi
 | Period close approval | The approval binding arrives with F3 (DR-FIN-05). `advance_period` exists but no actor can call it yet |
 | Audit producer registration | No actor-facing operation exists yet. It is registered with the first one |
 | External digest anchor (DR-FIN-08), INSERT-only runtime role (DR-EV-06 model) | These are deployment decisions and tasks |
-| PostgreSQL run of the deferred balance triggers | Not run here because PostgreSQL won't start in this container. CI's PostgreSQL job does not cover Finance yet, so this stays NOT RUN |
+| PostgreSQL run of the deferred balance triggers | Not run here because PostgreSQL won't start in this container. CI's PostgreSQL job does not cover Finance yet, so this stays NOT RUN. *Update, 3 December 2026 (#313):* the first PostgreSQL run showed that migration 0003 could not apply there, and that `finance_check_journal()` failed on every journal insert. Both were fixed in place (Finance was never deployed), and `scripts/test_finance_postgres.py` now runs in CI's PostgreSQL step |
 
 ## Tests run (local, SQLite)
 
