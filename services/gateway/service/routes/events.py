@@ -6,7 +6,8 @@ from ..capabilities import enabled
 
 def patterns():
     routes = []
-    if not (enabled("event_organizer") or enabled("event_admin") or enabled("event_discovery")):
+    if not (enabled("event_organizer") or enabled("event_admin") or enabled("event_discovery")
+            or enabled("event_checkout")):
         return routes
     from ..events import events_endpoint
 
@@ -40,12 +41,24 @@ def patterns():
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/publish", POST="event_publish"),
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/unpublish", POST="event_unpublish"),
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/cancel", POST="event_cancel"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/ticket-types", GET="ticket_type_list",
+                  POST="ticket_type_create"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/ticket-types/<uuid:ticket_type_id>",
+                  PATCH="ticket_type_update"),
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/ticket-types/<uuid:ticket_type_id>/pause",
+                  POST="ticket_type_pause"),
         ]
     if enabled("event_discovery"):
         routes += [
             route("events", GET="public_event_list"),
             route("events/<uuid:event_id>", GET="public_event_get"),
             route("event-categories", GET="event_category_list"),
+            route("events/<uuid:event_id>/ticket-types", GET="public_ticket_type_list"),
+        ]
+    if enabled("event_checkout"):
+        routes += [
+            route("events/<uuid:event_id>/reservations", POST="reservation_create"),
+            route("reservations/<uuid:reservation_id>", GET="reservation_get", DELETE="reservation_release"),
         ]
     if enabled("event_admin"):
         routes += [

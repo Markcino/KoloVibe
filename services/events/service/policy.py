@@ -3,8 +3,9 @@
 DR-EV-10 (who may register, how many open organizers), DR-EV-11 (verification evidence kinds, reason codes,
 policy version, number of submissions), DR-EV-12 (team size, invitation lifetime), DR-EV-13 (restriction and
 suspension reason codes), DR-EV-14 (publication review reason codes and policy version), DR-EV-15 (counties,
-time zones, maximum event length, public categories, discovery window) and DR-EV-26 (organizer cancellation
-reason codes) are owner decisions that are not yet recorded.
+time zones, maximum event length, public categories, discovery window), DR-EV-20 (ticket currencies), DR-EV-23
+(hold time and purchase limits) and DR-EV-26 (organizer cancellation reason codes) are owner decisions that are not
+yet recorded.
 Nothing here supplies a default: an absent or malformed value refuses the operation that needs it with
 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
@@ -24,6 +25,9 @@ BOUNDS = {
     "max_verification_submissions": 20,
     "max_event_length_hours": 24 * 31,
     "max_discovery_window_days": 366,
+    "reservation_hold_minutes": 120,
+    "max_tickets_per_order": 50,
+    "max_tickets_per_account_per_event": 1000,
 }
 # name -> the largest number of codes a vocabulary may hold; each entry must be a DOC-205 reason-code string.
 VOCABULARIES = {
@@ -104,3 +108,19 @@ def categories():
     if len({item["key"] for item in raw}) != len(raw):
         raise unavailable()
     return [{"key": item["key"], "label": item["label"]} for item in raw]
+
+
+def ticket_currencies():
+    """The reviewed ticket currencies (DR-EV-20) as {ISO code: minor-unit exponent}; no conversion between them."""
+    raw = settings.EVENTS_POLICY.get("ticket_currencies")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
+        raise unavailable()
+    currencies = {}
+    for item in raw:
+        if (not isinstance(item, dict) or set(item) != {"code", "exponent"} or not isinstance(item["code"], str)
+                or len(item["code"]) != 3 or not item["code"].isascii() or not item["code"].isupper()
+                or not item["code"].isalpha() or type(item["exponent"]) is not int
+                or not 0 <= item["exponent"] <= 4 or item["code"] in currencies):
+            raise unavailable()
+        currencies[item["code"]] = item["exponent"]
+    return currencies

@@ -17,7 +17,9 @@ POLICY = {"max_open_organizers_per_account": 3, "max_active_members_per_organize
           "counties": ["montserrado", "margibi", "bong"], "event_timezones": ["Africa/Monrovia"],
           "max_event_length_hours": 72, "event_review_reason_codes": ["content_acceptable", "details_incomplete"],
           "event_review_policy_version": "evt_review_v1",
-          "event_cancellation_reason_codes": ["venue_unavailable", "organizer_decision"]}
+          "event_cancellation_reason_codes": ["venue_unavailable", "organizer_decision"],
+          "ticket_currencies": [{"code": "USD", "exponent": 2}, {"code": "LRD", "exponent": 2}],
+          "reservation_hold_minutes": 10, "max_tickets_per_order": 6, "max_tickets_per_account_per_event": 10}
 
 
 def proof(operation_id, resource_id, command):

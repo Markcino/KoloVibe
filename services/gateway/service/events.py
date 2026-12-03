@@ -73,6 +73,14 @@ OPERATIONS = {
     "public_event_list": ("public", False, ("q", "category", "county", "from", "to", "cursor", "limit")),
     "public_event_get": ("public", False, ()),
     "event_category_list": ("public", False, ("cursor", "limit")),
+    "ticket_type_list": ("customer", False, ("cursor", "limit")),
+    "ticket_type_create": ("customer", False, ()),
+    "ticket_type_update": ("customer", False, ()),
+    "ticket_type_pause": ("customer", False, ()),
+    "public_ticket_type_list": ("public", False, ("cursor", "limit")),
+    "reservation_create": ("customer", True, ()),
+    "reservation_get": ("customer", False, ()),
+    "reservation_release": ("customer", False, ()),
 }
 PRIVILEGED = ("administrator", "staff")
 

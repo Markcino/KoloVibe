@@ -15,7 +15,8 @@ BUDGETS = {
     "admin": (300, timedelta(hours=1)),
     "verification": (10, timedelta(days=1)),
     "review": (600, timedelta(hours=1)),
-    "public_read": (1200, timedelta(hours=1)),  # per signed-in account, or per client address (Business DR-BZ-22)
+    "public_read": (1200, timedelta(hours=1)),
+    "reserve": (30, timedelta(hours=1)),  # holds and releases per account (DR-EV-23 asks for an owner budget later)  # per signed-in account, or per client address (Business DR-BZ-22)
 }
 PAGE_SIZE = 50
 MAX_EVIDENCE_ITEMS = 20  # DOC-205 P2Verification.evidence maxItems
@@ -23,3 +24,4 @@ MAX_EVIDENCE_ITEMS = 20  # DOC-205 P2Verification.evidence maxItems
 # automated, and the bound keeps one tenant from filling the table.
 MAX_VENUES_PER_ORGANIZER = 200
 MAX_DRAFT_EVENTS_PER_ORGANIZER = 200
+MAX_TICKET_TYPES_PER_EVENT = 50
