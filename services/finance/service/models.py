@@ -139,18 +139,67 @@ class BalanceProjection(models.Model):
     balance_minor = models.BigIntegerField(default=0)
 
 
-class BusinessEvent(models.Model):
-    """The inbox (INV-07): one row per producer event, written in the same transaction as its journal, so a replayed
-    or concurrently redelivered event takes effect exactly once. Only identifiers and a digest are kept, never the
-    producer's raw payload."""
-    id = models.BigAutoField(primary_key=True)
-    producer = models.CharField(max_length=32)
+class Payment(models.Model):
+    """A sandbox ticket payment for one Events order (DEC-P2-24: Finance is the only monetary authority).
+
+    Events asks for it with the order's total and pricing-snapshot digest; Finance reads the snapshot from Events,
+    recomputes the split from the cited fee policy and refuses a mismatch. Only Finance settles it, and a success
+    posts exactly one journal. The only provider is the sandbox simulator; no real provider exists.
+    """
+
+    class State(models.TextChoices):
+        CREATED = "created", "Created"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order_id = models.UUIDField(unique=True)
+    buyer_id = models.UUIDField()
     event_id = models.UUIDField()
-    type = models.CharField(max_length=64)
-    version = models.PositiveSmallIntegerField()
-    payload_digest = models.CharField(max_length=64)
-    journal = models.OneToOneField(Journal, on_delete=models.PROTECT, related_name="business_event")
-    received_at = models.DateTimeField(default=timezone.now)
+    organizer_id = models.UUIDField()
+    provider = models.CharField(max_length=16, default="sandbox")
+    currency = models.CharField(max_length=3)
+    amount_minor = models.BigIntegerField()
+    organizer_payable_minor = models.BigIntegerField()
+    platform_fee_minor = models.BigIntegerField()
+    fee_policy_id = models.UUIDField()
+    pricing_snapshot_hash = models.CharField(max_length=64)
+    state = models.CharField(max_length=9, choices=State.choices, default=State.CREATED)
+    version = models.PositiveIntegerField(default=1)
+    expires_at = models.DateTimeField()
+    journal = models.OneToOneField(Journal, null=True, blank=True, on_delete=models.PROTECT, related_name="payment")
+    failure_code = models.CharField(max_length=80, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    settled_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["producer", "event_id"], name="fin_business_event_once")]
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["created", "succeeded", "failed"]), name="fin_payment_state"),
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_payment_sandbox_only"),
+            models.CheckConstraint(
+                condition=Q(amount_minor__gt=0, organizer_payable_minor__gte=0, platform_fee_minor__gte=0,
+                            amount_minor=F("organizer_payable_minor") + F("platform_fee_minor")),
+                name="fin_payment_split"),
+            # A journal exists exactly when the payment succeeded.
+            models.CheckConstraint(condition=Q(state="succeeded", journal__isnull=False)
+                                   | (~Q(state="succeeded") & Q(journal__isnull=True)), name="fin_payment_journal"),
+        ]
+        indexes = [models.Index(fields=["buyer_id", "id"], name="fin_payment_buyer_idx")]
+
+
+class PaymentFact(models.Model):
+    """The Finance outbox of payment outcomes for Events (catalogue transport.finance_to_events_outcomes).
+
+    Written in the same transaction as the outcome. `aggregate_version` is the payment's version after the change,
+    so a consumer can order facts and detect gaps. Delivery to Events is not built yet (E5c)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    type = models.CharField(max_length=64)
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="facts")
+    aggregate_version = models.PositiveIntegerField()
+    occurred_at = models.DateTimeField()
+    data = models.JSONField()
+    payload_hash = models.CharField(max_length=64)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["payment", "aggregate_version"], name="fin_payment_fact_once")]

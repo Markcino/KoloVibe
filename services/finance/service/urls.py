@@ -1,13 +1,13 @@
 from django.http import JsonResponse
 from django.urls import path
 
-from . import inbox
+from . import payments
 from .health import liveness
 
-# The ledger's only HTTP surface is the signed business-event inbox (allowlisted producers only, service_auth.py);
-# the verifier is a management command. The internal probe proves the service identity wiring.
+# Finance's only business route is the signed payment-intent endpoint for Events (service_auth.py). The sandbox
+# simulator and the ledger verifier are management commands. The internal probe proves the service identity wiring.
 urlpatterns = [
     path("health/live", liveness, name="liveness"),
     path("internal/probe", lambda request: JsonResponse({"status": "ok"}), name="internal-probe"),
-    path("internal/finance/business-events", inbox.receive, name="business-events"),
+    path("internal/finance/payment-intents", payments.create_intent, name="payment-intents"),
 ]

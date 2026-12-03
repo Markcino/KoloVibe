@@ -34753,7 +34753,7 @@ paths:
       - Finance
       summary: POST /internal/finance/payment-intents
       x-service-owner: finance
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - PAY-R-001..007
       x-authorization: roles=service; grants(all)=events:service_identity; grants(any when nonempty)=; membership(any
@@ -37261,7 +37261,7 @@ paths:
       tags:
       - Points
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - Decision J
       - PAY-R-001..020

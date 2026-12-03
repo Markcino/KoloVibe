@@ -227,3 +227,35 @@ class OrderLifecycleTests(OrderTestCase):
         self.assertEqual(page["items"], [{"id": order["id"], "event_id": self.event, "state": "pending_payment",
                                           "total": order["total"], "created_at": order["created_at"]}])
         self.assertEqual(self.call("organizer_order_list", data, actor=self.buyer)[0], 404)
+
+
+class FinanceSnapshotTests(OrderTestCase):
+    """DOC-205 p2_get_events_p2orderpricingsnapshot: Finance alone reads the frozen snapshot (DEC-P2-24)."""
+
+    def read(self, order_id, caller="finance"):
+        from django.test import RequestFactory
+        from service.orders import pricing_snapshot
+        request = RequestFactory().get(f"/internal/events/order-pricing/{order_id}")
+        request.service_caller = caller
+        response = pricing_snapshot(request, order_id)
+        return response.status_code, json.loads(response.content)
+
+    def test_finance_reads_the_frozen_snapshot_and_nobody_else_does(self):
+        _, order = self.order(self.held((self.general, 2), (self.vip, 1)))
+        status, body = self.read(order["id"])
+        self.assertEqual(status, 200)
+        self.assertEqual(set(body), {"id", "order_id", "event_id", "organizer_id", "payer_account_id",
+                                     "reservation_id", "digest", "captured_at", "currency", "lines", "fee_policy_id",
+                                     "refund_policy_id"})
+        self.assertEqual((body["order_id"], body["payer_account_id"], body["digest"], body["fee_policy_id"]),
+                         (order["id"], str(self.buyer), order["pricing_snapshot_hash"], FEE["id"]))
+        self.assertEqual(sorted((line["unit_price"]["amount"], line["quantity"]) for line in body["lines"]),
+                         [("10.00", 2), ("33.33", 1)])
+        for caller in ("gateway", "advertising", None):
+            with self.subTest(caller=caller):
+                self.assertEqual(self.read(order["id"], caller)[0], 403)
+        self.assertEqual(self.read(str(uuid4()))[0], 404)
+
+    def test_finance_may_reach_only_the_snapshot_route(self):
+        from service.service_auth import CALLER_PATHS
+        self.assertEqual(CALLER_PATHS["finance"], ("/internal/events/order-pricing/",))
