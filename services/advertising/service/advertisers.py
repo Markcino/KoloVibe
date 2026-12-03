@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from . import authz, limits, policy, security_audit, step_up
 from .api import Result, operation
+from .campaigns import OPEN as OPEN_CAMPAIGNS
 from .errors import ApiError, conflict, invalid, not_found
 from .models import Advertiser, AdvertiserInvitation
 from .present import invitation_receipt, member_view, advertiser_view, page
@@ -225,7 +226,8 @@ def member_remove(ctx, data):
 def advertiser_close(ctx, data):
     """Owner closes the advertiser. A suspended advertiser cannot close itself out of enforcement (AD-R-002, 006).
 
-    No campaigns or billing exist before later slices; when they do, closure must also refuse live campaigns and open invoices.
+    Closure is refused while any campaign is in review, approved or beyond (OPEN_CAMPAIGNS); drafts may remain.
+    Billing does not exist yet; when it does, closure must also refuse open invoices.
     """
     fields = parse(data, {**ADVERTISER, "version": (version, True), "reason_code": (code_text, False)})
     authz.require_member(ctx.actor_id, fields["advertiser_id"], (OWNER,))
@@ -236,6 +238,8 @@ def advertiser_close(ctx, data):
         _refuse_if(advertiser, State.CLOSED, State.SUSPENDED)
         if advertiser.version != fields["version"]:
             raise conflict("stale_version", "The advertiser changed; reload and retry")
+        if advertiser.campaigns.filter(state__in=OPEN_CAMPAIGNS).exists():
+            raise conflict("campaigns_open", "Cancel or finish the advertiser's campaigns first")
         _pending_invitations(advertiser, now).update(revoked_at=now)
         advertiser.state, advertiser.closed_at = State.CLOSED, now
         advertiser.version += 1
