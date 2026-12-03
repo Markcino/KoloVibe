@@ -201,6 +201,17 @@ class DispatchRoutingTests(TestCase):
             from service import celery_app
         with self.assertRaises(ValueError):
             celery_app.receive_event.run(str(uuid.uuid4()), "privacy.erasure_requested", {})
-        with patch("service.erasure.confirm", return_value=True) as confirm:
-            self.assertTrue(celery_app.receive_event.run("e", "privacy.erasure_confirmed", {"a": 1}))
-        confirm.assert_called_once_with("e", {"a": 1})
+        unsigned = {"request_id": str(uuid.uuid4()), "account_id": str(uuid.uuid4()),
+                    "service": "engagement", "counts": {}, "retained": []}
+        from service.event_signing import UnverifiedEvent
+        with self.assertRaises(UnverifiedEvent):
+            celery_app.receive_event.run("e", "privacy.erasure_confirmed", unsigned)
+        with patch("service.event_signing.verify", return_value="engagement"), \
+                patch("service.erasure.confirm", return_value=True) as confirm:
+            self.assertTrue(celery_app.receive_event.run(
+                "e", "privacy.erasure_confirmed", unsigned))
+        confirm.assert_called_once_with("e", unsigned)
+        mismatched = dict(unsigned, service="content")
+        with patch("service.event_signing.verify", return_value="engagement"), \
+                self.assertRaises(UnverifiedEvent):
+            celery_app.receive_event.run("e", "privacy.erasure_confirmed", mismatched)
