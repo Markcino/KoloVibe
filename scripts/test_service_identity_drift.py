@@ -54,7 +54,9 @@ class ServiceIdentityDriftTests(unittest.TestCase):
         self.assertEqual(policies["business"], {"gateway": ("/internal/probe", "/internal/business/")})
         self.assertEqual(policies["events"], {"gateway": ("/internal/probe", "/internal/events/")})
         self.assertEqual(policies["advertising"], {"gateway": ("/internal/probe", "/internal/advertising/")})
-        self.assertEqual(policies["finance"], {"gateway": ("/internal/probe",)})
+        # P9-F2a: Events posts business events to the Finance inbox and nothing else.
+        self.assertEqual(policies["finance"], {"gateway": ("/internal/probe",),
+                                               "events": ("/internal/finance/business-events",)})
         self.assertEqual(set(policies["audit"]), PRODUCERS | {"gateway"})
         self.assertEqual(policies["audit"]["gateway"], ("/internal/probe", "/internal/audit/read"))
         # Mandate 3.4: Identity alone may also read the erasure recovery source after a restore.

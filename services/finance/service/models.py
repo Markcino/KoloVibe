@@ -137,3 +137,20 @@ class BalanceProjection(models.Model):
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT, related_name="projection")
     as_of_seq = models.PositiveBigIntegerField(default=0)
     balance_minor = models.BigIntegerField(default=0)
+
+
+class BusinessEvent(models.Model):
+    """The inbox (INV-07): one row per producer event, written in the same transaction as its journal, so a replayed
+    or concurrently redelivered event takes effect exactly once. Only identifiers and a digest are kept, never the
+    producer's raw payload."""
+    id = models.BigAutoField(primary_key=True)
+    producer = models.CharField(max_length=32)
+    event_id = models.UUIDField()
+    type = models.CharField(max_length=64)
+    version = models.PositiveSmallIntegerField()
+    payload_digest = models.CharField(max_length=64)
+    journal = models.OneToOneField(Journal, on_delete=models.PROTECT, related_name="business_event")
+    received_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["producer", "event_id"], name="fin_business_event_once")]
