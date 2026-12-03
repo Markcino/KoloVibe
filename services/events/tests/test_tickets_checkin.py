@@ -141,12 +141,16 @@ class CheckinTests(CheckinTestCase):
         status, body = self.scan(credential, gate="north_gate")
         self.assertEqual(status, 202, body)
         self.assertEqual((body["result"], body["gate"]), ("admitted", "north_gate"))
-        ticket = Ticket.objects.get(pk=self.tickets[0].pk)
+        ticket = Ticket.objects.select_related("ticket_type").get(pk=self.tickets[0].pk)
         self.assertEqual((ticket.state, ticket.admitted_by_account_id, ticket.version), ("admitted", self.owner, 2))
+        # EV-R-076: the door sees the ticket type, and only the DOC-205 P2CheckinResult fields.
+        ticket_type = {"id": str(ticket.ticket_type_id), "name": ticket.ticket_type.name}
+        self.assertEqual(body["ticket_type"], ticket_type)
+        self.assertEqual(set(body), {"result", "admitted_at", "gate", "ticket_type"})
         for gate in ("south_gate", None):
             status, again = self.scan(credential, actor=self.manager, gate=gate)
             self.assertEqual((status, again), (202, {"result": "already_admitted", "admitted_at": body["admitted_at"],
-                                                     "gate": "north_gate"}))
+                                                     "gate": "north_gate", "ticket_type": ticket_type}))
         self.assertEqual(Ticket.objects.get(pk=ticket.pk).admitted_at.isoformat(), body["admitted_at"])
         status, ticket_view = self.call("ticket_get", {"ticket_id": str(ticket.id)}, actor=self.buyer)
         self.assertEqual((ticket_view["state"], ticket_view["admission_state"]), ("admitted", "admitted"))

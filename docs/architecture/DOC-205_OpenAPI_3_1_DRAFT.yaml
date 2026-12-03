@@ -16276,7 +16276,7 @@ paths:
       - Events
       summary: GET /tickets
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -16369,7 +16369,7 @@ paths:
       - Events
       summary: GET /tickets/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -16453,7 +16453,7 @@ paths:
       - Events
       summary: GET /tickets/{id}/credential
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -16629,7 +16629,7 @@ paths:
       - Events
       summary: POST /organizers/{id}/events/{event}/checkin-staff
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -16726,7 +16726,7 @@ paths:
       - Events
       summary: DELETE /organizers/{id}/events/{event}/checkin-staff
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -16744,6 +16744,11 @@ paths:
       - name: event
         in: path
         required: true
+        schema: *id002
+      - name: account_id
+        in: query
+        required: true
+        description: The assigned check-in member whose assignment ends (a DELETE carries no body).
         schema: *id002
       - $ref: '#/components/parameters/P2Idempotency'
       responses:
@@ -16812,7 +16817,7 @@ paths:
       - Events
       summary: POST /events/{event}/checkin
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager,checkin;
@@ -16905,7 +16910,7 @@ paths:
       - Events
       summary: GET /events/{event}/checkin/summary
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager,checkin;
@@ -28496,7 +28501,7 @@ paths:
       - Advertising
       summary: GET /advertisers/{id}/campaigns
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager,analyst;
@@ -28595,7 +28600,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-001..075
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -29071,7 +29076,7 @@ paths:
       - Advertising
       summary: GET /advertisers/{id}/campaigns/{campaign}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager,analyst;
@@ -29161,7 +29166,7 @@ paths:
       - Advertising
       summary: PATCH /advertisers/{id}/campaigns/{campaign}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -29365,7 +29370,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns/{campaign}/submit
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -29661,7 +29666,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns/{campaign}/cancel
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -29874,7 +29879,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns/{campaign}/creatives
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -29972,7 +29977,7 @@ paths:
       - Advertising
       summary: GET /advertisers/{id}/campaigns/{campaign}/creatives/{creative}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager,analyst;
@@ -30067,7 +30072,7 @@ paths:
       - Advertising
       summary: GET /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager,analyst;
@@ -30174,7 +30179,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -30276,7 +30281,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/submit
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner,manager;
@@ -31414,7 +31419,7 @@ paths:
       - Advertising
       summary: GET /admin/campaigns/review
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -31517,7 +31522,7 @@ paths:
       - Advertising
       summary: GET /admin/campaigns/review/{id}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -31611,7 +31616,7 @@ paths:
       - Advertising
       summary: POST /admin/campaigns/review/{id}/claim
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -31706,7 +31711,7 @@ paths:
       - Advertising
       summary: POST /admin/campaigns/review/{id}/decision
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -31800,7 +31805,7 @@ paths:
       - Advertising
       summary: GET /admin/creatives/review
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -31903,7 +31908,7 @@ paths:
       - Advertising
       summary: GET /admin/creatives/review/{id}
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -31997,7 +32002,7 @@ paths:
       - Advertising
       summary: POST /admin/creatives/review/{id}/claim
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -32092,7 +32097,7 @@ paths:
       - Advertising
       summary: POST /admin/creatives/review/{id}/decision
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=ad_review; grants(any when nonempty)=; membership(any
@@ -42821,6 +42826,20 @@ components:
           - invalid
         admitted_at: *id021
         gate: *id019
+        ticket_type:
+          description: EV-R-076. Present only when the ticket is for this event and admitted now or before; never
+            the buyer.
+          type: object
+          additionalProperties: false
+          properties:
+            id: *id002
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+          required:
+          - id
+          - name
       required:
       - result
     P2Payment:
