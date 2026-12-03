@@ -83,6 +83,7 @@ Both fail closed with 503.
 | `services/events`, the CI command (`makemigrations --check --dry-run`, then `manage.py test tests`) | 207 run, PASS, 1 skipped (inherited). 35 tests are new: 19 in `test_finance_facts.py` and 16 in `test_tickets_checkin.py`. The authorization matrix covers all 69 operations. |
 | `services/audit` | 57 run, PASS, 1 skipped (pre-existing) |
 | `scripts/test_events_postgres.py` (disposable TLS PostgreSQL) | 6 run, PASS. It covers 8 concurrent deliveries of one fact (1 applied, 7 duplicate, 3 tickets); 6 distinct facts for one payment (one issuance); success against failure for one payment (never both); a fact racing a buyer cancel (no oversell, no stranded stock); and 8 concurrent scans of one credential (1 admitted, 7 `already_admitted` with the same time and gate). |
+| `python -m unittest discover -s scripts -p 'test_*.py'` | 675 run, PASS, 3 skipped (pre-existing). The suite was collected before `test_events_postgres.py` was added; that script defines no module-level test case, so discovery adds nothing for it. |
 | `check_structure.py`, Bandit on the new files | Clean. Bandit reports only low-severity `subprocess` notes in the script, as for the other PostgreSQL scripts. |
 
 Not run: a real Finance-to-Events delivery, the Finance sandbox saga (catalogue `verification_required`), the Gateway, Flutter, staging and load. Nothing is deployed.
