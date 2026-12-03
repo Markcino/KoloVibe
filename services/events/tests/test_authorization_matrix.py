@@ -73,6 +73,14 @@ MATRIX = {
     "order_list": (("viewer", "creator"), False, None, None),
     "order_cancel": (("viewer", "creator"), False, None, None),
     "organizer_order_list": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "ticket_list": (("viewer", "creator"), False, None, None),
+    "ticket_get": (("viewer", "creator"), False, None, None),
+    "ticket_credential": (("viewer", "creator"), False, None, None),
+    "checkin_staff_assign": (("viewer", "creator"), False, ("owner", "manager"), None),
+    "checkin_staff_remove": (("viewer", "creator"), False, ("owner", "manager"), None),
+    # Scanning resolves the organizer from the event: owner, manager, or an assigned checkin member (tickets.py).
+    "checkin": (("viewer", "creator"), False, None, None),
+    "checkin_summary": (("viewer", "creator"), False, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

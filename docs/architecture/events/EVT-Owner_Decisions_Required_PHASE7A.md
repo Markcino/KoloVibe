@@ -84,6 +84,8 @@ These are product, financial and legal policies. Where a decision needs legal or
 | DR-EV-41 | **Transfer, gifting, resale.** | Out of scope. A ticket belongs to the buying account for its life | E6 |
 | DR-EV-42 | **Offline check-in.** The Phase 7 instruction allows it only if its conflict model is approved. Liberian venues often have poor connectivity, so this is a real need, not a nicety | **Do not build in Phase 7.** The proposed model (signed per-event manifest, per-device keys, first-valid-scan-wins on reconciliation, conflicts flagged for organizer and review, revocation lag shown) is described in the [ADR](../../adr/ADR-EVT-001_Events_and_Ticketing_Bounded_Context_PROPOSED.md#decision-7--offline-check-in-not-built-model-for-approval). Approve it only if you want it built as its own later task | E6 |
 | DR-EV-43 | **What a scan and the organizer can see.** | A scan shows the result, ticket type and, if already admitted, the time and gate. **No buyer name, email or phone anywhere in the Events service.** Organizers see counts and ticket identifiers, never buyer identity | E6, privacy |
+| DR-EV-44 | **Ticket credential keys** (added 3 December 2026, issue 320). Who generates the HMAC keys that sign QR credentials, where they are stored, how often they rotate and how long a retired key keeps verifying | No recommendation is made here: it is an operations and security decision. The code reads only a deployment-supplied key file (`KOLOVIBE_EVENTS_TICKET_KEYS_FILE`, more than one key overlaps a rotation) and, without it, shows and checks no credential (503, fail closed) | E6 |
+| DR-EV-45 | **Check-in window** (added 3 December 2026, issue 320). How many minutes before an event's start check-in opens, and how many after its end it closes (EV-R-072 "event window") | No value is proposed. The policy file holds `checkin_opens_minutes_before_start` and `checkin_closes_minutes_after_end` (0 to 1440 each); without them credentials and scans answer 503 | E6 |
 
 ## Gate D — clients (all slices)
 
@@ -102,7 +104,7 @@ These are product, financial and legal policies. Where a decision needs legal or
 | E3 Discovery | E2, DR-EV-15, 16, 52 (DR-EV-18 for notifications) | notifications |
 | E4 Ticket inventory | E2, DR-EV-20, 23, 24, 26, 31 | any provider |
 | E5 Sandbox checkout | E4, DR-EV-03, 06, 20, 21, 24, 25, 29, 30 | **DR-EV-22 (real provider): not needed for sandbox** |
-| E6 Tickets and check-in | E5, DR-EV-40, 41, 43 (DR-EV-42 only if offline is wanted) | offline mode |
+| E6 Tickets and check-in | E5, DR-EV-40, 41, 43, 44, 45 (DR-EV-42 only if offline is wanted) | offline mode |
 | E7 Administration | E1 to E6 data, DR-EV-27, 28, 51 | — |
 | E8 Security and quality | none of its own; its tests ship with every slice | — |
 
