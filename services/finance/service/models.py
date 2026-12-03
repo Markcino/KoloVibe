@@ -191,7 +191,8 @@ class PaymentFact(models.Model):
     """The Finance outbox of payment outcomes for Events (catalogue transport.finance_to_events_outcomes).
 
     Written in the same transaction as the outcome. `aggregate_version` is the payment's version after the change,
-    so a consumer can order facts and detect gaps. Delivery to Events is not built yet (E5c)."""
+    so a consumer can order facts and detect gaps. service/fact_publisher.py sends committed rows to Events over
+    RabbitMQ and sets `published_at` (issue 383); the partial index keeps the unpublished scan small."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     type = models.CharField(max_length=64)
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="facts")
@@ -203,6 +204,8 @@ class PaymentFact(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["payment", "aggregate_version"], name="fin_payment_fact_once")]
+        indexes = [models.Index(fields=["occurred_at", "aggregate_version"], condition=Q(published_at__isnull=True),
+                                name="fin_payment_fact_unpublished")]
 
 
 # ---- P5-02: revenue records, Points snapshots and allocation runs (#314; FN-R-009, 020, 021, 030 to 034) -------------
