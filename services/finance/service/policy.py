@@ -51,3 +51,27 @@ def template(name):
                 or line["side"] not in SIDES or not isinstance(line["amount"], str)):
             raise PolicyUnavailable("business_event_templates")
     return entry
+
+
+FEE_BEARERS = ("buyer", "organizer")
+FEE_ROUNDING = ("half_up", "half_even", "down")
+
+
+def ticket_fee_policy(policy_id):
+    """The reviewed ticket fee policy an order cites (DR-EV-21), by id, from `ticket_fee_policies`.
+
+    Finance resolves the fee itself (DEC-P2-24: Finance is the monetary authority) from the same reviewed policy the
+    order was priced under: `{percent_bps, fixed_minor: {currency: minor}, bearer, rounding}`. Nothing is defaulted.
+    """
+    raw = settings.FINANCE_POLICY.get("ticket_fee_policies")
+    if not isinstance(raw, dict) or not isinstance(policy_id, str) or policy_id not in raw:
+        raise PolicyUnavailable("ticket_fee_policies")
+    entry = raw[policy_id]
+    if (not isinstance(entry, dict) or set(entry) != {"percent_bps", "fixed_minor", "bearer", "rounding"}
+            or type(entry["percent_bps"]) is not int or not 0 <= entry["percent_bps"] <= 10000
+            or entry["bearer"] not in FEE_BEARERS or entry["rounding"] not in FEE_ROUNDING
+            or not isinstance(entry["fixed_minor"], dict) or len(entry["fixed_minor"]) > 20
+            or not all(isinstance(code, str) and CODE.fullmatch(code) and type(amount) is int and 0 <= amount <= 10 ** 9
+                       for code, amount in entry["fixed_minor"].items())):
+        raise PolicyUnavailable("ticket_fee_policies")
+    return dict(entry)

@@ -1,5 +1,7 @@
 # P9-F2a results: the Finance business-event inbox
 
+> **Superseded later on 3 December 2026.** The owner chose "Finance owns payment (DEC-P2-24)". The Events-to-Finance inbox route, its `events` caller path and its table were removed in E5b ([results](P9-E5b_Sandbox_Ticket_Payments_Results_2026-12-03.md)). The posting-template mechanism stays, in `service/posting.py`. The record below is kept as history.
+
 **Status: Partial.** The signed business-event inbox (AC-FN-003, INV-07) is development complete in the Finance backend. Revenue records, recognition rules and the revenue pages of P9-F2a are **Missing** (DR-FIN-10 to 12 and 30 are not decided). No producer sends events yet: Events orders (E5) are the first. Nothing is deployed or accepted. No money moves. 3 December 2026, from `main` after #368.
 
 **Authority:**

@@ -146,7 +146,7 @@ class ClosureContractTests(unittest.TestCase):
                  '/internal/identity/financial-eligibility/{id}']
         for path in paths:
             op = self.api['paths'][path]['get']
-            self.assertEqual(op['x-implementation'], 'planned')
+            self.assertIn(op['x-implementation'], {'planned', 'local'})  # E5b built the Events order-pricing read
             self.assertEqual(op['security'], [{'serviceIdentity': []}])
             self.assertEqual(op['x-operation-policy']['grants_all'], ['finance:service_identity'])
         fields = self.schemas['P2FinancialEligibilityAssertion']['properties']

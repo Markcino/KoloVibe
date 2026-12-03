@@ -15,12 +15,16 @@ import hashlib
 import json
 
 from django.db import transaction
+from django.http import JsonResponse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET
 
 from . import authz, discovery, policy, security_audit
 from .api import Result, operation
 from .drafts import ORGANIZER, _event
-from .errors import conflict, invalid, not_found
+from .errors import ApiError, conflict, invalid, not_found
 from .models import Order, Reservation
 from .ticketing import (
     CUSTOMER,
@@ -193,3 +197,30 @@ def organizer_order_list(ctx, data):
     event = _event(organizer, fields["event_id"])
     expire_due(event.id)
     return Result(200, _page(Order.objects.filter(event=event), fields, _organizer_view))
+
+
+# ---- Finance's read of the frozen snapshot (DOC-205 p2_get_events_p2orderpricingsnapshot) --------------------------
+@csrf_exempt
+@never_cache
+@require_GET
+def pricing_snapshot(request, order_id):
+    """The order's frozen pricing snapshot for Finance only, which recomputes the money itself (DEC-P2-24).
+
+    Purpose-limited: ids, quantities, unit prices and policy ids; never the buyer's contact or any secret."""
+    if getattr(request, "service_caller", None) != "finance":
+        return JsonResponse({"detail": "Forbidden"}, status=403)
+    order = Order.objects.filter(pk=order_id).first()
+    if order is None:
+        return JsonResponse({"detail": "Not found", "code": "not_found"}, status=404)
+    snapshot = order.pricing_snapshot
+    try:
+        lines = [{"ticket_type_id": line["ticket_type_id"], "quantity": line["quantity"],
+                  "unit_price": money_view(line["unit_price_minor"], order.currency)} for line in snapshot["lines"]]
+    except ApiError as error:
+        return JsonResponse({"detail": error.detail, "code": error.code}, status=error.status)
+    return JsonResponse({
+        "id": str(order.id), "order_id": str(order.id), "event_id": str(order.event_id),
+        "organizer_id": str(order.organizer_id), "payer_account_id": str(order.account_id),
+        "reservation_id": str(order.reservation_id), "digest": order.pricing_snapshot_hash,
+        "captured_at": snapshot["captured_at"], "currency": order.currency, "lines": lines,
+        "fee_policy_id": str(order.fee_policy_id), "refund_policy_id": str(order.refund_policy_id)})
