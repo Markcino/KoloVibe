@@ -81,6 +81,11 @@ OPERATIONS = {
     "reservation_create": ("customer", True, ()),
     "reservation_get": ("customer", False, ()),
     "reservation_release": ("customer", False, ()),
+    "order_create": ("customer", True, ()),
+    "order_list": ("customer", False, ("cursor", "limit")),
+    "order_get": ("customer", False, ()),
+    "order_cancel": ("customer", False, ()),
+    "organizer_order_list": ("customer", False, ("cursor", "limit")),
 }
 PRIVILEGED = ("administrator", "staff")
 

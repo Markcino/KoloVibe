@@ -68,6 +68,11 @@ MATRIX = {
     "reservation_create": (("viewer", "creator"), False, None, None),
     "reservation_get": (("viewer", "creator"), False, None, None),
     "reservation_release": (("viewer", "creator"), False, None, None),
+    "order_create": (("viewer", "creator"), False, None, None),
+    "order_get": (("viewer", "creator"), False, None, None),
+    "order_list": (("viewer", "creator"), False, None, None),
+    "order_cancel": (("viewer", "creator"), False, None, None),
+    "organizer_order_list": (("viewer", "creator"), False, ("owner", "manager"), None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

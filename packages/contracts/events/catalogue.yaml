@@ -3519,6 +3519,8 @@ audit_http:
     - events.membership_granted
     - events.membership_removed
     - events.membership_role_changed
+    - events.order_cancelled
+    - events.order_created
     - events.organizer_closed
     - events.organizer_registered
     - events.organizer_restored

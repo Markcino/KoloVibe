@@ -11,8 +11,8 @@ ticket types; the database refuses any state where held plus sold exceeds the to
 oversold. Expiry is lazy (any read or new hold on the event first expires due holds) and is also swept by the
 `expire_reservations` command. An expired or released hold never revives.
 
-Orders, fees (DR-EV-21), payment and ticket issuance are E5 and E6; nothing here creates a payment, an order or a
-ledger entry.
+Orders and fees (DR-EV-21) are in orders.py (E5a); payment and ticket issuance belong to Finance and E5b/E5c. Nothing
+here creates a payment or a ledger entry.
 """
 import hashlib
 import json
@@ -27,7 +27,7 @@ from . import authz, discovery, limits, policy, security_audit
 from .api import Result, operation
 from .drafts import ORGANIZER, _event, _latest, _writable
 from .errors import conflict, invalid, not_found
-from .models import Event, Reservation, ReservationItem, TicketType
+from .models import Event, Order, Reservation, ReservationItem, TicketType
 from .validation import PAGE, clean_text, code_text, instant, page_params, parse, uuid_text, version
 
 CUSTOMER, TEAM = authz.CUSTOMER, authz.OWNER_OR_MANAGER
@@ -255,7 +255,11 @@ def _items(value):
 
 
 def _end(reservation, state, now):
-    """Return a hold's inventory and close it. The caller holds the ticket-type locks, taken in id order."""
+    """Return a hold's inventory and close it, with any order still waiting for payment on it (E5a): an expired hold
+    expires the order, a released one cancels it. The caller holds the ticket-type locks, taken in id order."""
+    Order.objects.filter(reservation=reservation, state=Order.State.PENDING_PAYMENT).update(
+        state=Order.State.EXPIRED if state == RS.EXPIRED else Order.State.CANCELLED, ended_at=now,
+        version=F("version") + 1)
     for item in reservation.items.all():
         TicketType.objects.filter(pk=item.ticket_type_id).update(
             quantity_reserved=F("quantity_reserved") - item.quantity)
@@ -376,6 +380,8 @@ def reservation_release(ctx, data):
         reservation = Reservation.objects.select_for_update().get(pk=found.pk)
         if reservation.state != RS.ACTIVE:
             raise conflict("state_conflict", "Only an active reservation can be released")
+        if reservation.expires_at > now and Order.objects.filter(reservation=reservation).exists():
+            raise conflict("order_pending", "Cancel the order to release its tickets")
         expired = reservation.expires_at <= now
         _end(reservation, RS.EXPIRED if expired else RS.RELEASED, now)
         if not expired:
