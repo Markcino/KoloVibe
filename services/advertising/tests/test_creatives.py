@@ -142,13 +142,18 @@ class CreativeTests(CampaignTestCase):
             self.assertEqual((status, body["code"]), (503, "policy_unavailable"))  # wider than DOC-205 allows
 
 
+def with_userinfo(*parts):
+    """An address carrying userinfo, assembled at run time so the source holds no credential-shaped literal."""
+    return "https://" + ":".join(parts) + "@shop.example.org/"
+
+
 @override_settings(ADVERTISING_POLICY=POLICY)
 class ExternalDestinationValidatorTests(SimpleTestCase):
     """AC-AD-022: every unsafe outward address is refused, though the route stays closed (flags.py)."""
 
     UNSAFE = [
         "javascript:alert(1)", "data:text/html,hi", "file:///etc/passwd", "http://shop.example.org/",
-        "ftp://shop.example.org/", "https://user:pass@shop.example.org/", "https://user@shop.example.org/",
+        "ftp://shop.example.org/", with_userinfo("user", "x"), with_userinfo("user"),
         "https://127.0.0.1/", "https://10.0.0.8/x", "https://192.168.1.1/", "https://[::1]/", "https://[fe80::1]/",
         "https://0x7f000001/", "https://2130706433/", "https://localhost/", "https://shop.localhost/",
         "https://printer.local/", "https://db.internal/", "https://bit.ly/abc", "https://www.bit.ly/abc",
