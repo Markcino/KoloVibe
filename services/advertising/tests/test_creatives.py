@@ -39,7 +39,7 @@ class CreativeTests(CampaignTestCase):
                 status, _ = self.call("creative_create", self.creative_body(self.campaign, **extra), actor=self.owner)
                 self.assertEqual(status, 400)
         for extra in ({"headline": "SPONSORED: bread"}, {"body": "An official KoloVibe notice"},
-                      {"headline": "Ｓｐｏｎｓｏｒｅｄ"}, {"headline": "advertisement"}):
+                      {"headline": "\uff33\uff50\uff4f\uff4e\uff53\uff4f\uff52\uff45\uff44"}, {"headline": "advertisement"}):
             with self.subTest(extra=extra):
                 status, body = self.call("creative_create", self.creative_body(self.campaign, **extra),
                                          actor=self.owner)
@@ -156,18 +156,18 @@ class DisclosureBypassTests(CampaignTestCase):
         return self.call("creative_create", self.creative_body(self.campaign, **extra), actor=self.owner)
 
     def test_invisible_and_layout_characters_are_refused(self):
-        for text in ("Spon​sored", "Sp­onsored", "Spon⁠sored", "Spon﻿sored",
-                     "‮derosnopS", "Fresh bread", "Fresh　bread", "Breadㅤ", "Bread⠀",
-                     "Bread\U000e0041", "Bread now", "Bread"):
+        for text in ("Spon\u200bsored", "Sp\u00adonsored", "Spon\u2060sored", "Spon\ufeffsored",
+                     "\u202ederosnopS", "Fresh\u00a0bread", "Fresh\u3000bread", "Bread\u3164", "Bread\u2800",
+                     "Bread\U000e0041", "Bread\u2028now", "Bread\ue000"):
             with self.subTest(text=ascii(text)):
                 status, body = self.attempt(text)
                 self.assertEqual((status, body["code"]), (400, "invalid_request"))
-        status, body = self.attempt(body="Spon​sored offer")
+        status, body = self.attempt(body="Spon\u200bsored offer")
         self.assertEqual(status, 400)
 
     def test_look_alike_letters_from_another_script_are_refused(self):
-        for text in ("Ѕponsored", "Spоnsored", "Sponsοred", "Коло Vibe",
-                     "привет", "Bread ٣"):
+        for text in ("\u0405ponsored", "Sp\u043ensored", "Spons\u03bfred", "\u041a\u043e\u043b\u043e Vibe",
+                     "\u043f\u0440\u0438\u0432\u0435\u0442", "Bread \u0663"):
             with self.subTest(text=ascii(text)):
                 status, body = self.attempt(text)
                 self.assertEqual((status, body["code"]), (409, "script_not_accepted"))
@@ -175,14 +175,14 @@ class DisclosureBypassTests(CampaignTestCase):
     def test_other_scripts_are_policy_and_never_mixed_into_a_word(self):
         policy = {**POLICY, "creative_text_scripts": ["latin", "cyrillic"]}
         with override_settings(ADVERTISING_POLICY=policy):
-            self.assertEqual(self.attempt("привет Monrovia")[0], 202)
-            self.assertEqual(self.attempt("Ѕponsored")[1]["code"], "script_not_accepted")
+            self.assertEqual(self.attempt("\u043f\u0440\u0438\u0432\u0435\u0442 Monrovia")[0], 202)
+            self.assertEqual(self.attempt("\u0405ponsored")[1]["code"], "script_not_accepted")
         without = {k: v for k, v in POLICY.items() if k != "creative_text_scripts"}
         with override_settings(ADVERTISING_POLICY=without):
             self.assertEqual(self.attempt()[1]["code"], "policy_unavailable")
 
     def test_reserved_terms_match_across_separators_case_and_marks(self):
-        for text in ("Spon sored", "S.P.O.N.S.O.R.E.D", "spon-sored deal", "Spónsored", "Spónsored",
+        for text in ("Spon sored", "S.P.O.N.S.O.R.E.D", "spon-sored deal", "Sp\u00f3nsored", "Spo\u0301nsored",
                      "\U0001d412ponsored", "Paid partnership", "paid-partnership", "PaidPartnership",
                      "Our PAID   PARTNERSHIP offer", "Kolo vibe official"):
             with self.subTest(text=ascii(text)):
@@ -190,12 +190,12 @@ class DisclosureBypassTests(CampaignTestCase):
                 self.assertEqual((status, body["code"]), (409, "reserved_term"))
 
     def test_ordinary_text_still_passes(self):
-        for text in ("Café crème on Broad St", "Sponsorship packages", "Partnership, paid weekly",
+        for text in ("Caf\u00e9 cr\u00e8me on Broad St", "Sponsorship packages", "Partnership, paid weekly",
                      "Fresh bread 24/7", "Advert of the day"):
             with self.subTest(text=text):
                 self.assertEqual(self.attempt(text)[0], 202)
         self.assertEqual(self.attempt(body="Line one\nLine two")[0], 202)
-        self.assertEqual(self.attempt("＜b＞ Bread")[0], 400)  # fullwidth markup
+        self.assertEqual(self.attempt("\uff1cb\uff1e Bread")[0], 400)  # fullwidth markup
 
 
 def with_userinfo(*parts):
@@ -217,7 +217,7 @@ class ExternalDestinationValidatorTests(SimpleTestCase):
         "https://shop.example.org/?next=https://evil.example.net/", "https://shop.example.org/?u=%2F%2Fevil.net",
         "https://shop.example.org/%68ttps%3A%2F%2Fevil.net", "https://shop.example.org:8443/",
         "https://shop.example.org./", "https://shop..example.org/", "https://shop/", "https://shop.example.org/\tx",
-        "https://shop.example.org/<script>", "https://shöp.example.org/", "https://shop.example.org/" + "a" * 2048,
+        "https://shop.example.org/<script>", "https://sh\u00f6p.example.org/", "https://shop.example.org/" + "a" * 2048,
         "", " https://shop.example.org/", "https:shop.example.org/", "https:///shop", "https://shop.example.123/",
         "https://shop.example.org/\\evil",
     ]
