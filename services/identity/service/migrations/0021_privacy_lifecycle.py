@@ -8,6 +8,11 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.AddField(
+            model_name="account",
+            name="privacy_deactivation_request_id",
+            field=models.UUIDField(blank=True, editable=False, null=True),
+        ),
+        migrations.AddField(
             model_name="privacyrequest",
             name="lifecycle_policy_id",
             field=models.CharField(blank=True, db_default="", editable=False, max_length=64),

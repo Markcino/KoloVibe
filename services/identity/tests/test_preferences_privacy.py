@@ -113,6 +113,7 @@ class PreferencesPrivacyTests(TestCase):
                 item = PrivacyRequest.objects.get(pk=receipt["id"])
                 person = Account.objects.get(email="first@example.test")
                 self.assertFalse(person.is_active)
+                self.assertEqual(person.privacy_deactivation_request_id, item.id)
                 self.assertFalse(LoginSession.objects.filter(
                     account=person, revoked_at__isnull=True).exists())
                 self.assertEqual(item.lifecycle_policy_id, "synthetic-local")
@@ -129,6 +130,7 @@ class PreferencesPrivacyTests(TestCase):
                 person.refresh_from_db()
                 item.refresh_from_db()
                 self.assertTrue(person.is_active)
+                self.assertIsNone(person.privacy_deactivation_request_id)
                 self.assertEqual((item.status, item.decline_code), ("declined", "WITHDRAWN"))
                 self.assertIsNotNone(item.recovered_at)
                 self.assertFalse(LoginSession.objects.filter(

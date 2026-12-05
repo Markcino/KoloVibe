@@ -133,7 +133,8 @@ def privacy_requests(request):
         notifications.privacy_notice(record("account.privacy_request_received", account.id), row)
         if lifecycle_policy is not None:
             account.is_active = False
-            account.save(update_fields=["is_active"])
+            account.privacy_deactivation_request_id = row.id
+            account.save(update_fields=["is_active", "privacy_deactivation_request_id"])
             LoginSession.objects.filter(account=account, revoked_at__isnull=True).update(revoked_at=now)
             record("account.privacy_lifecycle_started", account.id)
     return JsonResponse(_request(row), status=201)
@@ -166,15 +167,22 @@ def privacy_recovery(request):
             record("account.privacy_recovery_denied")
             return _error("Too many recovery attempts", 429)
 
-        account = Account.objects.select_for_update().filter(email=email).first()
-        if account is None or not account.check_password(password):
+        item = (PrivacyRequest.objects.select_for_update()
+                .filter(pk=request_id, account__email=email).first())
+        if item is None:
+            account = Account.objects.filter(email=email).first()
+            if account is None or not account.check_password(password):
+                throttle.failures += 1
+                throttle.save(update_fields=["failures", "window_started_at"])
+                record("account.privacy_recovery_denied", account.id if account is not None else None)
+                return _error("Recovery unavailable", 401)
             throttle.failures += 1
             throttle.save(update_fields=["failures", "window_started_at"])
-            record("account.privacy_recovery_denied", account.id if account is not None else None)
+            record("account.privacy_recovery_denied", account.id)
             return _error("Recovery unavailable", 401)
 
-        item = PrivacyRequest.objects.select_for_update().filter(pk=request_id, account=account).first()
-        if item is None:
+        account = Account.objects.select_for_update().get(pk=item.account_id)
+        if account.email != email or not account.check_password(password):
             throttle.failures += 1
             throttle.save(update_fields=["failures", "window_started_at"])
             record("account.privacy_recovery_denied", account.id)
@@ -186,6 +194,8 @@ def privacy_recovery(request):
             request_kind=item.kind,
             request_status=item.status,
             decline_code=item.decline_code,
+            request_id=item.id,
+            deactivation_request_id=account.privacy_deactivation_request_id,
             request_created_at=item.created_at,
             lifecycle_policy_id=item.lifecycle_policy_id,
             lifecycle_started_at=item.lifecycle_started_at,
@@ -205,7 +215,8 @@ def privacy_recovery(request):
             recovered_at=now,
         )
         account.is_active = True
-        account.save(update_fields=["is_active"])
+        account.privacy_deactivation_request_id = None
+        account.save(update_fields=["is_active", "privacy_deactivation_request_id"])
         throttle.failures = 0
         throttle.save(update_fields=["failures", "window_started_at"])
         record("account.privacy_recovery_succeeded", account.id)

@@ -17,6 +17,8 @@ class EventReplayConsoleTests(TestCase):
         }
         self.access = secrets.token_urlsafe(36)
         self.refresh = str(uuid.uuid4()) + "." + secrets.token_urlsafe(48)
+        self.step_up = secrets.token_urlsafe(48)
+        self.current_password = secrets.token_urlsafe(24)
         with patch("web.views._api", return_value=(202, {
             "mfa_required": True, "challenge_token": secrets.token_urlsafe(48), "expires_in": 300,
         })):
@@ -37,7 +39,7 @@ class EventReplayConsoleTests(TestCase):
         }
         return {
             "dead_letter_record": json.dumps(record), "reason_code": "incident_recovery",
-            "change_ticket": "INC-311", "current_password": "current password", **changes,
+            "change_ticket": "INC-311", "current_password": self.current_password, **changes,
         }
 
     def test_exact_form_issues_replay_bound_step_up_and_forwards_it(self):
@@ -64,7 +66,7 @@ class EventReplayConsoleTests(TestCase):
             if path == "/me":
                 return 200, self.account
             if path == "/me/step-up":
-                return 200, {"step_up_token": "s" * 48}
+                return 200, {"step_up_token": self.step_up}
             if path == "/admin/event-replay":
                 return 202, answer
             return 503, {}
@@ -80,7 +82,7 @@ class EventReplayConsoleTests(TestCase):
         self.assertEqual(step_up["data"]["action_digest"], event_replay_views._action_digest(command))
         self.assertEqual(request["data"], command)
         self.assertNotIn("current_password", request["data"])
-        self.assertEqual(request["step_up_token"], "s" * 48)
+        self.assertEqual(request["step_up_token"], self.step_up)
 
     def test_legacy_or_invalid_form_never_requests_step_up_or_replay(self):
         mutations = (
@@ -114,7 +116,7 @@ class EventReplayConsoleTests(TestCase):
                 if path == "/me":
                     return 200, self.account
                 if path == "/me/step-up":
-                    return (200, {"step_up_token": "s" * 48}) if malformed_replay else (200, [])
+                    return (200, {"step_up_token": self.step_up}) if malformed_replay else (200, [])
                 return 202, "private internal response"
 
             with self.subTest(malformed_replay=malformed_replay), \

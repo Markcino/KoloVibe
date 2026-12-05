@@ -31,7 +31,8 @@ def _account_uuid(value):
 
 
 def plan_owner_recovery(*, authenticated_account_id, request_account_id, request_kind, request_status,
-                        decline_code, request_created_at, lifecycle_policy_id, lifecycle_started_at,
+                        decline_code, request_id, deactivation_request_id, request_created_at,
+                        lifecycle_policy_id, lifecycle_started_at,
                         now, policy=None):
     """Return a deterministic withdrawal-state eligibility plan without applying it.
 
@@ -56,6 +57,9 @@ def plan_owner_recovery(*, authenticated_account_id, request_account_id, request
         return RecoveryDecision(False, reason="request_not_recoverable")
     if lifecycle_started_at is None or not lifecycle_policy_id:
         return RecoveryDecision(False, reason="lifecycle_not_started")
+    if (_account_uuid(request_id) is None
+            or _account_uuid(deactivation_request_id) != _account_uuid(request_id)):
+        return RecoveryDecision(False, reason="deactivation_provenance_mismatch")
 
     try:
         effective_policy = privacy_lifecycle_policy.require_lifecycle(policy)

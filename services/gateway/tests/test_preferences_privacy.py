@@ -15,7 +15,7 @@ class PreferencesPrivacyGatewayTests(SimpleTestCase):
         path = reverse("privacy-recovery")
         fields = {
             "email": "person@example.test",
-            "current_password": "correct horse battery staple",
+            "current_password": secrets.token_urlsafe(24),
             "request_id": "00000000-0000-4000-8000-000000000001",
         }
         receipt = {

@@ -14,6 +14,7 @@ from service.models import PrivacyRequest
 NOW = datetime(2026, 12, 5, 18, 0, tzinfo=timezone.utc)
 OWNER_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 OTHER_ID = uuid.UUID("22222222-2222-4222-8222-222222222222")
+REQUEST_ID = uuid.UUID("33333333-3333-4333-8333-333333333333")
 
 
 def configured_policy(**overrides):
@@ -38,6 +39,8 @@ def plan(**overrides):
         "request_kind": PrivacyRequest.Kind.DELETION,
         "request_status": PrivacyRequest.Status.RECEIVED,
         "decline_code": "",
+        "request_id": REQUEST_ID,
+        "deactivation_request_id": REQUEST_ID,
         "request_created_at": NOW - timedelta(days=1),
         "lifecycle_policy_id": "synthetic-local",
         "lifecycle_started_at": NOW - timedelta(days=1),
@@ -119,6 +122,11 @@ class PrivacyRecoveryRulesTests(SimpleTestCase):
                 decision = plan(**fields)
                 self.assertFalse(decision.allowed)
                 self.assertIn(decision.reason, {"lifecycle_not_started", "policy_revision_mismatch"})
+
+    def test_only_the_request_that_deactivated_the_account_can_restore_it(self):
+        decision = plan(deactivation_request_id=uuid.uuid4())
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason, "deactivation_provenance_mismatch")
 
     def test_only_received_or_in_review_requests_are_recoverable(self):
         for state in (PrivacyRequest.Status.PROCESSING, PrivacyRequest.Status.COMPLETED,
