@@ -9,8 +9,7 @@ import '../business/business_page.dart';
 import '../business/business_ui.dart';
 import 'event_models.dart';
 
-/// The shared frame of every Events screen, as drawn in the approved Phase 2 frames (M-145 to M-152): an
-/// "Events & tickets" app bar with Back, a large screen heading, and the primary navigation. It reuses the Business
+/// The shared "Events & tickets" app bar, Back control, screen heading and primary navigation. It reuses the Business
 /// frame rather than keeping a second copy.
 class EventPage extends StatelessWidget {
   const EventPage({
