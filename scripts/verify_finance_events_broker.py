@@ -3,17 +3,24 @@
 On a private, disposable RabbitMQ (the harness of scripts/verify_event_pipeline_broker.py: TLS on 5671 only, a
 throwaway CA) with the two PROPOSED least-privilege accounts from generate_r1_secrets.PROPOSED_FINANCE_EVENTS_*, the
 real Finance publisher sends committed facts and the production worker entry point (staging_runtime.roles.run_celery)
-runs Events' domain worker with a test-only solo pool. Each service uses its own disposable SQLite database
-(scripts/finance_events_steps.py). This does not verify the production prefork pool or worker-process lifecycle.
+runs Events' domain worker with a test-only solo pool. Finance and Events use separate schemas in the disposable
+TLS-only PostgreSQL fixture reused from test_postgres_foundations.py and test_events_postgres.py. This does not verify
+the production prefork pool or deployed topology.
 
 What this proves:
-  1. a committed Finance fact crosses the real broker, is verified and recorded once in Events' inbox;
+  1. Finance settlement and outbox transaction boundaries commit and roll back correctly on PostgreSQL;
+     a committed Finance fact crosses the real broker, is verified and recorded once in Events' inbox;
   2. the same facts published again (a lost confirm) change nothing: the inbox dedupes them and the queue drains;
   3. an unsigned message, one signed with a key Events does not trust, and one from a trusted producer that is not
      allowed for the type are dead-lettered at once with ids only, and never reach the inbox;
   4. Finance can WRITE to the Events exchange and do nothing else; Events cannot reach another exchange or read its
      own dead-letter queue.
-  5. an unroutable mandatory publish remains in the Finance outbox and succeeds after its binding is restored.
+  5. an unroutable mandatory publish and a lost/unavailable publisher confirmation remain in the Finance outbox and
+     succeed after recovery; a Finance publisher process interruption after broker acceptance rolls back published_at
+     while the durable message remains available;
+  6. the Events consumer can execute a successful payment fact and commit its PostgreSQL inbox, order, reservation,
+     inventory and ticket effects, then be killed before task return and broker acknowledgement; RabbitMQ requeues the
+     delivery, and the restarted worker records a duplicate without a second domain effect.
 
 It does not prove the deployed broker, its definitions or its sizing; applying the grants needs the owner's approved
 broker plan. Needs RabbitMQ and openssl, an unprivileged user and a free port 5671 (set KOLOVIBE_RABBITMQ_SBIN as for
@@ -39,6 +46,9 @@ ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(HERE / "ops")]
 
 import generate_r1_secrets as gen  # noqa: E402
+from test_events_postgres import _test_policy  # noqa: E402
+from test_finance_postgres import provision as provision_finance  # noqa: E402
+from test_postgres_foundations import postgres_fixture  # noqa: E402
 from verify_event_pipeline_broker import TLS_PORT, VHOST, Broker, eventually, keypair  # noqa: E402
 
 STEPS = HERE / "finance_events_steps.py"
@@ -46,6 +56,7 @@ EVENTS, IDENTITY = "kolovibe.events", "kolovibe.identity"
 DEAD_LETTER = EVENTS + ".deadletter"
 TASK = "kolovibe.events.domain_event.v1"
 FAILED = "kolovibe.finance.payment.failed.v1"
+SUCCEEDED = "kolovibe.finance.payment.succeeded.v1"
 ACCOUNTS = gen.PROPOSED_FINANCE_EVENTS_BROKER_ACCOUNTS
 GRANTS = gen.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS
 TEST_MAX_LENGTH = 1000  # test-only bound: the staging length is an owner decision
@@ -55,7 +66,7 @@ signing = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(signing)
 
 
-def child_environments(directory, broker, finance_key, trust):
+def child_environments(directory, broker, finance_key, trust, databases=None):
     base = {
         "PATH": os.defpath,
         "HOME": str(directory),
@@ -68,14 +79,57 @@ def child_environments(directory, broker, finance_key, trust):
         "SSL_CERT_FILE": str(broker.ca),
         "PYTHONPATH": str(ROOT / "services"),
     }
-    return {
-        "finance": dict(base, KOLOVIBE_STEPS_DATABASE=str(Path(directory) / "finance.sqlite3"),
-                        KOLOVIBE_RABBITMQ_URL=broker.url("finance"),
-                        KOLOVIBE_EVENT_SIGNING_KEY=json.dumps(finance_key)),
-        "events": dict(base, KOLOVIBE_STEPS_DATABASE=str(Path(directory) / "events.sqlite3"),
-                       KOLOVIBE_RABBITMQ_URL=broker.url("events"),
-                       KOLOVIBE_EVENT_TRUST=json.dumps(trust), KOLOVIBE_DEAD_LETTER_MODE="publish"),
-    }
+    databases = databases or {}
+    environments = {}
+    for service in ("finance", "events"):
+        environment = dict(databases.get(service, {}), **base)
+        if not databases:
+            environment["KOLOVIBE_STEPS_DATABASE"] = str(Path(directory) / f"{service}.sqlite3")
+        environment["KOLOVIBE_RABBITMQ_URL"] = broker.url(service)
+        if service == "finance":
+            environment["KOLOVIBE_EVENT_SIGNING_KEY"] = json.dumps(finance_key)
+        else:
+            environment["KOLOVIBE_EVENT_TRUST"] = json.dumps(trust)
+            environment["KOLOVIBE_DEAD_LETTER_MODE"] = "publish"
+        environments[service] = environment
+    return environments
+
+
+def provision_events(base, template):
+    """Reuse the Events PostgreSQL fixture's owner-login model in the foundations cluster."""
+    import base64
+
+    import psycopg
+    from psycopg import sql
+
+    password = secrets.token_urlsafe(32)
+    password_file = base / "events-password"
+    password_file.touch(mode=0o600)
+    password_file.write_text(password)
+    admin = dict(host="127.0.0.1", port=int(template["KOLOVIBE_DB_PORT"]), user="kolovibe_ci_admin",
+                 password=(base / "admin-password").read_text(), sslmode="verify-full",
+                 sslrootcert=template["KOLOVIBE_DB_SSLROOTCERT"])
+    with psycopg.connect(dbname=template["KOLOVIBE_DB_NAME"], autocommit=True, **admin) as db:
+        db.execute(sql.SQL("CREATE ROLE ci_events LOGIN PASSWORD {}").format(sql.Literal(password)))
+        db.execute("CREATE SCHEMA events AUTHORIZATION ci_events")
+
+    policy = base / "events-broker-policy.json"
+    policy.write_text(json.dumps(_test_policy()))
+    ticket_keys = base / "events-broker-ticket-keys.json"
+    ticket_keys.touch(mode=0o600)
+    ticket_keys.write_text(json.dumps({
+        "active_key_id": "tk-broker",
+        "keys": {"tk-broker": base64.b64encode(secrets.token_bytes(32)).decode()},
+    }))
+    environment = dict(
+        template, KOLOVIBE_DB_USER="ci_events", KOLOVIBE_DB_PASSWORD_FILE=str(password_file),
+        KOLOVIBE_SERVICE_NAME="events", KOLOVIBE_EVENTS_POLICY_FILE=str(policy),
+        KOLOVIBE_EVENTS_TICKET_KEYS_FILE=str(ticket_keys),
+    )
+    subprocess.run([sys.executable, "manage.py", "migrate", "--noinput"],
+                   cwd=ROOT / "services" / "events", env=environment, check=True,
+                   stdout=subprocess.DEVNULL)
+    return environment
 
 
 class FinanceEventsBroker(Broker):
@@ -117,6 +171,11 @@ class FinanceEventsBrokerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.stack = []
         try:
+            cls.postgres = postgres_fixture()
+            cls.pg_base, cls.pg_environments = cls.postgres.__enter__()
+            cls.stack.append(lambda: cls.postgres.__exit__(None, None, None))
+            cls.finance_environment = provision_finance(cls.pg_base, cls.pg_environments)
+            cls.events_environment = provision_events(cls.pg_base, cls.pg_environments["business"])
             cls.directory = tempfile.mkdtemp(prefix="kolovibe-fin-ev-")
             cls.stack.append(cls.cleanup_directory)
             cls.broker = FinanceEventsBroker(cls.directory)
@@ -126,17 +185,12 @@ class FinanceEventsBrokerTests(unittest.TestCase):
             cls.points_key, points_public = keypair("points-test-1")
             cls.rogue_key, _ = keypair("finance-test-1")  # same key id, a key Events does not trust
             trust = {"finance": {"finance-test-1": finance_public}, "points": {"points-test-1": points_public}}
-            cls.env = child_environments(cls.directory, cls.broker, cls.finance_key, trust)
-            for service in ("finance", "events"):
-                cls.run_step(service, "migrate")
-            cls.log = open(Path(cls.directory) / "events-worker.log", "wb")
-            cls.worker = subprocess.Popen([sys.executable, str(STEPS), "events", "worker", "{}"], env=cls.env["events"],
-                                          stdout=cls.log, stderr=subprocess.STDOUT)
+            cls.env = child_environments(
+                cls.directory, cls.broker, cls.finance_key, trust,
+                {"finance": cls.finance_environment, "events": cls.events_environment},
+            )
             cls.stack.append(cls.stop_worker)
-            eventually(lambda: cls.broker.consumers(EVENTS) >= 1 or cls.worker.poll() is not None, 60,
-                       "The Events worker never registered a consumer")
-            if cls.worker.poll() is not None:
-                raise RuntimeError("Events worker exited: " + Path(cls.directory, "events-worker.log").read_text()[-800:])
+            cls.start_worker()
         except BaseException as setup_error:
             try:
                 cls.tearDownClass()
@@ -146,16 +200,36 @@ class FinanceEventsBrokerTests(unittest.TestCase):
 
     @classmethod
     def stop_worker(cls):
+        worker = getattr(cls, "worker", None)
+        if worker is None:
+            return
         try:
-            if cls.worker.poll() is None:
-                cls.worker.terminate()
+            if worker.poll() is None:
+                worker.terminate()
                 try:
-                    cls.worker.wait(timeout=30)
+                    worker.wait(timeout=30)
                 except subprocess.TimeoutExpired:
-                    cls.worker.kill()
-                    cls.worker.wait(timeout=30)
+                    worker.kill()
+                    worker.wait(timeout=30)
         finally:
-            cls.log.close()
+            log = getattr(cls, "log", None)
+            if log is not None:
+                log.close()
+
+    @classmethod
+    def start_worker(cls, *, pause_event_id=None, pause_marker=None):
+        cls.log = open(Path(cls.directory) / "events-worker.log", "ab")
+        arguments = {}
+        if pause_event_id is not None:
+            arguments = {"pause_event_id": str(pause_event_id), "pause_marker": str(pause_marker)}
+        cls.worker = subprocess.Popen(
+            [sys.executable, str(STEPS), "events", "worker", json.dumps(arguments)], env=cls.env["events"],
+            stdout=cls.log, stderr=subprocess.STDOUT,
+        )
+        eventually(lambda: cls.broker.consumers(EVENTS) >= 1 or cls.worker.poll() is not None, 60,
+                   "The Events worker never registered a consumer")
+        if cls.worker.poll() is not None:
+            raise RuntimeError("Events worker exited: " + Path(cls.directory, "events-worker.log").read_text()[-800:])
 
     @classmethod
     def cleanup_directory(cls):
@@ -186,6 +260,14 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         line = next(line for line in result.stdout.splitlines() if line.startswith("RESULT "))
         return json.loads(line[len("RESULT "):])
 
+    @classmethod
+    def run_interrupted_step(cls, service, name, expected=86, **arguments):
+        result = subprocess.run([sys.executable, str(STEPS), service, name, json.dumps(arguments)],
+                                env=cls.env[service], capture_output=True, text=True, timeout=180)
+        if result.returncode != expected:
+            raise AssertionError(
+                f"{service} {name} exited {result.returncode}, expected {expected}: {result.stderr[-1500:]}")
+
     def state(self):
         return self.run_step("events", "state")
 
@@ -215,6 +297,59 @@ class FinanceEventsBrokerTests(unittest.TestCase):
             return "allowed"
         except Exception as error:
             return type(error).__name__
+
+    def signed_failure(self):
+        payment, order = str(uuid.uuid4()), str(uuid.uuid4())
+        envelope = signing.domain_envelope(
+            uuid.uuid4(), FAILED, producer="finance", aggregate_id=payment, aggregate_version=2,
+            data={"order_id": order, "payment_id": payment, "reason_code": "sandbox_declined"},
+        )
+        with patch.dict(os.environ, {"KOLOVIBE_ENV": "local",
+                                    "KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.finance_key)}):
+            return signing.domain_wire_args(envelope, audience="events")
+
+    def signed_success(self, order):
+        payment = str(uuid.uuid4())
+        data = {
+            "order_id": order["id"],
+            "payment_id": payment,
+            "journal_id": str(uuid.uuid4()),
+            "money": order["total"],
+        }
+        envelope = signing.domain_envelope(
+            uuid.uuid4(), SUCCEEDED, producer="finance", aggregate_id=payment,
+            aggregate_version=2, data=data,
+        )
+        with patch.dict(os.environ, {"KOLOVIBE_ENV": "local",
+                                    "KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.finance_key)}):
+            return signing.domain_wire_args(envelope, audience="events")
+
+    def test_0_postgresql_transaction_rollback_commit_and_inbox_are_atomic(self):
+        settled = self.run_step("finance", "transaction_probe")
+        self.assertEqual(settled["vendor"], "postgresql")
+        self.assertEqual(settled["rollback"], {"error": "IntegrityError", "payment_state": "created", "facts": 0})
+        self.assertEqual(settled["commit"]["payment_state"], "failed")
+        self.assertEqual(settled["commit"]["facts"], 1)
+        dispatched = self.run_step("finance", "dispatch")
+        self.assertEqual((dispatched["errors"], dispatched["sent"], dispatched["unpublished"]), ([], 1, 0))
+        eventually(lambda: [row for row in self.state()["facts"] if row[0] == settled["commit"]["fact_id"]], 45,
+                   "the committed outbox row was not consumed")
+
+        pending = self.run_step("events", "pending_order")
+        inbox = self.run_step(
+            "events", "inbox_transaction_probe", args=self.signed_success(pending["order"]),
+            order_id=pending["order"]["id"], ticket_type_id=pending["ticket_type_id"],
+        )
+        self.assertEqual((inbox["vendor"], inbox["error"], inbox["before"], inbox["after_rollback"]),
+                         ("postgresql", "RuntimeError", 0, {
+                             "inbox": 0, "order_state": "pending_payment", "reservation_state": "active",
+                             "tickets": 0, "reserved": 2, "sold": 0,
+                         }))
+        self.assertEqual(inbox["after_commit"], {
+            "inbox": 1, "order_state": "paid", "reservation_state": "converted", "tickets": 2,
+        })
+        self.assertEqual(inbox["after_duplicate"], inbox["after_commit"])
+        self.assertEqual(inbox["outcomes"], ["applied", "duplicate"])
 
     def test_1_a_committed_fact_crosses_the_real_broker_and_is_recorded_once(self):
         fact = self.run_step("finance", "failed_fact")
@@ -312,6 +447,85 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         eventually(lambda: [f for f in self.state()["facts"] if f[0] == fact["fact_id"]], 45,
                    "the restored binding did not deliver the fact")
         self.drained()
+
+    def test_7_finance_process_crash_after_publish_recovers_its_postgresql_outbox(self):
+        self.stop_worker()
+        fact = self.run_step("finance", "failed_fact")
+        self.run_interrupted_step("finance", "dispatch_crash_after_publish")
+        outbox = self.run_step("finance", "state")
+        persisted = {row["id"]: row["published"] for row in outbox["facts"]}
+        self.assertEqual((outbox["vendor"], persisted[fact["fact_id"]]), ("postgresql", False))
+        self.assertFalse(any(row[0] == fact["fact_id"] for row in self.state()["facts"]))
+        self.assertEqual(self.broker.queue_state(EVENTS)[0], 1)
+
+        self.start_worker()
+        eventually(lambda: [row for row in self.state()["facts"] if row[0] == fact["fact_id"]], 45,
+                   "the restarted worker did not recover the durable message")
+        self.drained()
+        before = self.state()
+        retry = self.run_step("finance", "dispatch")
+        self.assertEqual((retry["errors"], retry["sent"], retry["unpublished"]), ([], 1, 0))
+        self.drained()
+        self.assertEqual(self.state(), before)
+
+    def test_9_killed_in_flight_success_repeats_one_ticket_order_effect_after_worker_restart(self):
+        pending = self.run_step("events", "pending_order")
+        args = self.signed_success(pending["order"])
+        fact_id = args[0]
+        self.stop_worker()
+        marker = Path(self.directory) / f"in-flight-{fact_id}.json"
+        self.start_worker(pause_event_id=fact_id, pause_marker=marker)
+        self.publish_raw(args)
+        eventually(marker.exists, 45, "the worker never reached the after-receipt, before-ack pause")
+        self.assertEqual(self.broker.queue_state(EVENTS), (0, 1))
+        recorded = marker.read_text()
+        self.assertEqual(json.loads(recorded), {"event_id": fact_id, "outcome": "applied"})
+        state_args = {
+            "event_id": fact_id,
+            "order_id": pending["order"]["id"],
+            "ticket_type_id": pending["ticket_type_id"],
+        }
+        before = self.run_step("events", "effect_state", **state_args)
+        self.assertEqual(before, {
+            "inbox": 1, "outcome": "applied", "order_state": "paid",
+            "payment_id": args[2]["data"]["payment_id"], "reservation_state": "converted",
+            "tickets": 2, "reserved": 0, "sold": 2,
+        })
+
+        self.worker.kill()
+        self.worker.wait(timeout=30)
+        self.log.close()
+        eventually(lambda: self.broker.queue_state(EVENTS) == (1, 0), 45,
+                   "the killed worker's unacknowledged delivery was not requeued")
+        self.assertEqual(self.run_step("events", "effect_state", **state_args), before)
+
+        self.start_worker()
+        self.drained()
+        after = eventually(lambda: (
+            state if (state := self.run_step("events", "effect_state", **state_args)) == before else None
+        ), 30, "the redelivery changed the committed inbox or domain effect")
+        self.assertEqual(after, before)
+        self.assertEqual([row for row in self.state()["facts"] if row[0] == fact_id],
+                         [[fact_id, SUCCEEDED, "applied"]])
+        self.assertEqual(self.broker.queue_state(EVENTS), (0, 0))
+
+    def test_8_unconfirmed_publish_keeps_postgresql_outbox_and_deduplicates_after_retry(self):
+        self.stop_worker()
+        fact = self.run_step("finance", "failed_fact")
+        ambiguous = self.run_step("finance", "dispatch_lost_confirmation")
+        self.assertEqual((ambiguous["sent"], ambiguous["errors"], ambiguous["unpublished"]),
+                         (0, ["TimeoutError"], 1))
+        self.assertEqual(self.broker.queue_state(EVENTS)[0], 1)
+
+        self.start_worker()
+        eventually(lambda: [row for row in self.state()["facts"] if row[0] == fact["fact_id"]], 45,
+                   "the ambiguous delivery never reached Events")
+        self.drained()
+        before = self.state()
+        retry = self.run_step("finance", "dispatch")
+        self.assertEqual((retry["errors"], retry["sent"], retry["unpublished"]), ([], 1, 0))
+        self.drained()
+        self.assertEqual(self.state(), before)
 
 
 if __name__ == "__main__":

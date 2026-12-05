@@ -14,8 +14,10 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +28,17 @@ OTHER_SERVICES = ("gateway", "identity", "creators", "content", "engagement", "p
 # Test data, not an approved policy (the same currencies as services/finance/tests/support.py).
 TEST_POLICY = {"currencies": {"USD": 2, "LRD": 2}}
 TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_posting", "finance_posting_append_only"),
-            ("service_journal", "finance_journal_balanced"), ("service_posting", "finance_posting_balanced")}
+            ("service_journal", "finance_journal_balanced"), ("service_posting", "finance_posting_balanced"),
+            ("service_paymentprovidersubmission",
+             "finance_service_paymentprovidersubmission_append_only"),
+            ("service_paymentprovideroutcome", "finance_service_paymentprovideroutcome_append_only"),
+            ("service_paymentwebhookreceipt", "finance_service_paymentwebhookreceipt_append_only"),
+            ("service_paymentreconciliationdaylock",
+             "finance_service_paymentreconciliationdaylock_append_only"),
+            ("service_paymentreconciliationrun",
+             "finance_service_paymentreconciliationrun_append_only"),
+            ("service_paymentreconciliationrecord",
+             "finance_service_paymentreconciliationrecord_append_only")}
 
 
 def tests():
@@ -34,13 +46,15 @@ def tests():
     os.environ["DJANGO_SETTINGS_MODULE"] = "service.settings"
     import django
     django.setup()
-    from datetime import datetime, timezone
-    from django.db import DatabaseError, IntegrityError, connection, transaction
+    from datetime import datetime, timedelta, timezone
+    from django.db import DatabaseError, IntegrityError, close_old_connections, connection, transaction
     from django.db.migrations.executor import MigrationExecutor
     from psycopg import sql
     from test_postgres_foundations import migration_connection
-    from service import ledger
-    from service.models import Journal, Posting
+    from service import ledger, payment_providers, payments
+    from service.models import (Journal, Payment, PaymentProviderOutcome, PaymentProviderSubmission,
+                                PaymentReconciliationDayLock, PaymentReconciliationRecord,
+                                PaymentReconciliationRun, PaymentWebhookReceipt, Posting)
 
     def triggers():
         with connection.cursor() as cursor:
@@ -283,6 +297,121 @@ def tests():
                             cursor.execute(sql.SQL(statement).format(sql.Identifier(table)).as_string(cursor.cursor))
             with self.assertRaises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
                 cursor.execute("SET ROLE kolovibe_finance")
+
+        def test_provider_records_refuse_updates_and_deletes(self):
+            reference = "sandbox:pg-" + uuid.uuid4().hex
+            payment = Payment.objects.create(
+                order_id=uuid.uuid4(), buyer_id=uuid.uuid4(), event_id=uuid.uuid4(),
+                organizer_id=uuid.uuid4(), currency="USD", amount_minor=100,
+                organizer_payable_minor=90, platform_fee_minor=10, fee_policy_id=uuid.uuid4(),
+                pricing_snapshot_hash="a" * 64, expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
+            submission = PaymentProviderSubmission.objects.create(
+                payment=payment, provider="sandbox", provider_reference=reference,
+                idempotency_key="pg-payment-" + uuid.uuid4().hex, request_hash="b" * 64,
+                submitted_at=datetime.now(timezone.utc))
+            outcome = PaymentProviderOutcome.objects.create(
+                payment=payment, provider="sandbox", event_id="pg-event-" + uuid.uuid4().hex,
+                provider_reference=reference, state="failed", amount_minor=100, currency="USD",
+                reason_code="sandbox_declined", outcome_hash="c" * 64,
+                occurred_at=submission.submitted_at + timedelta(seconds=1))
+            receipt = PaymentWebhookReceipt.objects.create(
+                provider="sandbox", event_id=outcome.event_id, payload_hash="d" * 64,
+                payment=payment, received_at=outcome.occurred_at)
+            reconciliation = PaymentReconciliationRun.objects.create(
+                provider="sandbox", reconciliation_date=outcome.occurred_at.date(),
+                input_hash="e" * 64, completed_at=outcome.occurred_at + timedelta(hours=1))
+            day_lock = PaymentReconciliationDayLock.objects.create(
+                provider="sandbox", reconciliation_date=reconciliation.reconciliation_date)
+            record = PaymentReconciliationRecord.objects.create(
+                run=reconciliation, provider_reference=reference, payment=payment, state="exception",
+                expected={}, observed={}, reason_codes=["fixture"])
+            for model, row in (
+                    (PaymentProviderSubmission, submission),
+                    (PaymentProviderOutcome, outcome),
+                    (PaymentWebhookReceipt, receipt),
+                    (PaymentReconciliationRun, reconciliation),
+                    (PaymentReconciliationDayLock, day_lock),
+                    (PaymentReconciliationRecord, record)):
+                if model is PaymentProviderSubmission:
+                    statements = (
+                        ("UPDATE service_paymentprovidersubmission SET id = id WHERE id = %s", "UPDATE"),
+                        ("DELETE FROM service_paymentprovidersubmission WHERE id = %s", "DELETE"),
+                    )
+                elif model is PaymentProviderOutcome:
+                    statements = (
+                        ("UPDATE service_paymentprovideroutcome SET id = id WHERE id = %s", "UPDATE"),
+                        ("DELETE FROM service_paymentprovideroutcome WHERE id = %s", "DELETE"),
+                    )
+                elif model is PaymentWebhookReceipt:
+                    statements = (
+                        ("UPDATE service_paymentwebhookreceipt SET id = id WHERE id = %s", "UPDATE"),
+                        ("DELETE FROM service_paymentwebhookreceipt WHERE id = %s", "DELETE"),
+                    )
+                elif model is PaymentReconciliationRun:
+                    statements = (
+                        ("UPDATE service_paymentreconciliationrun SET id = id WHERE id = %s", "UPDATE"),
+                        ("DELETE FROM service_paymentreconciliationrun WHERE id = %s", "DELETE"),
+                    )
+                elif model is PaymentReconciliationDayLock:
+                    statements = (
+                        ("UPDATE service_paymentreconciliationdaylock SET id = id WHERE id = %s", "UPDATE"),
+                        ("DELETE FROM service_paymentreconciliationdaylock WHERE id = %s", "DELETE"),
+                    )
+                elif model is PaymentReconciliationRecord:
+                    statements = (
+                        ("UPDATE service_paymentreconciliationrecord SET id = id WHERE id = %s", "UPDATE"),
+                        ("DELETE FROM service_paymentreconciliationrecord WHERE id = %s", "DELETE"),
+                    )
+                else:
+                    raise AssertionError("unhandled provider record")
+                migrator = migration_connection("provider_append_only")
+                try:
+                    for statement, operation in statements:
+                        with self.subTest(model=model.__name__, statement=operation):
+                            with self.assertRaisesRegex(DatabaseError, "append-only"), \
+                                    transaction.atomic(using=migrator.alias), migrator.cursor() as cursor:
+                                cursor.execute(statement, [row.id])
+                finally:
+                    migrator.close()
+
+        def test_concurrent_different_reconciliation_statements_are_revisions_not_conflicts(self):
+            adapter = payment_providers.sandbox_provider()
+            day = (datetime.now(timezone.utc) - timedelta(days=2)).date()
+            start = threading.Barrier(2)
+
+            def statement(reference):
+                return json.dumps({
+                    "provider": "sandbox",
+                    "reconciliation_date": day.isoformat(),
+                    "entries": [{
+                        "provider_reference": reference,
+                        "state": "failed",
+                        "amount_minor": 100,
+                        "currency": "USD",
+                        "occurred_at": datetime.combine(
+                            day, datetime.min.time(), tzinfo=timezone.utc).isoformat(),
+                        "reason_code": "sandbox_declined",
+                    }],
+                }, sort_keys=True, separators=(",", ":")).encode()
+
+            def reconcile(reference):
+                close_old_connections()
+                try:
+                    start.wait()
+                    return payments.reconcile_daily(adapter, day, statement(reference)).id
+                finally:
+                    close_old_connections()
+
+            references = ("sandbox:pg-concurrent-a-" + uuid.uuid4().hex,
+                          "sandbox:pg-concurrent-b-" + uuid.uuid4().hex)
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                ids = list(executor.map(reconcile, references))
+            runs = list(PaymentReconciliationRun.objects.filter(
+                provider="sandbox", reconciliation_date=day
+            ).order_by("revision"))
+            self.assertEqual((len(runs), {run.id for run in runs}, [run.revision for run in runs]),
+                             (2, set(ids), [1, 2]))
+            self.assertEqual(runs[1].supersedes_id, runs[0].id)
 
     class FinanceMigrations(unittest.TestCase):
         """0003 reverses and reapplies on PostgreSQL over committed journals, as the migration login (disposable only)."""
