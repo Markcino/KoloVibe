@@ -1,9 +1,10 @@
 # FND-01 — Repository governance
 
 Status: owner-declared complete on 1 November 2026 for the governance
-deliverable. Server-side enforcement and the #142 acceptance exercise were
-still outstanding at the 5 December 2026 baseline; do not treat the owner
-declaration as evidence that GitHub protection is active.
+deliverable. Server-side enforcement was applied and verified on 5 December
+2026. Non-destructive pull-request enforcement evidence is still being
+collected under #142; keep the issue open until its written acceptance
+criteria pass.
 
 ## Ownership and review model
 
@@ -43,31 +44,34 @@ See the exact names and source evidence in
 
 ## Live baseline and current evidence
 
-The authenticated 5 December 2026 pre-change readback showed ruleset
-`26202507` active on `~DEFAULT_BRANCH`, with no bypass actors and only
-`deletion` and `non_fast_forward`. The classic
-`branches/main/protection` endpoint returned 404. Main CI run
+The authenticated pre-change readback showed ruleset `26202507` active on
+`~DEFAULT_BRANCH`, with no bypass actors and only `deletion` and
+`non_fast_forward`. The classic `branches/main/protection` endpoint returned
+404. Main CI run
 [47545571695](https://github.com/Markcino/KoloVibe/actions/runs/47545571695)
 passed on `dd5f0606939184b2d686512890515045e4fd3651`; its check-suite
 confirmed the 16 intended contexts with app ID `15368`. This CI run proves
 the source contexts exist and pass on that commit; it is not itself ruleset
 enforcement evidence.
 
-As of this revision, the proposed canonical payload has not yet been
-confirmed by a post-application readback. Record the verified effective
-settings and any acceptance-exercise limitations in this document and
-[`Stage3_Current_Status.md`](Stage3_Current_Status.md) after applying it.
-Keep #142 open if any written acceptance criterion remains unmet.
+At 17:24 UTC on 5 December 2026, the full canonical payload was applied to
+that existing ruleset and immediately read back. The effective branch-rules
+API confirmed all four rules; zero required approving reviews; no CODEOWNERS,
+last-push, or unattributed-change extra approval; resolved conversations;
+strict checks; exact equality of the 16 contexts and app IDs; and preserved
+deletion/non-fast-forward restrictions. Readback returned an empty bypass
+list and `current_user_can_bypass: never`. The ruleset is active for
+`~DEFAULT_BRANCH`, so administrator enforcement is effective. See the
+[operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md) for the
+exact contexts and evidence. Behavioral merge rejection remains pending.
 
 ## Safe application and verification
 
-After config, focused tests and docs are committed and locally verified, an
-authorized administrator may apply the full payload to existing ruleset ID
-`26202507` with `gh api --method PUT`. Immediately read back that ruleset and
-`GET /repos/Markcino/KoloVibe/rules/branches/main`. Verify all listed
-controls, exact status contexts, active enforcement, and an empty bypass
-list. The repository-rulesets schema and command are documented in the
-[operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md).
+The full payload was applied only after the config, focused tests and docs
+were committed and locally verified. The API accepted the committed ruleset
+schema; the subsequent ruleset and effective branch-rule reads matched the
+canonical policy exactly. The repository-rulesets schema and evidence are
+documented in the [operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md).
 
 Never use an emergency bypass, change enforcement to `evaluate` or
 `disabled`, remove an existing protection, or push directly to `main`.

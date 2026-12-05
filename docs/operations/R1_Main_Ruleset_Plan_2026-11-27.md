@@ -63,6 +63,32 @@ and `non_fast_forward`. The classic
 (`Branch not protected`). The updated payload is intended to reconcile that
 live state with the policy above without removing either existing rule.
 
+## Application and effective readback — 5 December 2026
+
+After the payload and regression tests were committed and locally verified,
+the complete configuration was applied to existing ruleset `26202507`. The
+repository-rulesets API accepted the payload using API version `2026-03-10`.
+Immediate readback and `GET /repos/Markcino/KoloVibe/rules/branches/main`
+confirmed:
+
+- Ruleset remains `active`, targets `~DEFAULT_BRANCH`, and has
+  `bypass_actors: []` with `current_user_can_bypass: never`.
+- Effective rules are exactly `deletion`, `non_fast_forward`, `pull_request`,
+  and `required_status_checks`; deletion and non-fast-forward are preserved.
+- Pull requests are required; required approvals are zero; code-owner,
+  latest-push and unattributed-change extra approvals are false; review-thread
+  resolution is true; the preexisting merge methods remain unchanged.
+- Strict status checks are enabled and the 16 configured context/integration
+  pairs match the effective branch rules exactly (app ID `15368`).
+- The classic branch-protection endpoint remains 404; the active repository
+  ruleset is the effective protection source.
+
+The verified local regression command was
+`python -m unittest scripts.test_ci_cd` (16 tests, PASS). Main CI run
+47545571695 passed on `dd5f0606939184b2d686512890515045e4fd3651` and confirmed
+the exact required contexts are present and successful. This is not a PR
+pending-check merge-rejection exercise.
+
 ## API schema
 
 The payload uses the repository-rulesets REST API, not the legacy classic
@@ -82,8 +108,8 @@ Only update that ID; do not create another ruleset or edit branch protection.
 
 ## Apply and verify
 
-After the payload, tests and documentation are committed and verified locally,
-an authenticated repository administrator may update the existing ruleset:
+The operation above used this authenticated update against the existing
+ruleset:
 
 ```sh
 gh api --hostname github.com --method PUT \
@@ -91,7 +117,7 @@ gh api --hostname github.com --method PUT \
   --input .github/branch-protection/main.json
 ```
 
-Immediately read it back and inspect the effective branch rules:
+The ruleset and effective branch rules were immediately read back:
 
 ```sh
 gh api --hostname github.com repos/Markcino/KoloVibe/rulesets/26202507

@@ -18,14 +18,18 @@ independent public API checks returned HTTP 503. Other services, RabbitMQ,
 ingress and full acceptance remain pending. The new Cloud Shell runner has
 passed offline tests but has not yet executed against the VMs.
 
-As of 5 December 2026, authenticated readback shows repository ruleset
-`26202507` active on `~DEFAULT_BRANCH`, with no bypass actors and only
-deletion/non-fast-forward rules. Classic branch protection is absent (HTTP
-404). The live state does not yet require a pull request, CI checks, or
-conversation resolution. Issue [#142](https://github.com/Markcino/KoloVibe/issues/142)
-tracks reconciliation to the approved solo-developer policy. See the
+At 17:24 UTC on 5 December 2026, the updated repository ruleset `26202507`
+was read back active on `~DEFAULT_BRANCH`. The effective branch rules require
+pull requests, strict/up-to-date checks, and resolved conversations; set
+approvals to zero with no CODEOWNERS, last-push or unattributed-change extra
+approval; preserve deletion and non-fast-forward protection; and have no
+bypass actors (`current_user_can_bypass: never`). All 16 current CI contexts
+match GitHub Actions app ID `15368`. Classic branch protection remains absent
+(HTTP 404); the active repository ruleset enforces the policy. Behavioral
+pending-check merge rejection is still awaiting a safe PR exercise under
+[#142](https://github.com/Markcino/KoloVibe/issues/142). See the
 [ruleset operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md);
-the 22 November readback below is historical and superseded.
+the 22 November readback is historical and superseded.
 
 ## Evidence-based task assessment
 
@@ -39,7 +43,7 @@ These counts describe task evidence, not overall percentage completion or formal
 
 | ID | Deliverable | Assessment | Remaining work |
 | --- | --- | --- | --- |
-| FND-01 | Repo governance, branch protection, CODEOWNERS | Owner-declared governance complete; live enforcement remains pending #142. | Verify the active default-branch ruleset, 16 current CI contexts, solo-developer PR policy, resolved conversations, administrator enforcement and zero bypass. |
+| FND-01 | Repo governance, branch protection, CODEOWNERS | Owner-declared governance complete; active ruleset and exact effective policy verified 5 December. | Complete a safe pending-check merge-rejection exercise if available; keep #142 open if any acceptance proof remains NOT RUN. |
 | FND-02 | Pin toolchains and dependency lockfiles | Complete - CI scope | Continue toolchain/dependency maintenance |
 | FND-03 | Django microservice skeletons and health checks | Complete - CI scope | Production runtime/deployment tracked under FND-12 and FND-14 |
 | FND-04 | Flutter and Django web shells | Partial - mobile and local web shells | Live R1 service contracts and staging security profile remain open |
@@ -106,8 +110,8 @@ Mark records self-review in the PR checklist. CODEOWNERS identifies Mark's respo
 
 Mark directed that the governance deliverable remain owner-declared complete
 on 1 November 2026. That declaration is distinct from GitHub enforcement.
-The current pre-application readback is dated 5 December and supersedes the
-10 and 22 November snapshots (see above).
+The verified 5 December readback supersedes the 10 and 22 November snapshots
+(see above).
 
 See [activation and acceptance](FND-01_repository_governance.md).
 
