@@ -284,6 +284,26 @@ def events_state(arguments):
                             for row in FinanceFact.objects.all()), "tickets": Ticket.objects.count()}
 
 
+def events_effect_state(arguments):
+    """Read the complete domain effect for one Finance fact and one pending-order fixture."""
+    from service.models import FinanceFact, Order, Reservation, Ticket, TicketType
+
+    order = Order.objects.get(pk=arguments["order_id"])
+    reservation = Reservation.objects.get(pk=order.reservation_id)
+    ticket_type = TicketType.objects.get(pk=arguments["ticket_type_id"])
+    fact = FinanceFact.objects.filter(event_id=arguments["event_id"]).first()
+    return {
+        "inbox": FinanceFact.objects.filter(event_id=arguments["event_id"]).count(),
+        "outcome": fact.outcome if fact else None,
+        "order_state": order.state,
+        "payment_id": str(order.payment_id) if order.payment_id else None,
+        "reservation_state": reservation.state,
+        "tickets": Ticket.objects.filter(order=order).count(),
+        "reserved": ticket_type.quantity_reserved,
+        "sold": ticket_type.quantity_sold,
+    }
+
+
 def events_inbox_transaction_probe(arguments):
     """A failed ticket issuance must roll back the inbox and every domain mutation; retry commits them once."""
     from unittest.mock import patch
@@ -348,6 +368,7 @@ STEPS = {("finance", "migrate"): migrate, ("finance", "failed_fact"): finance_fa
          ("finance", "dispatch_lost_confirmation"): finance_dispatch_lost_confirmation,
          ("finance", "state"): finance_state,
          ("events", "migrate"): migrate, ("events", "worker"): events_worker, ("events", "state"): events_state,
+         ("events", "effect_state"): events_effect_state,
          ("events", "pending_order"): events_pending_order,
          ("events", "inbox_transaction_probe"): events_inbox_transaction_probe}
 

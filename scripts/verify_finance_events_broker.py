@@ -18,9 +18,9 @@ What this proves:
   5. an unroutable mandatory publish and a lost/unavailable publisher confirmation remain in the Finance outbox and
      succeed after recovery; a Finance publisher process interruption after broker acceptance rolls back published_at
      while the durable message remains available;
-  6. the Events consumer can execute and commit its PostgreSQL inbox/effect transaction, then be killed before task
-     return and broker acknowledgement; RabbitMQ requeues the delivery, and the restarted worker records a duplicate
-     without a second domain effect.
+  6. the Events consumer can execute a successful payment fact and commit its PostgreSQL inbox, order, reservation,
+     inventory and ticket effects, then be killed before task return and broker acknowledgement; RabbitMQ requeues the
+     delivery, and the restarted worker records a duplicate without a second domain effect.
 
 It does not prove the deployed broker, its definitions or its sizing; applying the grants needs the owner's approved
 broker plan. Needs RabbitMQ and openssl, an unprivileged user and a free port 5671 (set KOLOVIBE_RABBITMQ_SBIN as for
@@ -468,29 +468,45 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         self.drained()
         self.assertEqual(self.state(), before)
 
-    def test_9_killed_in_flight_delivery_is_redelivered_and_deduplicated_after_worker_restart(self):
-        fact = self.run_step("finance", "failed_fact")
+    def test_9_killed_in_flight_success_repeats_one_ticket_order_effect_after_worker_restart(self):
+        pending = self.run_step("events", "pending_order")
+        args = self.signed_success(pending["order"])
+        fact_id = args[0]
         self.stop_worker()
-        marker = Path(self.directory) / f"in-flight-{fact['fact_id']}.json"
-        self.start_worker(pause_event_id=fact["fact_id"], pause_marker=marker)
-        self.run_step("finance", "dispatch")
+        marker = Path(self.directory) / f"in-flight-{fact_id}.json"
+        self.start_worker(pause_event_id=fact_id, pause_marker=marker)
+        self.publish_raw(args)
         eventually(marker.exists, 45, "the worker never reached the after-receipt, before-ack pause")
         self.assertEqual(self.broker.queue_state(EVENTS), (0, 1))
         recorded = marker.read_text()
-        self.assertEqual(json.loads(recorded), {"event_id": fact["fact_id"], "outcome": "unknown_order"})
+        self.assertEqual(json.loads(recorded), {"event_id": fact_id, "outcome": "applied"})
+        state_args = {
+            "event_id": fact_id,
+            "order_id": pending["order"]["id"],
+            "ticket_type_id": pending["ticket_type_id"],
+        }
+        before = self.run_step("events", "effect_state", **state_args)
+        self.assertEqual(before, {
+            "inbox": 1, "outcome": "applied", "order_state": "paid",
+            "payment_id": args[2]["data"]["payment_id"], "reservation_state": "converted",
+            "tickets": 2, "reserved": 0, "sold": 2,
+        })
 
         self.worker.kill()
         self.worker.wait(timeout=30)
         self.log.close()
         eventually(lambda: self.broker.queue_state(EVENTS) == (1, 0), 45,
                    "the killed worker's unacknowledged delivery was not requeued")
-        before = self.state()
-        self.assertEqual([row for row in before["facts"] if row[0] == fact["fact_id"]],
-                         [[fact["fact_id"], FAILED, "unknown_order"]])
+        self.assertEqual(self.run_step("events", "effect_state", **state_args), before)
 
         self.start_worker()
         self.drained()
-        eventually(lambda: self.state() == before, 30, "the redelivery changed the committed inbox state")
+        after = eventually(lambda: (
+            state if (state := self.run_step("events", "effect_state", **state_args)) == before else None
+        ), 30, "the redelivery changed the committed inbox or domain effect")
+        self.assertEqual(after, before)
+        self.assertEqual([row for row in self.state()["facts"] if row[0] == fact_id],
+                         [[fact_id, SUCCEEDED, "applied"]])
         self.assertEqual(self.broker.queue_state(EVENTS), (0, 0))
 
     def test_8_unconfirmed_publish_keeps_postgresql_outbox_and_deduplicates_after_retry(self):
