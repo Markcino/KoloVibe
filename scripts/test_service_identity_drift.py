@@ -1,4 +1,4 @@
-"""Keep the eight copies of the service-identity code identical and the caller policy least-privilege."""
+"""Keep the service-identity code identical and the caller policy least-privilege."""
 import ast
 import re
 import unittest
