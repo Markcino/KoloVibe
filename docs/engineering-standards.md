@@ -41,7 +41,7 @@ Protect `main` through the active default-branch repository ruleset with
 required pull requests, documented owner self-review, administrator
 enforcement, resolved conversations and strict/up-to-date CI. For the
 sole-developer workflow, require zero approving reviews and disable mandatory
-code-owner and latest-push approvals. Require exactly the 16 pull-request
+code-owner, latest-push, and unattributed-change extra approvals. Require exactly the 16 pull-request
 contexts listed in the [canonical ruleset payload](../.github/branch-protection/main.json):
 Django services, Flutter, security/SBOM, osv-scan, disposable RabbitMQ broker,
 shared/media/web image build and scans, and all eight service image scans.

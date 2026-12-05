@@ -455,8 +455,10 @@ docker() {
         self.assertEqual(set(rules),
                          {"deletion", "non_fast_forward", "pull_request", "required_status_checks"})
         pull_request = rules["pull_request"]["parameters"]
+        self.assertEqual(pull_request["allowed_merge_methods"], ["merge", "squash", "rebase"])
         self.assertEqual(pull_request["required_approving_review_count"], 0)
         self.assertFalse(pull_request["require_code_owner_review"])
+        self.assertFalse(pull_request["require_extra_approval_for_unattributed_changes"])
         self.assertFalse(pull_request["require_last_push_approval"])
         self.assertFalse(pull_request["dismiss_stale_reviews_on_push"])
         self.assertTrue(pull_request["required_review_thread_resolution"])

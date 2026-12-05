@@ -11,7 +11,8 @@ corresponding policy copy is
 KoloVibe has one developer and owner. Every change must use a pull request,
 but the author is not required to obtain another person's approval:
 `required_approving_review_count` is `0`, code-owner approval is disabled, and
-latest-push approval is disabled. Resolved review conversations are required.
+latest-push and unattributed-change extra approval are disabled. Resolved
+review conversations are required. The existing merge methods are retained.
 `CODEOWNERS` records ownership; it does not create an additional reviewer.
 Self-review and AI assistance are not independent security assurance and do
 not waive other assurance gates.
@@ -100,11 +101,12 @@ gh api --hostname github.com repos/Markcino/KoloVibe/rules/branches/main
 Verify the ruleset remains `active`, targets `~DEFAULT_BRANCH`, has an empty
 `bypass_actors` list, and contains exactly `deletion`, `non_fast_forward`,
 `pull_request`, and `required_status_checks`. Confirm zero approving reviews,
-no CODEOWNERS or last-push approval, resolved conversations, strict required
-checks, and exact equality between the 16 configured contexts and the current
-workflow contexts. Also confirm each status context maps to GitHub Actions
-app ID `15368`. A failed or partial readback is a blocker: stop and do not
-weaken the policy to make it pass.
+no CODEOWNERS, last-push, or unattributed-change extra approval; resolved
+conversations; the original merge-method set; strict required checks; and
+exact equality between the 16 configured contexts and the current workflow
+contexts. Also confirm each status context maps to GitHub Actions app ID
+`15368`. A failed or partial readback is a blocker: stop and do not weaken the
+policy to make it pass.
 
 ## Non-destructive acceptance evidence
 

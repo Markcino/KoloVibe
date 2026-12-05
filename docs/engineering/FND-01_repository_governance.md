@@ -14,9 +14,10 @@ responsibilities, not additional people.
 All changes go through pull requests with documented owner self-review,
 mandatory current CI, and resolved conversations. Required approving reviews
 are zero. Code-owner approval, latest-push approval, and stale-approval
-dismissal are disabled. CODEOWNERS records responsibility; it does not
-require an additional reviewer. The documented solo-developer workflow is
-not a waiver of independent security assurance or any other acceptance gate.
+dismissal and extra approval for unattributed changes are disabled.
+CODEOWNERS records responsibility; it does not require an additional
+reviewer. The documented solo-developer workflow is not a waiver of
+independent security assurance or any other acceptance gate.
 
 ## Canonical policy
 
@@ -25,7 +26,7 @@ the existing repository ruleset `26202507` (not the classic branch-protection
 API). It targets the active default-branch ruleset and requires:
 
 - Pull requests; zero approving reviews and no CODEOWNERS or latest-push
-  approval requirement.
+  approval requirement; no extra approval for unattributed changes.
 - Strict/up-to-date status checks for the exact 16 current pull-request
   CI contexts, all from GitHub Actions app ID `15368`.
 - Resolved review conversations.

@@ -96,7 +96,8 @@ The canonical policy in `.github/branch-protection/main.json` requires pull
 requests, all 16 current CI checks, up-to-date branches, resolved
 conversations, administrator enforcement, and no bypass. Deletion and
 non-fast-forward protections are preserved. Mandatory approvals are zero;
-code-owner and latest-push approval requirements are disabled. The live
+code-owner, latest-push, and unattributed-change extra approval requirements
+are disabled. The live
 pre-application readback and subsequent effective readback are recorded in
 [#142](https://github.com/Markcino/KoloVibe/issues/142) and the
 [operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md).
