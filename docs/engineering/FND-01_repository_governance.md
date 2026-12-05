@@ -63,9 +63,11 @@ deletion/non-fast-forward restrictions. Readback returned an empty bypass
 list and `current_user_can_bypass: never`. The ruleset is active for
 `~DEFAULT_BRANCH`, so administrator enforcement is effective. See the
 [operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md) for the
-exact contexts and evidence. A safe pending-check merge attempt against draft
-PR #401 was rejected with HTTP 405 while required checks were pending. A
-failing-status rejection test was **NOT RUN**; #142 remains open.
+exact contexts and evidence. Draft PR #401 run 47548045010 passed all 16
+required contexts on head `a15c052f5ef89fb5e142c03c30f2d90099b40e4e`.
+A safe pending-check merge attempt against draft PR #401 was rejected with
+HTTP 405 while required checks were pending. A failing-status rejection test
+was **NOT RUN**; #142 remains open.
 
 ## Safe application and verification
 

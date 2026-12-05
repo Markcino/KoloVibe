@@ -28,7 +28,9 @@ match GitHub Actions app ID `15368`. Classic branch protection remains absent
 (HTTP 404); the active repository ruleset enforces the policy. Behavioral
 pending-check merge rejection was proven safely against documentation-only
 draft PR #401 (HTTP 405 while CI was pending), then returned to draft. A
-failing-status rejection test remains **NOT RUN**; #142 stays open. See the
+failing-status rejection test remains **NOT RUN**; #142 stays open. PR run
+47548045010 passed all 16 required contexts at head
+`a15c052f5ef89fb5e142c03c30f2d90099b40e4e`. See the
 [ruleset operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md);
 the 22 November readback is historical and superseded.
 

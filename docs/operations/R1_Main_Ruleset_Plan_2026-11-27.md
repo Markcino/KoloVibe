@@ -96,6 +96,12 @@ succeeded: 8 expected.` The PR was immediately returned to draft and remains
 open. The pending-check rejection is verified. A separate failing-status
 rejection test was **NOT RUN**; no CI failure was introduced. Keep #142 open.
 
+The completed pull-request workflow 47548045010 passed all 16 required
+contexts on head `a15c052f5ef89fb5e142c03c30f2d90099b40e4e`. The four
+manual-only jobs and publish-only image job were skipped by design; all eight
+service-image scans passed. GitGuardian passed but remains excluded from the
+required set.
+
 ## API schema
 
 The payload uses the repository-rulesets REST API, not the legacy classic
@@ -144,7 +150,8 @@ policy to make it pass.
 ## Non-destructive acceptance evidence
 
 - Confirm a documentation-only pull request receives all 16 required
-  contexts. PR #401 is the exercise; check completion is still pending.
+  contexts. PR #401 received all 16; workflow 47548045010 passed them on
+  head `a15c052f5ef89fb5e142c03c30f2d90099b40e4e`.
 - The pending-check test passed: the PR API rejected merge with HTTP 405
   while required jobs were running. It was restored to draft; no merge or
   update to `main` was attempted.
