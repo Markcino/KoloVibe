@@ -1,0 +1,47 @@
+{% extends 'base_admin.html' %}
+{% block title %}Event replay · KoloVibe{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div><p class="eyebrow">Administrator operations</p><h1>Replay a dead-lettered event</h1>
+    <p>Re-send a versioned event from its producer-owned record. Supply the complete v2 dead-letter metadata record;
+       raw event payloads are never accepted.</p>
+  </div>
+</header>
+<section class="panel" aria-labelledby="replay-safety">
+  <h2 id="replay-safety">Before you continue</h2>
+  <ul>
+    <li>Only a complete version-2 dead-letter metadata record and domain event version 1 are eligible. Version 1 records are read-only.</li>
+    <li>Gateway requires the owning consumer to confirm a matching, still-retained record from its post-publication evidence store before replay step-up is consumed.</li>
+    <li>The owning service revalidates the original event, producer, digest and current domain state before publishing.</li>
+    <li>Privacy export and other unsupported events cannot be replayed. Re-request them from the owning service.</li>
+    <li>The original event id is retained; consumer inbox idempotency prevents duplicate business effects.</li>
+    <li>A fresh password confirmation is required for this exact replay request. The reason and change ticket are audited.</li>
+  </ul>
+</section>
+{% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+{% if success %}
+<section class="panel" aria-live="polite">
+  <h2>Replay queued</h2>
+  <dl><dt>Producer</dt><dd>{{ success.producer }}</dd>
+    <dt>Event type</dt><dd>{{ success.event_type }}</dd>
+    <dt>Event id</dt><dd><code>{{ success.event_id }}</code></dd>
+    <dt>Domain-envelope digest</dt><dd><code>{{ success.envelope_digest }}</code></dd></dl>
+</section>
+{% endif %}
+<form method="post" class="panel" autocomplete="off">
+  {% csrf_token %}
+  <div class="form-grid">
+    <label for="dead_letter_record">Complete v2 dead-letter metadata (JSON)</label>
+    <textarea id="dead_letter_record" name="dead_letter_record" rows="8" maxlength="2048" required></textarea>
+    <label for="reason_code">Audited reason code</label>
+    <input id="reason_code" name="reason_code" type="text" pattern="[a-z][a-z0-9_.-]{1,63}" maxlength="64" required>
+    <label for="change_ticket">Change / incident ticket</label>
+    <input id="change_ticket" name="change_ticket" type="text" pattern="[A-Za-z0-9][A-Za-z0-9._/-]{0,127}"
+           maxlength="128" required>
+    <label for="current_password">Confirm your password</label>
+    <input id="current_password" name="current_password" type="password" maxlength="128" autocomplete="current-password"
+           required>
+  </div>
+  <button type="submit">Revalidate and queue replay</button>
+</form>
+{% endblock %}

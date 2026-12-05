@@ -64,24 +64,36 @@ def destination():
     return queue, {"exchange": QUEUE, "routing_key": QUEUE}
 
 
-def dispatch_one(celery_app, now=None):
-    """Send the oldest unpublished payment fact. Returns its id, or None when nothing is waiting."""
+def publish_fact(celery_app, fact):
+    """Publish a verified producer-owned fact through Finance's normal confirmed publisher.
+
+    The envelope is rebuilt exclusively from the immutable PaymentFact. Re-signing changes the wire signature
+    timestamp, but not the event id or stable domain-envelope digest.
+    """
     from kombu import Producer
 
+    body = envelope(fact)
+    queue, options = destination()
+    with celery_app.connection_for_write() as connection:
+        producer = Producer(connection, auto_declare=False, on_return=_reject_returned_message)
+        celery_app.send_task(
+            TASK, args=domain_wire_args(body, audience=AUDIENCE), queue=queue,
+            task_id=str(fact.id), producer=producer, delivery_mode=2, mandatory=True,
+            timeout=celery_app.conf.kolovibe_publish_timeout,
+            confirm_timeout=celery_app.conf.kolovibe_confirm_timeout, **options,
+        )
+    return body
+
+
+def dispatch_one(celery_app, now=None):
+    """Send the oldest unpublished payment fact. Returns its id, or None when nothing is waiting."""
     with transaction.atomic():
         fact = (PaymentFact.objects.select_for_update(skip_locked=True)
                 .filter(published_at__isnull=True, type__in=TYPES)
                 .order_by("occurred_at", "aggregate_version", "id").first())
         if fact is None:
             return None
-        body = envelope(fact)
-        queue, options = destination()
-        with celery_app.connection_for_write() as connection:
-            producer = Producer(connection, auto_declare=False, on_return=_reject_returned_message)
-            celery_app.send_task(TASK, args=domain_wire_args(body, audience=AUDIENCE), queue=queue,
-                                 task_id=str(fact.id), producer=producer, delivery_mode=2, mandatory=True,
-                                 timeout=celery_app.conf.kolovibe_publish_timeout,
-                                 confirm_timeout=celery_app.conf.kolovibe_confirm_timeout, **options)
+        publish_fact(celery_app, fact)
         PaymentFact.objects.filter(pk=fact.pk).update(published_at=now or timezone.now())
     return fact.id
 

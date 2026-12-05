@@ -45,6 +45,7 @@ class Account(AbstractBaseUser, PermissionsMixin):
     display_name = models.CharField(max_length=80)
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.VIEWER)
     is_active = models.BooleanField(default=True)
+    privacy_deactivation_request_id = models.UUIDField(null=True, blank=True, editable=False)
     email_verified_at = models.DateTimeField(null=True, blank=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -155,6 +156,42 @@ class StepUpProof(models.Model):
         indexes = [models.Index(fields=["expires_at"], name="step_up_expiry")]
 
 
+class EventReplayRecord(models.Model):
+    """Auditable administrator replay request; stores identifiers and integrity metadata, never an event payload."""
+
+    class Result(models.TextChoices):
+        PENDING = "pending", "Pending"
+        QUEUED = "queued", "Queued through the owning producer"
+        REFUSED = "refused", "Refused"
+        UNAVAILABLE = "unavailable", "Unavailable"
+        RECOVERED = "recovered", "Recovered before producer contact"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    attempt_id = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    actor = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="event_replays")
+    producer = models.CharField(max_length=16)
+    consumer = models.CharField(max_length=16)
+    route = models.CharField(max_length=100)
+    event_id = models.UUIDField(db_index=True)
+    event_type = models.CharField(max_length=100)
+    record_version = models.PositiveSmallIntegerField(default=2)
+    event_version = models.PositiveSmallIntegerField()
+    envelope_digest = models.CharField(max_length=64)
+    reason_code = models.CharField(max_length=64)
+    change_ticket = models.CharField(max_length=128)
+    action_digest = models.CharField(max_length=64)
+    step_up_digest = models.CharField(max_length=64, blank=True, default="")
+    evidence_digest = models.CharField(max_length=64, blank=True, default="")
+    evidence_reference = models.CharField(max_length=160, blank=True, default="")
+    evidence_confirmed_at = models.DateTimeField(null=True, blank=True)
+    result = models.CharField(max_length=12, choices=Result.choices, default=Result.PENDING)
+    requested_at = models.DateTimeField(default=timezone.now)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["producer", "event_id", "requested_at"], name="identity_replay_lookup")]
+
+
 class NotificationPreferences(models.Model):
     """Account-owned delivery choices; no delivery is enabled by this record."""
 
@@ -203,6 +240,9 @@ class PrivacyRequest(models.Model):
     reviewed_by = models.UUIDField(null=True, blank=True)
     review_started_at = models.DateTimeField(null=True, blank=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+    lifecycle_policy_id = models.CharField(max_length=64, blank=True, db_default="", editable=False)
+    lifecycle_started_at = models.DateTimeField(null=True, blank=True, editable=False)
+    recovered_at = models.DateTimeField(null=True, blank=True, editable=False)
     decline_code = models.CharField(max_length=32, choices=Decline.choices, blank=True, db_default="")
     # The retention policy whose approved evidence categories stayed when this request completed; empty when nothing
     # was retained (service/retention_policy.py).
@@ -216,6 +256,20 @@ class PrivacyRequest(models.Model):
             models.CheckConstraint(
                 condition=~models.Q(status="declined") | ~models.Q(decline_code=""),
                 name="privacy_request_decline_has_code"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(lifecycle_policy_id="", lifecycle_started_at__isnull=True)
+                    | (~models.Q(lifecycle_policy_id="") & models.Q(
+                        kind="deletion", lifecycle_started_at__isnull=False))
+                ),
+                name="privacy_request_lifecycle_is_complete"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(recovered_at__isnull=True)
+                    | models.Q(recovered_at__isnull=False, status="declined", decline_code="WITHDRAWN",
+                               lifecycle_policy_id__gt="")
+                ),
+                name="privacy_request_recovery_is_withdrawn"),
         ]
 
 

@@ -55,12 +55,15 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _api(path, *, method="GET", data=None, token=None, idempotency_key=None, binary=False, response_limit=65536):
+def _api(path, *, method="GET", data=None, token=None, idempotency_key=None, step_up_token=None, binary=False,
+         response_limit=65536):
     headers = {"Accept": "application/json"}
     if settings.GATEWAY_HOST:
         headers["Host"] = settings.GATEWAY_HOST
     if idempotency_key is not None:
         headers["Idempotency-Key"] = idempotency_key
+    if step_up_token is not None:
+        headers["X-Step-Up-Token"] = step_up_token
     body = None
     if data is not None:
         body = json.dumps(data, separators=(",", ":")).encode()
