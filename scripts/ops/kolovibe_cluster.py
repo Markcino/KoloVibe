@@ -1174,7 +1174,9 @@ def update_plan(evidence, image, revision, services, restore_ref=None, secret_ov
             fail(name + ' is not pinned to an immutable GHCR digest; inspect before updating')
         expected_replicas = 0 if service in ZERO_REPLICA_SERVICES else 1
         if spec.get('Mode') != {'Replicated': {'Replicas': expected_replicas}}:
-            fail(name + f' must stay at its reviewed replica count ({expected_replicas}) before an image update')
+            if expected_replicas == 1:
+                fail(name + ' must be a single replica service before an image update')
+            fail(name + ' must remain scaled to zero before an image update')
         if (spec.get('EndpointSpec') or {}).get('Ports'):
             fail(name + ' publishes ports; refusing to update')
         health = ((spec['TaskTemplate']['ContainerSpec'].get('Healthcheck') or {}).get('Test') or ['NONE'])[0]
