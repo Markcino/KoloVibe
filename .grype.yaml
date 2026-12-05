@@ -1,6 +1,4 @@
-# The scan gate (anchore/scan-action: fail-build true, severity-cutoff high) is unchanged. This file holds only the
-# temporary OpenSSL exception below.
-#
+# The scan gate (anchore/scan-action: fail-build true, severity-cutoff high) is unchanged.
 # FFmpeg (history): the 14 November exception (CVE-2026-107696) and the 19 November second set (29 CVEs) matched only
 # FFmpeg 9.0.2/9.1-r0 components that the minimal build does not contain. After the move to FFmpeg 9.1 (25 November),
 # the media-image scans matched none of the 30 rules: main run 45872265313 ignored 10 matches in the media image, exactly
@@ -8,69 +6,8 @@
 # nothing and failed only on OpenSSL. The 30 FFmpeg rules were removed on 27 November 2026 (#143): every FFmpeg finding
 # is gated again. infra/docker/ffmpeg/scan-exceptions.json stays as the dated evidence, and CI still checks its premises
 # against the built binary, which keeps the minimal build enforced.
-# TEMPORARY OpenSSL scan exception (owner-authorized 2026-11-21, expired 2026-11-28; RENEWED by the owner on
-# 2026-11-27 for seven days, EXPIRES 2026-12-05 UTC). The renewal decision is
-# docs/engineering/R1_OpenSSL_Exception_Renewal_Decision_2026-11-27.md: on 27 November the image builds still installed
-# 3.5.9-r1 and all five CVEs still matched with no fixed version (PR #278). PR #278, which removed the rules, was
-# merged on 27 November and main's image scans then failed closed; this restores the same rules with the new expiry.
-# Scope is unchanged.
-# Scope: exactly five CVEs, only Alpine apk libssl3/libcrypto3 version 3.5.9-r1.
-# Exposure: these libraries provide TLS/cryptography to the shared service, web and media images.
-# They are reachable through legitimate TLS operations; there is NO claim that vulnerable code is
-# absent or that these CVEs are unexploitable. Scanning evidence at 2026-11-21 identifies High
-# findings without fixed Alpine package versions in this release. Residual risk is accepted
-# temporarily for restricted staging review; remove the exceptions as soon as patched packages
-# are available. No additional High/Critical findings are waived. Deployment still requires
-# independent security review and successful staging controls.
-# Expires (OpenSSL temporary): 2026-12-05
-ignore:
-  - vulnerability: CVE-2026-124709
-    package:
-      name: libssl3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-124709
-    package:
-      name: libcrypto3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-107494
-    package:
-      name: libssl3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-107494
-    package:
-      name: libcrypto3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-121482
-    package:
-      name: libssl3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-121482
-    package:
-      name: libcrypto3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-84786
-    package:
-      name: libssl3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-84786
-    package:
-      name: libcrypto3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-107493
-    package:
-      name: libssl3
-      version: 3.5.9-r1
-      type: apk
-  - vulnerability: CVE-2026-107493
-    package:
-      name: libcrypto3
-      version: 3.5.9-r1
-      type: apk
+# The OpenSSL 3.5.9-r1 rules expired on 5 December 2026 (#143). Alpine secdb
+# records fixes in 3.5.9-r2 and 3.5.10-r0; the 3 December main CI images used
+# 3.5.10-r0. That historical evidence does not replace fresh image scans.
+# The former renewal is recorded in docs/engineering/R1_OpenSSL_Exception_Renewal_Decision_2026-11-27.md.
+ignore: []
