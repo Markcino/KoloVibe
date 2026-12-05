@@ -203,6 +203,9 @@ class PrivacyRequest(models.Model):
     reviewed_by = models.UUIDField(null=True, blank=True)
     review_started_at = models.DateTimeField(null=True, blank=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+    lifecycle_policy_id = models.CharField(max_length=64, blank=True, db_default="", editable=False)
+    lifecycle_started_at = models.DateTimeField(null=True, blank=True, editable=False)
+    recovered_at = models.DateTimeField(null=True, blank=True, editable=False)
     decline_code = models.CharField(max_length=32, choices=Decline.choices, blank=True, db_default="")
     # The retention policy whose approved evidence categories stayed when this request completed; empty when nothing
     # was retained (service/retention_policy.py).
@@ -216,6 +219,20 @@ class PrivacyRequest(models.Model):
             models.CheckConstraint(
                 condition=~models.Q(status="declined") | ~models.Q(decline_code=""),
                 name="privacy_request_decline_has_code"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(lifecycle_policy_id="", lifecycle_started_at__isnull=True)
+                    | (~models.Q(lifecycle_policy_id="") & models.Q(
+                        kind="deletion", lifecycle_started_at__isnull=False))
+                ),
+                name="privacy_request_lifecycle_is_complete"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(recovered_at__isnull=True)
+                    | models.Q(recovered_at__isnull=False, status="declined", decline_code="WITHDRAWN",
+                               lifecycle_policy_id__gt="")
+                ),
+                name="privacy_request_recovery_is_withdrawn"),
         ]
 
 

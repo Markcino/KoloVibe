@@ -11,6 +11,33 @@ from tests.test_accounts import Response
 
 
 class PreferencesPrivacyGatewayTests(SimpleTestCase):
+    def test_privacy_recovery_is_strict_and_checked_without_a_bearer(self):
+        path = reverse("privacy-recovery")
+        fields = {
+            "email": "person@example.test",
+            "current_password": "correct horse battery staple",
+            "request_id": "00000000-0000-4000-8000-000000000001",
+        }
+        receipt = {
+            "id": fields["request_id"], "kind": "deletion", "status": "declined",
+            "created_at": "2026-12-05T12:00:00Z",
+        }
+        with patch("service.accounts.signed_internal_request") as call:
+            self.assertEqual(self.client.post(path, data=json.dumps(
+                fields | {"extra": True}), content_type="application/json").status_code, 400)
+            call.assert_not_called()
+            call.return_value = Response(
+                200, json.dumps({"status": "recovered", "request": receipt}).encode())
+            response = self.client.post(path, data=json.dumps(fields), content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["request"], receipt)
+            self.assertEqual(json.loads(call.call_args.kwargs["payload"]), fields)
+
+            call.return_value = Response(200, json.dumps({
+                "status": "recovered", "request": receipt | {"status": "unknown"}}).encode())
+            self.assertEqual(self.client.post(
+                path, data=json.dumps(fields), content_type="application/json").status_code, 503)
+
     def test_token_proof_is_forwarded_and_open_request_code_is_preserved(self):
         path = reverse("account-privacy-requests")
         proof = secrets.token_urlsafe(48)

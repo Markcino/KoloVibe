@@ -11,6 +11,8 @@ KINDS = {
     "account.password_reset_code_failed", "account.password_reset_throttled", "account.verification_code_failed", "account.verification_throttled",
     "account.password_reset_requested", "account.password_reset", "account.password_changed",
     "account.profile_updated", "account.preferences_updated", "account.privacy_request_received",
+    "account.privacy_lifecycle_started", "account.privacy_recovery_succeeded",
+    "account.privacy_recovery_denied",
     "account.reauthenticated", "account.reauthentication_failed", "account.reauthentication_throttled",
     "account.step_up_issued", "account.step_up_consumed", "account.step_up_rejected",
     "account.legal_accepted", "account.marketing_consent_changed",

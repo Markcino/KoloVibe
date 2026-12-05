@@ -4,7 +4,7 @@ from .health import liveness
 from . import accounts
 from .mfa import verify_mfa
 from . import account_lookup, account_standing, legal, moderator_invitations, notifications, privacy_review, step_up
-from .preferences_privacy import preferences, privacy_requests
+from .preferences_privacy import preferences, privacy_recovery, privacy_requests
 
 urlpatterns = [
     path("internal/auth/moderator-invitations", moderator_invitations.administer),
@@ -33,6 +33,7 @@ urlpatterns = [
     path("internal/auth/devices", notifications.devices, name="internal-devices"),
     path("internal/auth/notification-admin", notifications.administer, name="internal-notification-admin"),
     path("internal/auth/privacy-requests", privacy_requests, name="internal-privacy-requests"),
+    path("internal/auth/privacy-recovery", privacy_recovery, name="internal-privacy-recovery"),
     path("internal/auth/privacy-review", privacy_review.administer, name="internal-privacy-review"),
     path("internal/auth/login", accounts.login, name="internal-login"),
     path("internal/auth/mfa/verify", verify_mfa, name="internal-mfa-verify"),
