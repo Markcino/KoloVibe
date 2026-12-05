@@ -14,8 +14,42 @@ transport:
     audience, body digest, timestamp and key id. Key rotation overlaps are approved, no default exchange grants.
   replay: 'Dedupe by producer/event id and digest. Same id with changed type/payload rejected as integrity conflict.
     Unknown version/source/kind rejected; quarantine malformed poison messages with no payload logging. Retry only
-    transient failures; bounded policy and administrator-only replay through normal publisher. Retry/DLQ deployment
-    remains #311, not claimed built.'
+    transient failures; bounded policy and administrator-only replay through the owning producer normal publisher.
+    Dead-letter record v1 remains read-only. A replay request requires the complete supported v2 metadata record,
+    matched field-for-field to its integrity locator; missing, inconsistent, raw event payload, or unsupported records
+    are refused. The raw DLQ body is never accepted or republished. The producer revalidates the original event,
+    stable envelope digest and current owner state. Replay is fail-closed and not activated in staging or production.'
+  dead_letter_record_versions:
+    authority: DEC-P2-08 as clarified by DEC-P2-21; administrator-only replay under DEC-P2-06 and Decision G
+    version_1:
+      status: read-only
+      reason: The historical wire-body digest includes signature metadata and cannot prove a stable domain envelope.
+        No reinterpretation, migration or raw-payload replay is permitted.
+    version_2:
+      schema: dead_letter_record_v2
+      status: implemented locally; activation remains closed
+      event_version: The original domain envelope schema_version, preserved without reinterpretation
+      envelope_digest: SHA-256 of canonical JSON for the complete original domain envelope, excluding the transport
+        signature; re-signing a stable envelope does not change this digest
+      replay_evidence: The request must include the complete dead_letter_record_v2 metadata object. After a mandatory,
+        confirmed publish to the bounded dead-letter queue succeeds, the consumer durably records a payload-free digest
+        receipt for that exact object. Before the one-use step-up is consumed, the named consumer must return an exact
+        receipt match within the 14-day retention window over the authenticated internal path; Identity checks its own
+        receipt inside the replay-start transaction; Gateway separately checks Events before contacting Identity.
+        Missing, expired, inconsistent or unavailable evidence is refused; the receipt never grants service broker-read
+        access and is not rebuilt from the supplied metadata.
+      authoritative_source: The producer-owned PostgreSQL fact/outbox row, selected by producer and original event id;
+        require exact event type, version and envelope digest, then revalidate current producer-owned domain state
+      supported:
+        engagement:
+        - kolovibe.engagement.comment.created.v1
+        - kolovibe.engagement.comment.removed.v1
+        - kolovibe.engagement.follow.created.v1
+        finance:
+        - kolovibe.finance.payment.succeeded.v1
+        - kolovibe.finance.payment.failed.v1
+      exclusions: Legacy/unversioned events, privacy export payloads and unsupported types remain read-only. Privacy
+        export recovery re-requests from the owning service under current authorization and retention rules.
   ordering: No global ordering. Aggregate id + monotonic version in target events; ignore verified stale versions,
     detect gaps, request owner snapshot/reconciliation; no out-of-order financial posting from unverified facts.
   privacy: Ids-only domain facts; no addresses, text, credentials, tokens, QR payloads or card/bank fields. Existing
@@ -97,8 +131,10 @@ transport:
     recovery: Owning PostgreSQL obligation/outbox remains unresolved until durable effect and confirmation; alert
       oldest obligation and expiry approach. Expiring broker copy never marks financial/audit/privacy obligation
       complete. Rehydrate same event id/digest from authority, never reconstruct from logs.
-    replay: administrator+MFA+single-use purpose/resource-bound Identity step-up; current authorization and audited
-      reason/change ticket; use original event id/digest; log replay attempt/result, no raw payload
+    replay: administrator+MFA+single-use producer-purpose/resource/session/action-bound Identity step-up; current
+      authorization and audited reason/change ticket; only v2 record metadata; exact original event id, producer,
+      event version and stable domain-envelope digest; producer-owned state revalidation and normal publisher;
+      consumer inbox dedupe remains atomic with effects; log request/result, no raw payload
     critical: durable queues, persistent messages, publisher confirmations; ACK only after durable inbox/effect/outbox
       commit; finance/audit failure alerts
 schemas:
@@ -2336,6 +2372,91 @@ schemas:
     - correlation_id
     - payload_hash
     - data
+  dead_letter_record_v2:
+    type: object
+    additionalProperties: false
+    properties:
+      record_version:
+        const: 2
+      service:
+        enum:
+        - identity
+        - events
+      route:
+        enum:
+        - kolovibe.identity.domain_event.v1
+        - kolovibe.events.domain_event.v1
+      event_id:
+        type: string
+        format: uuid
+      event_type:
+        type: string
+        enum:
+        - kolovibe.engagement.comment.created.v1
+        - kolovibe.engagement.comment.removed.v1
+        - kolovibe.engagement.follow.created.v1
+        - kolovibe.finance.payment.succeeded.v1
+        - kolovibe.finance.payment.failed.v1
+      producer:
+        enum:
+        - engagement
+        - finance
+      event_version:
+        const: 1
+      envelope_digest:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      attempts:
+        type: integer
+        minimum: 1
+        maximum: 10
+      failure_class:
+        enum:
+        - terminal
+        - transient-exhausted
+      error_type:
+        type: string
+        pattern: ^[A-Za-z][A-Za-z0-9_]{0,63}$
+      dead_lettered_at:
+        type: string
+        format: date-time
+    required:
+    - record_version
+    - service
+    - route
+    - event_id
+    - event_type
+    - producer
+    - event_version
+    - envelope_digest
+    - attempts
+    - failure_class
+    - error_type
+    - dead_lettered_at
+    oneOf:
+    - properties:
+        producer:
+          const: engagement
+        service:
+          const: identity
+        route:
+          const: kolovibe.identity.domain_event.v1
+        event_type:
+          enum:
+          - kolovibe.engagement.comment.created.v1
+          - kolovibe.engagement.comment.removed.v1
+          - kolovibe.engagement.follow.created.v1
+    - properties:
+        producer:
+          const: finance
+        service:
+          const: events
+        route:
+          const: kolovibe.events.domain_event.v1
+        event_type:
+          enum:
+          - kolovibe.finance.payment.succeeded.v1
+          - kolovibe.finance.payment.failed.v1
 events:
 - event_type: dec003.qualified_view
   producer: engagement

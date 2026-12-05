@@ -30,7 +30,8 @@ from .models import LoginSession, StepUpProof
 from .security_audit import record
 
 PROOF_SECONDS = 300
-AUDIENCES = ("identity", "business", "finance", "events", "advertising", "creators", "content", "moderation")
+AUDIENCES = ("identity", "business", "finance", "events", "advertising", "creators", "content", "moderation",
+             "engagement")
 
 # purpose -> (audience, whether a resource id is required). One line per sensitive action; nothing else is accepted.
 PURPOSES = {
@@ -42,6 +43,10 @@ PURPOSES = {
     # these itself (consume_for_session); no other service may accept them.
     "identity.notification_template": ("identity", False),
     "identity.notification_channel": ("identity", False),
+    # Administrator-only, producer-owned replay. Unlike the pre-existing Events purposes below, replay issuance
+    # requires the exact action digest at issuance as well as at consumption.
+    "engagement.event_replay": ("engagement", True),
+    "finance.event_replay": ("finance", True),
 }
 # Events (DOC-205 x-operation-policy.step_up): the purpose is the operationId, the audience is Events, and the proof is
 # also bound to the action. ACTION_BOUND purposes carry an action digest: the lowercase hex SHA-256 of the canonical
@@ -60,6 +65,7 @@ EVENTS_PURPOSES = {
 }
 PURPOSES.update({purpose: ("events", needs_resource) for purpose, needs_resource in EVENTS_PURPOSES.items()})
 ACTION_BOUND = frozenset(EVENTS_PURPOSES)
+REPLAY_PURPOSES = frozenset({"engagement.event_replay", "finance.event_replay"})
 
 _PURPOSE = re.compile(r"[a-z]+\.[a-z_]{1,48}|p2_[a-z0-9_]{1,60}")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -70,10 +76,12 @@ def _proof_digest(raw):
 
 
 def _digest_or_none(value, purpose):
-    """An action digest is accepted only for an action-bound purpose."""
+    """Replay requires an action digest at issuance; existing Events purposes retain their optional semantics."""
     if value is None:
+        if purpose in REPLAY_PURPOSES:
+            raise ValueError
         return None
-    if purpose not in ACTION_BOUND or not isinstance(value, str) or not _DIGEST.fullmatch(value):
+    if purpose not in ACTION_BOUND | REPLAY_PURPOSES or not isinstance(value, str) or not _DIGEST.fullmatch(value):
         raise ValueError
     return value
 
@@ -124,7 +132,9 @@ def _consume(session, raw, purpose, audience, resource, action):
     proofs = StepUpProof.objects.filter(
         digest=_proof_digest(raw), account_id=session.account_id, session=session, purpose=purpose,
         audience=audience, resource_id=resource, used_at__isnull=True, expires_at__gt=now)
-    if purpose in ACTION_BOUND:
+    if purpose in REPLAY_PURPOSES:
+        proofs = proofs.filter(action_digest=action)
+    elif purpose in ACTION_BOUND:
         proofs = proofs.filter(Q(action_digest="") | Q(action_digest=action))
     return proofs.update(used_at=now) == 1
 
@@ -150,7 +160,7 @@ def consume(request):
             raise ValueError
         resource = _uuid_or_none(data.get("resource_id"), PURPOSES[purpose][1])
         action = _digest_or_none(data.get("action_digest"), purpose)
-        if purpose in ACTION_BOUND and action is None:
+        if purpose in ACTION_BOUND | REPLAY_PURPOSES and action is None:
             raise ValueError  # the Gateway always attests the action it forwards for an action-bound purpose
     except (KeyError, ValueError, TypeError, UnicodeError, AttributeError):
         return _error("Step-up required", 403)
@@ -165,6 +175,6 @@ def consume(request):
         record("account.step_up_consumed", session.account_id)
     answer = {"account_id": str(session.account_id), "purpose": purpose,
               "resource_id": str(resource) if resource else None}
-    if purpose in ACTION_BOUND:
+    if purpose in ACTION_BOUND | REPLAY_PURPOSES:
         answer["action_digest"] = action
     return JsonResponse(answer)

@@ -15,10 +15,10 @@ from unittest.mock import patch
 import yaml
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 from django.utils import timezone
 from jsonschema import Draft202012Validator, FormatChecker
-from service import broker, event_signing, fact_publisher, payments, posting
+from service import broker, event_signing, fact_publisher, payments, posting, producer_replay
 from service.models import Journal, Payment, PaymentFact
 
 from .signing import keypair
@@ -143,6 +143,168 @@ class PublishTests(PublisherTestCase):
         self.assertEqual(fact_publisher.dispatch(app), 2)
         self.assertEqual([options["args"][2]["aggregate_id"] for _, options in app.sent],
                          [str(first.id), str(second.id)])
+
+
+class ProducerReplayTests(PublisherTestCase):
+    def replay_request(self, command, *, caller="gateway", changes=None):
+        body = {
+            "replay_id": str(uuid.uuid4()),
+            "actor_id": str(uuid.uuid4()),
+            "role": "administrator",
+            "mfa_verified": True,
+            "step_up": {},
+            "command": command,
+        }
+        digest = producer_replay.action_digest(command)
+        body["action_digest"] = digest
+        body["step_up"] = {
+            "account_id": body["actor_id"], "purpose": "finance.event_replay",
+            "resource_id": command["event_id"], "action_digest": digest,
+        }
+        body.update(changes or {})
+        request = RequestFactory().post(
+            "/internal/event-replay", json.dumps(body), content_type="application/json",
+        )
+        request.service_caller = caller
+        return request
+
+    def command_for(self, fact):
+        envelope = fact_publisher.envelope(fact)
+        command = {
+            "record_version": 2, "producer": "finance", "consumer": "events",
+            "route": fact_publisher.TASK, "event_id": str(fact.id), "event_type": fact.type,
+            "event_version": 1, "envelope_digest": event_signing.body_digest(envelope),
+            "reason_code": "incident_recovery", "change_ticket": "INC-311",
+        }
+        command["dead_letter_record"] = {
+            "record_version": 2, "service": "events", "route": command["route"],
+            "event_id": command["event_id"], "event_type": command["event_type"],
+            "producer": "finance", "event_version": 1,
+            "envelope_digest": command["envelope_digest"], "attempts": 10,
+            "failure_class": "transient-exhausted", "error_type": "TransientError",
+            "dead_lettered_at": "2026-12-05T00:00:00+00:00",
+        }
+        return command
+
+    def test_exact_fact_is_revalidated_and_sent_through_the_normal_confirmed_publisher(self):
+        from django.test import override_settings
+
+        self.settled()
+        fact = PaymentFact.objects.get()
+        command = self.command_for(fact)
+        app = Recorder()
+        with override_settings(ENVIRONMENT="local"), patch.dict(
+            os.environ, {"KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED": "1"},
+        ), patch("service.producer_replay._broker_app", return_value=app):
+            response = producer_replay.replay(self.replay_request(command))
+        self.assertEqual(response.status_code, 202)
+        answer = json.loads(response.content)
+        self.assertEqual(answer["event_id"], str(fact.id))
+        self.assertEqual(answer["envelope_digest"], command["envelope_digest"])
+        self.assertEqual(len(app.sent), 1)
+        _, options = app.sent[0]
+        self.assertEqual(options["task_id"], str(fact.id))
+        self.assertEqual(event_signing.body_digest(options["args"][2]), command["envelope_digest"])
+        self.assertIsNotNone(PaymentFact.objects.get(pk=fact.pk).published_at)
+
+    def test_repeated_replay_keeps_task_and_digest_stable_for_events_inbox_deduplication(self):
+        from django.test import override_settings
+
+        self.settled()
+        fact = PaymentFact.objects.get()
+        command = self.command_for(fact)
+        app = Recorder()
+        with override_settings(ENVIRONMENT="local"), patch.dict(
+            os.environ, {"KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED": "1"},
+        ), patch("service.producer_replay._broker_app", return_value=app):
+            first = producer_replay.replay(self.replay_request(command))
+            second = producer_replay.replay(self.replay_request(command))
+        self.assertEqual((first.status_code, second.status_code), (202, 202))
+        self.assertEqual(len(app.sent), 2)
+        first_options, second_options = [options for _, options in app.sent]
+        self.assertEqual(first_options["task_id"], second_options["task_id"])
+        self.assertEqual(first_options["args"][:3], second_options["args"][:3])
+
+    def test_changed_digest_or_stale_payment_version_refuses_without_publication(self):
+        from django.test import override_settings
+
+        self.settled()
+        fact = PaymentFact.objects.get()
+        command = self.command_for(fact)
+        command["envelope_digest"] = "0" * 64
+        command["dead_letter_record"]["envelope_digest"] = "0" * 64
+        app = Recorder()
+        with override_settings(ENVIRONMENT="local"), patch.dict(
+            os.environ, {"KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED": "1"},
+        ), patch("service.producer_replay._broker_app", return_value=app):
+            response = producer_replay.replay(self.replay_request(command))
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(app.sent, [])
+            command = self.command_for(fact)
+            Payment.objects.filter(pk=fact.payment_id).update(version=fact.aggregate_version + 1)
+            response = producer_replay.replay(self.replay_request(command))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(app.sent, [])
+
+    def test_missing_authoritative_fact_evidence_refuses_without_publication(self):
+        from django.test import override_settings
+
+        self.settled()
+        fact = PaymentFact.objects.get()
+        command = self.command_for(fact)
+        PaymentFact.objects.filter(pk=fact.pk).delete()
+        app = Recorder()
+        with override_settings(ENVIRONMENT="local"), patch.dict(
+            os.environ, {"KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED": "1"},
+        ), patch("service.producer_replay._broker_app", return_value=app):
+            response = producer_replay.replay(self.replay_request(command))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(app.sent, [])
+
+    def test_incomplete_cross_service_and_raw_payload_locators_are_rejected(self):
+        from django.test import override_settings
+
+        self.settled()
+        fact = PaymentFact.objects.get()
+        command = self.command_for(fact)
+        cases = {
+            "missing_envelope_digest": lambda locator: locator.pop("envelope_digest"),
+            "missing_dead_letter_evidence": lambda locator: locator.pop("dead_letter_record"),
+            "cross_producer": lambda locator: locator.update(producer="engagement"),
+            "cross_consumer": lambda locator: locator.update(consumer="identity"),
+            "raw_payload": lambda locator: locator.update(payload={"payment": "must not be accepted"}),
+        }
+        with override_settings(ENVIRONMENT="local"), patch.dict(
+            os.environ, {"KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED": "1"},
+        ):
+            for name, mutate in cases.items():
+                with self.subTest(case=name):
+                    locator = dict(command)
+                    mutate(locator)
+                    app = Recorder()
+                    with patch("service.producer_replay._broker_app", return_value=app):
+                        response = producer_replay.replay(self.replay_request(locator))
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(app.sent, [])
+
+    def test_legacy_record_invalid_reason_non_gateway_and_disabled_capability_fail_closed(self):
+        from django.test import override_settings
+
+        self.settled()
+        fact = PaymentFact.objects.get()
+        command = self.command_for(fact)
+        with override_settings(ENVIRONMENT="local"), patch.dict(
+            os.environ, {"KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED": "1"},
+        ):
+            legacy = dict(command, record_version=1)
+            self.assertEqual(producer_replay.replay(self.replay_request(legacy)).status_code, 400)
+            bad_reason = dict(command, reason_code="reason with spaces")
+            self.assertEqual(producer_replay.replay(self.replay_request(bad_reason)).status_code, 400)
+            self.assertEqual(producer_replay.replay(self.replay_request(command, caller="identity")).status_code, 403)
+        with override_settings(ENVIRONMENT="local"), patch.dict(
+            os.environ, {"KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED": ""},
+        ):
+            self.assertEqual(producer_replay.replay(self.replay_request(command)).status_code, 403)
 
 
 class AtomicityTests(PublisherTestCase):

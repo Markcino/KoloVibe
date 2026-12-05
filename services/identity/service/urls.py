@@ -3,7 +3,7 @@ from django.http import JsonResponse
 from .health import liveness
 from . import accounts
 from .mfa import verify_mfa
-from . import account_lookup, account_standing, legal, moderator_invitations, notifications, privacy_review, step_up
+from . import account_lookup, account_standing, event_replay, legal, moderator_invitations, notifications, privacy_review, step_up
 from .preferences_privacy import preferences, privacy_requests
 
 urlpatterns = [
@@ -26,6 +26,8 @@ urlpatterns = [
     path("internal/auth/legal", legal.manage, name="internal-legal"),
     path("internal/auth/step-up", step_up.issue, name="internal-step-up"),
     path("internal/auth/step-up/consume", step_up.consume, name="internal-step-up-consume"),
+    path("internal/auth/event-replay/start", event_replay.start, name="internal-event-replay-start"),
+    path("internal/auth/event-replay/complete", event_replay.complete, name="internal-event-replay-complete"),
     path("internal/auth/preferences", preferences, name="internal-preferences"),
     path("internal/auth/notifications", notifications.inbox, name="internal-notifications"),
     path("internal/auth/notification-preferences", notifications.preferences,
