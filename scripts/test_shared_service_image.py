@@ -131,31 +131,13 @@ class ImageSecurityContractTests(unittest.TestCase):
         self.assertIn("ARG FFMPEG_SOURCE=ffmpeg-empty", self.dockerfile)
         self.assertNotIn("ffmpeg", self.stages()["ffmpeg-empty"].lower().replace("ffmpeg-empty", "").replace("/ffmpeg", ""))
 
-    def test_the_scan_exceptions_are_only_the_approved_ones_and_have_not_expired(self):
-        import datetime
-        import json
-
+    def test_the_scan_config_has_no_exceptions(self):
         config = (ROOT / ".grype.yaml").read_text()
         rules = yaml.safe_load(config)
-        self.assertEqual(set(rules), {"ignore"})
-        # The FFmpeg rules matched nothing on FFmpeg 9.1 and were removed on 27 November 2026 (#143). No FFmpeg finding
-        # may be ignored again without a new owner decision.
-        self.assertFalse(any(rule["package"]["name"] == "ffmpeg" for rule in rules["ignore"]))
-        openssl_cves = ("CVE-2026-124709", "CVE-2026-107494", "CVE-2026-121482",
-                        "CVE-2026-84786", "CVE-2026-107493")
-        openssl_rules = [
-            {"vulnerability": cve,
-             "package": {"name": name, "version": "3.5.9-r1", "type": "apk"}}
-            for cve in openssl_cves for name in ("libssl3", "libcrypto3")
-        ]
-        self.assertEqual(rules["ignore"], openssl_rules)
-        temporary_expiry = datetime.date.fromisoformat(
-            re.search(r"(?m)^# Expires \(OpenSSL temporary\): (\d{4}-\d{2}-\d{2})$", config).group(1))
-        self.assertEqual(temporary_expiry, datetime.date(2026, 12, 5))  # owner renewal of 27 November 2026 (#143)
-        self.assertGreater(temporary_expiry, datetime.datetime.now(datetime.timezone.utc).date(),
-                           "Temporary OpenSSL exception expired; remove it and remediate images")
+        # No finding may be ignored without a new, reviewed owner decision.
+        self.assertEqual(rules, {"ignore": []})
         self.assertIn("scripts/check_ffmpeg_scan_exceptions.py", self.workflow)  # the CI step that checks the premises
-        # The exception is justified by the build having no network protocols, which CI verifies on every build.
+        # CI continues to verify the minimal binary has no network protocols.
         media_job = self.workflow[self.workflow.index("  media-image-build:"):self.workflow.index("  build-and-verify:")]
         for needle in ("rtsp", "http", "tcp", '= "file pipe "'):
             self.assertIn(needle, media_job)

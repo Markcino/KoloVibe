@@ -1,7 +1,6 @@
 """The FFmpeg scanner exceptions: evidence, `.grype.yaml`, the build recipe and the CI binary check stay in agreement."""
 import contextlib
 import copy
-import datetime
 import io
 import json
 from pathlib import Path
@@ -48,18 +47,7 @@ class EvidenceMatchesTheScannerConfigTests(unittest.TestCase):
         self.assertFalse(any(rule["package"]["name"] == "ffmpeg" for rule in rules))
         self.assertIn("27 November 2026 (#143)", EVIDENCE["retired"])
         self.assertIn("The 30 FFmpeg rules were removed on 27 November 2026 (#143)", GRYPE_TEXT)
-        openssl_cves = ("CVE-2026-124709", "CVE-2026-107494", "CVE-2026-121482",
-                        "CVE-2026-84786", "CVE-2026-107493")
-        openssl = [
-            {"vulnerability": cve,
-             "package": {"name": name, "version": "3.5.9-r1", "type": "apk"}}
-            for cve in openssl_cves for name in ("libssl3", "libcrypto3")
-        ]
-        self.assertEqual(rules, openssl)
-        expiry = datetime.date.fromisoformat(
-            re.search(r"(?m)^# Expires \(OpenSSL temporary\): (\d{4}-\d{2}-\d{2})$", GRYPE_TEXT).group(1))
-        self.assertEqual(expiry, datetime.date(2026, 12, 5))  # owner renewal of 27 November 2026 (#143)
-        self.assertGreater(expiry, datetime.datetime.now(datetime.timezone.utc).date())
+        self.assertEqual(rules, [])
         cves = [row["cve"] for row in EVIDENCE["rows"]]
         self.assertEqual(len(cves), len(set(cves)))
         self.assertNotIn(APPROVED_FIRST, cves)
