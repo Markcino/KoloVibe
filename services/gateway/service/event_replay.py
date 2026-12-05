@@ -113,6 +113,29 @@ def _identity_complete(replay_id, result, event_type=""):
     return answer.status_code == 200
 
 
+def _identity_recover(attempt_id, token, step_up_token, action_digest):
+    answer = accounts._invoke(
+        "/internal/auth/event-replay/recover",
+        {
+            "attempt_id": attempt_id,
+            "access_token": token,
+            "step_up_token": step_up_token,
+            "action_digest": action_digest,
+        },
+        {200},
+    )
+    if answer.status_code != 200:
+        return False
+    try:
+        result = json.loads(answer.content)
+        if result == {"status": "not_started"}:
+            return True
+        replay_id = str(uuid.UUID(result["replay_id"]))
+        return result == {"status": "recovered", "replay_id": replay_id}
+    except (ValueError, TypeError, KeyError, AttributeError, UnicodeError):
+        return False
+
+
 def _dead_letter_digest(record):
     canonical = json.dumps(
         record, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
@@ -136,6 +159,8 @@ def _consumer_evidence(command):
         "status": "confirmed",
         "consumer": command["consumer"],
         "record_digest": _dead_letter_digest(command["dead_letter_record"]),
+        "reference": "event_dead_letter_evidence:" + _dead_letter_digest(command["dead_letter_record"]),
+        "confirmed_at": None,
     }
     try:
         with signed_internal_request(
@@ -143,7 +168,16 @@ def _consumer_evidence(command):
             payload=payload,
         ) as response:
             raw = response.read(MAX_RESPONSE + 1)
-            if response.status != 200 or len(raw) > MAX_RESPONSE or json.loads(raw) != expected:
+            result = json.loads(raw)
+            if (
+                response.status != 200 or len(raw) > MAX_RESPONSE
+                or not isinstance(result, dict) or set(result) != set(expected)
+                or result["status"] != expected["status"]
+                or result["consumer"] != expected["consumer"]
+                or result["record_digest"] != expected["record_digest"]
+                or result["reference"] != expected["reference"]
+                or not isinstance(result.get("confirmed_at"), str)
+            ):
                 raise ValueError
     except HTTPError as failure:
         code = failure.code
@@ -152,7 +186,12 @@ def _consumer_evidence(command):
                       409 if code == 409 else 503)
     except (URLError, OSError, TimeoutError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         return _error("Replay unavailable", 503)
-    return None
+    return {
+        "consumer": result["consumer"],
+        "record_digest": result["record_digest"],
+        "reference": result["reference"],
+        "confirmed_at": result["confirmed_at"],
+    }
 
 
 def _error(detail, status):
@@ -183,10 +222,11 @@ def replay(request):
     except (ValueError, TypeError, KeyError, AttributeError, UnicodeError):
         return _error("Invalid replay request", 400)
 
-    evidence_error = _consumer_evidence(command)
-    if evidence_error is not None:
-        return evidence_error
+    consumer_evidence = _consumer_evidence(command)
+    if isinstance(consumer_evidence, JsonResponse):
+        return consumer_evidence
 
+    attempt_id = str(uuid.uuid4())
     purpose = f"{command['producer']}.event_replay"
     started = accounts._invoke(
         "/internal/auth/event-replay/start",
@@ -195,25 +235,44 @@ def replay(request):
             "step_up_token": step_up_token,
             "command": command,
             "action_digest": digest,
+            "attempt_id": attempt_id,
+            "consumer_evidence": consumer_evidence,
         },
         {201},
         max_response=MAX_RESPONSE,
     )
     if started.status_code != 201:
+        if started.status_code == 503 and not _identity_recover(
+            attempt_id, token, step_up_token, digest,
+        ):
+            return _error("Replay audit unavailable", 503)
         return started
     try:
         attestation = json.loads(started.content)
         if not isinstance(attestation, dict) or set(attestation) != {
-            "replay_id", "account_id", "purpose", "resource_id", "action_digest",
+            "replay_id", "attempt_id", "account_id", "purpose", "resource_id", "action_digest",
+            "evidence_digest", "evidence_reference", "evidence_confirmed_at",
         }:
             raise ValueError
         replay_id = str(uuid.UUID(attestation["replay_id"]))
+        evidence_digest = _dead_letter_digest(command["dead_letter_record"])
+        evidence_reference = "event_dead_letter_evidence:" + evidence_digest
+        confirmed_at = datetime.fromisoformat(attestation["evidence_confirmed_at"].replace("Z", "+00:00"))
         if attestation != {
-            "replay_id": replay_id, "account_id": actor_id, "purpose": purpose,
-            "resource_id": event_id, "action_digest": digest,
-        }:
+            "replay_id": replay_id, "attempt_id": attempt_id, "account_id": actor_id, "purpose": purpose,
+            "resource_id": event_id, "action_digest": digest, "evidence_digest": evidence_digest,
+            "evidence_reference": evidence_reference,
+            "evidence_confirmed_at": attestation["evidence_confirmed_at"],
+        } or confirmed_at.tzinfo is None:
+            raise ValueError
+        if consumer_evidence is not None and (
+            attestation["evidence_confirmed_at"].replace("Z", "+00:00")
+            != consumer_evidence["confirmed_at"].replace("Z", "+00:00")
+        ):
             raise ValueError
     except (ValueError, TypeError, KeyError, AttributeError, UnicodeError):
+        if not _identity_recover(attempt_id, token, step_up_token, digest):
+            return _error("Replay audit unavailable", 503)
         return _error("Identity unavailable", 503)
 
     producer_request = {

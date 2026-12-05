@@ -29,10 +29,17 @@ class EventReplayTests(SimpleTestCase):
         }
         self.step_token = "s" * 48
         self.action_digest = event_replay.action_digest(self.command)
+        self.confirmed_at = "2026-12-05T00:00:00+00:00"
         self.attestation = {
             "replay_id": str(uuid.uuid4()), "account_id": self.actor_id,
             "purpose": "engagement.event_replay", "resource_id": self.command["event_id"],
             "action_digest": self.action_digest,
+            "evidence_digest": event_replay._dead_letter_digest(self.command["dead_letter_record"]),
+            "evidence_reference": (
+                "event_dead_letter_evidence:"
+                + event_replay._dead_letter_digest(self.command["dead_letter_record"])
+            ),
+            "evidence_confirmed_at": self.confirmed_at,
         }
 
     def test_replay_capability_is_closed_unless_explicitly_enabled(self):
@@ -64,7 +71,7 @@ class EventReplayTests(SimpleTestCase):
         def identity(path, payload, expected, **kwargs):
             calls.append((path, payload, expected))
             if path.endswith("/start"):
-                return self.answer(201, self.attestation)
+                return self.answer(201, {**self.attestation, "attempt_id": payload["attempt_id"]})
             return self.answer(200, {"ok": True})
 
         producer_result = {
@@ -103,9 +110,79 @@ class EventReplayTests(SimpleTestCase):
         ])
         self.assertEqual(calls[0][1]["step_up_token"], self.step_token)
         self.assertEqual(calls[0][1]["action_digest"], self.action_digest)
+        self.assertIsNone(calls[0][1]["consumer_evidence"])
         self.assertEqual([(audience, path) for audience, path, _ in internal_calls], [
             ("engagement", "/internal/event-replay"),
         ])
+
+    def test_events_consumer_receipt_is_forwarded_into_identity_commit(self):
+        command = dict(
+            self.command, producer="finance", consumer="events",
+            route="kolovibe.events.domain_event.v1",
+            event_type="kolovibe.finance.payment.failed.v1",
+        )
+        command["dead_letter_record"] = dict(
+            command["dead_letter_record"], producer="finance", service="events",
+            route=command["route"], event_type=command["event_type"],
+        )
+        digest = event_replay.action_digest(command)
+        evidence_digest = event_replay._dead_letter_digest(command["dead_letter_record"])
+        receipt = {
+            "consumer": "events", "record_digest": evidence_digest,
+            "reference": "event_dead_letter_evidence:" + evidence_digest,
+            "confirmed_at": self.confirmed_at,
+        }
+        calls = []
+
+        def identity(path, payload, expected, **kwargs):
+            calls.append((path, payload))
+            if path.endswith("/start"):
+                self.assertEqual(payload["consumer_evidence"], receipt)
+                return self.answer(201, {
+                    "replay_id": str(uuid.uuid4()), "attempt_id": payload["attempt_id"],
+                    "account_id": self.actor_id, "purpose": "finance.event_replay",
+                    "resource_id": command["event_id"], "action_digest": digest,
+                    "evidence_digest": evidence_digest,
+                    "evidence_reference": receipt["reference"],
+                    "evidence_confirmed_at": receipt["confirmed_at"],
+                })
+            return self.answer(200, {"status": "recorded"})
+
+        replay_id_holder = []
+
+        @contextmanager
+        def internal(audience, path, **kwargs):
+            if path.endswith("/evidence"):
+                yield SimpleNamespace(
+                    status=200,
+                    read=lambda maximum: json.dumps({"status": "confirmed", **receipt}).encode(),
+                )
+                return
+            body = json.loads(kwargs["payload"])
+            replay_id_holder.append(body["replay_id"])
+            yield SimpleNamespace(
+                status=202,
+                read=lambda maximum: json.dumps({
+                    "status": "queued", "replay_id": body["replay_id"],
+                    "producer": "finance", "consumer": "events",
+                    "route": command["route"], "event_id": command["event_id"],
+                    "event_type": command["event_type"], "event_version": 1,
+                    "envelope_digest": command["envelope_digest"],
+                }).encode(),
+            )
+
+        with patch("service.event_replay.enabled", return_value=True), \
+                patch("service.event_replay.principal", return_value=(self.actor_id, "administrator")), \
+                patch("service.event_replay.accounts._bearer", return_value="access-token"), \
+                patch("service.event_replay.accounts._invoke", side_effect=identity), \
+                patch("service.event_replay.signed_internal_request", side_effect=internal):
+            response = event_replay.replay(self.request(command))
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual([path for path, _ in calls], [
+            "/internal/auth/event-replay/start",
+            "/internal/auth/event-replay/complete",
+        ])
+        self.assertEqual(calls[1][1]["replay_id"], replay_id_holder[0])
 
     def test_v1_non_admin_missing_step_up_and_disabled_capability_fail_closed(self):
         legacy = dict(self.command, record_version=1)
@@ -161,6 +238,56 @@ class EventReplayTests(SimpleTestCase):
         self.assertEqual(response.status_code, 403)
         producer.assert_not_called()
 
+    def test_invalid_identity_attestation_is_recovered_before_producer_publication(self):
+        calls = []
+
+        def identity(path, payload, expected, **kwargs):
+            calls.append((path, payload))
+            if path.endswith("/start"):
+                return self.answer(201, {"replay_id": str(uuid.uuid4())})
+            if path.endswith("/recover"):
+                return self.answer(200, {
+                    "status": "recovered", "replay_id": str(uuid.uuid4()),
+                })
+            return self.answer(503, {"detail": "unexpected"})
+
+        with patch("service.event_replay.enabled", return_value=True), \
+                patch("service.event_replay.principal", return_value=(self.actor_id, "administrator")), \
+                patch("service.event_replay.accounts._bearer", return_value="access-token"), \
+                patch("service.event_replay.accounts._invoke", side_effect=identity), \
+                patch("service.event_replay.signed_internal_request") as producer:
+            response = event_replay.replay(self.request())
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual([path for path, _ in calls], [
+            "/internal/auth/event-replay/start",
+            "/internal/auth/event-replay/recover",
+        ])
+        self.assertEqual(calls[1][1]["attempt_id"], calls[0][1]["attempt_id"])
+        self.assertEqual(calls[1][1]["step_up_token"], self.step_token)
+        producer.assert_not_called()
+
+    def test_ambiguous_identity_start_recovers_step_up_before_returning_unavailable(self):
+        calls = []
+
+        def identity(path, payload, expected, **kwargs):
+            calls.append((path, payload))
+            if path.endswith("/start"):
+                return event_replay._error("Identity unavailable", 503)
+            return self.answer(200, {"status": "recovered", "replay_id": str(uuid.uuid4())})
+
+        with patch("service.event_replay.enabled", return_value=True), \
+                patch("service.event_replay.principal", return_value=(self.actor_id, "administrator")), \
+                patch("service.event_replay.accounts._bearer", return_value="access-token"), \
+                patch("service.event_replay.accounts._invoke", side_effect=identity), \
+                patch("service.event_replay.signed_internal_request") as producer:
+            response = event_replay.replay(self.request())
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual([path for path, _ in calls], [
+            "/internal/auth/event-replay/start",
+            "/internal/auth/event-replay/recover",
+        ])
+        producer.assert_not_called()
+
     def test_missing_consumer_owned_evidence_stops_before_identity_and_producer(self):
         command = dict(self.command, producer="finance", consumer="events",
                        route="kolovibe.events.domain_event.v1",
@@ -197,6 +324,8 @@ class EventReplayTests(SimpleTestCase):
                 status=200,
                 read=lambda maximum: json.dumps({
                     "status": "confirmed", "consumer": audience, "record_digest": "0" * 64,
+                    "reference": "event_dead_letter_evidence:" + "0" * 64,
+                    "confirmed_at": self.confirmed_at,
                 }).encode("utf-8"),
             )
 

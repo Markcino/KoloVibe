@@ -37,7 +37,11 @@ transport:
         receipt match within the 14-day retention window over the authenticated internal path; Identity checks its own
         receipt inside the replay-start transaction; Gateway separately checks Events before contacting Identity.
         Missing, expired, inconsistent or unavailable evidence is refused; the receipt never grants service broker-read
-        access and is not rebuilt from the supplied metadata.
+        access and is not rebuilt from the supplied metadata. Identity retains the verified receipt digest, stable
+        consumer reference and confirmation timestamp in the immutable replay audit after broker evidence expires.
+        If Gateway cannot validate a committed Identity start attestation, it calls an authenticated compensation
+        endpoint keyed to a unique attempt; Identity atomically marks the replay recovered and restores the exact
+        unused step-up proof before any producer contact. Recovery is idempotent.
       authoritative_source: The producer-owned PostgreSQL fact/outbox row, selected by producer and original event id;
         require exact event type, version and envelope digest, then revalidate current producer-owned domain state
       supported:

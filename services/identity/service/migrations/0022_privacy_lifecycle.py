@@ -3,7 +3,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("service", "0020_event_replay_record"),
+        ("service", "0021_event_replay_recovery_and_evidence"),
     ]
 
     operations = [

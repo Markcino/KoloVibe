@@ -164,8 +164,10 @@ class EventReplayRecord(models.Model):
         QUEUED = "queued", "Queued through the owning producer"
         REFUSED = "refused", "Refused"
         UNAVAILABLE = "unavailable", "Unavailable"
+        RECOVERED = "recovered", "Recovered before producer contact"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    attempt_id = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     actor = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="event_replays")
     producer = models.CharField(max_length=16)
     consumer = models.CharField(max_length=16)
@@ -178,6 +180,10 @@ class EventReplayRecord(models.Model):
     reason_code = models.CharField(max_length=64)
     change_ticket = models.CharField(max_length=128)
     action_digest = models.CharField(max_length=64)
+    step_up_digest = models.CharField(max_length=64, blank=True, default="")
+    evidence_digest = models.CharField(max_length=64, blank=True, default="")
+    evidence_reference = models.CharField(max_length=160, blank=True, default="")
+    evidence_confirmed_at = models.DateTimeField(null=True, blank=True)
     result = models.CharField(max_length=12, choices=Result.choices, default=Result.PENDING)
     requested_at = models.DateTimeField(default=timezone.now)
     completed_at = models.DateTimeField(null=True, blank=True)

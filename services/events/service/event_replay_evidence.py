@@ -98,13 +98,13 @@ def confirm(record):
 
 
 def lookup(record, *, now=None):
-    """Return the digest only when this consumer durably confirmed the matching broker publication."""
+    """Return the durable receipt when this consumer confirmed the matching broker publication."""
     record_digest = validate(record)
     if not _age_is_eligible(record, now=now):
         return None
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT record_digest FROM event_dead_letter_evidence "
+            "SELECT record_digest, confirmed_at FROM event_dead_letter_evidence "
             "WHERE record_digest = %s AND consumer = %s AND route = %s "
             "AND event_id = %s AND event_type = %s AND producer = %s AND event_version = %s "
             "AND envelope_digest = %s AND dead_lettered_at = %s",
@@ -115,7 +115,19 @@ def lookup(record, *, now=None):
             ],
         )
         row = cursor.fetchone()
-        return row[0] if row else None
+        if row is None:
+            return None
+        confirmed_at = row[1]
+        if isinstance(confirmed_at, str):
+            confirmed_at = datetime.fromisoformat(confirmed_at.replace("Z", "+00:00"))
+        if timezone.is_naive(confirmed_at):
+            confirmed_at = confirmed_at.replace(tzinfo=datetime_timezone.utc)
+        return {
+            "consumer": SERVICE,
+            "record_digest": row[0],
+            "reference": "event_dead_letter_evidence:" + row[0],
+            "confirmed_at": confirmed_at.astimezone(datetime_timezone.utc).isoformat(),
+        }
 
 
 @require_POST
@@ -129,13 +141,13 @@ def evidence(request):
         data = json.loads(request.body)
         if not isinstance(data, dict) or set(data) != {"dead_letter_record"}:
             raise ValueError
-        record_digest = lookup(data["dead_letter_record"])
+        receipt = lookup(data["dead_letter_record"])
     except (ValueError, TypeError, KeyError, AttributeError, UnicodeError):
         return JsonResponse({"detail": "Invalid dead-letter evidence"}, status=400)
     except (DatabaseError, OSError, RuntimeError):
         return JsonResponse({"detail": "Dead-letter evidence unavailable"}, status=503)
-    if record_digest is None:
+    if receipt is None:
         return JsonResponse({"detail": "Dead-letter evidence not found"}, status=409)
     return JsonResponse({
-        "status": "confirmed", "consumer": SERVICE, "record_digest": record_digest,
+        "status": "confirmed", **receipt,
     })
