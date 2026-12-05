@@ -26,7 +26,7 @@ PUBLIC = {"web-liveness", "web-static", "root", "moderator-home", "dashboard-ali
 # depth on top of the owning service's own check.
 BUSINESS_DETAILS = {"business-verifications-detail", "business-profiles-detail", "business-reports-detail"}
 CONSOLE_CHECKED = {"creators", "moderation-videos-assign", "moderation-reports-assign", "moderation-appeals-assign",
-                   "business-categories", "business-grants"}
+                   "business-categories", "business-grants", "event-replay"}
 # Administrator-only page where the console forwards and the gateway and Identity decide (the console surfaces the
 # refusal). Listed explicitly so a change in either direction is a visible decision.
 DELEGATED = {"team"}
@@ -35,7 +35,7 @@ ADMIN_ONLY = CONSOLE_CHECKED | DELEGATED
 POSTING = {"profile-edit", "password-change", "revoke-session", "logout", "team", "creators",
            "moderation-videos-detail", "moderation-reports-detail", "moderation-appeals-detail",
            "moderation-videos-assign", "moderation-reports-assign", "moderation-appeals-assign",
-           "business-categories", "business-grants"} | BUSINESS_DETAILS
+           "business-categories", "business-grants", "event-replay"} | BUSINESS_DETAILS
 
 
 def route_table():

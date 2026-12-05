@@ -4,6 +4,7 @@ from django.urls import path
 
 def patterns():
     from .. import accounts
+    from .. import event_replay
     from ..compatibility import compatibility
     from ..preferences_privacy import preferences, privacy_export, privacy_recovery, privacy_requests
     from .. import account_lookup, legal, moderator_invitations, privacy_review
@@ -32,6 +33,7 @@ def patterns():
         *notification_routes,
         path("api/v1/admin/moderator-invitations", moderator_invitations.collection),
         path("api/v1/admin/accounts/lookup", account_lookup.lookup),
+        path("api/v1/admin/event-replay", event_replay.replay, name="admin-event-replay"),
         # Decision C: privacy request review and account holds (Identity authorises the administrator).
         path("api/v1/admin/privacy-requests", privacy_review.collection),
         *[path(f"api/v1/admin/privacy-requests/<uuid:target_id>/{operation}", privacy_review.step,

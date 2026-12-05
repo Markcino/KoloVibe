@@ -155,6 +155,36 @@ class StepUpProof(models.Model):
         indexes = [models.Index(fields=["expires_at"], name="step_up_expiry")]
 
 
+class EventReplayRecord(models.Model):
+    """Auditable administrator replay request; stores identifiers and integrity metadata, never an event payload."""
+
+    class Result(models.TextChoices):
+        PENDING = "pending", "Pending"
+        QUEUED = "queued", "Queued through the owning producer"
+        REFUSED = "refused", "Refused"
+        UNAVAILABLE = "unavailable", "Unavailable"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="event_replays")
+    producer = models.CharField(max_length=16)
+    consumer = models.CharField(max_length=16)
+    route = models.CharField(max_length=100)
+    event_id = models.UUIDField(db_index=True)
+    event_type = models.CharField(max_length=100)
+    record_version = models.PositiveSmallIntegerField(default=2)
+    event_version = models.PositiveSmallIntegerField()
+    envelope_digest = models.CharField(max_length=64)
+    reason_code = models.CharField(max_length=64)
+    change_ticket = models.CharField(max_length=128)
+    action_digest = models.CharField(max_length=64)
+    result = models.CharField(max_length=12, choices=Result.choices, default=Result.PENDING)
+    requested_at = models.DateTimeField(default=timezone.now)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["producer", "event_id", "requested_at"], name="identity_replay_lookup")]
+
+
 class NotificationPreferences(models.Model):
     """Account-owned delivery choices; no delivery is enabled by this record."""
 
