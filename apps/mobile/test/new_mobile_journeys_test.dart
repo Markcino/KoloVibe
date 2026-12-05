@@ -497,7 +497,7 @@ void main() {
           (catalog) => AdvertisingCampaignDetailScreen(
             repository: flow.repository,
             catalog: catalog,
-            target: AdvertisingCampaignTarget(advertiserId, campaignId),
+            target: const AdvertisingCampaignTarget(advertiserId, campaignId),
           ),
         );
         expect(find.text('December launch'), findsOneWidget);

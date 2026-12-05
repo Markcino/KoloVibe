@@ -164,7 +164,7 @@ class _BusinessPagedListState<T> extends State<BusinessPagedList<T>> {
             padding: const EdgeInsets.only(top: 12),
             child: Align(
               child: _loading
-                  ? SizedBox(
+                  ? const SizedBox(
                       width: 24,
                       height: 24,
                       child: Semantics(
