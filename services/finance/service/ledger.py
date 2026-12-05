@@ -12,7 +12,7 @@ import hashlib
 import json
 from collections import defaultdict
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from . import policy
@@ -138,7 +138,14 @@ def post(book, *, kind, template, period, idempotency_key, postings, source_ref=
     digest = _sha(_canonical(content))
     try:
         with transaction.atomic():
-            locked = Book.objects.select_for_update().get(pk=book.pk)
+            if connection.vendor == "postgresql":
+                # PostgreSQL serializes the gap-free chain without granting the runtime role UPDATE on an immutable
+                # Book row. A collision only serializes unrelated books; it cannot interleave the same book's writers.
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"finance:{book.pk}"])
+                locked = Book.objects.get(pk=book.pk)
+            else:
+                locked = Book.objects.select_for_update().get(pk=book.pk)
             existing = Journal.objects.filter(book=locked, idempotency_key=idempotency_key).first()
             if existing is not None:
                 if existing.content_digest != digest:

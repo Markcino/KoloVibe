@@ -85,6 +85,31 @@ def privacy_requests(request):
     return _checked(_invoke("/internal/auth/privacy-requests", data, {200}), "list")
 
 
+@never_cache
+@require_POST
+def privacy_recovery(request):
+    try:
+        data = _body(request, {"email", "current_password", "request_id"})
+        if (set(data) != {"email", "current_password", "request_id"}
+                or not all(isinstance(value, str) for value in data.values())
+                or not 1 <= len(data["current_password"]) <= 128):
+            raise ValueError
+        data["request_id"] = str(UUID(data["request_id"]))
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return _json({"detail": "Invalid recovery request"}, 400)
+    result = _invoke("/internal/auth/privacy-recovery", data, {200})
+    if result.status_code != 200:
+        return result
+    try:
+        body = json.loads(result.content)
+        if set(body) != {"status", "request"} or body["status"] != "recovered":
+            raise ValueError
+        body["request"] = _checked_receipt(body["request"])
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return _json({"detail": "Identity unavailable"}, 503)
+    return _json(body, 200)
+
+
 EXPORT_SERVICES = {"identity", "engagement", "creators", "moderation", "content", "business"}
 EXPORT_MAX_RESPONSE = 16 * 1024 * 1024  # a transport bound for an assembled export, not a policy value
 EXPORT_CATEGORY = re.compile(r"[a-z][a-z0-9_]{0,39}")

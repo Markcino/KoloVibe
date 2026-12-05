@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIVILEGED_PREFIXES = ("/api/v1/admin/", "/api/v1/moderation/", "/api/v1/creator-invitations",
                        "/api/v1/creator-applications", "/api/v1/engagement/fraud-holds")
 REFUSED = {401, 403, 404, 405}
+CAPABILITY_CLOSED = {"/api/v1/admin/event-replay"}
 # The gateway authenticates the caller; the owning service authorises the role (Identity for moderator invitations,
 # account lookup and privacy review, Creators for creator onboarding) and each has its own role tests.
 DELEGATED = {
@@ -46,7 +47,8 @@ ADMIN_ONLY = {"/api/v1/admin/moderation/assignments", "/api/v1/admin/moderation/
               "/api/v1/admin/creator-restriction-appeals", "/api/v1/admin/creator-restriction-appeals/{id}/decision",
               "/api/v1/admin/rights-holders", "/api/v1/admin/rights-holders/{id}/revoke",
               "/api/v1/admin/event-grants", "/api/v1/admin/event-grants/{id}",
-              "/api/v1/admin/ad-grants", "/api/v1/admin/ad-grants/{id}"}
+              "/api/v1/admin/ad-grants", "/api/v1/admin/ad-grants/{id}",
+              "/api/v1/admin/event-replay"}
 INSUFFICIENT = ("viewer:nomfa", "creator:nomfa", "moderator:nomfa", "administrator:nomfa")
 
 
@@ -84,6 +86,13 @@ class GatewayRoleMatrixTests(unittest.TestCase):
     def test_a_privileged_role_with_fresh_mfa_is_not_refused_by_the_gateway(self):
         """Positive control: the refusals above come from the role/MFA rule, not from a dead route."""
         for route in self.gated:
+            if route in CAPABILITY_CLOSED:
+                # Replay is intentionally disabled in the default probe profile; its enabled/admin path is covered by
+                # services/gateway/tests/test_event_replay.py.
+                for method, outcome in self.routes[route]["administrator:mfa"].items():
+                    self.assertEqual(outcome["status"], 404 if method == "POST" else 405, route)
+                    self.assertEqual(outcome["business_calls"], 0, route)
+                continue
             caller = "administrator:mfa" if route in ADMIN_ONLY else "moderator:mfa"
             with self.subTest(route=route, caller=caller):
                 self.assertTrue(any(outcome["status"] not in REFUSED for outcome in self.routes[route][caller].values()),

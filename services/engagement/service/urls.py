@@ -2,10 +2,12 @@ from django.conf import settings
 from django.urls import path
 from django.http import JsonResponse
 from .health import liveness
+from .producer_replay import replay as replay_event
 
 urlpatterns = [
     path("health/live", liveness, name="liveness"),
     path("internal/probe", lambda request: JsonResponse({"status":"ok"}), name="internal-probe"),
+    path("internal/event-replay", replay_event, name="internal-event-replay"),
 ]
 
 if settings.ENVIRONMENT == "local" or "engagement" in getattr(settings, "STAGING_CAPABILITIES", ()):

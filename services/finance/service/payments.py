@@ -22,7 +22,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from http.client import HTTPException
 from uuid import UUID
 
-from django.db import DatabaseError, IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -554,10 +554,21 @@ def _create_reconciliation_run(adapter, reconciliation_date, input_hash, complet
     for attempt in range(MAX_RECONCILIATION_LOCK_RETRIES):
         try:
             with transaction.atomic():
+                if connection.vendor == "postgresql":
+                    lock_key = int.from_bytes(
+                        hashlib.sha256(
+                            f"finance.reconciliation:{adapter.name}:{reconciliation_date.isoformat()}".encode()
+                        ).digest()[:8],
+                        byteorder="big",
+                        signed=True,
+                    )
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [lock_key])
                 PaymentReconciliationDayLock.objects.get_or_create(
                     provider=adapter.name, reconciliation_date=reconciliation_date)
-                PaymentReconciliationDayLock.objects.select_for_update().get(
-                    provider=adapter.name, reconciliation_date=reconciliation_date)
+                if connection.vendor != "postgresql":
+                    PaymentReconciliationDayLock.objects.select_for_update().get(
+                        provider=adapter.name, reconciliation_date=reconciliation_date)
                 existing = PaymentReconciliationRun.objects.filter(
                     provider=adapter.name, reconciliation_date=reconciliation_date,
                     input_hash=input_hash
