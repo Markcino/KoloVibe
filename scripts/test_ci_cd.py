@@ -11,7 +11,7 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-QUALITY = {"python", "security", "flutter", "osv", "image-build", "media-image-build",
+QUALITY = {"python", "broker", "security", "flutter", "osv", "image-build", "media-image-build",
            "web-image-build", "build-and-verify"}
 SERVICES = {"gateway", "identity", "creators", "content", "engagement", "points",
             "moderation", "audit"}
@@ -414,6 +414,18 @@ docker() {
                 self.assertEqual(result.returncode, expected)
                 if expected:
                     self.assertIn("::error::", result.stdout)
+
+    def test_every_real_broker_harness_runs_on_a_disposable_runner_broker(self):
+        job = self.jobs["broker"]
+        self.assertEqual(job["runs-on"], "ubuntu-24.04")
+        commands = "\n".join(step.get("run", "") for step in job["steps"])
+        self.assertIn("apt-get install -y --no-install-recommends rabbitmq-server", commands)
+        self.assertIn("systemctl disable --now rabbitmq-server", commands)
+        harnesses = sorted(path.name for path in (ROOT / "scripts").glob("verify_*_broker.py"))
+        self.assertTrue(harnesses)
+        for name in harnesses:
+            self.assertIn(f"python scripts/{name}\n", commands)
+        self.assertNotIn("secrets.", json.dumps(job))
 
     def test_existing_required_check_names_are_preserved(self):
         checks = json.loads((ROOT / ".github/branch-protection/main.json").read_text())
