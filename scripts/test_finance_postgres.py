@@ -4,9 +4,9 @@ SQLite runs the Finance suite but cannot show the PostgreSQL triggers of migrati
 the deferred check, at commit, that every journal has at least two postings and balances per currency. This script
 applies every Finance migration on PostgreSQL and proves those triggers refuse direct writes that bypass the ledger.
 
-It reuses the foundations fixture. Finance is not yet in infra/postgres/schema_isolation.sql (it is not deployed), so
-the fixture's admin runs that same file with its service list narrowed to Finance, giving Finance the same owner,
-runtime and login model as every other service (D11-002). Migrations run as the migration login; tests run as the
+It reuses the foundations fixture, whose disposable administrator applies infra/postgres/schema_isolation.sql and
+provisions the existing services. This script adds only disposable Finance logins, migrates as Finance's owner role,
+then reapplies the isolation script so its concrete least-privilege grants can be read back. Tests run as Finance's
 runtime login. Run as an unprivileged OS user with PostgreSQL tools on PATH, as in CI.
 """
 import json
@@ -21,6 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 SERVICE = "finance"
+OTHER_SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points",
+                  "moderation", "audit", "business")
 # Test data, not an approved policy (the same currencies as services/finance/tests/support.py).
 TEST_POLICY = {"currencies": {"USD": 2, "LRD": 2}}
 TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_posting", "finance_posting_append_only"),
@@ -46,6 +48,15 @@ def tests():
                            "JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = %s AND NOT t.tgisinternal",
                            [SERVICE])
             return set(cursor.fetchall())
+
+    def admin_database():
+        import psycopg
+        fixture = Path(os.environ["KOLOVIBE_PG_FIXTURE"])
+        return psycopg.connect(
+            dbname=os.environ["KOLOVIBE_DB_NAME"], host=os.environ["KOLOVIBE_DB_HOST"],
+            port=os.environ["KOLOVIBE_DB_PORT"], user="kolovibe_ci_admin",
+            password=(fixture / "admin-password").read_text().strip(), sslmode="verify-full",
+            sslrootcert=os.environ["KOLOVIBE_DB_SSLROOTCERT"], autocommit=True)
 
     class FinancePostgres(unittest.TestCase):
         @classmethod
@@ -85,16 +96,113 @@ def tests():
             with connection.cursor() as cursor:
                 cursor.execute("SELECT current_schema()")
                 self.assertEqual(cursor.fetchone()[0], SERVICE)
-            executor = MigrationExecutor(connection)
-            self.assertEqual(executor.migration_plan(executor.loader.graph.leaf_nodes("service")), [])
+            migrator = migration_connection("migration_state")
+            try:
+                executor = MigrationExecutor(migrator)
+                self.assertEqual(executor.migration_plan(executor.loader.graph.leaf_nodes("service")), [])
+            finally:
+                migrator.close()
             self.assertLessEqual(TRIGGERS, triggers())
+
+        def test_runtime_has_no_access_to_another_service_schema_or_money_table(self):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_has_role(current_user, 'kolovibe_finance', 'USAGE')")
+                self.assertFalse(cursor.fetchone()[0])
+                cursor.execute("SELECT has_schema_privilege(current_user, 'finance', 'USAGE'), "
+                               "has_schema_privilege(current_user, 'finance', 'CREATE')")
+                self.assertEqual(cursor.fetchone(), (True, False))
+                cursor.execute("SELECT has_database_privilege(current_user, current_database(), 'TEMPORARY')")
+                self.assertFalse(cursor.fetchone()[0])
+                with self.assertRaisesRegex(DatabaseError, "permission denied"):
+                    with transaction.atomic():
+                        cursor.execute("CREATE TEMP TABLE finance_temp_probe (id integer)")
+            for other in OTHER_SERVICES:
+                for operation, query, params in (
+                    ("select", sql.SQL("SELECT * FROM {}.event_outbox").format(sql.Identifier(other)), []),
+                    ("insert", sql.SQL("INSERT INTO {}.event_outbox "
+                                       "(id,event_type,payload) VALUES (%s,'probe',%s::jsonb)")
+                     .format(sql.Identifier(other)), [uuid.uuid4(), "{}"]),
+                ):
+                    with self.subTest(other=other, operation=operation):
+                        with self.assertRaises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
+                            cursor.execute(query, params)
+
+        def test_runtime_grants_are_exact_for_the_current_finance_schema(self):
+            update_columns = {
+                "service_period": {"state", "closed_at"},
+                "service_balanceprojection": {"balance_minor", "as_of_seq"},
+                "service_payment": {"state", "version", "journal_id", "failure_code", "settled_at"},
+                "service_paymentfact": {"published_at"},
+                "service_revenuerecord": {"state"},
+                "service_sharingpolicyversion": {
+                    "status", "approver_id", "independent_evidence_ref", "effective_from", "effective_until",
+                    "approved_at",
+                },
+            }
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname = %s", [SERVICE])
+                tables = {row[0] for row in cursor.fetchall()}
+                domain = {name for name in tables if name.startswith("service_")}
+                self.assertTrue(domain)
+                for table in domain:
+                    with self.subTest(table=table):
+                        cursor.execute("SELECT has_table_privilege(current_user, %s, 'SELECT'), "
+                                       "has_table_privilege(current_user, %s, 'INSERT'), "
+                                       "has_table_privilege(current_user, %s, 'DELETE'), "
+                                       "has_table_privilege(current_user, %s, 'TRUNCATE'), "
+                                       "has_table_privilege(current_user, %s, 'TRIGGER'), "
+                                       "has_table_privilege(current_user, %s, 'REFERENCES')",
+                                       [table] * 6)
+                        self.assertEqual(cursor.fetchone(), (True, True, False, False, False, False))
+                        cursor.execute("SELECT column_name FROM information_schema.columns "
+                                       "WHERE table_schema = %s AND table_name = %s", [SERVICE, table])
+                        columns = [row[0] for row in cursor.fetchall()]
+                        expected = update_columns.get(table)
+                        for column in columns:
+                            cursor.execute("SELECT has_column_privilege(current_user, %s, %s, 'UPDATE')",
+                                           [table, column])
+                            allowed = table in update_columns and (
+                                expected is None or column in expected)
+                            self.assertEqual(cursor.fetchone()[0], allowed)
+                cursor.execute("SELECT has_table_privilege(current_user, 'internal_request_nonce', 'SELECT'), "
+                               "has_table_privilege(current_user, 'internal_request_nonce', 'INSERT'), "
+                               "has_table_privilege(current_user, 'internal_request_nonce', 'DELETE'), "
+                               "has_any_column_privilege(current_user, 'internal_request_nonce', 'UPDATE')")
+                self.assertEqual(cursor.fetchone(), (True, True, True, False))
+                for unused in ("event_outbox", "event_inbox", "django_migrations"):
+                    with self.subTest(table=unused):
+                        cursor.execute("SELECT has_table_privilege(current_user, %s, 'SELECT') "
+                                       "OR has_table_privilege(current_user, %s, 'INSERT') "
+                                       "OR has_table_privilege(current_user, %s, 'UPDATE') "
+                                       "OR has_table_privilege(current_user, %s, 'DELETE')", [unused] * 4)
+                        self.assertFalse(cursor.fetchone()[0])
+                cursor.execute("SELECT c.relname, has_sequence_privilege(current_user, c.oid, 'USAGE'), "
+                               "has_sequence_privilege(current_user, c.oid, 'SELECT'), "
+                               "has_sequence_privilege(current_user, c.oid, 'UPDATE') "
+                               "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                               "WHERE n.nspname = %s AND c.relkind = 'S'", [SERVICE])
+                sequences = cursor.fetchall()
+                self.assertTrue(sequences)
+                self.assertTrue(all(usage and read and not update for _, usage, read, update in sequences))
+                cursor.execute("SELECT p.oid, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                               "WHERE n.nspname = %s", [SERVICE])
+                functions = cursor.fetchall()
+                self.assertTrue(functions)
+                for oid, function in functions:
+                    cursor.execute("SELECT has_function_privilege(current_user, %s, 'EXECUTE')", [oid])
+                    self.assertFalse(cursor.fetchone()[0], function)
+
+        def test_no_unapproved_direct_readback_role_exists(self):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = 'kolovibe_finance_ro'")
+                self.assertIsNone(cursor.fetchone())
 
         def test_a_balanced_journal_commits_through_the_ledger(self):
             journal = self.post()
             self.assertEqual(Posting.objects.filter(journal=journal).count(), 2)
             self.assertEqual(ledger.balance(self.cash) + ledger.balance(self.revenue), 0)
 
-        def test_update_and_delete_of_journals_and_postings_are_refused(self):
+        def test_runtime_cannot_update_or_delete_journals_and_postings(self):
             journal = self.post(700)
             before = sorted(Posting.objects.filter(journal=journal).values_list("id", "side", "amount_minor"))
             for statement in ("UPDATE service_journal SET kind = 'rewritten' WHERE id = %s",
@@ -102,12 +210,57 @@ def tests():
                               "UPDATE service_posting SET amount_minor = amount_minor + 1 WHERE journal_id = %s",
                               "DELETE FROM service_posting WHERE journal_id = %s"):
                 with self.subTest(statement=statement):
-                    with self.assertRaisesRegex(IntegrityError, "append-only"), transaction.atomic(), \
+                    with self.assertRaisesRegex(DatabaseError, "permission denied"), transaction.atomic(), \
                             connection.cursor() as cursor:
                         cursor.execute(statement, [journal.id])
             self.assertEqual(Journal.objects.get(pk=journal.pk).kind, "revenue_recognized")
             self.assertEqual(sorted(Posting.objects.filter(journal=journal).values_list("id", "side", "amount_minor")),
                              before)
+
+        def test_temp_shadow_table_cannot_bypass_the_persistent_posting_guard(self):
+            """Even if TEMP is accidentally granted, a runtime temp table cannot stand in for persistent postings."""
+            journal_id = uuid.uuid4()
+            login = os.environ["KOLOVIBE_DB_USER"]
+            with admin_database() as admin:
+                admin.execute("GRANT TEMPORARY ON DATABASE " + sql.Identifier(os.environ["KOLOVIBE_DB_NAME"])
+                              .as_string(admin) + " TO " + sql.Identifier(login).as_string(admin))
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("CREATE TEMP TABLE service_posting "
+                                   "(journal_id uuid, currency_id varchar(3), side varchar(6), amount_minor bigint)")
+                with self.assertRaisesRegex(IntegrityError, "fewer than two postings"):
+                    with transaction.atomic(), connection.cursor() as cursor:
+                        Journal.objects.create(
+                            id=journal_id, book=self.book, seq=10**12 + secrets.randbelow(10**12),
+                            kind="temp-shadow", template="T0", period=self.period,
+                            idempotency_key="pg-shadow-" + uuid.uuid4().hex, content_digest="0" * 64,
+                            prev_hash="0" * 64, hash=secrets.token_hex(32))
+                        cursor.execute("INSERT INTO pg_temp.service_posting "
+                                       "(journal_id, currency_id, side, amount_minor) VALUES "
+                                       "(%s, %s, 'debit', 100), (%s, %s, 'credit', 100)",
+                                       [journal_id, self.cash.currency_id, journal_id, self.cash.currency_id])
+                self.assertFalse(Journal.objects.filter(pk=journal_id).exists())
+            finally:
+                with connection.cursor() as cursor:
+                    cursor.execute("DROP TABLE IF EXISTS pg_temp.service_posting")
+                with admin_database() as admin:
+                    admin.execute("REVOKE TEMPORARY ON DATABASE " + sql.Identifier(os.environ["KOLOVIBE_DB_NAME"])
+                                  .as_string(admin) + " FROM " + sql.Identifier(login).as_string(admin))
+
+        def test_migration_owner_is_still_stopped_by_the_append_only_triggers(self):
+            journal = self.post(701)
+            migrator = migration_connection("owner_guard")
+            try:
+                for statement in ("UPDATE service_journal SET kind = 'rewritten' WHERE id = %s",
+                                  "DELETE FROM service_journal WHERE id = %s",
+                                  "UPDATE service_posting SET amount_minor = amount_minor + 1 WHERE journal_id = %s",
+                                  "DELETE FROM service_posting WHERE journal_id = %s"):
+                    with self.subTest(statement=statement):
+                        with self.assertRaisesRegex(DatabaseError, "append-only"), \
+                                transaction.atomic(using=migrator.alias), migrator.cursor() as cursor:
+                            cursor.execute(statement, [journal.id])
+            finally:
+                migrator.close()
 
         def test_an_unbalanced_journal_is_refused_at_commit(self):
             self.assert_refused_at_commit([(self.cash, "debit", 100), (self.revenue, "credit", 90)], "does not balance")
@@ -128,6 +281,8 @@ def tests():
                     with self.subTest(table=table, statement=statement):
                         with self.assertRaises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
                             cursor.execute(sql.SQL(statement).format(sql.Identifier(table)).as_string(cursor.cursor))
+            with self.assertRaises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute("SET ROLE kolovibe_finance")
 
     class FinanceMigrations(unittest.TestCase):
         """0003 reverses and reapplies on PostgreSQL over committed journals, as the migration login (disposable only)."""
@@ -138,6 +293,13 @@ def tests():
             head = executor.loader.graph.leaf_nodes("service")
             journals = Journal.objects.count()
             self.assertGreater(journals, 0)
+            with migrator.cursor() as cursor:
+                cursor.execute("SELECT has_schema_privilege(current_user, 'finance', 'CREATE')")
+                self.assertTrue(cursor.fetchone()[0])
+                for other in OTHER_SERVICES:
+                    cursor.execute("SELECT has_schema_privilege(current_user, %s, 'USAGE') "
+                                   "OR has_schema_privilege(current_user, %s, 'CREATE')", [other, other])
+                    self.assertFalse(cursor.fetchone()[0], other)
             try:
                 executor.migrate([("service", "0002_internal_nonce")])
                 self.assertEqual(triggers() & TRIGGERS, set())
@@ -157,20 +319,17 @@ def tests():
 
 
 def provision(base, environments):
-    """Give Finance its schema, owner and runtime roles, and two logins, exactly as the fixture does for the others."""
+    """Give Finance disposable logins, run its migrations as owner, and read back final concrete grants."""
     import psycopg
     from psycopg import sql
     template = environments["business"]
     isolation = (ROOT / "infra/postgres/schema_isolation.sql").read_text()
-    services = "ARRAY['gateway','identity','creators','content','engagement','points','moderation','audit','business']"
-    if isolation.count(services) != 1:
-        raise RuntimeError("schema_isolation.sql service list changed; update this fixture")
     admin = dict(host="127.0.0.1", port=int(template["KOLOVIBE_DB_PORT"]), user="kolovibe_ci_admin",
                  password=(base / "admin-password").read_text(), sslmode="verify-full",
                  sslrootcert=template["KOLOVIBE_DB_SSLROOTCERT"])
     credentials = {}
     with psycopg.connect(dbname="kolovibe_ci", autocommit=True, **admin) as db:
-        db.execute(isolation.replace(services, f"ARRAY['{SERVICE}']"))
+        db.execute(isolation)
         for login, role in (("ci_" + SERVICE, f"kolovibe_{SERVICE}_rt"), (f"ci_{SERVICE}_mig", "kolovibe_" + SERVICE)):
             credentials[login] = base / f"{login}-password"
             credentials[login].touch(mode=0o600)
@@ -188,6 +347,8 @@ def provision(base, environments):
                    env=dict(runtime, KOLOVIBE_DB_USER=f"ci_{SERVICE}_mig",
                             KOLOVIBE_DB_PASSWORD_FILE=str(credentials[f"ci_{SERVICE}_mig"]),
                             KOLOVIBE_DB_MIGRATION_ROLE="kolovibe_" + SERVICE))
+    with psycopg.connect(dbname="kolovibe_ci", autocommit=True, **admin) as db:
+        db.execute(isolation)
     return runtime
 
 
