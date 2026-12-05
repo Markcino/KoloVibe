@@ -49,6 +49,15 @@ def tests():
                            [SERVICE])
             return set(cursor.fetchall())
 
+    def admin_database():
+        import psycopg
+        fixture = Path(os.environ["KOLOVIBE_PG_FIXTURE"])
+        return psycopg.connect(
+            dbname=os.environ["KOLOVIBE_DB_NAME"], host=os.environ["KOLOVIBE_DB_HOST"],
+            port=os.environ["KOLOVIBE_DB_PORT"], user="kolovibe_ci_admin",
+            password=(fixture / "admin-password").read_text().strip(), sslmode="verify-full",
+            sslrootcert=os.environ["KOLOVIBE_DB_SSLROOTCERT"], autocommit=True)
+
     class FinancePostgres(unittest.TestCase):
         @classmethod
         def setUpClass(cls):
@@ -102,6 +111,11 @@ def tests():
                 cursor.execute("SELECT has_schema_privilege(current_user, 'finance', 'USAGE'), "
                                "has_schema_privilege(current_user, 'finance', 'CREATE')")
                 self.assertEqual(cursor.fetchone(), (True, False))
+                cursor.execute("SELECT has_database_privilege(current_user, current_database(), 'TEMPORARY')")
+                self.assertFalse(cursor.fetchone()[0])
+                with self.assertRaisesRegex(DatabaseError, "permission denied"):
+                    with transaction.atomic():
+                        cursor.execute("CREATE TEMP TABLE finance_temp_probe (id integer)")
             for other in OTHER_SERVICES:
                 for operation, query, params in (
                     ("select", sql.SQL("SELECT * FROM {}.event_outbox").format(sql.Identifier(other)), []),
@@ -202,6 +216,36 @@ def tests():
             self.assertEqual(Journal.objects.get(pk=journal.pk).kind, "revenue_recognized")
             self.assertEqual(sorted(Posting.objects.filter(journal=journal).values_list("id", "side", "amount_minor")),
                              before)
+
+        def test_temp_shadow_table_cannot_bypass_the_persistent_posting_guard(self):
+            """Even if TEMP is accidentally granted, a runtime temp table cannot stand in for persistent postings."""
+            journal_id = uuid.uuid4()
+            login = os.environ["KOLOVIBE_DB_USER"]
+            with admin_database() as admin:
+                admin.execute("GRANT TEMPORARY ON DATABASE " + sql.Identifier(os.environ["KOLOVIBE_DB_NAME"])
+                              .as_string(admin) + " TO " + sql.Identifier(login).as_string(admin))
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("CREATE TEMP TABLE service_posting "
+                                   "(journal_id uuid, currency_id varchar(3), side varchar(6), amount_minor bigint)")
+                with self.assertRaisesRegex(IntegrityError, "fewer than two postings"):
+                    with transaction.atomic(), connection.cursor() as cursor:
+                        Journal.objects.create(
+                            id=journal_id, book=self.book, seq=10**12 + secrets.randbelow(10**12),
+                            kind="temp-shadow", template="T0", period=self.period,
+                            idempotency_key="pg-shadow-" + uuid.uuid4().hex, content_digest="0" * 64,
+                            prev_hash="0" * 64, hash=secrets.token_hex(32))
+                        cursor.execute("INSERT INTO pg_temp.service_posting "
+                                       "(journal_id, currency_id, side, amount_minor) VALUES "
+                                       "(%s, %s, 'debit', 100), (%s, %s, 'credit', 100)",
+                                       [journal_id, self.cash.currency_id, journal_id, self.cash.currency_id])
+                self.assertFalse(Journal.objects.filter(pk=journal_id).exists())
+            finally:
+                with connection.cursor() as cursor:
+                    cursor.execute("DROP TABLE IF EXISTS pg_temp.service_posting")
+                with admin_database() as admin:
+                    admin.execute("REVOKE TEMPORARY ON DATABASE " + sql.Identifier(os.environ["KOLOVIBE_DB_NAME"])
+                                  .as_string(admin) + " FROM " + sql.Identifier(login).as_string(admin))
 
         def test_migration_owner_is_still_stopped_by_the_append_only_triggers(self):
             journal = self.post(701)

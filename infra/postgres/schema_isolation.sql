@@ -16,11 +16,13 @@
 -- tables, INSERT/SELECT/DELETE on the request nonce table, no access to infrastructure tables it does not use, and
 -- USAGE/SELECT (not UPDATE) on sequences. Re-run this file after Finance migrations so grants can be applied to the
 -- concrete tables and columns. No direct-SQL Finance readback role is created: approved Finance reads remain audited
--- through the service, and no separate database reader is approved.
+-- through the service, and no separate database reader is approved. Finance runtime also has no TEMPORARY database
+-- privilege: temporary shadow objects must not be available to a principal that writes guarded ledger rows.
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 DO $do$
 DECLARE svc text; rolename text; runtime text; relation regclass;
 BEGIN
+  EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
   FOREACH svc IN ARRAY ARRAY['gateway','identity','creators','content','engagement','points','moderation','audit','business','finance'] LOOP
     rolename := 'kolovibe_' || svc;
     runtime := rolename || '_rt';
@@ -29,6 +31,14 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = runtime) THEN
       EXECUTE format('CREATE ROLE %I NOLOGIN', runtime);
+    END IF;
+    -- Preserve the historical TEMP privilege for every reviewed service except Finance runtime, whose role is
+    -- explicitly denied. A global PUBLIC revocation above avoids an inherited bypass of this role-specific revocation.
+    EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO %I', current_database(), rolename);
+    IF svc = 'finance' THEN
+      EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM %I', current_database(), runtime);
+    ELSE
+      EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO %I', current_database(), runtime);
     END IF;
     EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I', svc, rolename);
     EXECUTE format('REVOKE ALL ON SCHEMA %I FROM PUBLIC', svc);
