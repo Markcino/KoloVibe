@@ -11,7 +11,7 @@
 pkgname=ffmpeg
 pkgver=9.1
 pkgrel=0
-pkgdesc="Minimal upstream FFmpeg for the KoloVibe media worker (MP4 and still JPEG, PNG, WebP in; H.264, AAC and JPEG out; file and pipe only)"
+pkgdesc="Minimal upstream FFmpeg for the KoloVibe media worker (MP4 and still images in; H.264, AAC and JPEG out; file and pipe only)"
 url="https://ffmpeg.org/"
 arch="x86_64 aarch64"
 license="GPL-2.0-or-later"
