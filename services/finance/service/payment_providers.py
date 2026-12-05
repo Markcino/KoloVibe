@@ -1,0 +1,155 @@
+"""Provider-neutral sandbox payment boundary (FP-PAY PAY-R-001/002/003/005/014).
+
+The only loadable implementation is the deterministic sandbox adapter. A live provider, a live key, and a live
+activation path do not exist. Future adapters must implement verification over raw bytes before parsing and must be
+injected only by separately reviewed code; no settings flag can silently make one available.
+"""
+import hashlib
+import json
+from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Protocol
+
+from . import policy
+from .models import Payment, PaymentProviderOutcome
+
+
+def canonical_hash(value):
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+@dataclass(frozen=True)
+class ProviderSubmission:
+    provider_reference: str
+    idempotency_key: str
+    request_hash: str
+
+
+@dataclass(frozen=True)
+class ProviderOutcome:
+    event_id: str
+    provider_reference: str
+    state: str
+    amount_minor: int
+    currency: str
+    occurred_at: datetime
+    reason_code: str = ""
+
+    def digest(self):
+        value = asdict(self)
+        value["occurred_at"] = self.occurred_at.isoformat()
+        return canonical_hash(value)
+
+
+@dataclass(frozen=True)
+class ReconciliationEntry:
+    provider_reference: str
+    state: str
+    amount_minor: int
+    currency: str
+
+    def value(self):
+        return asdict(self)
+
+
+class PaymentProvider(Protocol):
+    name: str
+
+    def submit(self, payment: Payment, *, now: datetime) -> ProviderSubmission:
+        """Create or retrieve one provider submission. Implementations must be idempotent by the returned key."""
+
+    def verify_webhook(self, raw_body: bytes, headers: object, *, now: datetime) -> ProviderOutcome:
+        """Verify the raw signature first, then parse and return one normalized terminal outcome."""
+
+    def retrieve(self, provider_reference: str) -> ProviderOutcome:
+        """Retrieve the authoritative provider outcome for server-side comparison."""
+
+    def reconciliation_entries(self, reconciliation_date: date) -> list[ReconciliationEntry]:
+        """Return one day's normalized provider-side terminal outcomes."""
+
+
+class SandboxPaymentProvider:
+    """Closed deterministic adapter. It cannot accept a real webhook or contact an external provider."""
+    name = "sandbox"
+
+    def submit(self, payment, *, now):
+        content = {
+            "payment_id": str(payment.id),
+            "order_id": str(payment.order_id),
+            "amount_minor": payment.amount_minor,
+            "currency": payment.currency,
+        }
+        return ProviderSubmission(
+            provider_reference=f"sandbox:{payment.id}",
+            idempotency_key=f"payment:{payment.id}",
+            request_hash=canonical_hash(content),
+        )
+
+    def verify_webhook(self, raw_body, headers, *, now):
+        # The sandbox has no webhook key or transport. Real signature verification belongs in a future reviewed
+        # adapter; accepting arbitrary bytes here would weaken the fail-closed boundary.
+        raise policy.PolicyUnavailable("payment_provider_webhook")
+
+    def retrieve(self, provider_reference):
+        outcome = PaymentProviderOutcome.objects.filter(
+            provider=self.name, provider_reference=provider_reference
+        ).select_related("payment").first()
+        if outcome is None:
+            raise policy.PolicyUnavailable("payment_provider_outcome")
+        return ProviderOutcome(
+            event_id=outcome.event_id,
+            provider_reference=outcome.provider_reference,
+            state=outcome.state,
+            amount_minor=outcome.amount_minor,
+            currency=outcome.currency,
+            occurred_at=outcome.occurred_at,
+            reason_code=outcome.reason_code,
+        )
+
+    def outcome(self, payment, state, *, reason_code, now):
+        existing = PaymentProviderOutcome.objects.filter(payment=payment).first()
+        if existing is not None and existing.state == state:
+            return ProviderOutcome(
+                event_id=existing.event_id,
+                provider_reference=existing.provider_reference,
+                state=existing.state,
+                amount_minor=existing.amount_minor,
+                currency=existing.currency,
+                occurred_at=existing.occurred_at,
+                reason_code=existing.reason_code,
+            )
+        return ProviderOutcome(
+            event_id=f"sandbox:{payment.id}:{state}",
+            provider_reference=f"sandbox:{payment.id}",
+            state=state,
+            amount_minor=payment.amount_minor,
+            currency=payment.currency,
+            occurred_at=now,
+            reason_code=reason_code if state == "failed" else "",
+        )
+
+    def reconciliation_entries(self, reconciliation_date):
+        # The sandbox report boundary is UTC only; a selected provider's settlement calendar remains a future
+        # reviewed adapter concern.
+        start = datetime.combine(reconciliation_date, time.min, tzinfo=UTC)
+        end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
+        outcomes = PaymentProviderOutcome.objects.filter(
+            provider=self.name, occurred_at__gte=start, occurred_at__lt=end
+        ).order_by("provider_reference")
+        return [
+            ReconciliationEntry(
+                provider_reference=outcome.provider_reference,
+                state=outcome.state,
+                amount_minor=outcome.amount_minor,
+                currency=outcome.currency,
+            )
+            for outcome in outcomes
+        ]
+
+
+def sandbox_provider(name="sandbox"):
+    """Return the sole loadable adapter. No live adapter can be selected through policy or a settings flag."""
+    if name != SandboxPaymentProvider.name:
+        raise policy.PolicyUnavailable("payment_provider")
+    return SandboxPaymentProvider()

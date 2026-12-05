@@ -24,7 +24,15 @@ SERVICE = "finance"
 # Test data, not an approved policy (the same currencies as services/finance/tests/support.py).
 TEST_POLICY = {"currencies": {"USD": 2, "LRD": 2}}
 TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_posting", "finance_posting_append_only"),
-            ("service_journal", "finance_journal_balanced"), ("service_posting", "finance_posting_balanced")}
+            ("service_journal", "finance_journal_balanced"), ("service_posting", "finance_posting_balanced"),
+            ("service_paymentprovidersubmission",
+             "finance_service_paymentprovidersubmission_append_only"),
+            ("service_paymentprovideroutcome", "finance_service_paymentprovideroutcome_append_only"),
+            ("service_paymentwebhookreceipt", "finance_service_paymentwebhookreceipt_append_only"),
+            ("service_paymentreconciliationrun",
+             "finance_service_paymentreconciliationrun_append_only"),
+            ("service_paymentreconciliationrecord",
+             "finance_service_paymentreconciliationrecord_append_only")}
 
 
 def tests():

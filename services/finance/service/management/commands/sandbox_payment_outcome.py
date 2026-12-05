@@ -1,7 +1,7 @@
-"""The sandbox payment simulator: settle one created payment as succeeded or failed (E5b; DEC-P2-24).
+"""The sandbox payment simulator: explicitly submit and settle one created payment (issue #315).
 
-There is no real provider. This command is the only way a payment settles, and it can only touch sandbox payments
-(the database allows no other provider). It prints ids and states only, never amounts.
+There is no real provider. This command is the only way the sandbox adapter emits an outcome, and it can only touch
+sandbox payments. It prints ids and states only, never amounts.
 """
 from uuid import UUID
 

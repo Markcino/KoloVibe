@@ -144,7 +144,8 @@ class Payment(models.Model):
 
     Events asks for it with the order's total and pricing-snapshot digest; Finance reads the snapshot from Events,
     recomputes the split from the cited fee policy and refuses a mismatch. Only Finance settles it, and a success
-    posts exactly one journal. The only provider is the sandbox simulator; no real provider exists.
+    posts exactly one journal. The schema permits the sandbox provider only; a live provider needs a separately
+    reviewed migration and approval.
     """
 
     class State(models.TextChoices):
@@ -206,6 +207,110 @@ class PaymentFact(models.Model):
         constraints = [models.UniqueConstraint(fields=["payment", "aggregate_version"], name="fin_payment_fact_once")]
         indexes = [models.Index(fields=["occurred_at", "aggregate_version"], condition=Q(published_at__isnull=True),
                                 name="fin_payment_fact_unpublished")]
+
+
+class PaymentProviderSubmission(models.Model):
+    """Append-only proof of the deterministic request sent through one approved payment adapter."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="provider_submission")
+    provider = models.CharField(max_length=16)
+    provider_reference = models.CharField(max_length=128)
+    idempotency_key = models.CharField(max_length=128)
+    request_hash = models.CharField(max_length=64)
+    submitted_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_payment_submission_sandbox"),
+            models.UniqueConstraint(fields=["provider", "provider_reference"],
+                                    name="fin_payment_submission_reference"),
+            models.UniqueConstraint(fields=["provider", "idempotency_key"],
+                                    name="fin_payment_submission_idempotency"),
+        ]
+
+
+class PaymentProviderOutcome(models.Model):
+    """The one terminal provider outcome accepted for a payment, after all Finance-side comparisons pass."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="provider_outcome")
+    provider = models.CharField(max_length=16)
+    event_id = models.CharField(max_length=128)
+    provider_reference = models.CharField(max_length=128)
+    state = models.CharField(max_length=9, choices=Payment.State.choices)
+    amount_minor = models.BigIntegerField()
+    currency = models.CharField(max_length=3)
+    reason_code = models.CharField(max_length=80, blank=True, default="")
+    outcome_hash = models.CharField(max_length=64)
+    occurred_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_payment_outcome_sandbox"),
+            models.CheckConstraint(condition=Q(state__in=["succeeded", "failed"]),
+                                   name="fin_payment_outcome_state"),
+            models.CheckConstraint(condition=Q(amount_minor__gt=0), name="fin_payment_outcome_positive"),
+            models.UniqueConstraint(fields=["provider", "event_id"], name="fin_payment_outcome_event"),
+            models.UniqueConstraint(fields=["provider", "provider_reference"],
+                                    name="fin_payment_outcome_reference"),
+        ]
+
+
+class PaymentWebhookReceipt(models.Model):
+    """Append-only webhook replay key. A same event id with different bytes is an integrity conflict."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    provider = models.CharField(max_length=16)
+    event_id = models.CharField(max_length=128)
+    payload_hash = models.CharField(max_length=64)
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="webhook_receipts")
+    received_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_payment_webhook_sandbox"),
+            models.UniqueConstraint(fields=["provider", "event_id"], name="fin_payment_webhook_event_once"),
+        ]
+
+
+class PaymentReconciliationRun(models.Model):
+    """One immutable daily report ingestion per sandbox provider."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    provider = models.CharField(max_length=16)
+    reconciliation_date = models.DateField()
+    input_hash = models.CharField(max_length=64)
+    completed_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_payment_reconciliation_sandbox"),
+            models.UniqueConstraint(fields=["provider", "reconciliation_date"],
+                                    name="fin_payment_reconciliation_day_once"),
+        ]
+
+
+class PaymentReconciliationRecord(models.Model):
+    """An immutable per-reference result. Reconciliation never posts, reverses or repairs a journal."""
+    class State(models.TextChoices):
+        MATCHING = "matching", "Matching"
+        UNMATCHED = "unmatched", "Unmatched"
+        EXCEPTION = "exception", "Exception"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    run = models.ForeignKey(PaymentReconciliationRun, on_delete=models.PROTECT, related_name="records")
+    provider_reference = models.CharField(max_length=128)
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="reconciliation_records")
+    state = models.CharField(max_length=9, choices=State.choices)
+    expected = models.JSONField()
+    observed = models.JSONField()
+    reason_codes = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["run", "provider_reference"],
+                                    name="fin_payment_reconciliation_reference_once"),
+            models.CheckConstraint(condition=Q(state__in=["matching", "unmatched", "exception"]),
+                                   name="fin_payment_reconciliation_state"),
+        ]
 
 
 # ---- P5-02: revenue records, Points snapshots and allocation runs (#314; FN-R-009, 020, 021, 030 to 034) -------------
