@@ -21,6 +21,11 @@ APPEAL_DECISION = {"version_id": (uuid_text, True), "outcome": (choice("approve"
                    "version": (version, True)}
 
 
+def _require_latest(creative, row):
+    if creatives.latest(creative, lock=True).pk != row.pk:
+        raise conflict("newer_version_exists", "Only the latest creative version may be appealed")
+
+
 @operation("creative_appeal", roles=CUSTOMER, idempotent=True, budget="edit", member_roles=OWNER)
 def creative_appeal(ctx, data):
     fields = parse(data, APPEAL_COMMAND)
@@ -35,6 +40,7 @@ def creative_appeal(ctx, data):
         row = creative.versions.select_for_update().filter(pk=fields["version_id"]).first()
         if row is None:
             raise not_found()
+        _require_latest(creative, row)
         if row.version != fields["version"]:
             raise conflict("stale_version", "The version changed; reload and retry")
         if CreativeAppeal.objects.filter(creative_version=row).exists():
@@ -46,7 +52,7 @@ def creative_appeal(ctx, data):
         row.save(update_fields=["state", "version"])
         CreativeAppeal.objects.create(creative_version=row, requested_by_account_id=ctx.actor_id,
                                       reason_code=fields["reason_code"])
-        security_audit.record("advertising.creative_review_decided", ctx.actor_id, "advertiser", advertiser.id)
+        security_audit.record("advertising.creative_appeal_filed", ctx.actor_id, "advertiser", advertiser.id)
     return Result(202, creatives.version_view(row))
 
 
@@ -71,7 +77,7 @@ def creative_appeal_decide(ctx, data):
             raise not_found()
         advertiser = authz.lock_advertiser(advertiser_id)
         campaign = Campaign.objects.select_for_update().get(pk=campaign_id)
-        Creative.objects.select_for_update().get(pk=row.creative_id)
+        creative = Creative.objects.select_for_update().get(pk=row.creative_id)
         row = CreativeVersion.objects.select_for_update().get(pk=row.pk)
         if row.state != V.APPEALED or row.version != fields["version"]:
             raise conflict("stale_version", "The appeal changed; reload and retry")
@@ -80,6 +86,7 @@ def creative_appeal_decide(ctx, data):
         if original is None or original.decided_by_account_id == ctx.actor_id:
             raise conflict("separation_of_duties", "Another administrator must decide this appeal")
         if fields["outcome"] == "approve":
+            _require_latest(creative, row)
             if campaign.state not in creatives.CREATIVE_OPEN:
                 raise conflict("campaign_closed", "The creative's campaign is closed")
             campaigns.verified(advertiser)
@@ -97,5 +104,5 @@ def creative_appeal_decide(ctx, data):
         CreativeAppealDecision.objects.create(
             appeal=appeal, decided_by_account_id=ctx.actor_id, outcome=fields["outcome"],
             reason_code=fields["reason_code"], policy_version=fields["policy_version"])
-        security_audit.record("advertising.creative_review_decided", ctx.actor_id, "advertiser", advertiser.id)
+        security_audit.record("advertising.creative_appeal_decided", ctx.actor_id, "advertiser", advertiser.id)
     return Result(202, creatives.version_view(row))

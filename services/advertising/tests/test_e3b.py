@@ -4,7 +4,8 @@ from uuid import uuid4
 from django.test import override_settings
 
 from service.models import (Advertiser, AdvertisingGrant, AuditEvent, Campaign, CampaignBudgetChange,
-                            CampaignStateEvent, CreativeAppeal, CreativeAppealDecision, CreativeVersion)
+                            CampaignStateEvent, CreativeAppeal, CreativeAppealDecision, CreativeVersion,
+                            AdvertiserMembership)
 
 from .support import POLICY, CampaignTestCase, proof
 
@@ -142,6 +143,39 @@ class CampaignEnforcementTests(CampaignTestCase):
                                  key="suspend-key-000000001")
         self.assertEqual((status, body["code"]), (409, "idempotency_conflict"))
 
+    def test_suspend_replay_rechecks_the_grant_before_returning_cached_state(self):
+        current = Campaign.objects.get(pk=self.campaign["id"])
+        data = {"campaign_id": self.campaign["id"], "version": current.version,
+                "reason_code": "policy_breach"}
+        first = self.call(
+            "campaign_suspend", data, actor=self.reviewer, role="moderator", mfa=True,
+            step_up=proof(SUSPEND_PURPOSE, self.campaign["id"], data), key="suspend-revoked-key-001")
+        self.assertEqual(first[0], 202)
+        AdvertisingGrant.objects.filter(account_id=self.reviewer, grant="ad_review").update(state="revoked")
+        replay = self.call("campaign_suspend", data, actor=self.reviewer, role="moderator", mfa=True,
+                           key="suspend-revoked-key-001")
+        self.assertEqual((replay[0], replay[1]["code"]), (403, "review_grant_required"))
+        self.assertEqual(CampaignStateEvent.objects.filter(campaign_id=self.campaign["id"],
+                                                           to_state="suspended").count(), 1)
+
+    def test_restore_replay_rechecks_current_or_past_membership_before_cached_state(self):
+        self.command("campaign_suspend", self.reviewer)
+        restorer = uuid4()
+        self.ad_review_grant(restorer)
+        current = Campaign.objects.get(pk=self.campaign["id"])
+        data = {"campaign_id": self.campaign["id"], "version": current.version,
+                "reason_code": "appeal_upheld"}
+        first = self.call(
+            "campaign_restore", data, actor=restorer, role="moderator", mfa=True,
+            step_up=proof(RESTORE_PURPOSE, self.campaign["id"], data), key="restore-member-key-0001")
+        self.assertEqual(first[0], 202)
+        AdvertiserMembership.objects.create(
+            advertiser_id=self.org, account_id=restorer, role=AdvertiserMembership.Role.MANAGER,
+            state=AdvertiserMembership.State.REMOVED, granted_by_account_id=self.owner)
+        replay = self.call("campaign_restore", data, actor=restorer, role="moderator", mfa=True,
+                           key="restore-member-key-0001")
+        self.assertEqual((replay[0], replay[1]["code"]), (409, "reviewer_conflict"))
+
     def test_restore_rechecks_advertiser_policy_and_approved_creative(self):
         self.command("campaign_suspend", self.reviewer)
         other = uuid4()
@@ -260,3 +294,52 @@ class CreativeAppealTests(CampaignTestCase):
         status, reviewed = self.review("campaign", self.campaign["id"])
         self.assertEqual((status, reviewed["state"]), (202, "approved"))
         self.assertEqual(CreativeVersion.objects.get(pk=approved["id"]).state, "approved")
+
+    def test_only_the_latest_rejected_version_can_be_appealed(self):
+        newer = self.call("creative_version_create", self.creative_body(
+            self.campaign, creative_id=self.creative["id"], headline="New honest bread"), actor=self.owner)
+        self.assertEqual(newer[0], 202)
+        submitted = self.submit_version(self.campaign, self.creative, newer[1])
+        self.assertEqual(submitted[0], 202)
+        rejected_newer = self.review("creative", submitted[1]["id"], "reject", "misleading_claim")
+        self.assertEqual(rejected_newer[0], 202)
+        old_data = self.command_data()
+        status, body = self.call("creative_appeal", old_data, actor=self.owner)
+        self.assertEqual((status, body["code"]), (409, "newer_version_exists"))
+        self.assertEqual(CreativeAppeal.objects.count(), 0)
+
+    def test_old_pending_appeal_cannot_supersede_a_newer_approved_version(self):
+        _, appealed = self.appeal()
+        newer = self.call("creative_version_create", self.creative_body(
+            self.campaign, creative_id=self.creative["id"], headline="Replacement bread"), actor=self.owner)
+        self.assertEqual(newer[0], 202)
+        submitted = self.submit_version(self.campaign, self.creative, newer[1])
+        self.assertEqual(submitted[0], 202)
+        approved_newer = self.review("creative", submitted[1]["id"])
+        self.assertEqual(approved_newer[0], 202)
+        status, body = self.decide(appealed, "approve")
+        self.assertEqual((status, body["code"]), (409, "newer_version_exists"))
+        self.assertEqual(CreativeVersion.objects.get(pk=appealed["id"]).state, "appealed")
+        self.assertEqual(CreativeVersion.objects.get(pk=approved_newer[1]["id"]).state, "approved")
+
+    def test_appeal_and_campaign_enforcement_use_distinct_audit_kinds(self):
+        _, appealed = self.appeal()
+        self.assertTrue(AuditEvent.objects.filter(kind="advertising.creative_appeal_filed").exists())
+        self.assertFalse(AuditEvent.objects.filter(kind="advertising.creative_review_decided",
+                                                   actor_id=self.owner).exists())
+        self.decide(appealed)
+        campaign = self.create_campaign()
+        self.approved_creative(campaign)
+        self.submit_campaign(campaign)
+        self.review("campaign", campaign["id"])
+        # Enforcement uses its own audited facts, rather than borrowing review-decision evidence.
+        current = Campaign.objects.get(pk=campaign["id"])
+        suspend = {"campaign_id": campaign["id"], "version": current.version, "reason_code": "policy_breach"}
+        self.call("campaign_suspend", suspend, actor=self.reviewer, role="moderator", mfa=True,
+                  step_up=proof(SUSPEND_PURPOSE, campaign["id"], suspend))
+        self.assertTrue(AuditEvent.objects.filter(kind="advertising.campaign_suspended").exists())
+        current = Campaign.objects.get(pk=campaign["id"])
+        restore = {"campaign_id": campaign["id"], "version": current.version, "reason_code": "appeal_upheld"}
+        self.call("campaign_restore", restore, actor=uuid4(), role="administrator", mfa=True,
+                  step_up=proof(RESTORE_PURPOSE, campaign["id"], restore))
+        self.assertTrue(AuditEvent.objects.filter(kind="advertising.campaign_restored").exists())

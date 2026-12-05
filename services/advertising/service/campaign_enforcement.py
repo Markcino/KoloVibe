@@ -38,6 +38,18 @@ def _locked(fields):
     return advertiser, campaign
 
 
+def authorize(ctx, data):
+    """Re-run campaign scope and staff privilege before idempotency lookup and replay."""
+    try:
+        campaign_id = uuid_text(data.get("campaign_id"))
+    except (TypeError, ValueError):
+        return
+    advertiser_id = Campaign.objects.filter(pk=campaign_id).values_list("advertiser_id", flat=True).first()
+    if advertiser_id is None:
+        raise not_found()
+    _authorized(ctx, advertiser_id)
+
+
 def _enforce(ctx, data, action, purpose):
     fields = parse(data, COMMAND)
     if fields["reason_code"] not in policy.vocabulary("enforcement_reason_codes"):
@@ -64,15 +76,18 @@ def _enforce(ctx, data, action, purpose):
             if not CreativeVersion.objects.filter(creative__campaign=campaign, state=V.APPROVED).exists():
                 raise conflict("creative_not_approved", "The campaign needs an approved creative version")
         campaigns.move(campaign, ctx.actor_id, target, fields["reason_code"])
-        security_audit.record("advertising.campaign_review_decided", ctx.actor_id, "advertiser", advertiser.id)
+        kind = "advertising.campaign_suspended" if action == "suspend" else "advertising.campaign_restored"
+        security_audit.record(kind, ctx.actor_id, "advertiser", advertiser.id)
     return Result(202, campaigns.campaign_view(campaign))
 
 
-@operation("campaign_suspend", roles=authz.STAFF, mfa=True, verified_email=True, idempotent=True, budget="admin")
+@operation("campaign_suspend", roles=authz.STAFF, mfa=True, verified_email=True, idempotent=True, budget="admin",
+           authorize=authorize)
 def campaign_suspend(ctx, data):
     return _enforce(ctx, data, "suspend", "p2_post_admin_campaigns_id_suspend")
 
 
-@operation("campaign_restore", roles=authz.STAFF, mfa=True, verified_email=True, idempotent=True, budget="admin")
+@operation("campaign_restore", roles=authz.STAFF, mfa=True, verified_email=True, idempotent=True, budget="admin",
+           authorize=authorize)
 def campaign_restore(ctx, data):
     return _enforce(ctx, data, "restore", "p2_post_admin_campaigns_id_restore")
