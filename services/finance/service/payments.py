@@ -17,7 +17,8 @@ import hashlib
 import json
 import logging
 import re
-from datetime import datetime, timedelta
+from collections import defaultdict
+from datetime import UTC, date, datetime, time, timedelta
 from http.client import HTTPException
 from uuid import UUID
 
@@ -28,15 +29,19 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import fees, internal_client, ledger, money, policy, posting
-from .models import Payment, PaymentFact
+from . import fees, internal_client, ledger, money, payment_providers, policy, posting
+from .models import (Payment, PaymentFact, PaymentProviderOutcome, PaymentProviderSubmission,
+                     PaymentReconciliationRecord, PaymentReconciliationRun, PaymentWebhookReceipt)
 
 logger = logging.getLogger(__name__)
 MAX_BODY = 4096
+MAX_WEBHOOK_BODY = 64 * 1024
+MAX_PROVIDER_STATEMENT = 1024 * 1024
 MAX_INTENT_TTL = timedelta(hours=2)  # engineering bound: no hold lasts longer (Events policy bound, 120 minutes)
 HEX64 = frozenset("0123456789abcdef")
 ZERO = re.compile(r"0(\.0+)?")
 REASON = re.compile(r"[a-z][a-z0-9_]{0,79}")
+REFERENCE = re.compile(r"[a-z0-9][a-z0-9:_-]{0,127}")
 INTENT_FIELDS = {"order_id", "buyer_id", "event_id", "pricing_snapshot_hash", "total", "expires_at"}
 SNAPSHOT_FIELDS = {"id", "order_id", "event_id", "organizer_id", "payer_account_id", "reservation_id", "digest",
                    "captured_at", "currency", "lines", "fee_policy_id", "refund_policy_id"}
@@ -221,33 +226,373 @@ def _fact(payment, kind, data, now):
                                data=data, payload_hash=hashlib.sha256(canonical.encode()).hexdigest())
 
 
+def _approved_adapter(adapter):
+    if getattr(adapter, "name", None) != payment_providers.SandboxPaymentProvider.name:
+        raise policy.PolicyUnavailable("payment_provider")
+    return adapter
+
+
+def _valid_hex(value):
+    return isinstance(value, str) and len(value) == 64 and set(value) <= HEX64
+
+
+def submit(payment_id, adapter, *, now=None):
+    """Submit once through the sandbox adapter and retain the deterministic request proof.
+
+    This is separate from creating a payment intent and from accepting an outcome. The provider, reference and
+    idempotency key are never inferred later.
+    """
+    adapter = _approved_adapter(adapter)
+    now = now or timezone.now()
+    if now.tzinfo is None:
+        raise ledger.LedgerError("provider_timestamp")
+    with transaction.atomic():
+        payment = Payment.objects.select_for_update().get(pk=payment_id)
+        existing = PaymentProviderSubmission.objects.filter(payment=payment).first()
+        sent = adapter.submit(payment, now=now)
+        if (not isinstance(sent, payment_providers.ProviderSubmission)
+                or not isinstance(sent.provider_reference, str)
+                or not REFERENCE.fullmatch(sent.provider_reference)
+                or not isinstance(sent.idempotency_key, str)
+                or not 1 <= len(sent.idempotency_key) <= 128
+                or not _valid_hex(sent.request_hash)):
+            raise ledger.LedgerError("provider_submission_invalid")
+        values = (sent.provider_reference, sent.idempotency_key, sent.request_hash)
+        if existing is not None:
+            if (existing.provider, existing.provider_reference, existing.idempotency_key,
+                    existing.request_hash) != (adapter.name, *values):
+                raise ledger.LedgerError("provider_submission_conflict")
+            return existing
+        return PaymentProviderSubmission.objects.create(
+            payment=payment, provider=adapter.name, provider_reference=sent.provider_reference,
+            idempotency_key=sent.idempotency_key, request_hash=sent.request_hash, submitted_at=now)
+
+
+def _validated_outcome(payment, submission, adapter, outcome, *, received_at):
+    adapter = _approved_adapter(adapter)
+    if received_at.tzinfo is None:
+        raise ledger.LedgerError("provider_timestamp")
+    if not isinstance(outcome, payment_providers.ProviderOutcome):
+        raise ledger.LedgerError("provider_outcome_invalid")
+    if (not isinstance(outcome.event_id, str) or not 1 <= len(outcome.event_id) <= 128
+            or not isinstance(outcome.provider_reference, str)
+            or not REFERENCE.fullmatch(outcome.provider_reference)
+            or outcome.state not in (Payment.State.SUCCEEDED, Payment.State.FAILED)
+            or type(outcome.amount_minor) is not int or outcome.amount_minor <= 0
+            or not isinstance(outcome.currency, str)
+            or outcome.occurred_at.tzinfo is None
+            or (outcome.state == Payment.State.SUCCEEDED and outcome.reason_code)
+            or (outcome.state == Payment.State.FAILED and not REASON.fullmatch(outcome.reason_code))):
+        raise ledger.LedgerError("provider_outcome_invalid")
+    if outcome.provider_reference != submission.provider_reference:
+        raise ledger.LedgerError("provider_reference_mismatch")
+    if outcome.amount_minor != payment.amount_minor:
+        raise ledger.LedgerError("provider_amount_mismatch")
+    if outcome.currency != payment.currency:
+        raise ledger.LedgerError("provider_currency_mismatch")
+    if outcome.occurred_at < submission.submitted_at:
+        raise ledger.LedgerError("provider_outcome_before_submission")
+    skew = getattr(adapter, "max_future_clock_skew", None)
+    if not isinstance(skew, timedelta) or skew < timedelta(0):
+        raise policy.PolicyUnavailable("provider_clock_skew")
+    if outcome.occurred_at > received_at + skew:
+        raise ledger.LedgerError("provider_outcome_future")
+    return outcome
+
+
+def _record_outcome_locked(payment, submission, adapter, outcome, *, received_at):
+    outcome = _validated_outcome(payment, submission, adapter, outcome, received_at=received_at)
+    digest = outcome.digest()
+    existing = PaymentProviderOutcome.objects.filter(payment=payment).first()
+    if existing is not None:
+        if existing.outcome_hash != digest:
+            raise ledger.LedgerError("payment_settled")
+        return payment
+    duplicate_event = PaymentProviderOutcome.objects.filter(
+        provider=adapter.name, event_id=outcome.event_id
+    ).first()
+    if duplicate_event is not None and duplicate_event.payment_id != payment.id:
+        raise ledger.LedgerError("provider_event_conflict")
+    if payment.state != Payment.State.CREATED:
+        raise ledger.LedgerError("payment_settled")
+
+    now = outcome.occurred_at
+    payment.version += 1
+    payment.settled_at = now
+    if outcome.state == Payment.State.SUCCEEDED:
+        payment.journal = posting.post_template(
+            TEMPLATE, idempotency_key=f"payment:{payment.id}", occurred_at=now, currency=payment.currency,
+            amounts={"gross": payment.amount_minor, "organizer_payable": payment.organizer_payable_minor,
+                     "platform_fee": payment.platform_fee_minor},
+            reference=f"order:{payment.order_id}")
+        payment.state = Payment.State.SUCCEEDED
+        payment.save()
+        _fact(payment, SUCCEEDED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
+                                   "journal_id": str(payment.journal_id), "money": view(payment)["money"]}, now)
+    else:
+        payment.state, payment.failure_code = Payment.State.FAILED, outcome.reason_code
+        payment.save()
+        _fact(payment, FAILED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
+                                "reason_code": outcome.reason_code}, now)
+    PaymentProviderOutcome.objects.create(
+        payment=payment, provider=adapter.name, event_id=outcome.event_id,
+        provider_reference=outcome.provider_reference, state=outcome.state, amount_minor=outcome.amount_minor,
+        currency=outcome.currency, reason_code=outcome.reason_code, outcome_hash=digest, occurred_at=now)
+    return payment
+
+
+def record_provider_outcome(payment_id, adapter, outcome, *, received_at=None):
+    """Apply one verified provider result. Exact repeats return; contradictions and mismatches write nothing."""
+    adapter = _approved_adapter(adapter)
+    with transaction.atomic():
+        payment = Payment.objects.select_for_update().get(pk=payment_id)
+        submission = PaymentProviderSubmission.objects.filter(payment=payment).first()
+        if submission is None:
+            raise ledger.LedgerError("payment_not_submitted")
+        return _record_outcome_locked(
+            payment, submission, adapter, outcome, received_at=received_at or timezone.now())
+
+
+def receive_webhook(adapter, raw_body, headers, *, now=None):
+    """Signed fail-closed webhook boundary. Verification and retrieval must agree before any state change.
+
+    There is deliberately no HTTP route or production adapter. This function is ready for a future Finance-owned
+    route only after the actual provider protocol and signature key have been approved.
+    """
+    adapter = _approved_adapter(adapter)
+    if not isinstance(raw_body, bytes) or len(raw_body) > MAX_WEBHOOK_BODY:
+        raise ledger.LedgerError("provider_webhook_invalid")
+    now = now or timezone.now()
+    # An adapter verifies raw bytes before it is allowed to parse business fields.
+    verified = adapter.verify_webhook(raw_body, headers, now=now)
+    if not isinstance(verified, payment_providers.ProviderOutcome):
+        raise ledger.LedgerError("provider_webhook_invalid")
+    payload_hash = hashlib.sha256(raw_body).hexdigest()
+    receipt = PaymentWebhookReceipt.objects.filter(provider=adapter.name, event_id=verified.event_id).first()
+    if receipt is not None:
+        if receipt.payload_hash != payload_hash:
+            raise ledger.LedgerError("provider_webhook_conflict")
+        return receipt.payment
+    retrieved = adapter.retrieve(verified.provider_reference)
+    if not isinstance(retrieved, payment_providers.ProviderOutcome) or retrieved != verified:
+        raise ledger.LedgerError("provider_retrieve_mismatch")
+    with transaction.atomic():
+        submission = PaymentProviderSubmission.objects.select_related("payment").filter(
+            provider=adapter.name, provider_reference=verified.provider_reference
+        ).first()
+        if submission is None:
+            raise ledger.LedgerError("provider_reference_mismatch")
+        payment = Payment.objects.select_for_update().get(pk=submission.payment_id)
+        receipt = PaymentWebhookReceipt.objects.filter(provider=adapter.name, event_id=verified.event_id).first()
+        if receipt is not None:
+            if receipt.payload_hash != payload_hash or receipt.payment_id != payment.id:
+                raise ledger.LedgerError("provider_webhook_conflict")
+            return payment
+        payment = _record_outcome_locked(payment, submission, adapter, verified, received_at=now)
+        PaymentWebhookReceipt.objects.create(
+            provider=adapter.name, event_id=verified.event_id, payload_hash=payload_hash,
+            payment=payment, received_at=now)
+        return payment
+
+
 def settle(payment_id, outcome, *, reason_code="sandbox_declined", now=None):
-    """The sandbox simulator's outcome for a created payment. Settling is once: a repeat of the same outcome is a
-    no-op, a different one is refused. Returns the payment."""
+    """Compatibility command path: explicitly submit to the sandbox, then apply its deterministic outcome."""
     if outcome not in ("succeeded", "failed") or not REASON.fullmatch(reason_code):
         raise ValueError("outcome")
     now = now or timezone.now()
-    with transaction.atomic():
-        payment = Payment.objects.select_for_update().get(pk=payment_id)
-        if payment.state != Payment.State.CREATED:
-            if payment.state == outcome:
-                return payment
-            raise ledger.LedgerError("payment_settled")
-        payment.version += 1
-        payment.settled_at = now
-        if outcome == "succeeded":
-            payment.journal = posting.post_template(
-                TEMPLATE, idempotency_key=f"payment:{payment.id}", occurred_at=now, currency=payment.currency,
-                amounts={"gross": payment.amount_minor, "organizer_payable": payment.organizer_payable_minor,
-                         "platform_fee": payment.platform_fee_minor},
-                reference=f"order:{payment.order_id}")
-            payment.state = Payment.State.SUCCEEDED
-            payment.save()
-            _fact(payment, SUCCEEDED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
-                                       "journal_id": str(payment.journal_id), "money": view(payment)["money"]}, now)
+    adapter = payment_providers.sandbox_provider()
+    submission = submit(payment_id, adapter, now=now)
+    payment = Payment.objects.get(pk=submission.payment_id)
+    provider_outcome = adapter.outcome(payment, outcome, reason_code=reason_code, now=now)
+    return record_provider_outcome(payment.id, adapter, provider_outcome, received_at=now)
+
+
+def _entry_value(entry):
+    if not isinstance(entry, payment_providers.ReconciliationEntry):
+        raise ledger.LedgerError("provider_reconciliation_invalid")
+    if (not isinstance(entry.provider_reference, str) or not REFERENCE.fullmatch(entry.provider_reference)
+            or entry.state not in (Payment.State.SUCCEEDED, Payment.State.FAILED)
+            or type(entry.amount_minor) is not int or entry.amount_minor <= 0
+            or not isinstance(entry.currency, str) or not re.fullmatch(r"[A-Z]{3}", entry.currency)
+            or entry.occurred_at.tzinfo is None
+            or (entry.state == Payment.State.SUCCEEDED and entry.reason_code)
+            or (entry.state == Payment.State.FAILED and not REASON.fullmatch(entry.reason_code))):
+        raise ledger.LedgerError("provider_reconciliation_invalid")
+    return entry.value()
+
+
+def _journal_reasons(payment, outcome):
+    """Compare the successful payment's actual journal with the reviewed template and accepted provider outcome."""
+    journal = payment.journal
+    if outcome.state == Payment.State.FAILED:
+        return ["unexpected_journal"] if journal is not None else []
+    if journal is None:
+        return ["journal_missing"]
+    try:
+        template = policy.template(TEMPLATE)
+        amounts = {
+            "gross": payment.amount_minor,
+            "organizer_payable": payment.organizer_payable_minor,
+            "platform_fee": payment.platform_fee_minor,
+        }
+        expected_lines = sorted(
+            (line["account"], line["side"], amounts[line["amount"]], payment.currency)
+            for line in template["lines"] if amounts.get(line["amount"], 0) != 0
+        )
+    except (KeyError, policy.PolicyUnavailable):
+        return ["journal_policy_unavailable"]
+    actual_lines = sorted(
+        (row.account.code, row.side, row.amount_minor, row.currency_id)
+        for row in journal.postings.select_related("account")
+    )
+    reasons = []
+    if journal.book.label != template["book"]:
+        reasons.append("journal_book_mismatch")
+    if journal.kind != template["kind"]:
+        reasons.append("journal_kind_mismatch")
+    if journal.template != template["template"]:
+        reasons.append("journal_template_mismatch")
+    if journal.source_ref != f"order:{payment.order_id}":
+        reasons.append("journal_reference_mismatch")
+    if journal.idempotency_key != f"payment:{payment.id}":
+        reasons.append("journal_idempotency_mismatch")
+    if journal.policy_hashes != [posting.template_hash(template)]:
+        reasons.append("journal_policy_hash_mismatch")
+    if (journal.period.book_id != journal.book_id
+            or not journal.period.starts_at <= outcome.occurred_at < journal.period.ends_at):
+        reasons.append("journal_period_mismatch")
+    if actual_lines != expected_lines:
+        reasons.append("journal_postings_mismatch")
+    return reasons
+
+
+def _expected_reconciliation_outcome(payment, outcome):
+    return {
+        "state": outcome.state,
+        "amount_minor": outcome.amount_minor,
+        "currency": outcome.currency,
+        "occurred_at": outcome.occurred_at.isoformat(),
+        "reason_code": outcome.reason_code,
+    }
+
+
+def reconcile_daily(adapter, reconciliation_date, statement_raw, *, completed_at=None):
+    """Compare an independently supplied completed-day provider statement with immutable Finance evidence.
+
+    Reconciliation never posts or repairs. Identical statement bytes return the same run. A changed statement for
+    a completed day creates a new append-only revision and supersedes the previous run. Current/future UTC days are
+    refused, because accepting them would freeze an incomplete provider day.
+    """
+    adapter = _approved_adapter(adapter)
+    if not isinstance(reconciliation_date, date) or isinstance(reconciliation_date, datetime):
+        raise ledger.LedgerError("reconciliation_date_invalid")
+    if not isinstance(statement_raw, bytes) or not statement_raw or len(statement_raw) > MAX_PROVIDER_STATEMENT:
+        raise ledger.LedgerError("provider_statement_invalid")
+    if reconciliation_date >= timezone.now().astimezone(UTC).date():
+        raise ledger.LedgerError("reconciliation_day_incomplete")
+    if completed_at is None:
+        completed_at = timezone.now()
+    if completed_at.tzinfo is None:
+        raise ledger.LedgerError("provider_timestamp")
+    day_end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
+    if completed_at.astimezone(UTC) < day_end:
+        raise ledger.LedgerError("reconciliation_day_incomplete")
+    try:
+        supplied = adapter.parse_reconciliation_statement(
+            statement_raw, reconciliation_date=reconciliation_date)
+        raw = [_entry_value(entry) for entry in supplied]
+    except (TypeError, ValueError):
+        raise ledger.LedgerError("provider_statement_invalid") from None
+    if any(datetime.fromisoformat(value["occurred_at"]).astimezone(UTC).date() != reconciliation_date
+           for value in raw):
+        raise ledger.LedgerError("provider_statement_day_mismatch")
+    input_hash = hashlib.sha256(statement_raw).hexdigest()
+    existing = PaymentReconciliationRun.objects.filter(
+        provider=adapter.name, reconciliation_date=reconciliation_date, input_hash=input_hash
+    ).first()
+    if existing is not None:
+        return existing
+
+    grouped = defaultdict(list)
+    for value in raw:
+        grouped[value["provider_reference"]].append(value)
+    start = datetime.combine(reconciliation_date, time.min, tzinfo=UTC)
+    end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
+    day_outcomes = list(PaymentProviderOutcome.objects.filter(
+        provider=adapter.name, occurred_at__gte=start, occurred_at__lt=end
+    ).select_related("payment__journal__period", "payment__journal__book", "payment__provider_submission"))
+    expected_by_reference = {outcome.provider_reference: outcome for outcome in day_outcomes}
+    statement_references = set(grouped)
+    other_outcomes = {
+        outcome.provider_reference: outcome
+        for outcome in PaymentProviderOutcome.objects.filter(
+            provider=adapter.name, provider_reference__in=statement_references
+        ).select_related("payment__journal__period", "payment__journal__book", "payment__provider_submission")
+        if outcome.provider_reference not in expected_by_reference
+    }
+    references = sorted(set(expected_by_reference) | statement_references)
+    rows = []
+    for reference in references:
+        accepted = expected_by_reference.get(reference)
+        other_day = other_outcomes.get(reference)
+        observations = grouped.get(reference, [])
+        observed = observations[0] if len(observations) == 1 else observations
+        payment = accepted.payment if accepted is not None else (
+            other_day.payment if other_day is not None else None)
+        expected = _expected_reconciliation_outcome(payment, accepted) if accepted is not None else {}
+        reason_codes = []
+        if not observations and accepted is not None:
+            state = PaymentReconciliationRecord.State.UNMATCHED
+            reason_codes.append("provider_statement_missing")
+        elif accepted is None and other_day is not None:
+            state = PaymentReconciliationRecord.State.EXCEPTION
+            reason_codes.append("finance_outcome_day_mismatch")
+            expected = _expected_reconciliation_outcome(other_day.payment, other_day)
+        elif accepted is None:
+            state = PaymentReconciliationRecord.State.UNMATCHED
+            reason_codes.append("finance_outcome_missing")
         else:
-            payment.state, payment.failure_code = Payment.State.FAILED, reason_code
-            payment.save()
-            _fact(payment, FAILED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
-                                    "reason_code": reason_code}, now)
-    return payment
+            if len(observations) != 1:
+                reason_codes.append("duplicate_provider_statement_line")
+            else:
+                for field in ("state", "amount_minor", "currency", "occurred_at", "reason_code"):
+                    if observations[0][field] != expected[field]:
+                        reason_codes.append(field + "_mismatch")
+                if accepted.payment.state != accepted.state:
+                    reason_codes.append("payment_state_mismatch")
+                if accepted.payment.amount_minor != accepted.amount_minor:
+                    reason_codes.append("payment_amount_mismatch")
+                if accepted.payment.currency != accepted.currency:
+                    reason_codes.append("payment_currency_mismatch")
+                if accepted.payment.settled_at != accepted.occurred_at:
+                    reason_codes.append("payment_settled_at_mismatch")
+                if accepted.state == Payment.State.FAILED and accepted.payment.failure_code != accepted.reason_code:
+                    reason_codes.append("payment_failure_reason_mismatch")
+                reason_codes.extend(_journal_reasons(payment, accepted))
+            state = (PaymentReconciliationRecord.State.MATCHING if not reason_codes
+                     else PaymentReconciliationRecord.State.EXCEPTION)
+        rows.append({
+            "provider_reference": reference,
+            "payment": payment,
+            "state": state,
+            "expected": expected,
+            "observed": observed or {},
+            "reason_codes": sorted(set(reason_codes)),
+        })
+
+    try:
+        with transaction.atomic():
+            latest = PaymentReconciliationRun.objects.select_for_update().filter(
+                provider=adapter.name, reconciliation_date=reconciliation_date
+            ).order_by("-revision").first()
+            run = PaymentReconciliationRun.objects.create(
+                provider=adapter.name, reconciliation_date=reconciliation_date,
+                revision=1 if latest is None else latest.revision + 1, supersedes=latest,
+                input_hash=input_hash, completed_at=completed_at)
+            PaymentReconciliationRecord.objects.bulk_create([
+                PaymentReconciliationRecord(run=run, **row) for row in rows
+            ])
+    except IntegrityError:
+        run = PaymentReconciliationRun.objects.get(
+            provider=adapter.name, reconciliation_date=reconciliation_date, input_hash=input_hash)
+    return run

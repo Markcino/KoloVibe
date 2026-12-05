@@ -24,7 +24,15 @@ SERVICE = "finance"
 # Test data, not an approved policy (the same currencies as services/finance/tests/support.py).
 TEST_POLICY = {"currencies": {"USD": 2, "LRD": 2}}
 TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_posting", "finance_posting_append_only"),
-            ("service_journal", "finance_journal_balanced"), ("service_posting", "finance_posting_balanced")}
+            ("service_journal", "finance_journal_balanced"), ("service_posting", "finance_posting_balanced"),
+            ("service_paymentprovidersubmission",
+             "finance_service_paymentprovidersubmission_append_only"),
+            ("service_paymentprovideroutcome", "finance_service_paymentprovideroutcome_append_only"),
+            ("service_paymentwebhookreceipt", "finance_service_paymentwebhookreceipt_append_only"),
+            ("service_paymentreconciliationrun",
+             "finance_service_paymentreconciliationrun_append_only"),
+            ("service_paymentreconciliationrecord",
+             "finance_service_paymentreconciliationrecord_append_only")}
 
 
 def tests():
@@ -32,13 +40,15 @@ def tests():
     os.environ["DJANGO_SETTINGS_MODULE"] = "service.settings"
     import django
     django.setup()
-    from datetime import datetime, timezone
+    from datetime import datetime, timedelta, timezone
     from django.db import DatabaseError, IntegrityError, connection, transaction
     from django.db.migrations.executor import MigrationExecutor
     from psycopg import sql
     from test_postgres_foundations import migration_connection
     from service import ledger
-    from service.models import Journal, Posting
+    from service.models import (Journal, Payment, PaymentProviderOutcome, PaymentProviderSubmission,
+                                PaymentReconciliationRecord, PaymentReconciliationRun, PaymentWebhookReceipt,
+                                Posting)
 
     def triggers():
         with connection.cursor() as cursor:
@@ -128,6 +138,46 @@ def tests():
                     with self.subTest(table=table, statement=statement):
                         with self.assertRaises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
                             cursor.execute(sql.SQL(statement).format(sql.Identifier(table)).as_string(cursor.cursor))
+
+        def test_provider_records_refuse_updates_and_deletes(self):
+            reference = "sandbox:pg-" + uuid.uuid4().hex
+            payment = Payment.objects.create(
+                order_id=uuid.uuid4(), buyer_id=uuid.uuid4(), event_id=uuid.uuid4(),
+                organizer_id=uuid.uuid4(), currency="USD", amount_minor=100,
+                organizer_payable_minor=90, platform_fee_minor=10, fee_policy_id=uuid.uuid4(),
+                pricing_snapshot_hash="a" * 64, expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
+            submission = PaymentProviderSubmission.objects.create(
+                payment=payment, provider="sandbox", provider_reference=reference,
+                idempotency_key="pg-payment-" + uuid.uuid4().hex, request_hash="b" * 64,
+                submitted_at=datetime.now(timezone.utc))
+            outcome = PaymentProviderOutcome.objects.create(
+                payment=payment, provider="sandbox", event_id="pg-event-" + uuid.uuid4().hex,
+                provider_reference=reference, state="failed", amount_minor=100, currency="USD",
+                reason_code="sandbox_declined", outcome_hash="c" * 64,
+                occurred_at=submission.submitted_at + timedelta(seconds=1))
+            receipt = PaymentWebhookReceipt.objects.create(
+                provider="sandbox", event_id=outcome.event_id, payload_hash="d" * 64,
+                payment=payment, received_at=outcome.occurred_at)
+            reconciliation = PaymentReconciliationRun.objects.create(
+                provider="sandbox", reconciliation_date=outcome.occurred_at.date(),
+                input_hash="e" * 64, completed_at=outcome.occurred_at + timedelta(hours=1))
+            record = PaymentReconciliationRecord.objects.create(
+                run=reconciliation, provider_reference=reference, payment=payment, state="exception",
+                expected={}, observed={}, reason_codes=["fixture"])
+            for model, row in (
+                    (PaymentProviderSubmission, submission),
+                    (PaymentProviderOutcome, outcome),
+                    (PaymentWebhookReceipt, receipt),
+                    (PaymentReconciliationRun, reconciliation),
+                    (PaymentReconciliationRecord, record)):
+                table = model._meta.db_table
+                for statement in (
+                        f"UPDATE {table} SET id = id WHERE id = %s",
+                        f"DELETE FROM {table} WHERE id = %s"):
+                    with self.subTest(model=model.__name__, statement=statement.split()[0]):
+                        with self.assertRaisesRegex(IntegrityError, "append-only"), transaction.atomic(), \
+                                connection.cursor() as cursor:
+                            cursor.execute(statement, [row.id])
 
     class FinanceMigrations(unittest.TestCase):
         """0003 reverses and reapplies on PostgreSQL over committed journals, as the migration login (disposable only)."""
