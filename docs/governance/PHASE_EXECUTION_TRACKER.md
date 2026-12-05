@@ -92,7 +92,7 @@ Reconciled 5 December 2026 against merged `main` at `72bf4df` (PR #400). Superse
 
 ### Current implementation status (as of `9f14941`)
 
-Reconciled 5 December 2026 against current `main` at `9f14941` after PR #401 merged. The capability-level state in the preceding `72bf4df` snapshot remains current except for these updates. **Phase 2 remains BLOCKED (13 PASS /10 BLOCKED /0 FAIL); production remains NO-GO.** Main CI [47552925415](https://github.com/Markcino/KoloVibe/actions/runs/47552925415) is IN PROGRESS on `9f14941`; the successful [47551553845](https://github.com/Markcino/KoloVibe/actions/runs/47551553845) was on its parent `72bf4df`.
+Reconciled 5 December 2026 against current `main` at `9f14941` after PR #401 merged. The capability-level state in the preceding `72bf4df` snapshot remains current except for these updates. **Phase 2 remains BLOCKED (13 PASS /10 BLOCKED /0 FAIL); production remains NO-GO.** Main CI [47552925415](https://github.com/Markcino/KoloVibe/actions/runs/47552925415) passed on `9f14941`; the earlier successful [47551553845](https://github.com/Markcino/KoloVibe/actions/runs/47551553845) was on its parent `72bf4df`.
 
 | Workstream | Current evidence and remaining gates |
 | --- | --- |
