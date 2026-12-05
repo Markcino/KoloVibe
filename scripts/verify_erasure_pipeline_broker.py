@@ -27,7 +27,7 @@ sys.path[:0] = [str(HERE), str(HERE / "ops"), str(HERE.parent / "services")]
 
 import generate_r1_secrets as gen  # noqa: E402
 from test_postgres_foundations import postgres_fixture  # noqa: E402
-from verify_event_pipeline_broker import Broker, VHOST, eventually  # noqa: E402
+from verify_event_pipeline_broker import Broker, VHOST, eventually, keypair  # noqa: E402
 
 STEPS = HERE / "erasure_pipeline_steps.py"
 IDENTITY, ENGAGEMENT, POINTS = "kolovibe.identity", "kolovibe.engagement", "kolovibe.points"
@@ -83,6 +83,15 @@ class ErasurePipelineTests(unittest.TestCase):
             cls.bucket = str(Path(cls.directory) / "deleted-objects.txt")  # Content's stand-in for private R2
             cls.env["content"]["KOLOVIBE_LOCAL_MEDIA_ENABLED"] = "1"
             cls.env["identity"]["KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"] = "3600"  # a test value; the real one is the owner's
+            # Identity accepts only signed replies (a0c3d6c3), so every hop is signed with a disposable key. Identity
+            # trusts exactly the participants; each participant trusts only Identity.
+            keys = {service: keypair(f"{service}-erasure-test") for service in ("identity", *PARTICIPANTS)}
+            for service, (private, _) in keys.items():
+                trusted = PARTICIPANTS if service == "identity" else ("identity",)
+                cls.env[service].update(
+                    KOLOVIBE_EVENT_PUBLISH_MODE="signed", KOLOVIBE_EVENT_SIGNING_KEY=json.dumps(private),
+                    KOLOVIBE_EVENT_TRUST=json.dumps({name: {keys[name][0]["key_id"]: keys[name][1]}
+                                                     for name in trusted}))
             for service, queue in (*PARTICIPANTS.items(), ("identity", IDENTITY)):
                 log = open(Path(cls.directory) / f"{service}-worker.log", "wb")
                 worker = subprocess.Popen([sys.executable, str(STEPS), service, "worker",
@@ -106,6 +115,12 @@ class ErasurePipelineTests(unittest.TestCase):
                 cls.stack.pop()()
             except Exception as error:
                 print("teardown:", type(error).__name__, file=sys.stderr)
+
+    def tearDown(self):
+        if not self._outcome.success:  # the disposable directory is removed with the class, so show why now
+            for service in self.workers:
+                text = (Path(self.directory) / f"{service}-worker.log").read_text(errors="replace")
+                print(f"--- {service} worker log (tail) ---\n{text[-2000:]}", file=sys.stderr)
 
     def step(self, service, name, **arguments):
         result = subprocess.run([sys.executable, str(STEPS), service, name, json.dumps(arguments)], env=self.env[service],
@@ -175,7 +190,9 @@ class ErasurePipelineTests(unittest.TestCase):
         result = eventually(confirmed, 60, "Identity never confirmed every job")
         jobs = result["jobs"]
         self.assertEqual(set(jobs), set(PARTICIPANTS))
-        self.assertEqual(jobs["engagement"]["counts"], {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1})
+        # The harness seeds no comments (FP-CM, aa0cd0fa), so Engagement reports those categories as zero.
+        self.assertEqual(jobs["engagement"]["counts"], {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1,
+                                                        "comments": 0, "comment_blocks": 0})
         self.assertEqual(jobs["engagement"]["retained"], ["qualified_watches"])
         self.assertEqual(jobs["creators"]["counts"], {"application": 1, "profile": 1, "profile_deidentified": 0,
                                                       "copyright_review_grant": 0,
@@ -223,7 +240,8 @@ class ErasurePipelineTests(unittest.TestCase):
                             "the export never became ready")
         self.assertEqual(result["waiting_on"], [])
         self.assertEqual(result["parts"]["engagement"]["counts"], {"likes": 1, "follows": 1, "shares": 1,
-                                                                   "watch_sessions": 1, "qualified_watches": 1})
+                                                                   "watch_sessions": 1, "qualified_watches": 1,
+                                                                   "comments": 0})
         self.assertEqual(result["parts"]["creators"]["counts"]["profile"], 1)
         self.assertEqual(result["retrieval"], [200, ["business", "content", "creators", "engagement", "identity",
                                                      "moderation"]])

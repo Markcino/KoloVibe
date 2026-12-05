@@ -14,6 +14,7 @@ service-identity code. The values are the owner's (DEC-P2-08 as clarified by DEC
 
 The redelivery uses Celery's own retry, which republishes to the service's own exchange: the consumer's existing write
 grant, and the attempt count travels in the message headers, so it survives a worker restart.
+If retry publication fails, the original is held briefly, then requeued without incrementing the attempt count.
 
 Where the dead-letter record goes is chosen by KOLOVIBE_DEAD_LETTER_MODE:
 
@@ -21,8 +22,9 @@ Where the dead-letter record goes is chosen by KOLOVIBE_DEAD_LETTER_MODE:
 - `publish`: the record is published, with publisher confirms and `mandatory`, to the service's own exchange under the
   routing key `<queue>.deadletter`, which the operator binds to the bounded queue `<queue>.deadletter`. If the record
   cannot be stored (the queue is missing, the broker refuses or is down) the original delivery is NOT acknowledged:
-  the worker keeps trying for 5 minutes, then rejects it with requeue, so nothing is lost while the dead-letter path
-  is unavailable.
+  the worker pauses for 5 minutes across its attempts, then rejects it with requeue. Publication and logging time
+  are additional and can be unbounded; this is not a five-minute wall-clock guarantee.
+Consumers requiring a particular mode validate it at startup and keep it for the lifetime of the task policy.
 
 Replay is never done from a dead-letter record. The owning service re-publishes the original event id and digest from
 its own PostgreSQL record, through its normal publisher, by an administrator (catalogue `retry_policy.replay`).
@@ -45,7 +47,7 @@ DEAD_LETTER_SUFFIX = ".deadletter"
 DEAD_LETTER_MODES = ("log", "publish")
 RECORD_VERSION = 1
 # While the dead-letter queue cannot take a record the worker holds the delivery (unacknowledged) and tries again
-# every 30 seconds, 10 times (5 minutes, well inside RabbitMQ's 30-minute consumer timeout). Only then is the delivery
+# every 30 seconds, 10 times (5 minutes of pauses, excluding publishing). Only then is the delivery
 # requeued, which re-runs the handler: so the 10-attempt bound can be exceeded only while the dead-letter path itself
 # has been down for more than 5 minutes, and never by losing a message.
 UNAVAILABLE_PAUSE_SECONDS = 30
@@ -126,16 +128,22 @@ def dead_letter_record(*, service, route, args, kwargs, attempts, failure_class,
     }
 
 
-def publish_dead_letter(app, queue, record):
+def _reject_returned_message(error, exchange, routing_key, message):
+    raise RuntimeError("Mandatory message was returned by the broker") from error
+
+
+def publish_dead_letter(app, queue, record, *, timeout=None, confirm_timeout=None):
     """Store the record in `<queue>.deadletter` through the service's own exchange. Raises if it is not stored: the
     publish is confirmed by the broker and `mandatory`, so a missing binding is an error, not a silent drop."""
-    from kombu import Exchange
+    from kombu import Exchange, Producer
 
-    with app.producer_or_acquire() as producer:
+    with app.connection_for_write() as connection:
+        producer = Producer(connection, auto_declare=False, on_return=_reject_returned_message)
         producer.publish(
             record, exchange=Exchange(queue, type="direct", durable=True, no_declare=True),
             routing_key=dead_letter_routing_key(queue), serializer="json", delivery_mode=2, declare=[],
             mandatory=True, retry=True,
+            timeout=timeout, confirm_timeout=confirm_timeout,
             retry_policy={"max_retries": 2, "interval_start": 1, "interval_step": 1, "interval_max": 2},
             headers={"kolovibe-record": "dead-letter-v%d" % RECORD_VERSION},
         )
@@ -145,7 +153,8 @@ def _log(kind, record):
     print(json.dumps({kind: record}, sort_keys=True, separators=(",", ":")), file=sys.stderr, flush=True)
 
 
-def consumer_task_base(service, queue, transient=(), sleep=time.sleep):
+def consumer_task_base(service, queue, transient=(), sleep=time.sleep, required_dead_letter_mode=None,
+                       publish_timeout=None, confirm_timeout=None):
     """A Celery Task base class that applies this policy to every delivery a worker runs.
 
     A direct call (tests, the in-process pipeline harness) runs the task body unchanged and lets its exception
@@ -153,7 +162,10 @@ def consumer_task_base(service, queue, transient=(), sleep=time.sleep):
     from celery import Task
     from celery.exceptions import Ignore, Reject, Retry
 
-    dead_letter_mode()  # a misconfigured worker refuses to start rather than guess
+    mode = dead_letter_mode()  # a misconfigured worker refuses to start rather than guess
+    if required_dead_letter_mode is not None and (
+            required_dead_letter_mode not in DEAD_LETTER_MODES or mode != required_dead_letter_mode):
+        raise RuntimeError("The required dead-letter mode is not configured")
 
     class ConsumerPolicyTask(Task):
         def __call__(self, *args, **kwargs):
@@ -172,23 +184,55 @@ def consumer_task_base(service, queue, transient=(), sleep=time.sleep):
             retryable = isinstance(error, transient_errors(transient))
             if retryable and attempt < MAX_DELIVERY_ATTEMPTS:
                 # No `exc=`: Celery would log the exception text with the retry.
-                raise self.retry(countdown=backoff_delay(attempt), max_retries=MAX_DELIVERY_ATTEMPTS - 1) from None
+                try:
+                    from kombu import Producer
+
+                    with self.app.connection_for_write() as connection:
+                        producer = Producer(connection, auto_declare=False, on_return=_reject_returned_message)
+                        raise self.retry(countdown=backoff_delay(attempt), max_retries=MAX_DELIVERY_ATTEMPTS - 1,
+                                         producer=producer, mandatory=True, timeout=publish_timeout,
+                                         confirm_timeout=confirm_timeout) from None
+                except Retry:
+                    raise
+                except Exception:
+                    logging_failed = False
+                    try:
+                        _log("kolovibe_retry_unavailable", {"service": service, "route": self.name})
+                    except Exception:
+                        logging_failed = True
+                    try:
+                        sleep(UNAVAILABLE_PAUSE_SECONDS)
+                    except Exception:
+                        raise Reject("retry publication and outage pause failed", requeue=True) from None
+                    reason = "retry publication and outage logging failed" if logging_failed else \
+                             "retry publication unavailable"
+                    raise Reject(reason, requeue=True) from None
             record = dead_letter_record(
                 service=service, route=self.name, args=args, kwargs=kwargs, attempts=attempt,
                 failure_class="transient-exhausted" if retryable else "terminal", error=error)
-            if dead_letter_mode() == "log":
+            if (required_dead_letter_mode or dead_letter_mode()) == "log":
                 _log("kolovibe_dead_letter", record)
                 return None
             for publish_attempt in range(1, UNAVAILABLE_PUBLISH_ATTEMPTS + 1):
                 try:
-                    publish_dead_letter(self.app, queue, record)
+                    publish_dead_letter(self.app, queue, record, timeout=publish_timeout,
+                                        confirm_timeout=confirm_timeout)
                     return None
                 except Exception as failure:  # noqa: BLE001 - the delivery stays on the broker
-                    _log("kolovibe_dead_letter_unavailable",
-                         {"service": service, "route": self.name, "event_id": record["event_id"],
-                          "body_digest": record["body_digest"], "attempts": attempt,
-                          "publish_attempt": publish_attempt, "publish_error_type": type(failure).__name__})
-                    sleep(UNAVAILABLE_PAUSE_SECONDS)
+                    logging_failed = False
+                    try:
+                        _log("kolovibe_dead_letter_unavailable",
+                             {"service": service, "route": self.name, "event_id": record["event_id"],
+                              "body_digest": record["body_digest"], "attempts": attempt,
+                              "publish_attempt": publish_attempt, "publish_error_type": type(failure).__name__})
+                    except Exception:
+                        logging_failed = True
+                    try:
+                        sleep(UNAVAILABLE_PAUSE_SECONDS)
+                    except Exception:
+                        raise Reject("dead-letter outage pause failed", requeue=True) from None
+                    if logging_failed:
+                        raise Reject("dead-letter outage logging failed", requeue=True) from None
             # Still unavailable: hand the delivery back to the broker rather than lose it.
             raise Reject("dead-letter queue unavailable", requeue=True)
 

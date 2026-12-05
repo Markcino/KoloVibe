@@ -198,6 +198,35 @@ class ProposedErasureGrantTests(unittest.TestCase):
                              (own, rf"^(kolovibe\.{service}|kolovibe\.identity)$", own))
 
 
+class ProposedFinanceEventsGrantTests(unittest.TestCase):
+    """Issue 383: Finance may only WRITE facts to the Events exchange; Events owns only its own queue. NOT generated."""
+
+    def test_the_grants_are_proposed_anchored_and_least_privilege(self):
+        import re
+
+        accounts = gen.PROPOSED_FINANCE_EVENTS_BROKER_ACCOUNTS
+        self.assertFalse(set(accounts.values()) & (set(gen.BROKER_ACCOUNTS.values())
+                                                   | set(gen.PROPOSED_BROKER_ACCOUNTS.values())))
+        files, _ = gen.build(GOOD_R2)
+        self.assertFalse([name for name in files if "finance" in name or "events" in name])  # nothing generated
+        grants = gen.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS
+        for pattern in (p for grant in grants.values() for p in grant):
+            self.assertTrue(pattern.startswith("^") and pattern.endswith("$") and ".*" not in pattern, pattern)
+        self.assertEqual(grants["events"], (r"^kolovibe\.events$",) * 3)
+        configure, write, read = grants["finance"]
+        for name in ("kolovibe.events", "kolovibe.events.deadletter", "kolovibe.identity", "amq.default",
+                     "kolovibe.finance", "rogue.queue"):
+            self.assertIsNone(re.search(configure, name), name)
+            self.assertIsNone(re.search(read, name), name)
+            self.assertEqual(bool(re.search(write, name)), name == "kolovibe.events", name)
+        for service, (_configure, _write, events_read) in grants.items():
+            self.assertIsNone(re.search(events_read, "kolovibe.events.deadletter"), service)
+        self.assertEqual(gen.PROPOSED_FINANCE_EVENTS_TRUST, {"events": ("finance",)})
+        self.assertEqual(set(gen.PROPOSED_FINANCE_EVENTS_SIGNING), {"finance", "events"})
+        self.assertEqual(set(gen.PROPOSED_FINANCE_EVENTS_SIGNING["finance"]), {"signing_key"})
+        self.assertEqual(set(gen.PROPOSED_FINANCE_EVENTS_SIGNING["events"]), {"trust"})
+
+
 class ValidatorRejectionTests(unittest.TestCase):
     def mutate(self, name, change):
         directory, _, _ = generated()

@@ -65,9 +65,11 @@ transport:
     admission: Online only. A refunded or revoked ticket never admits (EV-R-064).
     verification_required: 'Duplicate, delayed, reordered and contradictory delivery tests in the Finance sandbox saga
       (Phase 3 and the Events implementation phase, issues 305 and 320). Not run.'
-    status: 'PLANNED. The Events consumer body for payment.succeeded and payment.failed is built in code
-      (services/events/service/finance_facts.py, issue 320); the Finance publisher, the RabbitMQ worker and broker
-      grants are not built, and nothing is cut over'
+    status: 'PLANNED. payment.succeeded and payment.failed to Events are built in code and local only (issue 383):
+      the Finance outbox publisher (services/finance/service/fact_publisher.py), the Events worker on kolovibe.events
+      (services/events/service/domain_worker.py) calling the consumer body (finance_facts.py, issue 320), and the
+      proposed broker grants (scripts/ops/generate_r1_secrets.py PROPOSED_FINANCE_EVENTS_*). Refund and dispute facts
+      are not built, no broker grant is applied, and nothing is cut over'
   retry_policy:
     authority: DEC-P2-08 as clarified by DEC-P2-21
     maximum_delivery_attempts: 10
@@ -2590,7 +2592,7 @@ events:
 - event_type: kolovibe.finance.payment.succeeded.v1
   producer: finance
   consumer: events
-  status: planned
+  status: local
   envelope: domain-v1
   schema: kolovibe_finance_payment_succeeded_v1
   task: kolovibe.events.domain_event.v1
@@ -2620,7 +2622,7 @@ events:
 - event_type: kolovibe.finance.payment.failed.v1
   producer: finance
   consumer: events
-  status: planned
+  status: local
   envelope: domain-v1
   schema: kolovibe_finance_payment_failed_v1
   task: kolovibe.events.domain_event.v1
