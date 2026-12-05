@@ -97,13 +97,14 @@ def confirm(record):
 
 
 def lookup(record, *, now=None):
-    """Return the digest only when this consumer durably confirmed the matching broker publication."""
+    """Return the durable receipt when this consumer confirmed the matching broker publication."""
     record_digest = validate(record)
     if not _age_is_eligible(record, now=now):
         return None
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT record_digest FROM {TABLE} WHERE record_digest = %s AND consumer = %s AND route = %s "
+            f"SELECT record_digest, confirmed_at FROM {TABLE} "
+            "WHERE record_digest = %s AND consumer = %s AND route = %s "
             "AND event_id = %s AND event_type = %s AND producer = %s AND event_version = %s "
             "AND envelope_digest = %s AND dead_lettered_at = %s",
             [
@@ -113,6 +114,18 @@ def lookup(record, *, now=None):
             ],
         )
         row = cursor.fetchone()
-        return row[0] if row else None
+        if row is None:
+            return None
+        confirmed_at = row[1]
+        if isinstance(confirmed_at, str):
+            confirmed_at = datetime.fromisoformat(confirmed_at.replace("Z", "+00:00"))
+        if timezone.is_naive(confirmed_at):
+            confirmed_at = confirmed_at.replace(tzinfo=datetime_timezone.utc)
+        return {
+            "consumer": SERVICE,
+            "record_digest": row[0],
+            "reference": f"{TABLE}:{row[0]}",
+            "confirmed_at": confirmed_at.astimezone(datetime_timezone.utc).isoformat(),
+        }
 
 

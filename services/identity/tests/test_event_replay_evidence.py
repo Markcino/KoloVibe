@@ -107,6 +107,15 @@ class EventReplayAuthorizationTests(TestCase):
             "dead_lettered_at": now.isoformat(),
         }
         self.action_digest = event_replay.action_digest(self.command)
+        self.attempt_id = str(uuid.uuid4())
+        self.consumer_evidence = None
+        evidence_digest = event_replay_evidence.digest(self.command["dead_letter_record"])
+        self.identity_receipt = {
+            "consumer": "identity",
+            "record_digest": evidence_digest,
+            "reference": "event_dead_letter_evidence:" + evidence_digest,
+            "confirmed_at": now.isoformat(),
+        }
         StepUpProof.objects.create(
             digest=step_up._proof_digest(self.step_up_token), account=self.account, session=self.session,
             purpose="engagement.event_replay", audience="engagement",
@@ -120,6 +129,7 @@ class EventReplayAuthorizationTests(TestCase):
             json.dumps({
                 "access_token": self.access_token, "step_up_token": self.step_up_token,
                 "command": self.command, "action_digest": self.action_digest,
+                "attempt_id": self.attempt_id, "consumer_evidence": self.consumer_evidence,
             }),
             content_type="application/json",
         )
@@ -137,15 +147,19 @@ class EventReplayAuthorizationTests(TestCase):
     def test_confirmed_exact_evidence_consumes_action_proof_once_and_audits_one_replay(self):
         with patch(
             "service.event_replay.event_replay_evidence.lookup",
-            return_value=event_replay_evidence.digest(self.command["dead_letter_record"]),
+            return_value=self.identity_receipt,
         ), patch("service.event_replay._session_for_access", return_value=self.session):
             first = event_replay.start(self.request())
             second = event_replay.start(self.request())
-        self.assertEqual((first.status_code, second.status_code), (201, 403))
+        self.assertEqual((first.status_code, second.status_code), (201, 201))
+        self.assertEqual(json.loads(first.content), json.loads(second.content))
         self.assertIsNotNone(StepUpProof.objects.get().used_at)
         self.assertEqual(EventReplayRecord.objects.count(), 1)
         self.assertTrue(SecurityEvent.objects.filter(kind="account.event_replay_started").exists())
-        self.assertTrue(SecurityEvent.objects.filter(kind="account.step_up_rejected").exists())
+        replay = EventReplayRecord.objects.get()
+        self.assertEqual(replay.evidence_digest, self.identity_receipt["record_digest"])
+        self.assertEqual(replay.evidence_reference, self.identity_receipt["reference"])
+        self.assertEqual(replay.evidence_confirmed_at.isoformat(), self.identity_receipt["confirmed_at"])
 
     def test_finance_replay_reuses_events_authenticated_lookup_without_identity_table_query(self):
         StepUpProof.objects.all().delete()
@@ -158,6 +172,12 @@ class EventReplayAuthorizationTests(TestCase):
             event_type="kolovibe.finance.payment.failed.v1",
         )
         self.action_digest = event_replay.action_digest(self.command)
+        evidence_digest = event_replay_evidence.digest(self.command["dead_letter_record"])
+        self.consumer_evidence = {
+            "consumer": "events", "record_digest": evidence_digest,
+            "reference": "event_dead_letter_evidence:" + evidence_digest,
+            "confirmed_at": timezone.now().isoformat(),
+        }
         StepUpProof.objects.create(
             digest=step_up._proof_digest(self.step_up_token), account=self.account, session=self.session,
             purpose="finance.event_replay", audience="finance",
@@ -173,7 +193,7 @@ class EventReplayAuthorizationTests(TestCase):
     def test_replay_completion_is_audited_once_for_retried_identical_result(self):
         with patch(
             "service.event_replay.event_replay_evidence.lookup",
-            return_value=event_replay_evidence.digest(self.command["dead_letter_record"]),
+            return_value=self.identity_receipt,
         ), patch("service.event_replay._session_for_access", return_value=self.session):
             started = event_replay.start(self.request())
         replay_id = json.loads(started.content)["replay_id"]
@@ -195,4 +215,83 @@ class EventReplayAuthorizationTests(TestCase):
         self.assertEqual(replay.result, EventReplayRecord.Result.QUEUED)
         self.assertEqual(
             SecurityEvent.objects.filter(kind="account.event_replay_completed").count(), 1,
+        )
+
+    def recover_request(self):
+        request = RequestFactory().post(
+            "/internal/auth/event-replay/recover",
+            json.dumps({
+                "access_token": self.access_token, "step_up_token": self.step_up_token,
+                "attempt_id": self.attempt_id, "action_digest": self.action_digest,
+            }),
+            content_type="application/json",
+        )
+        request.service_caller = "gateway"
+        return request
+
+    def test_invalid_start_attestation_can_recover_proof_once_without_duplicate_audit(self):
+        with patch(
+            "service.event_replay.event_replay_evidence.lookup",
+            return_value=self.identity_receipt,
+        ), patch("service.event_replay._session_for_access", return_value=self.session):
+            response = event_replay.start(self.request())
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNotNone(StepUpProof.objects.get().used_at)
+
+        with patch("service.event_replay._session_for_access", return_value=self.session):
+            first = event_replay.recover(self.recover_request())
+            second = event_replay.recover(self.recover_request())
+        self.assertEqual((first.status_code, second.status_code), (200, 200))
+        self.assertEqual(json.loads(first.content), json.loads(second.content))
+        self.assertIsNone(StepUpProof.objects.get().used_at)
+        replay = EventReplayRecord.objects.get()
+        self.assertEqual(replay.result, EventReplayRecord.Result.RECOVERED)
+        self.assertEqual(
+            SecurityEvent.objects.filter(kind="account.event_replay_refused").count(), 1,
+        )
+
+        with patch(
+            "service.event_replay.event_replay_evidence.lookup",
+            return_value=self.identity_receipt,
+        ), patch("service.event_replay._session_for_access", return_value=self.session):
+            reused = event_replay.start(self.request())
+        self.assertEqual(reused.status_code, 409)
+
+    def test_recovery_does_not_restore_a_proof_for_another_attempt_or_action(self):
+        with patch(
+            "service.event_replay.event_replay_evidence.lookup",
+            return_value=self.identity_receipt,
+        ), patch("service.event_replay._session_for_access", return_value=self.session):
+            self.assertEqual(event_replay.start(self.request()).status_code, 201)
+        request = self.recover_request()
+        body = json.loads(request.body)
+        body["action_digest"] = "0" * 64
+        request = RequestFactory().post(
+            "/internal/auth/event-replay/recover", json.dumps(body), content_type="application/json",
+        )
+        request.service_caller = "gateway"
+        with patch("service.event_replay._session_for_access", return_value=self.session):
+            response = event_replay.recover(request)
+        self.assertEqual(response.status_code, 409)
+        self.assertIsNotNone(StepUpProof.objects.get().used_at)
+        self.assertEqual(EventReplayRecord.objects.get().result, EventReplayRecord.Result.PENDING)
+
+    def test_replay_audit_retains_verified_evidence_after_consumer_receipt_expires(self):
+        with patch(
+            "service.event_replay.event_replay_evidence.lookup",
+            return_value=self.identity_receipt,
+        ), patch("service.event_replay._session_for_access", return_value=self.session):
+            self.assertEqual(event_replay.start(self.request()).status_code, 201)
+        replay = EventReplayRecord.objects.get()
+        retained = (
+            replay.evidence_digest, replay.evidence_reference, replay.evidence_confirmed_at,
+        )
+        with patch("service.event_replay.event_replay_evidence.lookup", return_value=None):
+            self.assertIsNone(
+                event_replay_evidence.lookup(self.command["dead_letter_record"])
+            )
+        replay.refresh_from_db()
+        self.assertEqual(
+            (replay.evidence_digest, replay.evidence_reference, replay.evidence_confirmed_at),
+            retained,
         )

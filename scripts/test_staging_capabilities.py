@@ -33,6 +33,7 @@ IMAGE_ROUTES = {("identity", "/internal/auth/image-session"),
 EVENT_REPLAY_ROUTES = {
     ("gateway", "/api/v1/admin/event-replay"),
     ("identity", "/internal/auth/event-replay/start"),
+    ("identity", "/internal/auth/event-replay/recover"),
     ("identity", "/internal/auth/event-replay/complete"),
     ("engagement", "/internal/event-replay"),
     ("finance", "/internal/event-replay"),

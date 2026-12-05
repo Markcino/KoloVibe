@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db import DatabaseError, transaction
 from django.http import JsonResponse
@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .accounts import _body, _error, _session_for_access
-from .models import Account, EventReplayRecord, LoginSession
+from .models import Account, EventReplayRecord, LoginSession, StepUpProof
 from .security_audit import record
 from . import event_replay_evidence, step_up
 
@@ -47,6 +47,10 @@ PRODUCERS = {
         }),
     },
 }
+START_FIELDS = {
+    "access_token", "step_up_token", "command", "action_digest", "attempt_id", "consumer_evidence",
+}
+RECOVER_FIELDS = {"access_token", "step_up_token", "attempt_id", "action_digest"}
 
 
 def action_digest(command):
@@ -108,17 +112,77 @@ def _validate_dead_letter_record(record, command, config):
         raise ValueError
 
 
+def _validate_consumer_evidence(command, receipt):
+    """Bind a signed consumer receipt to the exact dead-letter object and current retention window."""
+    expected_digest = event_replay_evidence.digest(command["dead_letter_record"])
+    expected_reference = f"event_dead_letter_evidence:{expected_digest}"
+    if not isinstance(receipt, dict) or set(receipt) != {
+        "consumer", "record_digest", "reference", "confirmed_at",
+    }:
+        raise ValueError
+    if (
+        receipt["consumer"] != command["consumer"]
+        or receipt["record_digest"] != expected_digest
+        or receipt["reference"] != expected_reference
+    ):
+        raise ValueError
+    try:
+        confirmed_at = datetime.fromisoformat(
+            receipt["confirmed_at"].replace("Z", "+00:00")
+            if isinstance(receipt["confirmed_at"], str) else receipt["confirmed_at"]
+        )
+    except (TypeError, ValueError, AttributeError):
+        raise ValueError from None
+    now = timezone.now()
+    if (
+        timezone.is_naive(confirmed_at)
+        or not now - event_replay_evidence.RETENTION <= confirmed_at <= now + timedelta(minutes=5)
+    ):
+        raise ValueError
+    return {
+        "record_digest": expected_digest,
+        "reference": expected_reference,
+        "confirmed_at": confirmed_at,
+    }
+
+
+def _start_evidence(command, supplied):
+    if command["consumer"] == "identity":
+        if supplied is not None:
+            raise ValueError
+        receipt = event_replay_evidence.lookup(command["dead_letter_record"])
+        if receipt is None:
+            return None
+        return _validate_consumer_evidence(command, receipt)
+    return _validate_consumer_evidence(command, supplied)
+
+
+def _start_response(replay):
+    return {
+        "replay_id": str(replay.id),
+        "attempt_id": str(replay.attempt_id),
+        "account_id": str(replay.actor_id),
+        "purpose": f"{replay.producer}.event_replay",
+        "resource_id": str(replay.event_id),
+        "action_digest": replay.action_digest,
+        "evidence_digest": replay.evidence_digest,
+        "evidence_reference": replay.evidence_reference,
+        "evidence_confirmed_at": replay.evidence_confirmed_at.isoformat(),
+    }
+
+
 @require_POST
 def start(request):
     """Consume the replay-specific proof and durably audit intent before contacting a producer."""
     if getattr(request, "service_caller", None) != "gateway":
         return _error("Forbidden", 403)
     try:
-        data = _body(request, {"access_token", "step_up_token", "command", "action_digest"})
-        if set(data) != {"access_token", "step_up_token", "command", "action_digest"}:
+        data = _body(request, START_FIELDS)
+        if set(data) != START_FIELDS:
             raise ValueError
-        token, raw, command, supplied_digest = (
-            data["access_token"], data["step_up_token"], data["command"], data["action_digest"]
+        token, raw, command, supplied_digest, attempt_id, supplied_evidence = (
+            data["access_token"], data["step_up_token"], data["command"], data["action_digest"],
+            str(uuid.UUID(data["attempt_id"])), data["consumer_evidence"],
         )
         event_id = validate_command(command)
         if (
@@ -126,6 +190,7 @@ def start(request):
             or not isinstance(raw, str) or not 32 <= len(raw) <= 128
             or not isinstance(supplied_digest, str) or not HEX.fullmatch(supplied_digest)
             or supplied_digest != action_digest(command)
+            or attempt_id != data["attempt_id"]
         ):
             raise ValueError
     except (KeyError, ValueError, TypeError, AttributeError, UnicodeError):
@@ -133,13 +198,6 @@ def start(request):
 
     purpose = f"{command['producer']}.event_replay"
     with transaction.atomic():
-        if command["consumer"] == "identity":
-            try:
-                evidence = event_replay_evidence.lookup(command["dead_letter_record"])
-            except (DatabaseError, OSError, RuntimeError):
-                return _error("Replay evidence unavailable", 503)
-            if evidence is None:
-                return _error("Replay evidence missing", 409)
         session = _session_for_access(token)
         if session is None:
             return _error("Invalid session", 401)
@@ -155,6 +213,24 @@ def start(request):
                 or locked_session.authenticated_role != Account.Role.ADMINISTRATOR
                 or locked_session.mfa_verified_at is None):
             return _error("Administrator MFA required", 403)
+        existing = EventReplayRecord.objects.select_for_update().filter(attempt_id=attempt_id).first()
+        proof_digest = step_up._proof_digest(raw)
+        if existing is not None:
+            if (
+                existing.actor_id != account.id or existing.action_digest != supplied_digest
+                or existing.step_up_digest != proof_digest
+                or existing.result != EventReplayRecord.Result.PENDING
+            ):
+                return _error("Replay attempt unavailable", 409)
+            return JsonResponse(_start_response(existing), status=201)
+        try:
+            evidence = _start_evidence(command, supplied_evidence)
+        except (DatabaseError, OSError, RuntimeError):
+            return _error("Replay evidence unavailable", 503)
+        except (ValueError, TypeError, AttributeError, UnicodeError):
+            return _error("Replay evidence missing", 409)
+        if evidence is None:
+            return _error("Replay evidence missing", 409)
         if not step_up._consume(
             locked_session, raw, purpose, command["producer"], uuid.UUID(event_id), supplied_digest,
         ):
@@ -163,6 +239,7 @@ def start(request):
             return _error("Step-up required", 403)
         record("account.step_up_consumed", account.id)
         replay = EventReplayRecord.objects.create(
+            attempt_id=attempt_id,
             actor=account,
             producer=command["producer"],
             consumer=command["consumer"],
@@ -175,15 +252,71 @@ def start(request):
             reason_code=command["reason_code"],
             change_ticket=command["change_ticket"],
             action_digest=supplied_digest,
+            step_up_digest=proof_digest,
+            evidence_digest=evidence["record_digest"],
+            evidence_reference=evidence["reference"],
+            evidence_confirmed_at=evidence["confirmed_at"],
         )
         record("account.event_replay_started", account.id)
-    return JsonResponse({
-        "replay_id": str(replay.id),
-        "account_id": str(account.id),
-        "purpose": purpose,
-        "resource_id": event_id,
-        "action_digest": supplied_digest,
-    }, status=201)
+    return JsonResponse(_start_response(replay), status=201)
+
+
+@require_POST
+def recover(request):
+    """Restore one consumed replay proof when Gateway cannot safely trust the start attestation."""
+    if getattr(request, "service_caller", None) != "gateway":
+        return _error("Forbidden", 403)
+    try:
+        data = _body(request, RECOVER_FIELDS)
+        if set(data) != RECOVER_FIELDS:
+            raise ValueError
+        token, raw = data["access_token"], data["step_up_token"]
+        attempt_id = str(uuid.UUID(data["attempt_id"]))
+        action = data["action_digest"]
+        if (
+            attempt_id != data["attempt_id"] or not isinstance(token, str) or not token or len(token) > 2048
+            or not isinstance(raw, str) or not 32 <= len(raw) <= 128
+            or not isinstance(action, str) or not HEX.fullmatch(action)
+        ):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, AttributeError, UnicodeError):
+        return _error("Invalid replay recovery", 400)
+
+    with transaction.atomic():
+        session = _session_for_access(token)
+        if session is None:
+            return _error("Invalid session", 401)
+        locked_session = LoginSession.objects.select_for_update().filter(
+            pk=session.pk, revoked_at__isnull=True, expires_at__gt=timezone.now(),
+        ).first()
+        if locked_session is None:
+            return _error("Invalid session", 401)
+        replay = EventReplayRecord.objects.select_for_update().filter(attempt_id=attempt_id).first()
+        if replay is None:
+            return JsonResponse({"status": "not_started"})
+        if (
+            replay.actor_id != locked_session.account_id or replay.action_digest != action
+            or replay.step_up_digest != step_up._proof_digest(raw)
+        ):
+            return _error("Replay recovery unavailable", 409)
+        if replay.result == EventReplayRecord.Result.RECOVERED:
+            return JsonResponse({"status": "recovered", "replay_id": str(replay.id)})
+        if replay.result != EventReplayRecord.Result.PENDING:
+            return _error("Replay recovery unavailable", 409)
+        proof = StepUpProof.objects.select_for_update().filter(
+            digest=replay.step_up_digest, account_id=replay.actor_id, session=locked_session,
+            purpose=f"{replay.producer}.event_replay", audience=replay.producer,
+            resource_id=replay.event_id, action_digest=replay.action_digest,
+        ).first()
+        if proof is None or proof.used_at is None:
+            return _error("Replay proof recovery unavailable", 409)
+        proof.used_at = None
+        proof.save(update_fields=["used_at"])
+        replay.result = EventReplayRecord.Result.RECOVERED
+        replay.completed_at = timezone.now()
+        replay.save(update_fields=["result", "completed_at"])
+        record("account.event_replay_refused", replay.actor_id)
+    return JsonResponse({"status": "recovered", "replay_id": str(replay.id)})
 
 
 @require_POST

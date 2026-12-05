@@ -23,7 +23,10 @@ class EventReplayEvidenceTests(TestCase):
     def test_confirmed_exact_record_is_idempotently_available(self):
         self.assertEqual(event_replay_evidence.confirm(self.record), self.digest)
         self.assertEqual(event_replay_evidence.confirm(self.record), self.digest)
-        self.assertEqual(event_replay_evidence.lookup(self.record), self.digest)
+        receipt = event_replay_evidence.lookup(self.record)
+        self.assertEqual(receipt["record_digest"], self.digest)
+        self.assertEqual(receipt["reference"], "event_dead_letter_evidence:" + self.digest)
+        self.assertEqual(receipt["consumer"], "events")
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT COUNT(*) FROM event_dead_letter_evidence WHERE record_digest = %s",
@@ -60,4 +63,6 @@ class EventReplayEvidenceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(json.loads(response.content), {
             "status": "confirmed", "consumer": "events", "record_digest": self.digest,
+            "reference": "event_dead_letter_evidence:" + self.digest,
+            "confirmed_at": json.loads(response.content)["confirmed_at"],
         })

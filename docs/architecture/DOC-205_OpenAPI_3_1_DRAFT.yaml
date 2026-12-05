@@ -37726,7 +37726,10 @@ paths:
         record whose producer, consumer, route, event identity, version and envelope digest match the locator. Before
         consuming the step-up, Gateway requires authenticated, consumer-owned evidence that the consumer durably recorded
         the exact object after a confirmed, mandatory dead-letter publication; missing, expired or unavailable evidence
-        is refused. Version-1 records and raw event payloads are read-only. The owning producer must find the original
+        is refused. Identity retains that receipt digest, consumer reference and confirmation timestamp in the replay
+        audit beyond dead-letter evidence expiry. A unique replay attempt allows an idempotent Identity compensation
+        endpoint to restore the exact single-use proof and mark the attempt recovered when Gateway cannot validate the
+        start attestation; no producer contact occurs. Version-1 records and raw event payloads are read-only. The owning producer must find the original
         authoritative fact/outbox row, verify producer, event id, event type, version and stable envelope digest,
         revalidate current domain state and publish through its normal publisher. Only the supported Engagement and
         Finance domain-v1 event types in the event catalogue are eligible. Privacy exports and unsupported event types
