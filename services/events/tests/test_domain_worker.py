@@ -19,7 +19,7 @@ from .support import POLICY
 from .test_finance_facts import FAILED, ROGUE_KEY, SUCCEEDED, FactTestCase
 
 SERVICE = Path(__file__).resolve().parents[1] / "service"
-BROKER_URL = "amqps://events:test-only@localhost:5671/kv"
+BROKER_URL = "amqps://events:p@localhost:5671/kv"
 TIMEOUTS = {"KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "2",
             "KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS": "3",
             "KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS": "4"}

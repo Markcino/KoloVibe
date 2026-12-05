@@ -53,14 +53,9 @@ class DisposableBrokerTests(unittest.TestCase):
     def test_finance_events_children_exclude_ambient_configuration(self):
         broker = Mock(ca=Path("/disposable/ca.pem"))
         broker.url.side_effect = lambda service: f"amqps://{service}@localhost:5671/test"
-        with patch.dict(os.environ, {
-            "AWS_SECRET_ACCESS_KEY": "ambient",
-            "DJANGO_SETTINGS_MODULE": "ambient",
-            "CELERY_BROKER_URL": "ambient",
-            "HTTP_PROXY": "ambient",
-            "PYTHONPATH": "ambient",
-            "KOLOVIBE_EVENT_TRUST": "ambient",
-        }):
+        ambient = dict.fromkeys(("AWS_SECRET_ACCESS_KEY", "DJANGO_SETTINGS_MODULE", "CELERY_BROKER_URL", "HTTP_PROXY",
+                                 "PYTHONPATH", "KOLOVIBE_EVENT_TRUST"), "ambient")
+        with patch.dict(os.environ, ambient):
             environments = child_environments("/disposable", broker, {"test": "key"}, {"test": {}})
         for service, environment in environments.items():
             with self.subTest(service=service):

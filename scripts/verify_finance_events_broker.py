@@ -19,7 +19,6 @@ It does not prove the deployed broker, its definitions or its sizing; applying t
 broker plan. Needs RabbitMQ and openssl, an unprivileged user and a free port 5671 (set KOLOVIBE_RABBITMQ_SBIN as for
 verify_event_pipeline_broker.py):  python scripts/verify_finance_events_broker.py
 """
-import base64
 import importlib.util
 import json
 import os
@@ -40,7 +39,7 @@ ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(HERE / "ops")]
 
 import generate_r1_secrets as gen  # noqa: E402
-from verify_event_pipeline_broker import TLS_PORT, VHOST, Broker, eventually  # noqa: E402
+from verify_event_pipeline_broker import TLS_PORT, VHOST, Broker, eventually, keypair  # noqa: E402
 
 STEPS = HERE / "finance_events_steps.py"
 EVENTS, IDENTITY = "kolovibe.events", "kolovibe.identity"
@@ -54,17 +53,6 @@ TEST_MAX_LENGTH = 1000  # test-only bound: the staging length is an owner decisi
 _spec = importlib.util.spec_from_file_location("kv_signing_under_test", ROOT / "services/events/service/event_signing.py")
 signing = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(signing)
-
-
-def keypair(key_id):
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-    private = Ed25519PrivateKey.generate()
-    seed = private.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
-                                 serialization.NoEncryption())
-    public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    return {"key_id": key_id, "private_key": base64.b64encode(seed).decode()}, base64.b64encode(public).decode()
 
 
 def child_environments(directory, broker, finance_key, trust):

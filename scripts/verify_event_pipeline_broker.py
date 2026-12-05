@@ -15,6 +15,7 @@ Run from the repository root:  python scripts/verify_event_pipeline_broker.py
 Set KOLOVIBE_RABBITMQ_SBIN to the directory holding rabbitmq-server and rabbitmqctl if they are not under /usr/lib/rabbitmq.
 """
 
+import base64
 import glob
 import json
 import os
@@ -178,6 +179,18 @@ def eventually(check, seconds=45, message="condition not reached"):
             return value
         time.sleep(0.4)
     raise AssertionError(message)
+
+
+def keypair(key_id):
+    """A disposable Ed25519 event-signing key: the producer's key JSON and the base64 public key a consumer trusts."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    private = Ed25519PrivateKey.generate()
+    seed = private.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                 serialization.NoEncryption())
+    public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return {"key_id": key_id, "private_key": base64.b64encode(seed).decode()}, base64.b64encode(public).decode()
 
 
 class BrokerPipelineTests(unittest.TestCase):
