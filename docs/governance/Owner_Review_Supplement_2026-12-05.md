@@ -94,10 +94,14 @@ These are owner-reserved engineering values that draft PRs leave unset and fail-
   - **Broker plan.** The exchange, queues, dead-letter topology and per-service grants for staging and production.
   - **Timeouts.** The `KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS`, `KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS` and `KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS` values. The 10-second values exist only in disposable test harnesses.
   - **Key custody.** Custody and rotation of the Finance event-signing key and the Events trust file.
-  - **Current behavior.** Both broker apps refuse to start outside `KOLOVIBE_ENV=local`, or without explicit timeouts, until this plan is approved.
+  - **Dead-letter isolation.** Whether a producer may reach a consumer's dead-letter queue.
+    - The shared delivery policy stores dead letters through the consumer's own exchange. In the disposable harness, `kolovibe.events.deadletter` is bound to `kolovibe.events`, which Finance may write to. Finance could therefore forge dead-letter records or fill the bounded queue.
+    - Other producer and consumer pairs follow the same pattern.
+    - One option is a dead-letter exchange that producers cannot write to. That changes the shared topology, so it belongs in this plan (review finding L1 on #395).
+  - **Current behavior.** Both broker apps refuse to start outside `KOLOVIBE_ENV=local`, or without explicit timeouts, until this plan is approved. The Events worker also refuses to start without a usable trusted Finance key.
 - **Required CI checks:** whether to add the disposable RabbitMQ broker job (`Disposable RabbitMQ broker verification`) to branch protection's required checks once it passes on main. Changing branch protection is an owner action. The job is runner-local evidence, not deployed-broker evidence.
 - **Recommend:** decide each value against measured staging evidence and the threat model, and record it in the canonical decision record. **Alternative:** leave it unset, so the capability stays closed. **Impact:** unset values keep image uploads and the Finance-to-Events path disabled outside local development. Values chosen without measurement risk resource exhaustion, unbounded retries or replay windows that are too short.
-- **Can proceed:** fail-closed implementation, disposable-broker CI and local tests. **Owner request:** “Return measured proposals for the image expiry, limits, scanner and `avatar_profile` authority, and a broker plan with timeouts and key custody, for my decision. Do not set production values meanwhile.”
+- **Can proceed:** fail-closed implementation, disposable-broker CI and local tests. **Owner request:** “Return measured proposals for the image expiry, limits, scanner and `avatar_profile` authority, and a broker plan with timeouts, key custody and dead-letter isolation, for my decision. Do not set production values meanwhile.”
 
 ## Recording and gate discipline
 
