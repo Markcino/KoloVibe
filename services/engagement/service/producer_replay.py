@@ -92,12 +92,17 @@ def _validate_dead_letter_record(record, command):
 
 
 def _load_envelope(event_id, event_type, event_version, envelope_digest):
-    suffix = " FOR UPDATE" if connection.vendor == "postgresql" else ""
     with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT event_type, payload FROM event_outbox WHERE id = %s" + suffix,
-            [event_id],
-        )
+        if connection.vendor == "postgresql":
+            cursor.execute(
+                "SELECT event_type, payload FROM event_outbox WHERE id = %s FOR UPDATE",
+                [event_id],
+            )
+        else:
+            cursor.execute(
+                "SELECT event_type, payload FROM event_outbox WHERE id = %s",
+                [event_id],
+            )
         row = cursor.fetchone()
     if row is None:
         return None

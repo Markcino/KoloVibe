@@ -12,7 +12,6 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 SERVICE = "events"
-TABLE = "event_dead_letter_evidence"
 RETENTION = timedelta(days=14)
 MAX_BODY = 4096
 HEX = re.compile(r"[0-9a-f]{64}")
@@ -82,7 +81,7 @@ def confirm(record):
     record_digest = validate(record)
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
-            f"INSERT INTO {TABLE} "
+            "INSERT INTO event_dead_letter_evidence "
             "(record_digest,consumer,route,event_id,event_type,producer,event_version,envelope_digest,dead_lettered_at) "
             "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (record_digest) DO NOTHING",
             [
@@ -92,7 +91,7 @@ def confirm(record):
             ],
         )
         cursor.execute(
-            f"DELETE FROM {TABLE} WHERE confirmed_at < %s",
+            "DELETE FROM event_dead_letter_evidence WHERE confirmed_at < %s",
             [(timezone.now() - RETENTION).replace(tzinfo=None)],
         )
     return record_digest
@@ -105,7 +104,8 @@ def lookup(record, *, now=None):
         return None
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT record_digest FROM {TABLE} WHERE record_digest = %s AND consumer = %s AND route = %s "
+            "SELECT record_digest FROM event_dead_letter_evidence "
+            "WHERE record_digest = %s AND consumer = %s AND route = %s "
             "AND event_id = %s AND event_type = %s AND producer = %s AND event_version = %s "
             "AND envelope_digest = %s AND dead_lettered_at = %s",
             [

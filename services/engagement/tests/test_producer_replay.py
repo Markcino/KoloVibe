@@ -37,12 +37,18 @@ class ProducerReplayTests(TestCase):
                 "comment_id": str(self.comment.id), "video_id": str(self.comment.video_id), "parent_id": None,
             },
         )
-        cast = "::jsonb" if connection.vendor == "postgresql" else ""
         with connection.cursor() as cursor:
-            cursor.execute(
-                "INSERT INTO event_outbox (id,event_type,payload) VALUES (%s,%s,%s" + cast + ")",
-                [self.event_id, events.COMMENT_CREATED, json.dumps(self.envelope, separators=(",", ":"))],
-            )
+            payload = json.dumps(self.envelope, separators=(",", ":"))
+            if connection.vendor == "postgresql":
+                cursor.execute(
+                    "INSERT INTO event_outbox (id,event_type,payload) VALUES (%s,%s,%s::jsonb)",
+                    [self.event_id, events.COMMENT_CREATED, payload],
+                )
+            else:
+                cursor.execute(
+                    "INSERT INTO event_outbox (id,event_type,payload) VALUES (%s,%s,%s)",
+                    [self.event_id, events.COMMENT_CREATED, payload],
+                )
         self.envelope = events.published_fact(self.event_id, events.COMMENT_CREATED)
         self.command = {
             "record_version": 2, "producer": "engagement", "consumer": "identity",

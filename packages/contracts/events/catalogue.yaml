@@ -3465,6 +3465,9 @@ audit_http:
     - account.creator_candidate_looked_up
     - account.creator_role_granted
     - account.deactivated
+    - account.event_replay_completed
+    - account.event_replay_refused
+    - account.event_replay_started
     - account.legal_accepted
     - account.marketing_consent_changed
     - account.notification_admin_denied
@@ -3489,6 +3492,10 @@ audit_http:
     - account.privacy_export_retrieved
     - account.privacy_hold_placed
     - account.privacy_hold_released
+    - account.privacy_lifecycle_cancelled
+    - account.privacy_lifecycle_started
+    - account.privacy_recovery_denied
+    - account.privacy_recovery_succeeded
     - account.privacy_request_declined
     - account.privacy_request_received
     - account.privacy_requests_listed

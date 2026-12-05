@@ -172,6 +172,9 @@ def recover(account_id, kind):
     `processing` with its jobs reopened, so every service is asked again; nothing is marked completed here. Returns
     "restored", "unchanged" or "missing" (no such account in the restored database).
     """
+    pending = PrivacyRequest.objects.select_for_update().filter(
+        account_id=account_id, kind=PrivacyRequest.Kind.DELETION,
+        status__in=(PrivacyRequest.Status.RECEIVED, PrivacyRequest.Status.IN_REVIEW)).first()
     account = Account.objects.select_for_update().filter(pk=account_id).first()
     if account is None:
         return "missing"
@@ -181,9 +184,6 @@ def recover(account_id, kind):
         account.save(update_fields=["is_active"])
         LoginSession.objects.filter(account=account, revoked_at__isnull=True).update(revoked_at=timezone.now())
         changed = True
-    pending = PrivacyRequest.objects.select_for_update().filter(
-        account=account, kind=PrivacyRequest.Kind.DELETION,
-        status__in=(PrivacyRequest.Status.RECEIVED, PrivacyRequest.Status.IN_REVIEW)).first()
     if pending is not None:
         PrivacyRequest.objects.filter(pk=pending.pk).update(status=PrivacyRequest.Status.PROCESSING,
                                                             decided_at=timezone.now())
