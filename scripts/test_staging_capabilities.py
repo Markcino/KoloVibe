@@ -21,13 +21,16 @@ SAMPLE_UUID = "123e4567-e89b-42d3-a456-426614174000"
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 NOT_CAPABILITY = ("/health/live", "/internal/probe")
 # Routes a service registers for its own (local) use that staging deliberately never exposes: Content's direct
-# public reads are served through the Gateway only.
+# public reads are served through the Gateway only, and the shared image pipeline (#384) has no approved staging
+# capability, so its Content operations and Identity's Content-only session lookup stay closed.
 # Capabilities that switch a worker or job on rather than a route: Engagement's `points` gates the outbox
 # dispatcher and, through `watch`, the watch API that feeds it.
 NO_ROUTES = {("engagement", "points"), ("creators", "account_management"), ("moderation", "account_management"),
              # Moderation's operations sit behind one `<slug:operation>` route; the comment ones are named in the rule.
              ("moderation", "comments")}
-UNEXPOSED = {("content", "/videos"), ("content", f"/videos/{SAMPLE_UUID}")}
+IMAGE_ROUTES = {("identity", "/internal/auth/image-session"),
+                *(("content", f"/internal/images/{operation}") for operation in ("intent", "complete", "delete", "status"))}
+UNEXPOSED = {("content", "/videos"), ("content", f"/videos/{SAMPLE_UUID}")} | IMAGE_ROUTES
 
 
 def routes(service):  # noqa: D103
@@ -168,6 +171,11 @@ class RouteCoverageTests(unittest.TestCase):
                 with self.subTest(service=service, path=path):
                     self.assertTrue(reachable(service, path, privileged=True, capability_set=ALL, **self.FLAGS),
                                     "no staging rule names this route; add one or it stays closed")
+
+    def test_shared_image_routes_stay_closed_on_staging(self):
+        for service, path in sorted(IMAGE_ROUTES):
+            with self.subTest(service=service, path=path):
+                self.assertFalse(reachable(service, path, privileged=True, capability_set=ALL, **self.FLAGS))
 
     def test_nothing_is_reachable_through_a_capability_that_is_off(self):
         """With every capability off, the reachable set is only what was open before the policy existed."""
