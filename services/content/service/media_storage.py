@@ -47,7 +47,10 @@ def _hmac(key, message):
 
 
 KEY = (r"(?:originals/[0-9a-f-]{36}\.mp4|playback/[0-9a-f-]{36}/[0-9a-f-]{36}\.(?:mp4|jpg)"
-       r"|posters/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg)")
+       r"|posters/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg"
+       # Shared images (P2-E17): a private quarantine original, and sanitized derivatives under Content-made names.
+       r"|images/quarantine/[0-9a-f-]{36}|images/derivatives/[0-9a-f-]{36}/[0-9a-f-]{36}/[a-z][a-z0-9_]{0,31}\.jpg)")
+IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp")
 # The only prefixes Content ever lists: one upload's renditions or one video's posters (Decision C erasure).
 LIST_PREFIX = r"(?:playback|posters)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/"
 MAX_LIST_PAGES = 20
@@ -114,6 +117,10 @@ def sign_upload(key, size, seconds):
 
 
 def sign_playback(key, seconds):
+    # Image delivery needs the owning domain's publication check first (design step 7); a quarantined original is
+    # never rendered at all. Neither may leave through the video playback signer.
+    if key.startswith("images/"):
+        raise StorageUnavailable
     return _signed_url("GET", key, seconds, {})
 
 
@@ -230,6 +237,47 @@ def put_playback(key, path):
 
 def put_poster(key, path):
     if not 0 < path.stat().st_size <= MAX_POSTER_BYTES:
+        raise StorageUnavailable
+    headers = {"Content-Type": "image/jpeg", "Content-Length": str(path.stat().st_size),
+               "Cache-Control": "private, no-store", "If-None-Match": "*"}
+    with path.open("rb") as body, _request("PUT", key, headers, body):
+        pass
+
+
+def image_upload_headers(content_type, size):
+    """The headers a client must send with the scoped image PUT; all are signed, so none can be changed."""
+    if content_type not in IMAGE_TYPES or type(size) is not int or size < 1:
+        raise StorageUnavailable
+    return {"Content-Type": content_type, "Content-Length": str(size), "If-None-Match": "*"}
+
+
+def sign_image_upload(key, content_type, size, seconds):
+    """A create-only PUT for one quarantine key, bound to the claimed type and exact length (design step 2)."""
+    if not key.startswith("images/quarantine/"):
+        raise StorageUnavailable
+    return _signed_url("PUT", key, seconds, image_upload_headers(content_type, size))
+
+
+def download_image(key, etag, expected_bytes, path):
+    """Stream one quarantined original to a local file; the stored object must still be the verified one."""
+    if not key.startswith("images/quarantine/"):
+        raise StorageUnavailable
+    with _request("GET", key, {"If-Match": etag}) as response, path.open("wb") as target:
+        if _length(response) != expected_bytes or response.getheader("ETag") != etag:
+            raise ObjectChanged
+        count = 0
+        while chunk := response.read(1024 * 1024):
+            count += len(chunk)
+            if count > expected_bytes:
+                raise ObjectChanged
+            target.write(chunk)
+        if count != expected_bytes:
+            raise ObjectChanged
+
+
+def put_image_derivative(key, path, max_bytes):
+    """Store one sanitized derivative privately and create-only; never public, never overwritten."""
+    if not key.startswith("images/derivatives/") or not 0 < path.stat().st_size <= max_bytes:
         raise StorageUnavailable
     headers = {"Content-Type": "image/jpeg", "Content-Length": str(path.stat().st_size),
                "Cache-Control": "private, no-store", "If-None-Match": "*"}

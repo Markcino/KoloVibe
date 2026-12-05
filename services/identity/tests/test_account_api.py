@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -5,6 +7,8 @@ import smtplib
 import time
 import uuid
 from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core import mail
@@ -122,6 +126,55 @@ class AccountApiTests(TestCase):
         account.refresh_from_db()
         self.assertEqual(account.display_name, "New Name")
         self.assertEqual(account.role, Account.Role.VIEWER)
+
+    def test_content_image_session_returns_only_live_actor_and_is_content_only(self):
+        account = self.register_and_verify()
+        tokens = json.loads(self.post(accounts.login, {
+            "email": account.email, "password": self.password}).content)
+
+        def image_session(caller, token):
+            request = self.factory.post("/internal/auth/image-session", json.dumps({"access_token": token}),
+                                        content_type="application/json")
+            request.service_caller = caller
+            return accounts.image_session(request)
+
+        self.assertEqual(image_session("gateway", tokens["access_token"]).status_code, 403)
+        response = image_session("content", tokens["access_token"])
+        self.assertEqual(json.loads(response.content), {"actor_id": str(account.id)})
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(image_session("content", "not-a-session").status_code, 401)
+        self.post(accounts.revoke, {"access_token": tokens["access_token"]})
+        self.assertEqual(image_session("content", tokens["access_token"]).status_code, 401)
+
+    def test_image_session_requires_a_signed_content_request(self):
+        from service.service_auth import ServiceAuthMiddleware
+
+        account = self.register_and_verify()
+        token = json.loads(self.post(accounts.login, {
+            "email": account.email, "password": self.password}).content)["access_token"]
+        key = secrets.token_urlsafe(48)
+        path = "/internal/auth/image-session"
+        body = json.dumps({"access_token": token}).encode()
+        stamp, nonce = str(int(time.time())), secrets.token_urlsafe(24)
+        canonical = "\n".join(("content", "identity", stamp, nonce, "POST", path,
+                               hashlib.sha256(body).hexdigest()))
+        signature = hmac.new(key.encode(), canonical.encode(), hashlib.sha256).hexdigest()
+        request = self.factory.generic(
+            "POST", path, data=body, content_type="application/json",
+            HTTP_X_KOLOVIBE_CALLER="content", HTTP_X_KOLOVIBE_TIMESTAMP=stamp,
+            HTTP_X_KOLOVIBE_NONCE=nonce, HTTP_X_KOLOVIBE_SIGNATURE=signature)
+        with TemporaryDirectory() as directory:
+            keys = Path(directory) / "callers.json"
+            keys.write_text(json.dumps({"content": key}))
+            with patch.dict("os.environ", {"KOLOVIBE_ENV": "contract-test", "KOLOVIBE_SERVICE_NAME": "identity",
+                                           "KOLOVIBE_CALLER_KEYS_FILE": str(keys)}):
+                middleware = ServiceAuthMiddleware(accounts.image_session)
+                response = middleware(request)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(json.loads(response.content), {"actor_id": str(account.id)})
+                self.assertEqual(middleware(request).status_code, 403)
+                self.assertEqual(middleware(self.factory.post(path, body, content_type="application/json")).status_code,
+                                 403)
 
     def test_mail_failure_rolls_back_registration(self):
         with patch("service.accounts.send_mail", side_effect=smtplib.SMTPException), \

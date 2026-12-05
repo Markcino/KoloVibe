@@ -236,3 +236,128 @@ class AuditDelivery(models.Model):
     attempts = models.PositiveIntegerField(default=0)
     delivered_at = models.DateTimeField(null=True)
     next_attempt_at = models.DateTimeField(default=timezone.now)
+
+
+IMAGE_PURPOSES = ["event_image", "ad_creative", "avatar_profile", "business_image"]
+IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"]
+IMAGE_EVIDENCE_KINDS = ("intent_created", "intent_denied", "access_denied", "upload_verified", "upload_rejected",
+                        "processing_ready", "processing_rejected", "deleted")
+
+
+class ImageAsset(models.Model):
+    """One upload to the shared Content image pipeline (P2-E17; DOC-205 P2ImageView).
+
+    The purpose, subject, author, subject revision, claimed type, size and digest are fixed at intent and never
+    change. The original stays in a private quarantine object and is never rendered; only sanitized derivatives are
+    stored for delivery, and only a `ready` asset has a derivative id.
+    """
+    class State(models.TextChoices):
+        QUARANTINED = "quarantined", "Quarantined"
+        PROCESSING = "processing", "Processing"
+        READY = "ready", "Ready"
+        REJECTED = "rejected", "Rejected"
+        DELETED = "deleted", "Deleted"
+
+    id = models.UUIDField(primary_key=True, editable=False)
+    author_id = models.UUIDField()
+    purpose = models.CharField(max_length=24)
+    subject_id = models.UUIDField()
+    subject_revision = models.PositiveBigIntegerField()
+    content_type = models.CharField(max_length=16)
+    expected_bytes = models.PositiveBigIntegerField()
+    source_sha256 = models.CharField(max_length=64)
+    request_digest = models.CharField(max_length=64)
+    intent_policy_digest = models.CharField(max_length=64)
+    state = models.CharField(max_length=16, choices=State.choices, default=State.QUARANTINED)
+    expires_at = models.DateTimeField()
+    source_etag = models.CharField(max_length=128, blank=True)
+    lease_id = models.UUIDField(null=True, blank=True)
+    lease_until = models.DateTimeField(null=True, blank=True)
+    reason_code = models.CharField(max_length=80, null=True, blank=True)
+    derivative_id = models.UUIDField(null=True, blank=True, unique=True)
+    source_kind = models.CharField(max_length=8, blank=True)
+    source_width = models.PositiveIntegerField(null=True, blank=True)
+    source_height = models.PositiveIntegerField(null=True, blank=True)
+    processed_policy_digest = models.CharField(max_length=64, blank=True)
+    decoder_version = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    state_changed_at = models.DateTimeField(default=timezone.now)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["author_id", "-created_at"], name="content_image_author_idx"),
+                   models.Index(fields=["purpose", "subject_id"], name="content_image_subject_idx"),
+                   models.Index(fields=["state", "lease_until"], name="content_image_lease_idx")]
+        constraints = [
+            models.CheckConstraint(condition=Q(purpose__in=IMAGE_PURPOSES), name="content_image_purpose"),
+            models.CheckConstraint(condition=Q(content_type__in=IMAGE_CONTENT_TYPES), name="content_image_type"),
+            models.CheckConstraint(condition=Q(state__in=["quarantined", "processing", "ready", "rejected", "deleted"]),
+                                   name="content_image_state"),
+            models.CheckConstraint(condition=Q(expected_bytes__gte=1), name="content_image_size"),
+            # Only `ready` has a derivative; a rejection always names its bounded reason (DOC-205 P2ImageView).
+            models.CheckConstraint(condition=Q(state="ready", derivative_id__isnull=False)
+                                   | (~Q(state="ready") & Q(derivative_id__isnull=True)),
+                                   name="content_image_ready_derivative"),
+            models.CheckConstraint(condition=~Q(state="rejected") | Q(reason_code__isnull=False),
+                                   name="content_image_rejected_reason"),
+            models.CheckConstraint(condition=Q(state="deleted", deleted_at__isnull=False)
+                                   | (~Q(state="deleted") & Q(deleted_at__isnull=True)),
+                                   name="content_image_deleted_at"),
+        ]
+
+    @property
+    def quarantine_key(self):
+        return f"images/quarantine/{self.id}"
+
+
+class ImageDerivative(models.Model):
+    """One sanitized, re-encoded rendition of a ready image, stored privately under a Content-generated key."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    asset = models.ForeignKey(ImageAsset, on_delete=models.PROTECT, related_name="derivatives")
+    variant = models.CharField(max_length=32)
+    storage_key = models.CharField(max_length=255, unique=True)
+    sha256 = models.CharField(max_length=64)
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    size_bytes = models.PositiveBigIntegerField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["asset", "variant"], name="content_image_one_variant")]
+
+
+class ImageDeleteReceipt(models.Model):
+    """A successful image deletion command and its replayable answer."""
+    actor_id = models.UUIDField()
+    asset_id = models.UUIDField()
+    key_digest = models.CharField(max_length=64)
+    request_digest = models.CharField(max_length=64)
+    status = models.PositiveSmallIntegerField()
+    body = models.JSONField(null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["actor_id", "asset_id", "key_digest"],
+                                               name="content_image_delete_key")]
+
+
+class ImageEvidence(models.Model):
+    """Append-only local evidence of image intents, denials and state changes (design step 8).
+
+    Identifiers, the policy digest and bounded reason codes only: never a signed URL, a storage key, image bytes or
+    personal metadata. Audit's accepted vocabulary does not include images yet, so this stays in Content.
+    """
+    KINDS = IMAGE_EVIDENCE_KINDS
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=24)
+    asset_id = models.UUIDField(null=True, blank=True)
+    actor_id = models.UUIDField(null=True, blank=True)
+    purpose = models.CharField(max_length=24)
+    subject_id = models.UUIDField()
+    reason_code = models.CharField(max_length=80, null=True, blank=True)
+    policy_digest = models.CharField(max_length=64, blank=True)
+    occurred_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["asset_id", "occurred_at"], name="content_image_evidence_idx")]
+        constraints = [models.CheckConstraint(condition=Q(kind__in=list(IMAGE_EVIDENCE_KINDS)),
+                                              name="content_image_evidence_kind")]

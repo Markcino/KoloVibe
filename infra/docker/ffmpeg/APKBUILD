@@ -5,10 +5,13 @@
 # optional libraries. What stays is what services/content/service/media_encoding.py runs: MP4/MOV in, H.264/HEVC/AAC
 # (and MP3/ALAC/PCM) decoded, scaled with swscale, H.264 (libx264) and AAC out in MP4, a JPEG poster, the `volume` filter and WAV
 # output for copyright muting and fingerprinting, `file` and `pipe` protocols. The `color` and `anullsrc` source filters exist only for the repository's own end-to-end media test.
+# The shared image pipeline (services/content/service/image_encoding.py, #384) adds still JPEG, PNG and WebP input only:
+# the mjpeg, png and webp decoders with their single-image pipe demuxers and parsers. Output stays the mjpeg encoder;
+# no PNG, WebP, GIF or APNG encoder and no image2 file demuxer is built.
 pkgname=ffmpeg
 pkgver=9.1
 pkgrel=0
-pkgdesc="Minimal upstream FFmpeg for the KoloVibe media worker (MP4 in; H.264, AAC and JPEG out; file and pipe only)"
+pkgdesc="Minimal upstream FFmpeg for the KoloVibe media worker (MP4 and still JPEG, PNG, WebP in; H.264, AAC and JPEG out; file and pipe only)"
 url="https://ffmpeg.org/"
 arch="x86_64 aarch64"
 license="GPL-2.0-or-later"
@@ -26,10 +29,13 @@ build() {
 	  --enable-gpl --enable-libx264 --enable-zlib --enable-ffmpeg --enable-ffprobe \
 	  --enable-protocol=file --enable-protocol=pipe \
 	  --enable-demuxer=mov --enable-muxer=mp4 --enable-muxer=image2 --enable-muxer=wav \
+	  --enable-demuxer=image_jpeg_pipe --enable-demuxer=image_png_pipe --enable-demuxer=image_webp_pipe \
 	  --enable-decoder=h264 --enable-decoder=hevc --enable-decoder=aac --enable-decoder=mp3float \
 	  --enable-decoder=alac --enable-decoder=pcm_s16le --enable-decoder=pcm_s16be --enable-decoder=pcm_s24le \
+	  --enable-decoder=mjpeg --enable-decoder=png --enable-decoder=webp \
 	  --enable-encoder=libx264 --enable-encoder=aac --enable-encoder=mjpeg --enable-encoder=pcm_s16le \
 	  --enable-parser=h264 --enable-parser=hevc --enable-parser=aac --enable-parser=mpegaudio \
+	  --enable-parser=mjpeg --enable-parser=png --enable-parser=webp \
 	  --enable-bsf=null --enable-bsf=aac_adtstoasc \
 	  --enable-filter=scale --enable-filter=format --enable-filter=aformat --enable-filter=aresample \
 	  --enable-filter=null --enable-filter=anull --enable-filter=buffer --enable-filter=buffersink \
