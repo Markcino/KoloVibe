@@ -95,6 +95,11 @@ class _EventDiscoverScreenState extends State<EventDiscoverScreen> {
             subtitle: 'Ticket orders you have placed',
             onTap: () => openEvents(context, EventScreens.myOrders),
           ),
+          KoloListRow(
+            title: 'My tickets',
+            subtitle: 'Tickets issued to your account',
+            onTap: () => openEvents(context, EventScreens.myTickets),
+          ),
           const SizedBox(height: 16),
         ],
       );

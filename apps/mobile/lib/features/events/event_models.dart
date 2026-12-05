@@ -2,9 +2,9 @@ import '../business/business_json.dart';
 
 export '../business/business_models.dart' show ResultPage;
 
-/// Events answers (DOC-205 P2PublicEvent, P2TicketTypeView, P2ReservationView, P2OrderView), parsed strictly with the
-/// shared shape-checking helpers: a missing or unexpected key, a wrong type or an out-of-range value is a
-/// [FormatException], which the screens show as an ordinary failure, never as partial data.
+/// Events answers (DOC-205 P2PublicEvent, P2TicketTypeView, P2ReservationView, P2OrderView and P2TicketView), parsed
+/// strictly with the shared shape-checking helpers: a missing or unexpected key, a wrong type or an out-of-range value
+/// is a [FormatException], which the screens show as an ordinary failure, never as partial data.
 
 final _amount = RegExp(r'^(0|[1-9][0-9]{0,17})(\.[0-9]{1,8})?$');
 final _currency = RegExp(r'^[A-Z]{3}$');
@@ -258,6 +258,54 @@ class TicketOrder {
       ident(data['reservation_id'], 'order'),
       Money.fromJson(data['total']),
       moment(data['created_at'], 'order'),
+    );
+  }
+}
+
+/// A ticket in the authenticated buyer's own ticket projection.
+enum OwnedTicketState { issued, admitted, revoked, refunded }
+
+class OwnedTicket {
+  const OwnedTicket(
+      this.id, this.eventId, this.orderId, this.title, this.startsAt, this.state);
+  final String id, eventId, orderId, title;
+  final DateTime startsAt;
+  final OwnedTicketState state;
+
+  static OwnedTicket fromJson(Object? value) {
+    final data = exact(value, 'ticket', {
+      'id',
+      'state',
+      'version',
+      'event_id',
+      'order_id',
+      'ticket_type_id',
+      'event_title',
+      'starts_at',
+      'admission_state',
+    });
+    final state = choice(data['state'], 'ticket', const {
+      'issued': OwnedTicketState.issued,
+      'admitted': OwnedTicketState.admitted,
+      'revoked': OwnedTicketState.revoked,
+      'refunded': OwnedTicketState.refunded,
+    });
+    final admission = choice(data['admission_state'], 'ticket', const {
+      'not_admitted': OwnedTicketState.issued,
+      'admitted': OwnedTicketState.admitted,
+      'revoked': OwnedTicketState.revoked,
+      'refunded': OwnedTicketState.refunded,
+    });
+    if (state != admission) throw const FormatException('Invalid ticket');
+    whole(data['version'], 'ticket', min: 1);
+    ident(data['ticket_type_id'], 'ticket');
+    return OwnedTicket(
+      ident(data['id'], 'ticket'),
+      ident(data['event_id'], 'ticket'),
+      ident(data['order_id'], 'ticket'),
+      text(data['event_title'], 'ticket', min: 1, max: 200),
+      moment(data['starts_at'], 'ticket'),
+      state,
     );
   }
 }
