@@ -6,6 +6,8 @@ import '../../core/network/api_client.dart';
 import '../../core/presentation/design_node.dart';
 import '../account/live_account_repository.dart';
 import '../creators/live_creator_repository.dart';
+import '../notifications/live_notifications_repository.dart';
+import '../notifications/notification_screens.dart';
 import '../system/system_ui.dart';
 import 'home_dashboard.dart';
 import '../../core/theme/kolovibe_theme.dart';
@@ -57,7 +59,9 @@ class DiscoveryCatalogScreen extends StatefulWidget {
       this.creatorId,
       this.initialQuery,
       this.initialCategory,
-      this.events = false});
+      this.events = false,
+      this.notifications = false,
+      this.notificationsRepository});
   final int screen;
   final LiveVideoRepository repository;
   final DesignCatalog catalog;
@@ -71,6 +75,10 @@ class DiscoveryCatalogScreen extends StatefulWidget {
 
   /// Shows the Events entry on Home; true only while the Events flag is open.
   final bool events;
+
+  /// Shows the Notifications entry on Home; true only while the Notifications flag is open.
+  final bool notifications;
+  final LiveNotificationsRepository? notificationsRepository;
   @override
   State<DiscoveryCatalogScreen> createState() => _DiscoveryCatalogState();
 }
@@ -373,6 +381,12 @@ class _DiscoveryCatalogState extends State<DiscoveryCatalogScreen> {
           account: widget.account,
           catalog: widget.catalog,
           events: widget.events,
+          notifications: widget.notifications,
+          notificationsRepository: widget.notificationsRepository,
+          openNotifications: () async {
+            const route = ScreenRoute(NotificationScreens.inbox);
+            await Navigator.of(context).pushNamed(route.name, arguments: route);
+          },
           navigate: (screen, [id]) => discoveryNavigate(context, screen, id),
           selectTab: (screen) => discoveryTab(context, screen),
           openCategory: openCategory)

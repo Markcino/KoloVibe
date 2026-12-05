@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../notifications/notification_screens.dart';
 
 import '../../app/screen_route.dart';
 import '../../core/network/api_client.dart';
@@ -42,6 +43,7 @@ class LiveAccountFlowScreen extends StatefulWidget {
     this.completed = false,
     this.unavailable = false,
     this.message,
+    this.returnTo,
   });
   final int screen;
   final LiveAccountRepository account;
@@ -49,6 +51,7 @@ class LiveAccountFlowScreen extends StatefulWidget {
   final String initialEmail;
   final bool setupAfterLogin, completed, unavailable;
   final String? message;
+  final int? returnTo;
   @override
   State<LiveAccountFlowScreen> createState() => _LiveAccountFlowScreenState();
 }
@@ -153,6 +156,7 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
             completed: completed,
             unavailable: unavailable,
             message: message,
+            returnTo: widget.returnTo,
           ),
         ),
       );
@@ -301,6 +305,16 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
       return;
     }
     if (next != null) {
+      final returnTo = widget.returnTo;
+      if (operation == UiOperation.signIn &&
+          next == 79 &&
+          !widget.setupAfterLogin &&
+          returnTo != null &&
+          (NotificationScreens.contains(returnTo) ||
+              returnTo == NotificationScreens.settingsPreferences)) {
+        go(returnTo, reset: true);
+        return;
+      }
       if (next == 79 || next == 17) {
         go(next, reset: true);
         return;
@@ -542,20 +556,24 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
               TextButton(
                   key: const ValueKey('legal-retry'),
                   onPressed: loadLegal,
-                  child: const Text('The terms could not be loaded. Try again.'))
+                  child:
+                      const Text('The terms could not be loaded. Try again.'))
             else if (termsText != null && privacyText != null) ...[
-              if (termsText!.pendingLegalReview || privacyText!.pendingLegalReview)
+              if (termsText!.pendingLegalReview ||
+                  privacyText!.pendingLegalReview)
                 const LegalReviewNote(),
               Wrap(
                 spacing: 4,
                 children: [
                   TextButton(
                       key: const ValueKey('read-terms'),
-                      onPressed: () => openLegalDocument(context, legal, 'terms'),
+                      onPressed: () =>
+                          openLegalDocument(context, legal, 'terms'),
                       child: const Text('Read the Terms of Service')),
                   TextButton(
                       key: const ValueKey('read-privacy'),
-                      onPressed: () => openLegalDocument(context, legal, 'privacy'),
+                      onPressed: () =>
+                          openLegalDocument(context, legal, 'privacy'),
                       child: const Text('Read the Privacy Notice')),
                 ],
               ),

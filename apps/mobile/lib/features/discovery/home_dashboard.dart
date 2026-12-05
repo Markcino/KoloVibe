@@ -3,6 +3,8 @@ import '../../core/network/api_client.dart';
 import '../../core/presentation/design_node.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../events/event_screens.dart';
+import '../notifications/notification_screens.dart';
+import '../notifications/live_notifications_repository.dart';
 import '../../shared/widgets/kolo_components.dart';
 import '../../shared/widgets/kolo_media.dart';
 import '../account/live_account_repository.dart';
@@ -48,6 +50,9 @@ class HomeDashboard extends StatefulWidget {
     this.account,
     this.clock = DateTime.now,
     this.events = false,
+    this.notifications = false,
+    this.notificationsRepository,
+    this.openNotifications,
   });
   final LiveVideoRepository videos;
   final LiveCreatorRepository? creators;
@@ -63,6 +68,12 @@ class HomeDashboard extends StatefulWidget {
   /// Shows the Events entry; true only while the closed-by-default Events flag is open.
   final bool events;
 
+  /// Shows the Notifications entry for a signed-in person; true only while the closed-by-default Notifications flag
+  /// is open.
+  final bool notifications;
+  final LiveNotificationsRepository? notificationsRepository;
+  final Future<void> Function()? openNotifications;
+
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
 }
@@ -73,6 +84,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   _Load accountLoad = _Load.loading;
   LiveAccount? user;
+  int? unreadCount;
 
   _Load trendingLoad = _Load.loading;
   Object? trendingError;
@@ -117,6 +129,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       trending = followingItems = const [];
       creatorById.clear();
       follows.clear();
+      unreadCount = null;
       signedOut = widget.account == null;
     });
     await Future.wait([
@@ -141,6 +154,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
         if (value == null) signedOut = true;
         accountLoad = _Load.ready;
       });
+      if (value != null && widget.notifications) {
+        await _loadUnreadCount(current);
+      }
     } catch (failure) {
       if (!current()) return;
       setState(() {
@@ -148,6 +164,37 @@ class _HomeDashboardState extends State<HomeDashboard> {
         if (_isSignedOutFailure(failure)) signedOut = true;
         accountLoad = _Load.failed;
       });
+    }
+  }
+
+  Future<void> _loadUnreadCount(bool Function() current) async {
+    final repository = widget.notificationsRepository;
+    if (repository == null) return;
+    try {
+      final count = await repository.unreadCount();
+      if (current() && !signedOut) setState(() => unreadCount = count);
+    } catch (failure) {
+      if (!current()) return;
+      setState(() {
+        unreadCount = null;
+        if (_isSignedOutFailure(failure)) {
+          user = null;
+          signedOut = true;
+        }
+      });
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    final open = widget.openNotifications;
+    if (open == null) {
+      widget.navigate(NotificationScreens.inbox);
+      return;
+    }
+    final token = generation;
+    await open();
+    if (mounted && token == generation && !signedOut) {
+      await _loadUnreadCount(() => mounted && token == generation);
     }
   }
 
@@ -346,12 +393,30 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       KoloPillButton(
                           label: 'Sign in', onPressed: () => widget.navigate(4))
                     else
-                      KoloAvatar(
-                        name: name,
-                        size: 36,
-                        semanticLabel: 'My account',
-                        onTap: () => widget.navigate(79),
-                      ),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (widget.notifications)
+                          IconButton(
+                            key: const ValueKey('home-notifications'),
+                            tooltip: 'Notifications',
+                            constraints: const BoxConstraints(
+                                minWidth: 48, minHeight: 48),
+                            icon: Badge(
+                              key: const ValueKey('home-notifications-badge'),
+                              isLabelVisible:
+                                  unreadCount != null && unreadCount! > 0,
+                              label: Text('${unreadCount ?? 0}'),
+                              child: const Icon(Icons.notifications_none,
+                                  color: KoloVibeColors.navy),
+                            ),
+                            onPressed: _openNotifications,
+                          ),
+                        KoloAvatar(
+                          name: name,
+                          size: 36,
+                          semanticLabel: 'My account',
+                          onTap: () => widget.navigate(79),
+                        ),
+                      ]),
                   ]),
             ),
           ),

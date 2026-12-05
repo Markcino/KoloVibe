@@ -14,6 +14,8 @@ import '../features/business/business_context.dart';
 import '../features/business/live_business_repository.dart';
 import '../features/events/event_screens.dart';
 import '../features/events/live_events_repository.dart';
+import '../features/notifications/live_notifications_repository.dart';
+import '../features/notifications/notification_screens.dart';
 
 class AppDependencies {
   const AppDependencies.unavailable()
@@ -25,6 +27,7 @@ class AppDependencies {
         liveContent = null,
         liveBusiness = null,
         liveEvents = null,
+        liveNotifications = null,
         businessContext = null,
         searchHistory = null,
         api = null,
@@ -39,6 +42,7 @@ class AppDependencies {
       this.liveContent,
       this.liveBusiness,
       this.liveEvents,
+      this.liveNotifications,
       this.businessContext,
       this.searchHistory,
       this.api,
@@ -50,7 +54,8 @@ class AppDependencies {
       SearchHistoryStore? searchHistoryStore,
       BusinessContextStore? businessContextStore,
       http.Client? client,
-      bool eventsEnabled = EventsFeature.enabled}) {
+      bool eventsEnabled = EventsFeature.enabled,
+      bool notificationsEnabled = NotificationsFeature.enabled}) {
     final api = ApiClient(baseUrl, client: client);
     final account = LiveAccountRepository(
         api, credentialStore ?? const PlatformCredentialStore());
@@ -81,6 +86,7 @@ class AppDependencies {
       LiveContentRepository(account),
       LiveBusinessRepository(api, account),
       eventsEnabled ? LiveEventsRepository(account) : null,
+      notificationsEnabled ? LiveNotificationsRepository(account) : null,
       context,
       history,
       api,
@@ -98,6 +104,10 @@ class AppDependencies {
 
   /// Events attendee flows; null while the Events flag is closed ([EventsFeature]) or no gateway is configured.
   final LiveEventsRepository? liveEvents;
+
+  /// The account's notification inbox and preferences; null while the Notifications flag is closed
+  /// ([NotificationsFeature]) or no gateway is configured.
+  final LiveNotificationsRepository? liveNotifications;
 
   /// The business the signed-in person is working in; a device-local convenience, never authority.
   final BusinessContext? businessContext;
