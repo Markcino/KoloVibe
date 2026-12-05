@@ -192,11 +192,13 @@ class EventOwnedTicketScreen extends StatelessWidget {
         scroll: false,
         child: BusinessLoader<({OwnedTicket ticket, String owner})>(
           load: _load,
-          onSignIn: () => openEvents(context, 4),
+          onSignIn: () => signInForEvents(context, EventScreens.ticket,
+              entityId: ticketId),
           builder: (context, result, reload) {
             if (repository.account.signedInAccountId != result.owner) {
               return LiveStateView.failure(_expired,
-                  onSignIn: () => openEvents(context, 4));
+                  onSignIn: () => signInForEvents(
+                      context, EventScreens.ticket, entityId: ticketId));
             }
             final ticket = result.ticket;
             return ListView(

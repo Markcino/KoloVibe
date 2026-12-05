@@ -10,6 +10,8 @@ import '../features/discovery/search_history.dart';
 import '../features/creators/live_creator_repository.dart';
 import '../features/points/live_points_repository.dart';
 import '../features/content/live_content_repository.dart';
+import '../features/advertising/advertising_screens.dart';
+import '../features/advertising/live_advertising_repository.dart';
 import '../features/business/business_context.dart';
 import '../features/business/live_business_repository.dart';
 import '../features/events/event_screens.dart';
@@ -27,7 +29,11 @@ class AppDependencies {
         liveContent = null,
         liveBusiness = null,
         liveEvents = null,
+        liveAdvertising = null,
         liveNotifications = null,
+        creatorOnboardingEnabled = false,
+        pointsEnabled = false,
+        moderationEnabled = false,
         businessContext = null,
         searchHistory = null,
         api = null,
@@ -42,7 +48,11 @@ class AppDependencies {
       this.liveContent,
       this.liveBusiness,
       this.liveEvents,
+      this.liveAdvertising,
       this.liveNotifications,
+      this.creatorOnboardingEnabled,
+      this.pointsEnabled,
+      this.moderationEnabled,
       this.businessContext,
       this.searchHistory,
       this.api,
@@ -55,7 +65,14 @@ class AppDependencies {
       BusinessContextStore? businessContextStore,
       http.Client? client,
       bool eventsEnabled = EventsFeature.enabled,
-      bool notificationsEnabled = NotificationsFeature.enabled}) {
+      bool advertisingEnabled = AdvertisingFeature.enabled,
+      bool notificationsEnabled = NotificationsFeature.enabled,
+      bool creatorOnboardingEnabled =
+          const bool.fromEnvironment('KOLOVIBE_CREATOR_ONBOARDING_ENABLED'),
+      bool pointsEnabled =
+          const bool.fromEnvironment('KOLOVIBE_POINTS_ENABLED'),
+      bool moderationEnabled =
+          const bool.fromEnvironment('KOLOVIBE_MODERATION_ENABLED')}) {
     final api = ApiClient(baseUrl, client: client);
     final account = LiveAccountRepository(
         api, credentialStore ?? const PlatformCredentialStore());
@@ -82,11 +99,15 @@ class AppDependencies {
       account,
       LiveVideoRepository(api),
       LiveCreatorRepository(api),
-      LivePointsRepository(account),
+      pointsEnabled ? LivePointsRepository(account) : null,
       LiveContentRepository(account),
       LiveBusinessRepository(api, account),
       eventsEnabled ? LiveEventsRepository(account) : null,
+      advertisingEnabled ? LiveAdvertisingRepository(account) : null,
       notificationsEnabled ? LiveNotificationsRepository(account) : null,
+      creatorOnboardingEnabled,
+      pointsEnabled,
+      moderationEnabled,
       context,
       history,
       api,
@@ -105,9 +126,17 @@ class AppDependencies {
   /// Events attendee flows; null while the Events flag is closed ([EventsFeature]) or no gateway is configured.
   final LiveEventsRepository? liveEvents;
 
+  /// Advertiser team flows; null while the Advertising flag is closed or no gateway is configured.
+  final LiveAdvertisingRepository? liveAdvertising;
+
   /// The account's notification inbox and preferences; null while the Notifications flag is closed
   /// ([NotificationsFeature]) or no gateway is configured.
   final LiveNotificationsRepository? liveNotifications;
+
+  /// Client mirrors of the Gateway's closed-by-default core capabilities.
+  final bool creatorOnboardingEnabled;
+  final bool pointsEnabled;
+  final bool moderationEnabled;
 
   /// The business the signed-in person is working in; a device-local convenience, never authority.
   final BusinessContext? businessContext;

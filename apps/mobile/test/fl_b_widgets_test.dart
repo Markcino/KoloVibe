@@ -557,6 +557,7 @@ void main() {
     await tester.pumpWidget(app(VerticalVideoFeed(
         repository: FeedFixture(),
         device: ShareDevice(),
+        moderation: true,
         playerFactory: (_) {
           final player = FakePlayer();
           players.add(player);
@@ -586,6 +587,7 @@ void main() {
     await tester.pumpWidget(app(LiveVideoDetailScreen(
         id: videoId,
         repository: PlayerFixture(),
+        moderation: true,
         engagement: LiveVideoEngagementRepository(fixture.account))));
     await settle(tester);
     await tap(tester, 'Report this video');

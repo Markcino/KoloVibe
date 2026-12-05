@@ -59,6 +59,7 @@ void main() {
 
   Future<_Feeds> pump(WidgetTester tester,
       {bool following = true,
+      bool moderation = true,
       Object? failure,
       AuditViewport viewport = AuditViewport.standard}) async {
     useViewport(tester, viewport);
@@ -77,6 +78,7 @@ void main() {
             repository: repo,
             device: TestDevice(),
             following: following,
+            moderation: moderation,
             account: following ? AccountFixture().account : null,
             catalog: catalog,
             playerFactory: (_) => FakePlayer())));
@@ -110,6 +112,16 @@ void main() {
     await settleBounded(tester);
     expect(find.text('Report this video'), findsOneWidget);
     expect(find.text('Share public link'), findsOneWidget);
+  });
+
+  testWidgets('moderation off keeps sharing but removes reporting',
+      (tester) async {
+    await pump(tester, moderation: false);
+    await tester.tap(find.byTooltip('More'));
+    await settleBounded(tester);
+    expect(find.text('Share public link'), findsOneWidget);
+    expect(find.text('Report this video'), findsNothing);
+    expect(find.textContaining('Reporting is private'), findsNothing);
   });
 
   testWidgets('For You reads the public feed and Following tab switches',

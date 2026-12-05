@@ -36,6 +36,8 @@ Widget? discoveryRoute(RouteContext context) {
           history: deps.searchHistory,
           creatorId: route.entityId,
           events: deps.liveEvents != null,
+          advertising: deps.liveAdvertising != null,
+          creatorOnboarding: deps.creatorOnboardingEnabled,
           notifications: deps.liveNotifications != null,
           notificationsRepository: deps.liveNotifications),
     // M-018 is the account's Following feed; M-024 is the public feed.
@@ -46,6 +48,7 @@ Widget? discoveryRoute(RouteContext context) {
         catalog: context.catalog,
         account: deps.liveAccount,
         creators: deps.liveCreators,
+        moderation: deps.moderationEnabled,
         engagement: deps.liveAccount == null
             ? null
             : LiveVideoEngagementRepository(deps.liveAccount!)),
@@ -61,6 +64,7 @@ Widget? discoveryRoute(RouteContext context) {
           id: route.entityId!,
           device: deps.device,
           creators: deps.liveCreators,
+          moderation: deps.moderationEnabled,
           repository: deps.liveVideos!,
           engagement: deps.liveAccount == null
               ? null

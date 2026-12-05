@@ -66,7 +66,10 @@ class TestDevice extends DeviceBridge {
 }
 
 class AccountFixture {
-  AccountFixture({this.handler, MemoryStore? credentials})
+  AccountFixture(
+      {this.handler,
+      MemoryStore? credentials,
+      this.roles = const ['user', 'creator']})
       : store = credentials ?? MemoryStore() {
     client = MockClient((request) async {
       requests.add(request);
@@ -75,7 +78,7 @@ class AccountFixture {
             {'access_token': 'access', 'refresh_token': 'rotated-refresh'});
       }
       if (request.url.path.endsWith('/me') && request.method == 'GET') {
-        return jsonResponse(accountData);
+        return jsonResponse({...accountData, 'roles': roles});
       }
       return handler?.call(request) ?? jsonResponse({});
     });
@@ -83,6 +86,7 @@ class AccountFixture {
         ApiClient('https://api.example.test/api/v1', client: client), store);
   }
   final Future<http.Response> Function(http.Request)? handler;
+  final List<String> roles;
   final MemoryStore store;
   late final http.Client client;
   late final LiveAccountRepository account;

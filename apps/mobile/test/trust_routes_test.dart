@@ -12,6 +12,7 @@ import 'package:kolovibe/features/moderation/live_notice_screen.dart';
 import 'package:kolovibe/features/moderation/live_report_screen.dart';
 import 'package:kolovibe/features/moderation/live_standing_screen.dart';
 import 'package:kolovibe/features/points/live_points_screen.dart';
+import 'package:kolovibe/features/system/system_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,13 +28,16 @@ void main() {
 
   test('without a configured gateway no trust screen is live', () {
     for (var screen = 61; screen <= 78; screen++) {
-      expect(build(screen, const AppDependencies.unavailable()), isNull,
+      expect(
+          build(screen, const AppDependencies.unavailable()),
+          screen == 70 ? isNull : isA<CapabilityUnavailableScreen>(),
           reason: 'M-0$screen');
     }
   });
 
   test('with a gateway M-061 to M-069 open the live points screens', () {
-    final live = AppDependencies.live('https://api.example.test/api/v1');
+    final live = AppDependencies.live('https://api.example.test/api/v1',
+        pointsEnabled: true);
     for (var screen = 61; screen <= 69; screen++) {
       expect(build(screen, live), isA<LivePointsScreen>(),
           reason: 'M-0$screen');
@@ -41,7 +45,8 @@ void main() {
   });
 
   test('reporting screens still need a video; others stay protected', () {
-    final live = AppDependencies.live('https://api.example.test/api/v1');
+    final live = AppDependencies.live('https://api.example.test/api/v1',
+        moderationEnabled: true);
     expect(build(71, live), isNull);
     expect(build(71, live, entityId: '00000000-0000-4000-8000-000000000003'),
         isA<LiveReportScreen>());
@@ -52,21 +57,24 @@ void main() {
   });
 
   test('M-078 opens the live appeal screen for a video', () {
-    final live = AppDependencies.live('https://api.example.test/api/v1');
+    final live = AppDependencies.live('https://api.example.test/api/v1',
+        moderationEnabled: true);
     expect(build(78, live, entityId: '00000000-0000-4000-8000-000000000003'),
         isA<LiveAppealScreen>());
     expect(
         build(78, const AppDependencies.unavailable(),
             entityId: '00000000-0000-4000-8000-000000000003'),
-        isNull);
+        isA<CapabilityUnavailableScreen>());
   });
 
   test('M-076 needs a video; M-077 needs only a signed-in gateway', () {
-    final live = AppDependencies.live('https://api.example.test/api/v1');
+    final live = AppDependencies.live('https://api.example.test/api/v1',
+        moderationEnabled: true);
     expect(build(76, live), isNull);
     expect(build(76, live, entityId: '00000000-0000-4000-8000-000000000003'),
         isA<LiveNoticeScreen>());
     expect(build(77, live), isA<LiveStandingScreen>());
-    expect(build(77, const AppDependencies.unavailable()), isNull);
+    expect(build(77, const AppDependencies.unavailable()),
+        isA<CapabilityUnavailableScreen>());
   });
 }

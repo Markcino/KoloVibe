@@ -358,6 +358,7 @@ class KoloTextField extends StatefulWidget {
     this.validator,
     this.textInputAction,
     this.onSubmitted,
+    this.errorText,
     this.maxLines = 1,
   });
   final String label;
@@ -372,6 +373,7 @@ class KoloTextField extends StatefulWidget {
   final FormFieldValidator<String>? validator;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
+  final String? errorText;
 
   @override
   State<KoloTextField> createState() => _KoloTextFieldState();
@@ -384,43 +386,49 @@ class _KoloTextFieldState extends State<KoloTextField> {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(widget.label,
-                style: KoloVibeText.body(12,
-                    weight: FontWeight.w600, color: KoloVibeColors.navy)),
+          ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(widget.label,
+                  style: KoloVibeText.body(12,
+                      weight: FontWeight.w600, color: KoloVibeColors.navy)),
+            ),
           ),
-          TextFormField(
-            controller: widget.controller,
-            readOnly: widget.readOnly,
-            obscureText: hidden,
-            maxLength: widget.maxLength,
-            maxLines: widget.secret ? 1 : widget.maxLines,
-            autocorrect: !widget.secret,
-            enableSuggestions: !widget.secret,
-            keyboardType: widget.keyboardType,
-            autofillHints: widget.autofillHints,
-            textInputAction: widget.textInputAction,
-            onFieldSubmitted: widget.onSubmitted,
-            onChanged: widget.onChanged,
-            validator: widget.validator,
-            // Read-only values (the account email) are drawn like any field.
-            style: KoloVibeText.body(14, color: KoloVibeColors.ink),
-            decoration: InputDecoration(
-              hintText: widget.hint,
-              counterText: '',
-              fillColor: widget.readOnly ? Colors.white : null,
-              suffixIcon: widget.secret
-                  ? IconButton(
-                      tooltip: hidden ? 'Show' : 'Hide',
-                      onPressed: () => setState(() => hidden = !hidden),
-                      icon: Icon(
-                          hidden
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          size: 20,
-                          color: KoloVibeColors.muted))
-                  : null,
+          Semantics(
+            label: widget.label,
+            child: TextFormField(
+              controller: widget.controller,
+              readOnly: widget.readOnly,
+              obscureText: hidden,
+              maxLength: widget.maxLength,
+              maxLines: widget.secret ? 1 : widget.maxLines,
+              autocorrect: !widget.secret,
+              enableSuggestions: !widget.secret,
+              keyboardType: widget.keyboardType,
+              autofillHints: widget.autofillHints,
+              textInputAction: widget.textInputAction,
+              onFieldSubmitted: widget.onSubmitted,
+              onChanged: widget.onChanged,
+              validator: widget.validator,
+              // Read-only values (the account email) are drawn like any field.
+              style: KoloVibeText.body(14, color: KoloVibeColors.ink),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                errorText: widget.errorText,
+                counterText: '',
+                fillColor: widget.readOnly ? Colors.white : null,
+                suffixIcon: widget.secret
+                    ? IconButton(
+                        tooltip: hidden ? 'Show' : 'Hide',
+                        onPressed: () => setState(() => hidden = !hidden),
+                        icon: Icon(
+                            hidden
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 20,
+                            color: KoloVibeColors.muted))
+                    : null,
+              ),
             ),
           ),
           if (widget.helper != null)
@@ -538,13 +546,13 @@ class KoloListRow extends StatelessWidget {
       {super.key,
       required this.title,
       this.subtitle,
-      this.icon = Icons.chevron_right,
+      this.icon,
       this.onTap,
       this.divider = true,
       this.destructive = false});
   final String title;
   final String? subtitle;
-  final IconData icon;
+  final IconData? icon;
   final VoidCallback? onTap;
   final bool divider, destructive;
 
@@ -579,7 +587,9 @@ class KoloListRow extends StatelessWidget {
                       ),
                   ])),
               const SizedBox(width: 12),
-              Icon(icon, size: 20, color: KoloVibeColors.muted),
+              if (icon != null || onTap != null)
+                Icon(icon ?? Icons.chevron_right,
+                    size: 20, color: KoloVibeColors.muted),
             ]),
           ),
         ),

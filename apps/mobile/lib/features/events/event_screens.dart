@@ -1,12 +1,12 @@
-/// Route numbers for the Events attendee screens. They follow the Business screens (M-109 to M-144) and use the
+/// Route numbers for the implemented Events screens. They follow the Business screens (M-109 to M-144) and use the
 /// screen ids of the approved Phase 2 Figma baseline (DEC-P2-16; docs/design/PHASE-02_Figma_Frame_Register.csv).
 ///
-/// The ticket detail shows supported owner-only information only. QR credentials, refunds, disputes, organizer and
-/// check-in screens are not built in this slice.
+/// QR credentials, refunds, disputes and check-in remain closed: this set includes only attendee and organizer reads
+/// (plus invitation and registration operations) whose backend routes are ready.
 class EventScreens {
   const EventScreens._();
   static const first = 145;
-  static const last = 154;
+  static const last = 171;
 
   static const discover = 145;
   static const filters = 146;
@@ -18,8 +18,41 @@ class EventScreens {
   static const order = 152;
   static const myTickets = 153;
   static const ticket = 154;
+  static const myOrganizers = 158;
+  static const registerOrganizer = 159;
+  static const organizerVerification = 160;
+  static const organizerTeam = 161;
+  static const joinOrganizer = 162;
+  static const organizerDashboard = 163;
+  static const organizerVenues = 164;
+  static const organizerEvents = 165;
+  static const managedEvent = 167;
+  static const ticketInventory = 170;
+  static const eventOrders = 171;
 
-  static bool contains(int screen) => screen >= first && screen <= last;
+  static bool contains(int screen) => {
+        discover,
+        filters,
+        detail,
+        ticketTypes,
+        reserve,
+        reservation,
+        myOrders,
+        order,
+        myTickets,
+        ticket,
+        myOrganizers,
+        registerOrganizer,
+        organizerVerification,
+        organizerTeam,
+        joinOrganizer,
+        organizerDashboard,
+        organizerVenues,
+        organizerEvents,
+        managedEvent,
+        ticketInventory,
+        eventOrders,
+      }.contains(screen);
 }
 
 /// The closed-by-default Events feature flag for the app.

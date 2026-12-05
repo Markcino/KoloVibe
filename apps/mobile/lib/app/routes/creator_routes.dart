@@ -10,6 +10,7 @@ import '../../features/creators/live_creator_studio_screen.dart';
 import '../../features/creators/live_edit_creator_profile_screen.dart';
 import '../../features/creators/live_own_creator_repository.dart';
 import '../../features/creators/live_own_profile_screen.dart';
+import '../../features/system/system_ui.dart';
 import 'route_context.dart';
 
 /// Creator studio: onboarding, profile, library, upload, publishing, analytics (M-036–M-060).
@@ -17,17 +18,28 @@ Widget? creatorRoute(RouteContext context) {
   final deps = context.dependencies;
   final route = context.route;
   final account = deps.liveAccount;
+  if ({36, 37, 41, 42, 43, 44}.contains(route.screen) &&
+      (account == null || !deps.creatorOnboardingEnabled)) {
+    return const CapabilityUnavailableScreen(
+      title: 'Creator access',
+      message:
+          'Creator onboarding and uploads are not available in this version.',
+    );
+  }
   return switch (route.screen) {
     // Onboarding, studio home and own profile: all read the signed-in
     // account's real state through the gateway.
-    36 when account != null => LiveBecomeCreatorScreen(
+    36 when account != null && deps.creatorOnboardingEnabled =>
+      LiveBecomeCreatorScreen(
         catalog: context.catalog,
         onboarding: LiveCreatorOnboardingRepository(account)),
-    37 when account != null => LiveCreatorStudioScreen(
+    37 when account != null && deps.creatorOnboardingEnabled =>
+      LiveCreatorStudioScreen(
         catalog: context.catalog,
         onboarding: LiveCreatorOnboardingRepository(account),
         profiles: LiveOwnCreatorRepository(account),
-        analytics: LiveAnalyticsRepository(account)),
+        analytics: LiveAnalyticsRepository(account),
+        points: deps.pointsEnabled),
     38 when account != null => LiveOwnProfileScreen(
         catalog: context.catalog,
         profiles: LiveOwnCreatorRepository(account),
@@ -56,7 +68,10 @@ Widget? creatorRoute(RouteContext context) {
     41 ||
     42 ||
     43 ||
-    44 when deps.liveContent != null && account != null =>
+    44
+        when deps.creatorOnboardingEnabled &&
+            deps.liveContent != null &&
+            account != null =>
       LiveCreateOriginalScreen(
           catalog: context.catalog,
           content: deps.liveContent!,

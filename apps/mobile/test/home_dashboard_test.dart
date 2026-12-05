@@ -138,6 +138,7 @@ void main() {
     double textScale = 1,
     double keyboard = 0,
     bool events = false,
+    bool creatorOnboarding = false,
     bool notifications = false,
     LiveNotificationsRepository? notificationsRepository,
   }) async {
@@ -150,6 +151,7 @@ void main() {
         creators: creators ?? HomeCreators(),
         account: account?.account,
         events: events,
+        creatorOnboarding: creatorOnboarding,
         notifications: notifications,
         notificationsRepository: notificationsRepository)));
     await settleAsync(tester);
@@ -338,7 +340,12 @@ void main() {
       await expectRoute('Search videos, creators…', '/mobile/M-021');
       await expectRoute('Videos', '/mobile/M-024');
       await expectRoute('Explore', '/mobile/M-019');
-      await expectRoute('Creator Studio', '/mobile/M-037');
+      await pumpHome(tester,
+          videos: videos,
+          account: fixture,
+          creatorOnboarding: true);
+      await tapText(tester, 'Creator Studio');
+      expect(destinations.last, '/mobile/M-037:');
       await expectRoute('Waterside at dawn', '/mobile/M-025', videoId());
       await expectRoute(
           'City lights, fresh bars', '/mobile/M-025', otherVideoId);

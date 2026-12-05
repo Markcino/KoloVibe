@@ -36,7 +36,13 @@ Widget? settingsRoute(RouteContext context) {
         account: account,
         device: deps.device,
       ),
-    79 => LiveAccountScreen(repository: account, catalog: context.catalog),
+    79 => LiveAccountScreen(
+          repository: account,
+          catalog: context.catalog,
+          creatorOnboarding: deps.creatorOnboardingEnabled,
+          points: deps.pointsEnabled,
+          moderation: deps.moderationEnabled,
+        ),
     _ => null,
   };
 }

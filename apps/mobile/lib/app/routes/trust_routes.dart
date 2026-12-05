@@ -8,12 +8,29 @@ import '../../features/moderation/live_standing_repository.dart';
 import '../../features/moderation/live_standing_screen.dart';
 import '../../features/points/live_points_screen.dart';
 import '../../features/content/live_content_repository.dart';
+import '../../features/system/system_ui.dart';
 import 'route_context.dart';
 
 /// Creator points, reports, appeals, notices, and account standing (M-061–M-078).
 Widget? trustRoute(RouteContext context) {
   final deps = context.dependencies;
   final route = context.route;
+  if (route.screen >= 61 &&
+      route.screen <= 69 &&
+      deps.livePoints == null) {
+    return const CapabilityUnavailableScreen(
+      title: 'Lone Stars',
+      message: 'Non-cash recognition points are not available in this version.',
+    );
+  }
+  if ({57, 71, 72, 73, 74, 75, 76, 77, 78}.contains(route.screen) &&
+      (deps.liveAccount == null || !deps.moderationEnabled)) {
+    return const CapabilityUnavailableScreen(
+      title: 'Safety',
+      message:
+          'Reports, appeals and account standing are not available in this version.',
+    );
+  }
   return switch (route.screen) {
     >= 61 && <= 69 when deps.livePoints != null => LivePointsScreen(
         route: route,
@@ -27,7 +44,8 @@ Widget? trustRoute(RouteContext context) {
     73 ||
     74 ||
     75
-        when deps.liveAccount != null &&
+        when deps.moderationEnabled &&
+            deps.liveAccount != null &&
             deps.liveVideos != null &&
             route.entityId != null =>
       LiveReportScreen(
@@ -37,18 +55,25 @@ Widget? trustRoute(RouteContext context) {
           moderation: LiveModerationRepository(deps.liveAccount!)),
     // M-057 is the same notice reached from the studio; M-076 from the account.
     57 ||
-    76 when deps.liveAccount != null && route.entityId != null =>
+    76
+        when deps.moderationEnabled &&
+            deps.liveAccount != null &&
+            route.entityId != null =>
       LiveNoticeScreen(
           route: route,
           catalog: context.catalog,
           repository: LiveStandingRepository(deps.liveAccount!)),
-    78 when deps.liveAccount != null && route.entityId != null =>
+    78
+        when deps.moderationEnabled &&
+            deps.liveAccount != null &&
+            route.entityId != null =>
       LiveAppealScreen(
           route: route,
           catalog: context.catalog,
           standing: LiveStandingRepository(deps.liveAccount!),
           moderation: LiveModerationRepository(deps.liveAccount!)),
-    77 when deps.liveAccount != null => LiveStandingScreen(
+    77 when deps.moderationEnabled && deps.liveAccount != null =>
+      LiveStandingScreen(
         catalog: context.catalog,
         repository: LiveStandingRepository(deps.liveAccount!),
         restrictions: LiveRestrictionRepository(deps.liveAccount!),

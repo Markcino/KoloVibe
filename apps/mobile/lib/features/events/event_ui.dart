@@ -7,6 +7,7 @@ import '../../core/theme/kolovibe_theme.dart';
 import '../../shared/widgets/kolo_components.dart';
 import '../business/business_page.dart';
 import '../business/business_ui.dart';
+import '../organizations/organization_ui.dart';
 import 'event_models.dart';
 
 /// The shared "Events & tickets" app bar, Back control, screen heading and primary navigation. It reuses the Business
@@ -55,8 +56,11 @@ class EventHeading extends StatelessWidget {
 
 /// Pushes an Events screen. [entityId] carries the event, reservation, order or encoded filters.
 void openEvents(BuildContext context, int screen,
-    {String? entityId, int? returnTo}) {
-  final route = ScreenRoute(screen, entityId: entityId, returnTo: returnTo);
+    {String? entityId, int? returnTo, String? returnEntityId}) {
+  final route = ScreenRoute(screen,
+      entityId: entityId,
+      returnTo: returnTo,
+      returnEntityId: returnEntityId);
   Navigator.of(context).pushNamed(route.name, arguments: route);
 }
 
@@ -67,8 +71,10 @@ void replaceEvents(BuildContext context, int screen, {String? entityId}) {
 }
 
 /// Opens the one sign-in screen (M-004); afterwards the person returns to [returnTo].
-void signInForEvents(BuildContext context, int returnTo) =>
-    openEvents(context, 4, returnTo: returnTo);
+void signInForEvents(BuildContext context, int returnTo,
+        {String? entityId}) =>
+    openEvents(context, 4,
+        returnTo: returnTo, returnEntityId: entityId);
 
 // ---- wording ------------------------------------------------------------------------------------------------------
 
@@ -217,36 +223,18 @@ class EventTile extends StatelessWidget {
 }
 
 /// A labelled value, as the approved detail frames draw them: a bold label over muted text, read as one phrase.
-class EventField extends StatelessWidget {
-  const EventField({super.key, required this.label, required this.value});
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Semantics(
-        container: true,
-        label: '$label: $value',
-        excludeSemantics: true,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: KoloVibeText.body(15,
-                      weight: FontWeight.w700, color: KoloVibeColors.navy)),
-              const SizedBox(height: 4),
-              Text(value, style: KoloVibeText.body(14, height: 1.4)),
-            ],
-          ),
-        ),
-      );
-}
+typedef EventField = OrganizationField;
 
 /// A send failure shown in place, with Sign in when the session has ended.
 class EventSendError extends StatelessWidget {
   const EventSendError(
-      {super.key, required this.error, required this.returnTo});
+      {super.key,
+      required this.error,
+      required this.returnTo,
+      this.entityId});
   final Object error;
   final int returnTo;
+  final String? entityId;
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 12),
@@ -256,7 +244,7 @@ class EventSendError extends StatelessWidget {
           icon: Icons.error_outline,
           actionLabel: needsSignIn(error) ? 'Sign in' : null,
           onAction: needsSignIn(error)
-              ? () => signInForEvents(context, returnTo)
+              ? () => signInForEvents(context, returnTo, entityId: entityId)
               : null,
         ),
       );

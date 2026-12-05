@@ -28,6 +28,33 @@ int failureScreen(Object error) {
   };
 }
 
+/// Explicit closed-capability state used by domain routes. It never makes an API
+/// request and prevents a direct route from falling through to prototype data.
+class CapabilityUnavailableScreen extends StatelessWidget {
+  const CapabilityUnavailableScreen({
+    super.key,
+    required this.title,
+    required this.message,
+  });
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: KoloInlineState(
+              title: '$title is not available',
+              message: message,
+              icon: Icons.lock_outline,
+            ),
+          ),
+        ),
+      );
+}
+
 class SystemFailureView extends StatelessWidget {
   const SystemFailureView({
     super.key,

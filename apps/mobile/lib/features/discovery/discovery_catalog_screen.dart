@@ -60,6 +60,8 @@ class DiscoveryCatalogScreen extends StatefulWidget {
       this.initialQuery,
       this.initialCategory,
       this.events = false,
+      this.advertising = false,
+      this.creatorOnboarding = false,
       this.notifications = false,
       this.notificationsRepository});
   final int screen;
@@ -75,6 +77,12 @@ class DiscoveryCatalogScreen extends StatefulWidget {
 
   /// Shows the Events entry on Home; true only while the Events flag is open.
   final bool events;
+
+  /// Shows the Advertising workspace entry on Home; true only while its flag is open.
+  final bool advertising;
+
+  /// Shows Creator Studio on Home only while its capability is enabled.
+  final bool creatorOnboarding;
 
   /// Shows the Notifications entry on Home; true only while the Notifications flag is open.
   final bool notifications;
@@ -381,6 +389,8 @@ class _DiscoveryCatalogState extends State<DiscoveryCatalogScreen> {
           account: widget.account,
           catalog: widget.catalog,
           events: widget.events,
+          advertising: widget.advertising,
+          creatorOnboarding: widget.creatorOnboarding,
           notifications: widget.notifications,
           notificationsRepository: widget.notificationsRepository,
           openNotifications: () async {

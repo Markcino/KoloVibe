@@ -47,7 +47,7 @@ void main() {
   Widget become() =>
       LiveBecomeCreatorScreen(catalog: catalog, onboarding: onboarding);
   Widget studio() => LiveCreatorStudioScreen(
-      catalog: catalog, onboarding: onboarding, profiles: profiles);
+      catalog: catalog, onboarding: onboarding, profiles: profiles, points: true);
   Widget profileScreen({int? count}) => LiveOwnProfileScreen(
       catalog: catalog,
       profiles: profiles,

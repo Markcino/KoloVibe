@@ -44,6 +44,8 @@ class LiveAccountFlowScreen extends StatefulWidget {
     this.unavailable = false,
     this.message,
     this.returnTo,
+    this.returnEntityId,
+    this.allowFlaggedReturn = false,
   });
   final int screen;
   final LiveAccountRepository account;
@@ -52,6 +54,8 @@ class LiveAccountFlowScreen extends StatefulWidget {
   final bool setupAfterLogin, completed, unavailable;
   final String? message;
   final int? returnTo;
+  final String? returnEntityId;
+  final bool allowFlaggedReturn;
   @override
   State<LiveAccountFlowScreen> createState() => _LiveAccountFlowScreenState();
 }
@@ -142,7 +146,8 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
     bool? setupAfterLogin,
     String? message,
   }) {
-    final route = ScreenRoute(target);
+    final route = ScreenRoute(target,
+        entityId: target == widget.returnTo ? widget.returnEntityId : null);
     if (accountFormScreens.contains(target) && !reset) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
@@ -157,6 +162,8 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
             unavailable: unavailable,
             message: message,
             returnTo: widget.returnTo,
+            returnEntityId: widget.returnEntityId,
+            allowFlaggedReturn: widget.allowFlaggedReturn,
           ),
         ),
       );
@@ -311,7 +318,8 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
           !widget.setupAfterLogin &&
           returnTo != null &&
           (NotificationScreens.contains(returnTo) ||
-              returnTo == NotificationScreens.settingsPreferences)) {
+              returnTo == NotificationScreens.settingsPreferences ||
+              widget.allowFlaggedReturn)) {
         go(returnTo, reset: true);
         return;
       }

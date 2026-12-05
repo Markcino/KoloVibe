@@ -24,6 +24,7 @@ class VerticalVideoFeed extends StatefulWidget {
       required this.device,
       this.account,
       this.following = false,
+      this.moderation = false,
       this.catalog,
       this.onNavigate,
       this.creators,
@@ -35,6 +36,7 @@ class VerticalVideoFeed extends StatefulWidget {
   /// The Following feed (M-018) reads the signed-in account's followed
   /// creators; otherwise this is the public feed (M-024).
   final bool following;
+  final bool moderation;
 
   /// Supplies the designed bottom navigation; without it none is drawn.
   final DesignCatalog? catalog;
@@ -214,6 +216,7 @@ class _VerticalVideoFeedState extends State<VerticalVideoFeed> {
                               id: items[index].id,
                               repository: widget.repository,
                               engagement: widget.engagement,
+                              moderation: widget.moderation,
                               creators: widget.creators,
                               fullScreen: true,
                               playerFactory: widget.playerFactory,
