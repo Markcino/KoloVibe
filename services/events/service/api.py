@@ -68,7 +68,8 @@ class Operation:
     member_roles: tuple | None = None  # organizer roles entitled to the organizer named in `data`
     secret_once: bool = False  # the answer carries a one-time secret: a replay is refused, never re-issued
     # Object entitlement decided before the body, the idempotency key or a replay is looked at, for operations whose
-    # organizer is not named in `data` (check-in resolves it from the event). Raises 404 when not entitled.
+    # organizer is not named in `data` (check-in resolves it from the event). The callback receives the
+    # authenticated context and raises before replay.
     authorize: object = None
 
 
@@ -184,7 +185,7 @@ def dispatch(request, operation):
         if op.member_roles is not None:  # entitlement is decided before the body or key is validated
             authz.gate(ctx.actor_id, data, op.member_roles)
         if op.authorize is not None:
-            op.authorize(ctx.actor_id, data)
+            op.authorize(ctx, data)
         result, secret = _run(op, ctx, data)
         return _respond(result, secret)
     except ApiError as error:
