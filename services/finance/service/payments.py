@@ -36,6 +36,7 @@ from .models import (Payment, PaymentFact, PaymentProviderOutcome, PaymentProvid
 logger = logging.getLogger(__name__)
 MAX_BODY = 4096
 MAX_WEBHOOK_BODY = 64 * 1024
+MAX_PROVIDER_STATEMENT = 1024 * 1024
 MAX_INTENT_TTL = timedelta(hours=2)  # engineering bound: no hold lasts longer (Events policy bound, 120 minutes)
 HEX64 = frozenset("0123456789abcdef")
 ZERO = re.compile(r"0(\.0+)?")
@@ -267,8 +268,10 @@ def submit(payment_id, adapter, *, now=None):
             idempotency_key=sent.idempotency_key, request_hash=sent.request_hash, submitted_at=now)
 
 
-def _validated_outcome(payment, submission, adapter, outcome):
+def _validated_outcome(payment, submission, adapter, outcome, *, received_at):
     adapter = _approved_adapter(adapter)
+    if received_at.tzinfo is None:
+        raise ledger.LedgerError("provider_timestamp")
     if not isinstance(outcome, payment_providers.ProviderOutcome):
         raise ledger.LedgerError("provider_outcome_invalid")
     if (not isinstance(outcome.event_id, str) or not 1 <= len(outcome.event_id) <= 128
@@ -287,11 +290,18 @@ def _validated_outcome(payment, submission, adapter, outcome):
         raise ledger.LedgerError("provider_amount_mismatch")
     if outcome.currency != payment.currency:
         raise ledger.LedgerError("provider_currency_mismatch")
+    if outcome.occurred_at < submission.submitted_at:
+        raise ledger.LedgerError("provider_outcome_before_submission")
+    skew = getattr(adapter, "max_future_clock_skew", None)
+    if not isinstance(skew, timedelta) or skew < timedelta(0):
+        raise policy.PolicyUnavailable("provider_clock_skew")
+    if outcome.occurred_at > received_at + skew:
+        raise ledger.LedgerError("provider_outcome_future")
     return outcome
 
 
-def _record_outcome_locked(payment, submission, adapter, outcome):
-    outcome = _validated_outcome(payment, submission, adapter, outcome)
+def _record_outcome_locked(payment, submission, adapter, outcome, *, received_at):
+    outcome = _validated_outcome(payment, submission, adapter, outcome, received_at=received_at)
     digest = outcome.digest()
     existing = PaymentProviderOutcome.objects.filter(payment=payment).first()
     if existing is not None:
@@ -331,7 +341,7 @@ def _record_outcome_locked(payment, submission, adapter, outcome):
     return payment
 
 
-def record_provider_outcome(payment_id, adapter, outcome):
+def record_provider_outcome(payment_id, adapter, outcome, *, received_at=None):
     """Apply one verified provider result. Exact repeats return; contradictions and mismatches write nothing."""
     adapter = _approved_adapter(adapter)
     with transaction.atomic():
@@ -339,7 +349,8 @@ def record_provider_outcome(payment_id, adapter, outcome):
         submission = PaymentProviderSubmission.objects.filter(payment=payment).first()
         if submission is None:
             raise ledger.LedgerError("payment_not_submitted")
-        return _record_outcome_locked(payment, submission, adapter, outcome)
+        return _record_outcome_locked(
+            payment, submission, adapter, outcome, received_at=received_at or timezone.now())
 
 
 def receive_webhook(adapter, raw_body, headers, *, now=None):
@@ -377,7 +388,7 @@ def receive_webhook(adapter, raw_body, headers, *, now=None):
             if receipt.payload_hash != payload_hash or receipt.payment_id != payment.id:
                 raise ledger.LedgerError("provider_webhook_conflict")
             return payment
-        payment = _record_outcome_locked(payment, submission, adapter, verified)
+        payment = _record_outcome_locked(payment, submission, adapter, verified, received_at=now)
         PaymentWebhookReceipt.objects.create(
             provider=adapter.name, event_id=verified.event_id, payload_hash=payload_hash,
             payment=payment, received_at=now)
@@ -393,7 +404,7 @@ def settle(payment_id, outcome, *, reason_code="sandbox_declined", now=None):
     submission = submit(payment_id, adapter, now=now)
     payment = Payment.objects.get(pk=submission.payment_id)
     provider_outcome = adapter.outcome(payment, outcome, reason_code=reason_code, now=now)
-    return record_provider_outcome(payment.id, adapter, provider_outcome)
+    return record_provider_outcome(payment.id, adapter, provider_outcome, received_at=now)
 
 
 def _entry_value(entry):
@@ -402,30 +413,104 @@ def _entry_value(entry):
     if (not isinstance(entry.provider_reference, str) or not REFERENCE.fullmatch(entry.provider_reference)
             or entry.state not in (Payment.State.SUCCEEDED, Payment.State.FAILED)
             or type(entry.amount_minor) is not int or entry.amount_minor <= 0
-            or not isinstance(entry.currency, str) or not re.fullmatch(r"[A-Z]{3}", entry.currency)):
+            or not isinstance(entry.currency, str) or not re.fullmatch(r"[A-Z]{3}", entry.currency)
+            or entry.occurred_at.tzinfo is None
+            or (entry.state == Payment.State.SUCCEEDED and entry.reason_code)
+            or (entry.state == Payment.State.FAILED and not REASON.fullmatch(entry.reason_code))):
         raise ledger.LedgerError("provider_reconciliation_invalid")
     return entry.value()
 
 
-def reconcile_daily(adapter, reconciliation_date, *, entries=None, completed_at=None):
-    """Create one immutable daily comparison. It records differences and never repairs Finance state or the journal."""
+def _journal_reasons(payment, outcome):
+    """Compare the successful payment's actual journal with the reviewed template and accepted provider outcome."""
+    journal = payment.journal
+    if outcome.state == Payment.State.FAILED:
+        return ["unexpected_journal"] if journal is not None else []
+    if journal is None:
+        return ["journal_missing"]
+    try:
+        template = policy.template(TEMPLATE)
+        amounts = {
+            "gross": payment.amount_minor,
+            "organizer_payable": payment.organizer_payable_minor,
+            "platform_fee": payment.platform_fee_minor,
+        }
+        expected_lines = sorted(
+            (line["account"], line["side"], amounts[line["amount"]], payment.currency)
+            for line in template["lines"] if amounts.get(line["amount"], 0) != 0
+        )
+    except (KeyError, policy.PolicyUnavailable):
+        return ["journal_policy_unavailable"]
+    actual_lines = sorted(
+        (row.account.code, row.side, row.amount_minor, row.currency_id)
+        for row in journal.postings.select_related("account")
+    )
+    reasons = []
+    if journal.book.label != template["book"]:
+        reasons.append("journal_book_mismatch")
+    if journal.kind != template["kind"]:
+        reasons.append("journal_kind_mismatch")
+    if journal.template != template["template"]:
+        reasons.append("journal_template_mismatch")
+    if journal.source_ref != f"order:{payment.order_id}":
+        reasons.append("journal_reference_mismatch")
+    if journal.idempotency_key != f"payment:{payment.id}":
+        reasons.append("journal_idempotency_mismatch")
+    if journal.policy_hashes != [posting.template_hash(template)]:
+        reasons.append("journal_policy_hash_mismatch")
+    if (journal.period.book_id != journal.book_id
+            or not journal.period.starts_at <= outcome.occurred_at < journal.period.ends_at):
+        reasons.append("journal_period_mismatch")
+    if actual_lines != expected_lines:
+        reasons.append("journal_postings_mismatch")
+    return reasons
+
+
+def _expected_reconciliation_outcome(payment, outcome):
+    return {
+        "state": outcome.state,
+        "amount_minor": outcome.amount_minor,
+        "currency": outcome.currency,
+        "occurred_at": outcome.occurred_at.isoformat(),
+        "reason_code": outcome.reason_code,
+    }
+
+
+def reconcile_daily(adapter, reconciliation_date, statement_raw, *, completed_at=None):
+    """Compare an independently supplied completed-day provider statement with immutable Finance evidence.
+
+    Reconciliation never posts or repairs. Identical statement bytes return the same run. A changed statement for
+    a completed day creates a new append-only revision and supersedes the previous run. Current/future UTC days are
+    refused, because accepting them would freeze an incomplete provider day.
+    """
     adapter = _approved_adapter(adapter)
     if not isinstance(reconciliation_date, date) or isinstance(reconciliation_date, datetime):
         raise ledger.LedgerError("reconciliation_date_invalid")
+    if not isinstance(statement_raw, bytes) or not statement_raw or len(statement_raw) > MAX_PROVIDER_STATEMENT:
+        raise ledger.LedgerError("provider_statement_invalid")
+    if reconciliation_date >= timezone.now().astimezone(UTC).date():
+        raise ledger.LedgerError("reconciliation_day_incomplete")
     if completed_at is None:
         completed_at = timezone.now()
     if completed_at.tzinfo is None:
         raise ledger.LedgerError("provider_timestamp")
-    supplied = list(adapter.reconciliation_entries(reconciliation_date) if entries is None else entries)
-    raw = [_entry_value(entry) for entry in supplied]
-    input_hash = payment_providers.canonical_hash(sorted(raw, key=lambda value: (
-        value["provider_reference"], value["state"], value["currency"], value["amount_minor"])))
+    day_end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
+    if completed_at.astimezone(UTC) < day_end:
+        raise ledger.LedgerError("reconciliation_day_incomplete")
+    try:
+        supplied = adapter.parse_reconciliation_statement(
+            statement_raw, reconciliation_date=reconciliation_date)
+        raw = [_entry_value(entry) for entry in supplied]
+    except (TypeError, ValueError):
+        raise ledger.LedgerError("provider_statement_invalid") from None
+    if any(datetime.fromisoformat(value["occurred_at"]).astimezone(UTC).date() != reconciliation_date
+           for value in raw):
+        raise ledger.LedgerError("provider_statement_day_mismatch")
+    input_hash = hashlib.sha256(statement_raw).hexdigest()
     existing = PaymentReconciliationRun.objects.filter(
-        provider=adapter.name, reconciliation_date=reconciliation_date
+        provider=adapter.name, reconciliation_date=reconciliation_date, input_hash=input_hash
     ).first()
     if existing is not None:
-        if existing.input_hash != input_hash:
-            raise ledger.LedgerError("reconciliation_changed")
         return existing
 
     grouped = defaultdict(list)
@@ -433,58 +518,57 @@ def reconcile_daily(adapter, reconciliation_date, *, entries=None, completed_at=
         grouped[value["provider_reference"]].append(value)
     start = datetime.combine(reconciliation_date, time.min, tzinfo=UTC)
     end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
-    submissions = list(PaymentProviderSubmission.objects.filter(
-        provider=adapter.name, submitted_at__gte=start, submitted_at__lt=end
-    ).select_related("payment", "payment__provider_outcome"))
-    expected_by_reference = {submission.provider_reference: submission for submission in submissions}
-    references = sorted(set(expected_by_reference) | set(grouped))
+    day_outcomes = list(PaymentProviderOutcome.objects.filter(
+        provider=adapter.name, occurred_at__gte=start, occurred_at__lt=end
+    ).select_related("payment__journal__period", "payment__journal__book", "payment__provider_submission"))
+    expected_by_reference = {outcome.provider_reference: outcome for outcome in day_outcomes}
+    statement_references = set(grouped)
+    other_outcomes = {
+        outcome.provider_reference: outcome
+        for outcome in PaymentProviderOutcome.objects.filter(
+            provider=adapter.name, provider_reference__in=statement_references
+        ).select_related("payment__journal__period", "payment__journal__book", "payment__provider_submission")
+        if outcome.provider_reference not in expected_by_reference
+    }
+    references = sorted(set(expected_by_reference) | statement_references)
     rows = []
     for reference in references:
-        submission = expected_by_reference.get(reference)
-        payment = submission.payment if submission is not None else None
+        accepted = expected_by_reference.get(reference)
+        other_day = other_outcomes.get(reference)
         observations = grouped.get(reference, [])
-        observed = observations[0] if observations else None
-        expected = {
-            "state": payment.state if payment is not None else None,
-            "amount_minor": payment.amount_minor if payment is not None else None,
-            "currency": payment.currency if payment is not None else None,
-        }
+        observed = observations[0] if len(observations) == 1 else observations
+        payment = accepted.payment if accepted is not None else (
+            other_day.payment if other_day is not None else None)
+        expected = _expected_reconciliation_outcome(payment, accepted) if accepted is not None else {}
         reason_codes = []
-        if not observations and payment is not None:
+        if not observations and accepted is not None:
             state = PaymentReconciliationRecord.State.UNMATCHED
-            reason_codes.append("provider_record_missing")
-        elif not submission and observed is not None:
+            reason_codes.append("provider_statement_missing")
+        elif accepted is None and other_day is not None:
+            state = PaymentReconciliationRecord.State.EXCEPTION
+            reason_codes.append("finance_outcome_day_mismatch")
+            expected = _expected_reconciliation_outcome(other_day.payment, other_day)
+        elif accepted is None:
             state = PaymentReconciliationRecord.State.UNMATCHED
-            reason_codes.append("finance_reference_missing")
+            reason_codes.append("finance_outcome_missing")
         else:
-            if len(observations) > 1 and any(value != observations[0] for value in observations[1:]):
-                reason_codes.append("provider_reference_conflict")
-            comparison = {field: observed[field] for field in ("state", "amount_minor", "currency")}
-            if comparison != expected:
-                reason_codes.extend(field + "_mismatch" for field in ("state", "amount_minor", "currency")
-                                    if comparison.get(field) != expected.get(field))
-            try:
-                accepted = PaymentProviderOutcome.objects.get(payment=payment)
-            except PaymentProviderOutcome.DoesNotExist:
-                accepted = None
-                reason_codes.append("finance_outcome_missing")
+            if len(observations) != 1:
+                reason_codes.append("duplicate_provider_statement_line")
             else:
-                accepted_value = {
-                    "provider_reference": accepted.provider_reference,
-                    "state": accepted.state,
-                    "amount_minor": accepted.amount_minor,
-                    "currency": accepted.currency,
-                }
-                if {field: observed[field] for field in ("state", "amount_minor", "currency")} != {
-                    field: accepted_value[field] for field in ("state", "amount_minor", "currency")
-                }:
-                    reason_codes.append("accepted_outcome_mismatch")
-                if accepted.provider_reference != reference:
-                    reason_codes.append("finance_reference_mismatch")
-            if payment.state == Payment.State.SUCCEEDED and payment.journal_id is None:
-                reason_codes.append("journal_missing")
-            if payment.state == Payment.State.FAILED and payment.journal_id is not None:
-                reason_codes.append("unexpected_journal")
+                for field in ("state", "amount_minor", "currency", "occurred_at", "reason_code"):
+                    if observations[0][field] != expected[field]:
+                        reason_codes.append(field + "_mismatch")
+                if accepted.payment.state != accepted.state:
+                    reason_codes.append("payment_state_mismatch")
+                if accepted.payment.amount_minor != accepted.amount_minor:
+                    reason_codes.append("payment_amount_mismatch")
+                if accepted.payment.currency != accepted.currency:
+                    reason_codes.append("payment_currency_mismatch")
+                if accepted.payment.settled_at != accepted.occurred_at:
+                    reason_codes.append("payment_settled_at_mismatch")
+                if accepted.state == Payment.State.FAILED and accepted.payment.failure_code != accepted.reason_code:
+                    reason_codes.append("payment_failure_reason_mismatch")
+                reason_codes.extend(_journal_reasons(payment, accepted))
             state = (PaymentReconciliationRecord.State.MATCHING if not reason_codes
                      else PaymentReconciliationRecord.State.EXCEPTION)
         rows.append({
@@ -498,14 +582,17 @@ def reconcile_daily(adapter, reconciliation_date, *, entries=None, completed_at=
 
     try:
         with transaction.atomic():
+            latest = PaymentReconciliationRun.objects.select_for_update().filter(
+                provider=adapter.name, reconciliation_date=reconciliation_date
+            ).order_by("-revision").first()
             run = PaymentReconciliationRun.objects.create(
                 provider=adapter.name, reconciliation_date=reconciliation_date,
+                revision=1 if latest is None else latest.revision + 1, supersedes=latest,
                 input_hash=input_hash, completed_at=completed_at)
             PaymentReconciliationRecord.objects.bulk_create([
                 PaymentReconciliationRecord(run=run, **row) for row in rows
             ])
     except IntegrityError:
-        run = PaymentReconciliationRun.objects.get(provider=adapter.name, reconciliation_date=reconciliation_date)
-        if run.input_hash != input_hash:
-            raise ledger.LedgerError("reconciliation_changed") from None
+        run = PaymentReconciliationRun.objects.get(
+            provider=adapter.name, reconciliation_date=reconciliation_date, input_hash=input_hash)
     return run

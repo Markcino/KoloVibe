@@ -7,7 +7,7 @@ injected only by separately reviewed code; no settings flag can silently make on
 import hashlib
 import json
 from dataclasses import asdict, dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from . import policy
@@ -48,9 +48,13 @@ class ReconciliationEntry:
     state: str
     amount_minor: int
     currency: str
+    occurred_at: datetime
+    reason_code: str = ""
 
     def value(self):
-        return asdict(self)
+        value = asdict(self)
+        value["occurred_at"] = self.occurred_at.isoformat()
+        return value
 
 
 class PaymentProvider(Protocol):
@@ -65,13 +69,15 @@ class PaymentProvider(Protocol):
     def retrieve(self, provider_reference: str) -> ProviderOutcome:
         """Retrieve the authoritative provider outcome for server-side comparison."""
 
-    def reconciliation_entries(self, reconciliation_date: date) -> list[ReconciliationEntry]:
-        """Return one day's normalized provider-side terminal outcomes."""
+    def parse_reconciliation_statement(self, raw_body: bytes, *, reconciliation_date) -> list[ReconciliationEntry]:
+        """Parse an independently supplied provider statement; never synthesize it from accepted Finance outcomes."""
 
 
 class SandboxPaymentProvider:
     """Closed deterministic adapter. It cannot accept a real webhook or contact an external provider."""
     name = "sandbox"
+    # Adapter safety bound only: this is not a provider settlement, webhook-tolerance or business policy.
+    max_future_clock_skew = timedelta(minutes=5)
 
     def submit(self, payment, *, now):
         content = {
@@ -109,7 +115,9 @@ class SandboxPaymentProvider:
 
     def outcome(self, payment, state, *, reason_code, now):
         existing = PaymentProviderOutcome.objects.filter(payment=payment).first()
-        if existing is not None and existing.state == state:
+        terminal_reason = reason_code if state == "failed" else ""
+        if (existing is not None and existing.state == state
+                and existing.reason_code == terminal_reason):
             return ProviderOutcome(
                 event_id=existing.event_id,
                 provider_reference=existing.provider_reference,
@@ -126,26 +134,44 @@ class SandboxPaymentProvider:
             amount_minor=payment.amount_minor,
             currency=payment.currency,
             occurred_at=now,
-            reason_code=reason_code if state == "failed" else "",
+            reason_code=terminal_reason,
         )
 
-    def reconciliation_entries(self, reconciliation_date):
-        # The sandbox report boundary is UTC only; a selected provider's settlement calendar remains a future
-        # reviewed adapter concern.
-        start = datetime.combine(reconciliation_date, time.min, tzinfo=UTC)
-        end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
-        outcomes = PaymentProviderOutcome.objects.filter(
-            provider=self.name, occurred_at__gte=start, occurred_at__lt=end
-        ).order_by("provider_reference")
-        return [
-            ReconciliationEntry(
-                provider_reference=outcome.provider_reference,
-                state=outcome.state,
-                amount_minor=outcome.amount_minor,
-                currency=outcome.currency,
-            )
-            for outcome in outcomes
-        ]
+    def parse_reconciliation_statement(self, raw_body, *, reconciliation_date):
+        """Sandbox statements are a test/import envelope, never Finance's accepted outcome table."""
+        if not isinstance(raw_body, bytes):
+            raise ValueError("provider_statement")
+        try:
+            body = json.loads(raw_body)
+        except (TypeError, UnicodeDecodeError, ValueError):
+            raise ValueError("provider_statement") from None
+        if (not isinstance(body, dict)
+                or set(body) != {"provider", "reconciliation_date", "entries"}
+                or body["provider"] != self.name
+                or body["reconciliation_date"] != reconciliation_date.isoformat()
+                or not isinstance(body["entries"], list)):
+            raise ValueError("provider_statement")
+        entries = []
+        for raw in body["entries"]:
+            if (not isinstance(raw, dict)
+                    or set(raw) != {"provider_reference", "state", "amount_minor", "currency",
+                                    "occurred_at", "reason_code"}):
+                raise ValueError("provider_statement")
+            try:
+                occurred_at = datetime.fromisoformat(raw["occurred_at"].replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError):
+                raise ValueError("provider_statement") from None
+            if occurred_at.tzinfo is None:
+                raise ValueError("provider_statement")
+            entries.append(ReconciliationEntry(
+                provider_reference=raw["provider_reference"],
+                state=raw["state"],
+                amount_minor=raw["amount_minor"],
+                currency=raw["currency"],
+                occurred_at=occurred_at,
+                reason_code=raw["reason_code"],
+            ))
+        return entries
 
 
 def sandbox_provider(name="sandbox"):

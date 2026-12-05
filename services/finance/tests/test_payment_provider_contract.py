@@ -5,9 +5,12 @@ import io
 import json
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from django.core.management import call_command
+from django.test import override_settings
 from django.utils import timezone
 
 from service import ledger, payment_providers, payments, policy
@@ -15,7 +18,7 @@ from service.models import (Journal, PaymentFact, PaymentProviderOutcome, Paymen
                             PaymentReconciliationRecord,
                             PaymentReconciliationRun, PaymentWebhookReceipt)
 
-from .test_payments import PaymentTestCase
+from .test_payments import PAYMENT_POLICY, PaymentTestCase
 
 
 class SignedTestAdapter(payment_providers.SandboxPaymentProvider):
@@ -76,6 +79,13 @@ class ProviderContractTests(PaymentTestCase):
         self.snapshot["id"] = str(self.order)
         self.snapshot["order_id"] = str(self.order)
         return self.created()
+
+    def statement(self, reconciliation_day, entries):
+        return json.dumps({
+            "provider": "sandbox",
+            "reconciliation_date": reconciliation_day.isoformat(),
+            "entries": [entry.value() for entry in entries],
+        }, sort_keys=True, separators=(",", ":")).encode()
 
     def test_submission_is_explicit_deterministic_and_once(self):
         payment = self.created()
@@ -176,29 +186,77 @@ class ProviderContractTests(PaymentTestCase):
         self.assertEqual((PaymentWebhookReceipt.objects.count(), Journal.objects.count(),
                           PaymentFact.objects.count()), (0, 0, 0))
 
+    def test_outcomes_cannot_precede_submission_or_exceed_the_sandbox_clock_skew(self):
+        payment = self.created()
+        adapter = payment_providers.sandbox_provider()
+        received = timezone.now()
+        submission = self.submit(payment, adapter, now=received)
+        too_early = self.adapter_outcome(
+            payment, occurred_at=submission.submitted_at - timedelta(microseconds=1))
+        with self.assertRaises(ledger.LedgerError) as raised:
+            payments.record_provider_outcome(
+                payment.id, adapter, too_early, received_at=received)
+        self.assertEqual(raised.exception.code, "provider_outcome_before_submission")
+
+        too_future = self.adapter_outcome(
+            payment, occurred_at=received + adapter.max_future_clock_skew + timedelta(microseconds=1))
+        with self.assertRaises(ledger.LedgerError) as raised:
+            payments.record_provider_outcome(
+                payment.id, adapter, too_future, received_at=received)
+        self.assertEqual(raised.exception.code, "provider_outcome_future")
+        self.assertFalse(PaymentProviderOutcome.objects.exists())
+
+    def test_repeated_failure_compares_reason_and_timestamp(self):
+        payment = self.created()
+        adapter = payment_providers.sandbox_provider()
+        received = timezone.now()
+        self.submit(payment, adapter, now=received)
+        first = self.adapter_outcome(payment, state="failed", occurred_at=received,
+                                     reason_code="sandbox_declined")
+        payments.record_provider_outcome(payment.id, adapter, first, received_at=received)
+        repeated = payments.record_provider_outcome(
+            payment.id, adapter, first, received_at=received)
+        self.assertEqual(repeated.failure_code, "sandbox_declined")
+        for contradictory in (
+            self.adapter_outcome(payment, state="failed", occurred_at=received + timedelta(seconds=1),
+                                 reason_code="sandbox_declined"),
+            self.adapter_outcome(payment, state="failed", occurred_at=received,
+                                 reason_code="insufficient_funds"),
+        ):
+            with self.subTest(contradictory=contradictory), self.assertRaises(ledger.LedgerError) as raised:
+                payments.record_provider_outcome(
+                    payment.id, adapter, contradictory, received_at=received + timedelta(seconds=2))
+            self.assertEqual(raised.exception.code, "payment_settled")
+        self.assertEqual((PaymentProviderOutcome.objects.count(), Journal.objects.count()), (1, 0))
+
     def test_daily_reconciliation_records_matching_unmatched_and_exception_without_posting(self):
         matching = self.created()
         exception = self.another_payment()
         missing = self.another_payment()
         adapter = payment_providers.sandbox_provider()
-        now = timezone.now()
+        day = timezone.now().astimezone(UTC).date() - timedelta(days=1)
+        submitted = datetime.combine(day - timedelta(days=1), time(23, 59), tzinfo=UTC)
+        now = datetime.combine(day, time(0, 15), tzinfo=UTC)
         for payment in (matching, exception, missing):
-            self.submit(payment, adapter, now=now)
+            self.submit(payment, adapter, now=submitted)
         payments.settle(matching.id, "succeeded", now=now)
         payments.settle(exception.id, "succeeded", now=now)
+        payments.settle(missing.id, "failed", now=now)
         journals = Journal.objects.count()
         missing_reference = f"sandbox:{missing.id}"
         matching_reference = f"sandbox:{matching.id}"
         exception_reference = f"sandbox:{exception.id}"
         entries = [
             payment_providers.ReconciliationEntry(
-                matching_reference, "succeeded", matching.amount_minor, matching.currency),
+                matching_reference, "succeeded", matching.amount_minor, matching.currency, now),
             payment_providers.ReconciliationEntry(
-                exception_reference, "succeeded", exception.amount_minor + 1, exception.currency),
+                exception_reference, "succeeded", exception.amount_minor + 1, exception.currency, now),
             payment_providers.ReconciliationEntry(
-                "sandbox:unknown-reference", "failed", exception.amount_minor, exception.currency),
+                "sandbox:unknown-reference", "failed", exception.amount_minor, exception.currency,
+                now, "sandbox_declined"),
         ]
-        run = payments.reconcile_daily(adapter, now.date(), entries=entries, completed_at=now)
+        statement = self.statement(day, entries)
+        run = payments.reconcile_daily(adapter, day, statement)
         records = {record.provider_reference: record for record in run.records.all()}
         self.assertEqual(
             (records[matching_reference].state, records[exception_reference].state,
@@ -208,21 +266,88 @@ class ProviderContractTests(PaymentTestCase):
         self.assertIn("amount_minor_mismatch", records[exception_reference].reason_codes)
         self.assertEqual(Journal.objects.count(), journals)
 
-        rerun = payments.reconcile_daily(adapter, now.date(), entries=list(reversed(entries)),
-                                         completed_at=now + timedelta(seconds=1))
+        rerun = payments.reconcile_daily(adapter, day, statement)
         self.assertEqual((rerun.id, PaymentReconciliationRun.objects.count(),
                           PaymentReconciliationRecord.objects.count()), (run.id, 1, 4))
-        with self.assertRaises(ledger.LedgerError) as raised:
-            payments.reconcile_daily(adapter, now.date(), entries=entries[:-1])
-        self.assertEqual(raised.exception.code, "reconciliation_changed")
+        correction = payments.reconcile_daily(
+            adapter, day, self.statement(day, entries[:-1]))
+        self.assertEqual((correction.revision, correction.supersedes_id,
+                          PaymentReconciliationRun.objects.count()), (2, run.id, 2))
         self.assertEqual(Journal.objects.count(), journals)
+
+    def test_duplicate_statement_lines_are_exceptions_and_days_must_be_complete(self):
+        payment = self.created()
+        adapter = payment_providers.sandbox_provider()
+        day = timezone.now().astimezone(UTC).date() - timedelta(days=1)
+        occurred = datetime.combine(day, time(2), tzinfo=UTC)
+        submitted = occurred - timedelta(minutes=1)
+        self.submit(payment, adapter, now=submitted)
+        payments.settle(payment.id, "succeeded", now=occurred)
+        entry = payment_providers.ReconciliationEntry(
+            f"sandbox:{payment.id}", "succeeded", payment.amount_minor, payment.currency, occurred)
+        duplicate = self.statement(day, [entry, entry])
+        run = payments.reconcile_daily(adapter, day, duplicate)
+        record = run.records.get()
+        self.assertEqual((record.state, record.reason_codes), (
+            PaymentReconciliationRecord.State.EXCEPTION, ["duplicate_provider_statement_line"]))
+        for incomplete in (day + timedelta(days=1), day + timedelta(days=2)):
+            with self.subTest(incomplete=incomplete), self.assertRaises(ledger.LedgerError) as raised:
+                payments.reconcile_daily(adapter, incomplete, self.statement(incomplete, []))
+            self.assertEqual(raised.exception.code, "reconciliation_day_incomplete")
+        wrong_day = payment_providers.ReconciliationEntry(
+            f"sandbox:{payment.id}", "succeeded", payment.amount_minor, payment.currency,
+            occurred - timedelta(days=1))
+        with self.assertRaises(ledger.LedgerError) as raised:
+            payments.reconcile_daily(
+                adapter, day, self.statement(day, [wrong_day]))
+        self.assertEqual(raised.exception.code, "provider_statement_day_mismatch")
+
+    def test_reconciliation_verifies_the_actual_journal_contract(self):
+        payment = self.created()
+        adapter = payment_providers.sandbox_provider()
+        day = timezone.now().astimezone(UTC).date() - timedelta(days=1)
+        occurred = datetime.combine(day, time(5), tzinfo=UTC)
+        self.submit(payment, adapter, now=occurred - timedelta(seconds=1))
+        settled = payments.settle(payment.id, "succeeded", now=occurred)
+        outcome = settled.provider_outcome
+        self.assertEqual(payments._journal_reasons(settled, outcome), [])
+        wrong_template = {
+            **PAYMENT_POLICY["business_event_templates"][payments.TEMPLATE],
+            "template": "OTHER-TEMPLATE",
+            "lines": [
+                {**line, "account": "9999"} if index == 0 else line
+                for index, line in enumerate(
+                    PAYMENT_POLICY["business_event_templates"][payments.TEMPLATE]["lines"])
+            ],
+        }
+        changed_policy = {
+            **PAYMENT_POLICY,
+            "business_event_templates": {payments.TEMPLATE: wrong_template},
+        }
+        entry = payment_providers.ReconciliationEntry(
+            f"sandbox:{payment.id}", "succeeded", payment.amount_minor, payment.currency, occurred)
+        before = Journal.objects.count()
+        with override_settings(FINANCE_POLICY=changed_policy):
+            run = payments.reconcile_daily(adapter, day, self.statement(day, [entry]))
+        record = run.records.get()
+        self.assertEqual(record.state, PaymentReconciliationRecord.State.EXCEPTION)
+        self.assertTrue({"journal_template_mismatch", "journal_postings_mismatch",
+                         "journal_policy_hash_mismatch"} <= set(record.reason_codes))
+        self.assertEqual(Journal.objects.count(), before)
 
     def test_sandbox_reconciliation_command_reports_without_creating_a_journal(self):
         payment = self.created()
-        now = timezone.now()
+        day = timezone.now().astimezone(UTC).date() - timedelta(days=1)
+        now = datetime.combine(day, time(4), tzinfo=UTC)
+        self.submit(payment, now=now - timedelta(minutes=1))
         payments.settle(payment.id, "succeeded", now=now)
         before = Journal.objects.count()
-        out = io.StringIO()
-        call_command("reconcile_sandbox_payments", now.date().isoformat(), stdout=out)
-        self.assertIn("matching 1 unmatched 0 exception 0", out.getvalue())
+        entry = payment_providers.ReconciliationEntry(
+            f"sandbox:{payment.id}", "succeeded", payment.amount_minor, payment.currency, now)
+        with TemporaryDirectory() as directory:
+            statement_path = Path(directory) / "provider-statement.json"
+            statement_path.write_bytes(self.statement(day, [entry]))
+            out = io.StringIO()
+            call_command("reconcile_sandbox_payments", day.isoformat(), str(statement_path), stdout=out)
+        self.assertIn("revision 1 matching 1 unmatched 0 exception 0", out.getvalue())
         self.assertEqual(Journal.objects.count(), before)

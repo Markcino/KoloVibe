@@ -272,18 +272,27 @@ class PaymentWebhookReceipt(models.Model):
 
 
 class PaymentReconciliationRun(models.Model):
-    """One immutable daily report ingestion per sandbox provider."""
+    """One immutable daily statement revision per sandbox provider.
+
+    A corrected statement for a completed day creates a new revision; identical statement bytes return the existing
+    revision. Current and future UTC days are refused before a run is created.
+    """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     provider = models.CharField(max_length=16)
     reconciliation_date = models.DateField()
+    revision = models.PositiveIntegerField(default=1)
+    supersedes = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     input_hash = models.CharField(max_length=64)
     completed_at = models.DateTimeField()
 
     class Meta:
         constraints = [
             models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_payment_reconciliation_sandbox"),
-            models.UniqueConstraint(fields=["provider", "reconciliation_date"],
-                                    name="fin_payment_reconciliation_day_once"),
+            models.CheckConstraint(condition=Q(revision__gte=1), name="fin_payment_reconciliation_revision"),
+            models.UniqueConstraint(fields=["provider", "reconciliation_date", "revision"],
+                                    name="fin_payment_reconciliation_revision_once"),
+            models.UniqueConstraint(fields=["provider", "reconciliation_date", "input_hash"],
+                                    name="fin_payment_reconciliation_input_once"),
         ]
 
 

@@ -21,14 +21,14 @@ def _guards(schema_editor):
             yield (
                 f"CREATE TRIGGER finance_{table}_append_only BEFORE UPDATE OR DELETE ON {table} "
                 "FOR EACH ROW EXECUTE FUNCTION finance_refuse_change();",
-                f"DROP TRIGGER finance_{table}_append_only ON {table};",
+                f"DROP TRIGGER IF EXISTS finance_{table}_append_only ON {table};",
             )
             continue
         for operation in ("UPDATE", "DELETE"):
             yield (
                 f"CREATE TRIGGER finance_{table}_no_{operation.lower()} BEFORE {operation} ON {table} "
                 "BEGIN SELECT RAISE(ABORT, 'finance provider record is append-only'); END",
-                f"DROP TRIGGER finance_{table}_no_{operation.lower()}",
+                f"DROP TRIGGER IF EXISTS finance_{table}_no_{operation.lower()}",
             )
 
 
