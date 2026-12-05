@@ -16,7 +16,7 @@ from service import event_signing
 from service.models import FinanceFact, Order, Ticket
 
 from .support import POLICY
-from .test_finance_facts import FAILED, ROGUE_KEY, SUCCEEDED, FactTestCase
+from .test_finance_facts import FAILED, ROGUE_KEY, SUCCEEDED, TRUST, FactTestCase
 
 SERVICE = Path(__file__).resolve().parents[1] / "service"
 BROKER_URL = "amqps://events:p@localhost:5671/kv"
@@ -27,7 +27,8 @@ TIMEOUTS = {"KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "2",
 
 def worker():
     with patch.dict(os.environ, {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": BROKER_URL,
-                                 "KOLOVIBE_DEAD_LETTER_MODE": "publish", **TIMEOUTS}):
+                                 "KOLOVIBE_DEAD_LETTER_MODE": "publish", "KOLOVIBE_EVENT_TRUST": json.dumps(TRUST),
+                                 **TIMEOUTS}):
         from service import domain_worker
     return domain_worker
 
@@ -141,6 +142,36 @@ class DeliveryPolicyTests(SimpleTestCase):
                 self.assertIsNone(self.task.apply_delivery_policy(
                     event_signing.UnverifiedEvent("bad"), (str(uuid4()), SUCCEEDED, {}, None), {}, Request()))
                 publish.assert_called_once()
+
+    def test_the_worker_refuses_to_start_without_a_usable_trusted_key_for_finance(self):
+        import importlib.util
+
+        base = {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": BROKER_URL, "KOLOVIBE_DEAD_LETTER_MODE": "publish",
+                **TIMEOUTS}
+        with patch.dict(os.environ, {**base, "KOLOVIBE_EVENT_TRUST": json.dumps(TRUST)}, clear=True):
+            self.worker.require_trust(self.worker.PRODUCERS)
+        cases = {
+            "missing": ({}, "no trusted key for finance"),
+            "empty": ({"KOLOVIBE_EVENT_TRUST": "{}"}, "no trusted key for finance"),
+            "no finance keys": ({"KOLOVIBE_EVENT_TRUST": json.dumps({"finance": {}})}, "no trusted key for finance"),
+            "other producer only": ({"KOLOVIBE_EVENT_TRUST": json.dumps({"business": TRUST["business"]})},
+                                    "no trusted key for finance"),
+            "short key": ({"KOLOVIBE_EVENT_TRUST": json.dumps({"finance": {"f-1": "AAAA"}})}, "invalid trusted key"),
+            "non-string key": ({"KOLOVIBE_EVENT_TRUST": json.dumps({"finance": {"f-1": 7}})}, "invalid trusted key"),
+            "malformed JSON": ({"KOLOVIBE_EVENT_TRUST": "{"}, "cannot read"),
+            "unreadable file": ({"KOLOVIBE_EVENT_TRUST_FILE": "/nonexistent/kolovibe-trust.json"}, "cannot read"),
+        }
+        for name, (environment, message) in cases.items():
+            with self.subTest(name), patch.dict(os.environ, {**base, **environment}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.worker.require_trust(self.worker.PRODUCERS)
+        # Starting the worker module itself fails closed, not only the helper.
+        spec = importlib.util.spec_from_file_location("service._domain_worker_startup_probe",
+                                                      SERVICE / "domain_worker.py")
+        probe = importlib.util.module_from_spec(spec)
+        with patch.dict(os.environ, base, clear=True), \
+                self.assertRaisesRegex(RuntimeError, "no trusted key for finance"):
+            spec.loader.exec_module(probe)
 
     def test_the_task_uses_the_shared_policy_and_its_own_queue(self):
         self.assertEqual((self.task.name, self.worker.QUEUE), ("kolovibe.events.domain_event.v1", "kolovibe.events"))
