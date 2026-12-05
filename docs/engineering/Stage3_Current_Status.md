@@ -18,7 +18,14 @@ independent public API checks returned HTTP 503. Other services, RabbitMQ,
 ingress and full acceptance remain pending. The new Cloud Shell runner has
 passed offline tests but has not yet executed against the VMs.
 
-On 10 November GitHub reported `protected: false` for `main`. As of 22 November, `main` reports `protected: true` under the active "KoloVibe Rules" ruleset, which blocks only deletion and non-fast-forward updates; it requires no status checks or pull request review. FND-01 remains owner-declared complete, with enforcement of required checks tracked in [#142](https://github.com/Markcino/KoloVibe/issues/142).
+As of 5 December 2026, authenticated readback shows repository ruleset
+`26202507` active on `~DEFAULT_BRANCH`, with no bypass actors and only
+deletion/non-fast-forward rules. Classic branch protection is absent (HTTP
+404). The live state does not yet require a pull request, CI checks, or
+conversation resolution. Issue [#142](https://github.com/Markcino/KoloVibe/issues/142)
+tracks reconciliation to the approved solo-developer policy. See the
+[ruleset operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md);
+the 22 November readback below is historical and superseded.
 
 ## Evidence-based task assessment
 
@@ -32,7 +39,7 @@ These counts describe task evidence, not overall percentage completion or formal
 
 | ID | Deliverable | Assessment | Remaining work |
 | --- | --- | --- | --- |
-| FND-01 | Repo governance, branch protection, CODEOWNERS | Partial enforcement. Owner-declared complete. | Apply and verify the solo-developer policy when GitHub plan eligibility allows |
+| FND-01 | Repo governance, branch protection, CODEOWNERS | Owner-declared governance complete; live enforcement remains pending #142. | Verify the active default-branch ruleset, 16 current CI contexts, solo-developer PR policy, resolved conversations, administrator enforcement and zero bypass. |
 | FND-02 | Pin toolchains and dependency lockfiles | Complete - CI scope | Continue toolchain/dependency maintenance |
 | FND-03 | Django microservice skeletons and health checks | Complete - CI scope | Production runtime/deployment tracked under FND-12 and FND-14 |
 | FND-04 | Flutter and Django web shells | Partial - mobile and local web shells | Live R1 service contracts and staging security profile remain open |
@@ -85,17 +92,33 @@ Web tests, local HTTP contract journeys and web Python scanning are wired into t
 
 ## FND-01 owner declaration
 
-The proposed main policy requires pull requests, all 12 CI checks, up-to-date branches, resolved conversations and administrator enforcement. Force pushes/deletion remain disabled. Mandatory approvals are zero; code-owner and latest-push approval requirements are disabled.
+The canonical policy in `.github/branch-protection/main.json` requires pull
+requests, all 16 current CI checks, up-to-date branches, resolved
+conversations, administrator enforcement, and no bypass. Deletion and
+non-fast-forward protections are preserved. Mandatory approvals are zero;
+code-owner and latest-push approval requirements are disabled. The live
+pre-application readback and subsequent effective readback are recorded in
+[#142](https://github.com/Markcino/KoloVibe/issues/142) and the
+[operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md).
 
 Mark records self-review in the PR checklist. CODEOWNERS identifies Mark's responsibility and does not require another person to approve his PR. This is an explicit solo-development workflow, not independent review evidence.
 
-Mark directed that FND-01 remain complete on 1 November 2026. The 10 November readback showed an unprotected main branch; the 22 November readback shows a ruleset without required checks (see above).
+Mark directed that the governance deliverable remain owner-declared complete
+on 1 November 2026. That declaration is distinct from GitHub enforcement.
+The current pre-application readback is dated 5 December and supersedes the
+10 and 22 November snapshots (see above).
 
 See [activation and acceptance](FND-01_repository_governance.md).
 
 ## Test-gated GHCR delivery
 
-The [container verification record](container-verification.md) describes the new publication pipeline. The shared build/scan plus all required API, Flutter, dependency/security and eight selected-service container checks must succeed for the same main push commit. PRs cannot publish. The pipeline preserves one image/SBOM artifact and publishes it once using `GITHUB_TOKEN`; no persistent credential enters source or images.
+The [container verification record](container-verification.md) describes the
+publication pipeline. Pull requests require the full 16-context set listed
+above: Django, Flutter, security/SBOM, osv-scan, disposable RabbitMQ,
+shared/media/web image build and scan, and the eight service image scans.
+The main push publication path depends on same-run quality gates; PRs cannot
+publish. The pipeline preserves verified image/SBOM artifacts and publishes
+only on the main push; no persistent credential enters source or images.
 
 The pinned shared image was published for `be03dbcc` and used for the recorded AWS staging rollout. The 10 November main workflow skipped publication after failing required jobs. See [container verification](container-verification.md#validation-and-remaining-evidence).
 

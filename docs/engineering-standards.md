@@ -37,6 +37,17 @@ There is no production deployment or security certification implied by the repos
 
 ## Repository protection
 
-Protect `main` with required pull requests, documented owner self-review, administrator enforcement, resolved conversations and up-to-date CI. For the sole-developer workflow, require zero approving reviews and disable mandatory code-owner and latest-push approvals. Require the API, Flutter, dependency and all eight container checks listed in [the protection policy](../.github/branch-protection/main.json). Disable force pushes and deletion. Apply classic branch protection or an equivalent reviewed ruleset; the committed JSON does not activate server-side enforcement.
+Protect `main` through the active default-branch repository ruleset with
+required pull requests, documented owner self-review, administrator
+enforcement, resolved conversations and strict/up-to-date CI. For the
+sole-developer workflow, require zero approving reviews and disable mandatory
+code-owner and latest-push approvals. Require exactly the 16 pull-request
+contexts listed in the [canonical ruleset payload](../.github/branch-protection/main.json):
+Django services, Flutter, security/SBOM, osv-scan, disposable RabbitMQ broker,
+shared/media/web image build and scans, and all eight service image scans.
+Keep bypass actors empty and preserve deletion/non-fast-forward protections.
+The JSON is policy-as-code, not proof of effective server-side enforcement;
+verify the active ruleset and branch-rule readback as documented in
+[FND-01](FND-01_repository_governance.md).
 
 Follow [FND-01 governance provenance](engineering/FND-01_repository_governance.md). FND-01 is owner-declared complete on 1 November 2026; that declaration is distinct from independently verified effective settings. Appointing another developer or reviewer is not required for this development workflow. No new independent branch-protection claim is made by the declaration.
