@@ -4,6 +4,9 @@ publisher confirms.
 Finance only publishes; it consumes no queue. Finance carries no staging capability (staging_runtime.capabilities), so
 only the local profile may build this app: a staging publisher needs the owner's approved broker plan first. Not
 imported by Django's HTTP settings.
+Local startup also requires explicit positive connect, publish and confirm timeouts in
+KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS, KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS and
+KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS; no production values are supplied here.
 """
 import os
 import ssl
@@ -23,11 +26,24 @@ def validate_broker_url(value: str) -> str:
     return value
 
 
+def _timeout(name):
+    try:
+        value = int(os.environ[name])
+    except (KeyError, ValueError):
+        raise RuntimeError(f"{name} must be a positive whole number of seconds") from None
+    if value <= 0:
+        raise RuntimeError(f"{name} must be a positive whole number of seconds")
+    return value
+
+
 def build_app(name="kolovibe-finance"):
     if os.getenv("KOLOVIBE_ENV") != "local":
         raise RuntimeError("Finance broker publishing is blocked outside local development until the broker plan is "
                            "approved")
     broker = validate_broker_url(os.getenv("KOLOVIBE_RABBITMQ_URL", ""))
+    connect_timeout = _timeout("KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS")
+    publish_timeout = _timeout("KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS")
+    confirm_timeout = _timeout("KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS")
     from celery import Celery
 
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "service.settings")
@@ -35,6 +51,8 @@ def build_app(name="kolovibe-finance"):
     app.conf.update(
         broker_url=broker, broker_use_ssl={"cert_reqs": ssl.CERT_REQUIRED},
         broker_connection_retry_on_startup=True, broker_transport_options={"confirm_publish": True},
+        broker_connection_timeout=connect_timeout, kolovibe_publish_timeout=publish_timeout,
+        kolovibe_confirm_timeout=confirm_timeout,
         broker_heartbeat=30, task_serializer="json", accept_content=["json"], result_backend=None,
         task_ignore_result=True, task_publish_retry=True,
         task_publish_retry_policy={"max_retries": 3, "interval_start": 0, "interval_step": 1, "interval_max": 3},

@@ -78,9 +78,11 @@ def finance_reset(arguments):
 
 
 def events_worker(arguments):
-    """The worker entry point the shared image uses for every Celery role (staging_runtime.roles.run_celery). Blocks."""
+    """Run the real worker entry point with a test-only single-process Celery pool."""
+    from service.domain_worker import app
     from staging_runtime.roles import run_celery
 
+    app.conf.worker_pool = "solo"
     run_celery("service.domain_worker:app", "kolovibe.events")
     return {}
 

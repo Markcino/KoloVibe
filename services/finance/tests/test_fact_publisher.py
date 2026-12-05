@@ -6,8 +6,10 @@ import io
 import json
 import os
 import uuid
+from contextlib import nullcontext
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import yaml
@@ -24,6 +26,9 @@ from .test_payments import PaymentTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 EVENTS_RULES = {fact_publisher.SUCCEEDED: frozenset({"finance"}), fact_publisher.FAILED: frozenset({"finance"})}
+TIMEOUTS = {"KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "2",
+            "KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS": "3",
+            "KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS": "4"}
 
 
 class Recorder:
@@ -31,6 +36,10 @@ class Recorder:
 
     def __init__(self, error=None):
         self.sent, self.error = [], error
+        self.conf = SimpleNamespace(kolovibe_publish_timeout=3.0, kolovibe_confirm_timeout=4.0)
+
+    def connection_for_write(self):
+        return nullcontext(None)
 
     def send_task(self, name, **options):
         if self.error is not None:
@@ -48,6 +57,9 @@ class PublisherTestCase(PaymentTestCase):
             "KOLOVIBE_EVENT_TRUST": json.dumps({"finance": {"finance-test-1": public}})})
         environment.start()
         self.addCleanup(environment.stop)
+        producer_patch = patch("kombu.Producer")
+        self.producer = producer_patch.start()
+        self.addCleanup(producer_patch.stop)
         for name in ("KOLOVIBE_EVENT_SIGNING_KEY_FILE", "KOLOVIBE_EVENT_TRUST_FILE"):
             os.environ.pop(name, None)
 
@@ -69,6 +81,10 @@ class PublishTests(PublisherTestCase):
         self.assertEqual(name, "kolovibe.events.domain_event.v1")
         self.assertEqual((options["exchange"], options["routing_key"], options["task_id"], options["delivery_mode"]),
                          ("kolovibe.events", "kolovibe.events", str(fact.id), 2))
+        self.assertTrue(options["mandatory"])
+        self.assertEqual((options["timeout"], options["confirm_timeout"]), (3.0, 4.0))
+        self.assertIs(options["producer"], self.producer.return_value)
+        self.assertIs(self.producer.call_args.kwargs["on_return"], fact_publisher._reject_returned_message)
         self.assertTrue(options["queue"].no_declare and options["queue"].exchange.no_declare)  # write-only grant
         args = options["args"]
         self.assertEqual(self.verify(args), "finance")
@@ -154,6 +170,19 @@ class AtomicityTests(PublisherTestCase):
         self.assertEqual(fact_publisher.dispatch(app), 1)
         self.assertIsNotNone(PaymentFact.objects.get().published_at)
 
+    def test_returned_unroutable_fact_remains_unpublished(self):
+        self.settled()
+        producer = self.producer
+
+        class Returned(Recorder):
+            def send_task(self, name, **options):
+                producer.call_args.kwargs["on_return"](
+                    RuntimeError("unroutable"), options["exchange"], options["routing_key"], None)
+
+        with self.assertRaises(fact_publisher.UnpublishableFact):
+            fact_publisher.dispatch(Returned())
+        self.assertIsNone(PaymentFact.objects.get().published_at)
+
     def test_without_a_signing_key_nothing_is_sent_or_marked(self):
         self.settled()
         app = Recorder()
@@ -206,7 +235,22 @@ class BrokerConfigurationTests(SimpleTestCase):
         with patch.dict(os.environ, {"KOLOVIBE_ENV": "staging", "KOLOVIBE_RABBITMQ_URL": "amqps://u:p@h:5671/kv"}):
             with self.assertRaises(RuntimeError):
                 broker.build_app()
-        with patch.dict(os.environ, {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": "amqps://u:p@h:5671/kv"}):
+        with patch.dict(os.environ, {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": "amqps://u:p@h:5671/kv",
+                                     **TIMEOUTS}):
             app = broker.build_app()
         self.assertTrue(app.conf.broker_transport_options["confirm_publish"])
         self.assertEqual(app.conf.accept_content, ["json"])
+        self.assertEqual((app.conf.broker_connection_timeout, app.conf.kolovibe_publish_timeout,
+                          app.conf.kolovibe_confirm_timeout), (2.0, 3.0, 4.0))
+
+    def test_missing_or_invalid_timeout_fails_closed(self):
+        base = {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": "amqps://u:p@h:5671/kv", **TIMEOUTS}
+        for name in TIMEOUTS:
+            for value in ("", "0", "-1", "0.5", "nan", "inf", "not-a-number"):
+                with self.subTest(name=name, value=value), patch.dict(os.environ, {**base, name: value}, clear=True):
+                    with self.assertRaisesRegex(RuntimeError, name):
+                        broker.build_app()
+            with self.subTest(name=name, value="missing"), patch.dict(
+                    os.environ, {key: value for key, value in base.items() if key != name}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, name):
+                    broker.build_app()

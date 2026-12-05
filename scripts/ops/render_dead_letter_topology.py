@@ -7,6 +7,7 @@ can read it (the read grants match only each service's own work queue). Retentio
 
     python scripts/ops/render_dead_letter_topology.py --max-length <N> [--queue kolovibe.points ...] > fragment.json
 
+The proposed notification queue can be included with `--queue kolovibe.identity.notify` once its exchange exists.
 Importing it into a broker is an operator change that needs the owner's approved broker plan.
 """
 import argparse

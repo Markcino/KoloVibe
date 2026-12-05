@@ -4,10 +4,8 @@ classifies failures for the shared bounded-retry and dead-letter policy.
 The Finance keys are generated per test run (test_finance_facts.py); the policies are test data (tests/support.py).
 """
 import ast
-import io
 import json
 import os
-from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -22,10 +20,14 @@ from .test_finance_facts import FAILED, ROGUE_KEY, SUCCEEDED, FactTestCase
 
 SERVICE = Path(__file__).resolve().parents[1] / "service"
 BROKER_URL = "amqps://events:test-only@localhost:5671/kv"
+TIMEOUTS = {"KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "2",
+            "KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS": "3",
+            "KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS": "4"}
 
 
 def worker():
-    with patch.dict(os.environ, {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": BROKER_URL}):
+    with patch.dict(os.environ, {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": BROKER_URL,
+                                 "KOLOVIBE_DEAD_LETTER_MODE": "publish", **TIMEOUTS}):
         from service import domain_worker
     return domain_worker
 
@@ -118,18 +120,27 @@ class DeliveryPolicyTests(SimpleTestCase):
     def test_a_refused_message_is_dead_lettered_at_once_with_ids_only(self):
         event_id = str(uuid4())
         payload = {"data": {"order_id": str(uuid4()), "money": {"amount": "56.25", "currency": "USD"}}}
-        stderr = io.StringIO()
-        with patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "log"}), redirect_stderr(stderr):
+        with patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "publish"}), \
+                patch("service.delivery_policy.publish_dead_letter") as publish:
             self.assertIsNone(self.task.apply_delivery_policy(
                 event_signing.UnverifiedEvent("Unsigned domain event"), (event_id, SUCCEEDED, payload, None), {},
                 Request()))
-        record = json.loads(stderr.getvalue())["kolovibe_dead_letter"]
+        self.assertEqual(publish.call_args.kwargs, {"timeout": 3.0, "confirm_timeout": 4.0})
+        record = publish.call_args.args[2]
         self.assertEqual((record["service"], record["route"], record["event_id"], record["event_type"],
                           record["attempts"], record["failure_class"], record["error_type"]),
                          ("events", "kolovibe.events.domain_event.v1", event_id, SUCCEEDED, 1, "terminal",
                           "UnverifiedEvent"))
         for leaked in (payload["data"]["order_id"], "56.25", "Unsigned"):
-            self.assertNotIn(leaked, stderr.getvalue())
+            self.assertNotIn(leaked, json.dumps(record))
+
+    def test_delivery_stays_in_publish_mode_if_environment_changes_after_startup(self):
+        for mode in ("", "log", "invalid"):
+            with self.subTest(mode=mode), patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": mode}), \
+                    patch("service.delivery_policy.publish_dead_letter") as publish:
+                self.assertIsNone(self.task.apply_delivery_policy(
+                    event_signing.UnverifiedEvent("bad"), (str(uuid4()), SUCCEEDED, {}, None), {}, Request()))
+                publish.assert_called_once()
 
     def test_the_task_uses_the_shared_policy_and_its_own_queue(self):
         self.assertEqual((self.task.name, self.worker.QUEUE), ("kolovibe.events.domain_event.v1", "kolovibe.events"))
@@ -166,3 +177,28 @@ class DeliveryPolicyTests(SimpleTestCase):
         with patch.dict(os.environ, {"KOLOVIBE_ENV": "staging", "KOLOVIBE_RABBITMQ_URL": BROKER_URL}):
             with self.assertRaises(RuntimeError):
                 broker.build_app("kolovibe.events", "kolovibe-events")
+        for mode in ("", "log", "invalid"):
+            with self.subTest(mode=mode), patch.dict(os.environ, {
+                    "KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": BROKER_URL,
+                    "KOLOVIBE_DEAD_LETTER_MODE": mode}):
+                with self.assertRaisesRegex(RuntimeError, "DEAD_LETTER_MODE=publish"):
+                    broker.build_app("kolovibe.events", "kolovibe-events")
+
+    def test_worker_requires_explicit_finite_positive_broker_timeouts(self):
+        from service import broker
+
+        base = {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": BROKER_URL,
+                "KOLOVIBE_DEAD_LETTER_MODE": "publish", **TIMEOUTS}
+        with patch.dict(os.environ, base, clear=True):
+            app = broker.build_app("kolovibe.events", "kolovibe-events")
+        self.assertEqual((app.conf.broker_connection_timeout, app.conf.kolovibe_publish_timeout,
+                          app.conf.kolovibe_confirm_timeout), (2.0, 3.0, 4.0))
+        for name in TIMEOUTS:
+            for value in ("", "0", "-1", "0.5", "nan", "inf", "not-a-number"):
+                with self.subTest(name=name, value=value), patch.dict(os.environ, {**base, name: value}, clear=True):
+                    with self.assertRaisesRegex(RuntimeError, name):
+                        broker.build_app("kolovibe.events", "kolovibe-events")
+            with self.subTest(name=name, value="missing"), patch.dict(
+                    os.environ, {key: value for key, value in base.items() if key != name}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, name):
+                    broker.build_app("kolovibe.events", "kolovibe-events")

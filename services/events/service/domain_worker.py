@@ -36,7 +36,9 @@ app = build_app(QUEUE, "kolovibe-events")
 
 
 @app.task(name="kolovibe.events.domain_event.v1", ignore_result=True,
-          base=consumer_task_base("events", QUEUE, transient=(TransientError,)))
+          base=consumer_task_base("events", QUEUE, transient=(TransientError,), required_dead_letter_mode="publish",
+                                  publish_timeout=app.conf.kolovibe_publish_timeout,
+                                  confirm_timeout=app.conf.kolovibe_confirm_timeout))
 def receive_event(event_id, event_type, payload, signature=None):
     """Verify, then apply one Finance payment fact once. Returns the finance_facts outcome code."""
     from .event_signing import verify_domain

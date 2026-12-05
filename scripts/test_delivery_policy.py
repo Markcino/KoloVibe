@@ -75,6 +75,15 @@ class DriftAndWiringTests(unittest.TestCase):
                     self.assertNotIn(private, keywords, f"{service}: {name} keeps a private retry option ({private})")
             self.assertTrue(found, f"{service}: {name} not found")
 
+    def test_notification_worker_uses_the_shared_policy(self):
+        tree = ast.parse((ROOT / "services" / "identity" / "service" / "notify_worker.py").read_text())
+        tasks = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                 and getattr(node.func, "attr", "") == "task"]
+        self.assertEqual(len(tasks), 1)
+        keywords = {keyword.arg: keyword.value for keyword in tasks[0].keywords}
+        base = keywords.get("base")
+        self.assertTrue(isinstance(base, ast.Call) and getattr(base.func, "id", "") == "consumer_task_base")
+
 
 class ScheduleTests(unittest.TestCase):
     def test_owner_numbers(self):
@@ -193,12 +202,87 @@ class TaskPolicyTests(unittest.TestCase):
         self.assertEqual((record["attempts"], record["failure_class"]), (1, "terminal"))
         self.assertNotIn("person@example.test", lines)
 
+    def test_retry_publish_failure_requeues_original_after_pause_without_leaking_error(self):
+        from celery.exceptions import Reject
+
+        sleep = MagicMock()
+        task = task_class(sleep=sleep)
+        task.push_request(called_directly=False, is_eager=False, retries=0, id="test-retry")
+        try:
+            with patch.object(task, "signature_from_request") as signature, \
+                    patch("kombu.Producer") as producer, patch("sys.stderr") as stderr:
+                signature.return_value.apply_async.side_effect = ConnectionError("secret broker error")
+                with self.assertRaises(Reject) as raised:
+                    task.apply_delivery_policy(policy.TransientError(), ("e", "x.y", {}), {}, Request(0))
+        finally:
+            task.pop_request()
+        self.assertTrue(raised.exception.requeue)
+        sleep.assert_called_once_with(policy.UNAVAILABLE_PAUSE_SECONDS)
+        self.assertNotIn("secret broker error", str(stderr.write.call_args_list))
+        self.assertTrue(signature.call_args.kwargs["mandatory"])
+        self.assertIs(signature.call_args.kwargs["producer"], producer.return_value)
+        self.assertIs(producer.call_args.kwargs["on_return"], policy._reject_returned_message)
+
+    def test_retry_with_dedicated_producer_republishes_through_celery(self):
+        from celery.exceptions import Retry
+        from kombu import Producer
+
+        task = task_class(sleep=lambda seconds: None, publish_timeout=3, confirm_timeout=4)
+        task.push_request(called_directly=False, is_eager=False, retries=0, id="test-retry",
+                          args=("e", "x.y", {}), kwargs={},
+                          delivery_info={"exchange": "", "routing_key": "kolovibe.points"})
+        try:
+            original_publish = Producer.publish
+            with patch.object(Producer, "publish", autospec=True, side_effect=original_publish) as publish:
+                with self.assertRaises(Retry):
+                    task.apply_delivery_policy(policy.TransientError(), ("e", "x.y", {}), {}, Request(0))
+            self.assertTrue(publish.call_args.kwargs["mandatory"])
+            self.assertEqual((publish.call_args.kwargs["timeout"], publish.call_args.kwargs["confirm_timeout"]), (3, 4))
+        finally:
+            task.pop_request()
+        with task.app.connection_for_read() as connection:
+            queue = connection.SimpleQueue("kolovibe.points")
+            try:
+                message = queue.get(block=False)
+                self.assertEqual(message.headers["retries"], 1)
+                self.assertEqual(message.payload[0], ["e", "x.y", {}])
+                message.ack()
+            finally:
+                queue.close()
+
+    def test_outage_logging_or_pause_failure_still_requeues_original(self):
+        from celery.exceptions import Reject
+
+        for failed in ("log", "sleep"):
+            sleep = MagicMock(side_effect=OSError("private failure") if failed == "sleep" else None)
+            task = task_class(sleep=sleep)
+            with self.subTest(failed=failed), patch.object(task, "retry", side_effect=Reject("retry", requeue=False)), \
+                    patch.object(policy, "_log", side_effect=OSError("private failure") if failed == "log" else None):
+                with self.assertRaises(Reject) as raised:
+                    task.apply_delivery_policy(policy.TransientError(), ("e", "x.y", {}), {}, Request(0))
+            self.assertTrue(raised.exception.requeue)
+            self.assertNotIn("private failure", str(raised.exception))
+            sleep.assert_called_once_with(policy.UNAVAILABLE_PAUSE_SECONDS)
+
     def test_publish_mode_stores_the_record_and_acknowledges(self):
         with patch.object(policy, "publish_dead_letter") as publish:
             (kind, result), _ = self.apply(ValueError(), 0, mode="publish")
         self.assertEqual(kind, "handled")
         publish.assert_called_once()
         self.assertEqual(publish.call_args.args[1], "kolovibe.points")
+
+    def test_configured_timeouts_reach_retry_and_dead_letter_publishers(self):
+        from celery.exceptions import Retry
+
+        task = task_class(sleep=lambda seconds: None, publish_timeout=3, confirm_timeout=4)
+        with patch.object(task, "retry", side_effect=Retry()) as retry:
+            with self.assertRaises(Retry):
+                task.apply_delivery_policy(policy.TransientError(), ("e", "x.y", {}), {}, Request(0))
+        self.assertEqual((retry.call_args.kwargs["timeout"], retry.call_args.kwargs["confirm_timeout"]), (3, 4))
+        with patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "publish"}), \
+                patch.object(policy, "publish_dead_letter") as publish:
+            task.apply_delivery_policy(ValueError(), ("e", "x.y", {}), {}, Request(0))
+        self.assertEqual(publish.call_args.kwargs, {"timeout": 3, "confirm_timeout": 4})
 
     def test_publish_mode_never_acknowledges_when_the_record_cannot_be_stored(self):
         from celery.exceptions import Reject
@@ -210,10 +294,30 @@ class TaskPolicyTests(unittest.TestCase):
         self.assertTrue(raised.exception.requeue)
         self.assertEqual(publish.call_count, policy.UNAVAILABLE_PUBLISH_ATTEMPTS)
 
+    def test_dead_letter_outage_logging_or_pause_failure_still_requeues_original(self):
+        from celery.exceptions import Reject
+
+        for failed in ("log", "sleep"):
+            sleep = MagicMock(side_effect=OSError("private failure") if failed == "sleep" else None)
+            task = task_class(sleep=sleep)
+            with self.subTest(failed=failed), patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "publish"}), \
+                    patch.object(policy, "publish_dead_letter", side_effect=ConnectionError()), \
+                    patch.object(policy, "_log", side_effect=OSError("private failure") if failed == "log" else None):
+                with self.assertRaises(Reject) as raised:
+                    task.apply_delivery_policy(ValueError(), ("e", "x.y", {}), {}, Request(0))
+            self.assertTrue(raised.exception.requeue)
+            self.assertNotIn("private failure", str(raised.exception))
+            sleep.assert_called_once_with(policy.UNAVAILABLE_PAUSE_SECONDS)
+
     def test_an_unknown_mode_refuses_to_start(self):
         with patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "drop"}):
             with self.assertRaises(RuntimeError):
                 task_class()
+
+    def test_a_required_mode_must_match_at_startup(self):
+        with patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "log"}):
+            with self.assertRaises(RuntimeError):
+                task_class(required_dead_letter_mode="publish")
 
     def test_a_direct_call_is_not_wrapped(self):
         # Tests and the in-process pipeline harness call the task body directly; its exception must propagate.
@@ -221,15 +325,32 @@ class TaskPolicyTests(unittest.TestCase):
             self.task("8d0c1b4e-58f1-4d2c-9f2e-0d8f4c0b9a11", "x.y", {})
 
     def test_the_publish_is_confirmed_mandatory_and_on_the_services_own_exchange(self):
-        producer = MagicMock()
         app = MagicMock()
-        app.producer_or_acquire.return_value.__enter__.return_value = producer
-        policy.publish_dead_letter(app, "kolovibe.points", {"event_id": None})
+        with patch("kombu.Producer") as producer:
+            policy.publish_dead_letter(app, "kolovibe.points", {"event_id": None}, timeout=3, confirm_timeout=4)
+        self.assertIs(producer.call_args.kwargs["on_return"], policy._reject_returned_message)
+        self.assertFalse(producer.call_args.kwargs["auto_declare"])
+        producer = producer.return_value
         options = producer.publish.call_args.kwargs
         self.assertEqual((options["exchange"].name, options["routing_key"], options["mandatory"],
                           options["delivery_mode"], options["declare"]),
                          ("kolovibe.points", "kolovibe.points.deadletter", True, 2, []))
         self.assertTrue(options["exchange"].no_declare)
+        self.assertEqual((options["timeout"], options["confirm_timeout"]), (3, 4))
+
+    def test_a_broker_return_keeps_the_delivery_unacknowledged(self):
+        from celery.exceptions import Reject
+
+        def returned(*args, **kwargs):
+            policy._reject_returned_message(RuntimeError("NO_ROUTE"), "exchange", "route", None)
+
+        with patch("kombu.Producer") as producer, patch.dict(
+                os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "publish"}), patch("sys.stderr"):
+            producer.return_value.publish.side_effect = returned
+            with self.assertRaises(Reject) as raised:
+                self.task.apply_delivery_policy(ValueError(), ("e", "x.y", {}), {}, Request(0))
+        self.assertTrue(raised.exception.requeue)
+        self.assertEqual(producer.return_value.publish.call_count, policy.UNAVAILABLE_PUBLISH_ATTEMPTS)
 
 
 class TopologyTests(unittest.TestCase):
@@ -251,6 +372,14 @@ class TopologyTests(unittest.TestCase):
             self.assertIn({"source": queue, "vhost": "/kolovibe", "destination": queue + ".deadletter",
                            "destination_type": "queue", "routing_key": queue + ".deadletter", "arguments": {}},
                           fragment["bindings"])
+    def test_notification_topology_is_explicit_until_its_exchange_is_provisioned(self):
+        notify = "kolovibe.identity.notify"
+        self.assertNotIn(notify + ".deadletter", {q["name"] for q in self.render.topology(5000)["queues"]})
+        fragment = self.render.topology(5000, queues=(notify,))
+        self.assertEqual(fragment["queues"][0]["name"], notify + ".deadletter")
+        self.assertEqual(fragment["bindings"], [
+            {"source": notify, "vhost": "/kolovibe", "destination": notify + ".deadletter",
+             "destination_type": "queue", "routing_key": notify + ".deadletter", "arguments": {}}])
 
     def test_the_length_bound_has_no_default(self):
         with self.assertRaises(SystemExit), patch("sys.stderr"):
@@ -263,11 +392,14 @@ class TopologyTests(unittest.TestCase):
         import re
         import generate_r1_secrets as gen
 
-        grants = {**gen.BROKER_PERMISSIONS, **gen.PROPOSED_BROKER_PERMISSIONS,
-                  **gen.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS}
-        for queue in self.render.topology(10)["queues"]:
-            for service, (_configure, _write, read) in grants.items():
-                self.assertIsNone(re.search(read, queue["name"]), f"{service} could read {queue['name']}")
+        grants = (gen.BROKER_PERMISSIONS, gen.PROPOSED_BROKER_PERMISSIONS,
+                  gen.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS, gen.PROPOSED_NOTIFY_BROKER_PERMISSIONS)
+        queues = self.render.topology(10)["queues"] + self.render.topology(
+            10, queues=("kolovibe.identity.notify",))["queues"]
+        for queue in queues:
+            for grant_set in grants:
+                for service, (_configure, _write, read) in grant_set.items():
+                    self.assertIsNone(re.search(read, queue["name"]), f"{service} could read {queue['name']}")
 
 
 if __name__ == "__main__":

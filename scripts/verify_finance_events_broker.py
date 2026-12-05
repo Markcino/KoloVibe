@@ -3,7 +3,8 @@
 On a private, disposable RabbitMQ (the harness of scripts/verify_event_pipeline_broker.py: TLS on 5671 only, a
 throwaway CA) with the two PROPOSED least-privilege accounts from generate_r1_secrets.PROPOSED_FINANCE_EVENTS_*, the
 real Finance publisher sends committed facts and the production worker entry point (staging_runtime.roles.run_celery)
-runs Events' domain worker. Each service uses its own disposable SQLite database (scripts/finance_events_steps.py).
+runs Events' domain worker with a test-only solo pool. Each service uses its own disposable SQLite database
+(scripts/finance_events_steps.py). This does not verify the production prefork pool or worker-process lifecycle.
 
 What this proves:
   1. a committed Finance fact crosses the real broker, is verified and recorded once in Events' inbox;
@@ -12,6 +13,7 @@ What this proves:
      allowed for the type are dead-lettered at once with ids only, and never reach the inbox;
   4. Finance can WRITE to the Events exchange and do nothing else; Events cannot reach another exchange or read its
      own dead-letter queue.
+  5. an unroutable mandatory publish remains in the Finance outbox and succeeds after its binding is restored.
 
 It does not prove the deployed broker, its definitions or its sizing; applying the grants needs the owner's approved
 broker plan. Needs RabbitMQ and openssl, an unprivileged user and a free port 5671 (set KOLOVIBE_RABBITMQ_SBIN as for
@@ -65,6 +67,29 @@ def keypair(key_id):
     return {"key_id": key_id, "private_key": base64.b64encode(seed).decode()}, base64.b64encode(public).decode()
 
 
+def child_environments(directory, broker, finance_key, trust):
+    base = {
+        "PATH": os.defpath,
+        "HOME": str(directory),
+        "TMPDIR": str(directory),
+        "KOLOVIBE_ENV": "local",
+        "DJANGO_SECRET_KEY": secrets.token_urlsafe(48),
+        "KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "10",
+        "KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS": "10",
+        "KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS": "10",
+        "SSL_CERT_FILE": str(broker.ca),
+        "PYTHONPATH": str(ROOT / "services"),
+    }
+    return {
+        "finance": dict(base, KOLOVIBE_STEPS_DATABASE=str(Path(directory) / "finance.sqlite3"),
+                        KOLOVIBE_RABBITMQ_URL=broker.url("finance"),
+                        KOLOVIBE_EVENT_SIGNING_KEY=json.dumps(finance_key)),
+        "events": dict(base, KOLOVIBE_STEPS_DATABASE=str(Path(directory) / "events.sqlite3"),
+                       KOLOVIBE_RABBITMQ_URL=broker.url("events"),
+                       KOLOVIBE_EVENT_TRUST=json.dumps(trust), KOLOVIBE_DEAD_LETTER_MODE="publish"),
+    }
+
+
 class FinanceEventsBroker(Broker):
     """The shared harness, provisioned with the Finance and Events accounts instead of the R1 three."""
 
@@ -105,7 +130,7 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         cls.stack = []
         try:
             cls.directory = tempfile.mkdtemp(prefix="kolovibe-fin-ev-")
-            cls.stack.append(lambda: shutil.rmtree(cls.directory, ignore_errors=True))
+            cls.stack.append(cls.cleanup_directory)
             cls.broker = FinanceEventsBroker(cls.directory)
             cls.stack.append(cls.broker.stop)
             cls.broker.start()
@@ -113,17 +138,7 @@ class FinanceEventsBrokerTests(unittest.TestCase):
             cls.points_key, points_public = keypair("points-test-1")
             cls.rogue_key, _ = keypair("finance-test-1")  # same key id, a key Events does not trust
             trust = {"finance": {"finance-test-1": finance_public}, "points": {"points-test-1": points_public}}
-            base = {name: value for name, value in os.environ.items() if not name.startswith("KOLOVIBE_")}
-            base.update(KOLOVIBE_ENV="local", DJANGO_SECRET_KEY=secrets.token_urlsafe(48),
-                        SSL_CERT_FILE=str(cls.broker.ca), PYTHONPATH=str(ROOT / "services"))
-            cls.env = {
-                "finance": dict(base, KOLOVIBE_STEPS_DATABASE=str(Path(cls.directory) / "finance.sqlite3"),
-                                KOLOVIBE_RABBITMQ_URL=cls.broker.url("finance"),
-                                KOLOVIBE_EVENT_SIGNING_KEY=json.dumps(cls.finance_key)),
-                "events": dict(base, KOLOVIBE_STEPS_DATABASE=str(Path(cls.directory) / "events.sqlite3"),
-                               KOLOVIBE_RABBITMQ_URL=cls.broker.url("events"),
-                               KOLOVIBE_EVENT_TRUST=json.dumps(trust), KOLOVIBE_DEAD_LETTER_MODE="publish"),
-            }
+            cls.env = child_environments(cls.directory, cls.broker, cls.finance_key, trust)
             for service in ("finance", "events"):
                 cls.run_step(service, "migrate")
             cls.log = open(Path(cls.directory) / "events-worker.log", "wb")
@@ -134,27 +149,45 @@ class FinanceEventsBrokerTests(unittest.TestCase):
                        "The Events worker never registered a consumer")
             if cls.worker.poll() is not None:
                 raise RuntimeError("Events worker exited: " + Path(cls.directory, "events-worker.log").read_text()[-800:])
-        except BaseException:
-            cls.tearDownClass()
+        except BaseException as setup_error:
+            try:
+                cls.tearDownClass()
+            except BaseException as cleanup_error:
+                raise BaseExceptionGroup("Harness setup and cleanup failed", [setup_error, cleanup_error]) from None
             raise
 
     @classmethod
     def stop_worker(cls):
-        if cls.worker.poll() is None:
-            cls.worker.terminate()
-            try:
-                cls.worker.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                cls.worker.kill()
-        cls.log.close()
+        try:
+            if cls.worker.poll() is None:
+                cls.worker.terminate()
+                try:
+                    cls.worker.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    cls.worker.kill()
+                    cls.worker.wait(timeout=30)
+        finally:
+            cls.log.close()
+
+    @classmethod
+    def cleanup_directory(cls):
+        worker = getattr(cls, "worker", None)
+        broker = getattr(cls, "broker", None)
+        if ((worker is not None and worker.poll() is None) or
+                (broker is not None and broker.process is not None and broker.process.poll() is None)):
+            raise RuntimeError(f"Disposable processes still running; preserving {cls.directory}")
+        shutil.rmtree(cls.directory)
 
     @classmethod
     def tearDownClass(cls):
+        failures = []
         while cls.stack:
             try:
                 cls.stack.pop()()
-            except Exception as error:  # keep tearing down; report the type only
-                print("teardown:", type(error).__name__, file=sys.stderr)
+            except Exception as error:
+                failures.append(error)
+        if failures:
+            raise RuntimeError(f"Disposable harness cleanup failed ({len(failures)} errors)") from failures[0]
 
     @classmethod
     def run_step(cls, service, name, **arguments):
@@ -274,6 +307,23 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         self.assertEqual(self.attempt("events", lambda c: c.default_channel.basic_get(IDENTITY)), "AccessRefused")
         self.assertEqual(self.attempt("events", lambda c: c.default_channel.basic_get(DEAD_LETTER)), "AccessRefused")
         self.assertIsNone(self.worker.poll(), "the worker died")
+
+    def test_6_unroutable_fact_stays_in_outbox_until_binding_is_restored(self):
+        fact = self.run_step("finance", "failed_fact")
+        with self.broker.connection("admin") as connection:
+            channel = connection.default_channel
+            channel.queue_unbind(queue=EVENTS, exchange=EVENTS, routing_key=EVENTS)
+            try:
+                result = self.run_step("finance", "dispatch")
+                self.assertEqual((result["sent"], result["errors"], result["unpublished"]),
+                                 (0, ["UnpublishableFact"], 1))
+            finally:
+                channel.queue_bind(queue=EVENTS, exchange=EVENTS, routing_key=EVENTS)
+        result = self.run_step("finance", "dispatch")
+        self.assertEqual((result["sent"], result["errors"], result["unpublished"]), (1, [], 0))
+        eventually(lambda: [f for f in self.state()["facts"] if f[0] == fact["fact_id"]], 45,
+                   "the restored binding did not deliver the fact")
+        self.drained()
 
 
 if __name__ == "__main__":

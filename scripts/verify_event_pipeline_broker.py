@@ -98,7 +98,8 @@ class Broker:
             path.chmod(0o600)
         (self.base / "plugins").write_text("[].\n")
         (self.base / "rabbitmq.conf").write_text(
-            f"listeners.tcp = none\nlisteners.ssl.default = {TLS_PORT}\n"
+            f"listeners.tcp = none\nlisteners.ssl.1 = 127.0.0.1:{TLS_PORT}\n"
+            "distribution.listener.interface = 127.0.0.1\n"
             f"ssl_options.cacertfile = {self.ca}\nssl_options.certfile = {cert}\nssl_options.keyfile = {key}\n"
             "ssl_options.verify = verify_none\nssl_options.fail_if_no_peer_cert = false\n"
             "loopback_users.guest = false\nlog.console = false\n")
@@ -143,6 +144,7 @@ class Broker:
                 self.process.wait(timeout=60)
             except (subprocess.TimeoutExpired, RuntimeError):
                 self.process.kill()
+                self.process.wait(timeout=60)
 
     def user(self, service):
         return "kv_admin" if service == "admin" else gen.BROKER_ACCOUNTS[service]

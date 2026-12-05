@@ -14,7 +14,7 @@ This module only moves committed facts to RabbitMQ:
 - it refuses to send a row whose stored hash does not match its data, or whose data names another payment;
 - it publishes to the pre-provisioned `kolovibe.events` exchange with an explicit routing key, never the default
   exchange and never declaring anything (Finance holds only a WRITE grant on that exchange,
-  generate_r1_secrets.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS), persistent and with publisher confirms;
+  generate_r1_secrets.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS), persistent, mandatory and with publisher confirms;
 - it marks the row published in the same transaction, after the broker confirmed. If that commit fails the fact is sent
   again later: delivery is at least once, and Events' inbox makes it effectively once.
 
@@ -39,6 +39,11 @@ class UnpublishableFact(RuntimeError):
     """A stored fact that does not agree with itself. It is never sent; an operator must investigate."""
 
 
+def _reject_returned_message(error, exchange, routing_key, message):
+    """Keep the outbox unpublished when the broker returns an unroutable message."""
+    raise UnpublishableFact(f"Payment fact was returned by broker: {exchange}/{routing_key}") from error
+
+
 def envelope(fact):
     """The deterministic domain-v1 envelope for one stored fact."""
     if fact.type not in TYPES:
@@ -61,6 +66,8 @@ def destination():
 
 def dispatch_one(celery_app, now=None):
     """Send the oldest unpublished payment fact. Returns its id, or None when nothing is waiting."""
+    from kombu import Producer
+
     with transaction.atomic():
         fact = (PaymentFact.objects.select_for_update(skip_locked=True)
                 .filter(published_at__isnull=True, type__in=TYPES)
@@ -69,8 +76,12 @@ def dispatch_one(celery_app, now=None):
             return None
         body = envelope(fact)
         queue, options = destination()
-        celery_app.send_task(TASK, args=domain_wire_args(body, audience=AUDIENCE), queue=queue, task_id=str(fact.id),
-                             delivery_mode=2, **options)
+        with celery_app.connection_for_write() as connection:
+            producer = Producer(connection, auto_declare=False, on_return=_reject_returned_message)
+            celery_app.send_task(TASK, args=domain_wire_args(body, audience=AUDIENCE), queue=queue,
+                                 task_id=str(fact.id), producer=producer, delivery_mode=2, mandatory=True,
+                                 timeout=celery_app.conf.kolovibe_publish_timeout,
+                                 confirm_timeout=celery_app.conf.kolovibe_confirm_timeout, **options)
         PaymentFact.objects.filter(pk=fact.pk).update(published_at=now or timezone.now())
     return fact.id
 
