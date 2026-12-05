@@ -2,8 +2,8 @@
 that every journal has at least two postings and balances per currency (INV-01).
 
 The application already refuses these cases (service/ledger.py); the triggers stop a direct SQL write or a future
-code path from doing what the ledger forbids. A least-privilege INSERT-only runtime role (DR-EV-06 model) remains a
-deployment task and is not configured here.
+code path from doing what the ledger forbids. The Finance runtime privileges are configured by
+infra/postgres/schema_isolation.sql; the separate owner/migration role remains mandatory for these triggers.
 
 Corrected in place for #313: as first merged, this migration could not apply on PostgreSQL (the `%` in RAISE was read
 as a query placeholder, and the CASE in finance_check_journal() failed on service_journal rows). Finance had never been

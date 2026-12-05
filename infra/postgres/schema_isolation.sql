@@ -10,11 +10,18 @@
 -- never by the running service) is granted kolovibe_<svc> and connects with KOLOVIBE_DB_MIGRATION_ROLE=kolovibe_<svc>
 -- so every object it creates is owned by the owner role. A runtime login that can act as the owner could disable the
 -- append-only triggers of the ledger and audit stores, so it must never be a member of kolovibe_<svc>.
+--
+-- Finance is the approved exception to broad service DML: its journal and evidence tables are append-only, while a
+-- bounded set of current workflow tables needs explicit UPDATE columns. Finance receives SELECT/INSERT on its service
+-- tables, INSERT/SELECT/DELETE on the request nonce table, no access to infrastructure tables it does not use, and
+-- USAGE/SELECT (not UPDATE) on sequences. Re-run this file after Finance migrations so grants can be applied to the
+-- concrete tables and columns. No direct-SQL Finance readback role is created: approved Finance reads remain audited
+-- through the service, and no separate database reader is approved.
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 DO $do$
-DECLARE svc text; rolename text; runtime text;
+DECLARE svc text; rolename text; runtime text; relation regclass;
 BEGIN
-  FOREACH svc IN ARRAY ARRAY['gateway','identity','creators','content','engagement','points','moderation','audit','business'] LOOP
+  FOREACH svc IN ARRAY ARRAY['gateway','identity','creators','content','engagement','points','moderation','audit','business','finance'] LOOP
     rolename := 'kolovibe_' || svc;
     runtime := rolename || '_rt';
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = rolename) THEN
@@ -33,12 +40,68 @@ BEGIN
     EXECUTE format('ALTER TABLE %I.internal_request_nonce OWNER TO %I', svc, rolename);
     EXECUTE format('ALTER TABLE %I.event_outbox OWNER TO %I', svc, rolename);
     EXECUTE format('ALTER TABLE %I.event_inbox OWNER TO %I', svc, rolename);
-    -- Runtime privileges: data access only. Re-running this file also repairs grants on tables that already exist.
     EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', svc, runtime);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', svc, runtime);
-    EXECUTE format('GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA %I TO %I', svc, runtime);
-    EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', rolename, svc, runtime);
-    EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I', rolename, svc, runtime);
+    IF svc = 'finance' THEN
+      -- Replace broad/default grants defensively, including if this file was applied by an older draft.
+      EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA %I FROM %I', svc, runtime);
+      EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA %I FROM %I', svc, runtime);
+      EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA %I FROM PUBLIC', svc);
+      EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I REVOKE ALL ON TABLES FROM %I',
+                     rolename, svc, runtime);
+      EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I REVOKE ALL ON SEQUENCES FROM %I',
+                     rolename, svc, runtime);
+      EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC',
+                     rolename, svc);
+
+      -- Every Finance model is read/insert-only by default. Existing objects receive the same repair as future ones.
+      EXECUTE format('GRANT SELECT, INSERT ON TABLE %I.internal_request_nonce TO %I', svc, runtime);
+      FOR relation IN
+        SELECT c.oid::regclass
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = svc AND c.relkind IN ('r', 'p') AND c.relname LIKE 'service\_%' ESCAPE '\'
+      LOOP
+        EXECUTE format('GRANT SELECT, INSERT ON TABLE %s TO %I', relation, runtime);
+      END LOOP;
+      EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', svc, runtime);
+      EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT ON TABLES TO %I',
+                     rolename, svc, runtime);
+      EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT USAGE, SELECT ON SEQUENCES TO %I',
+                     rolename, svc, runtime);
+
+      -- Explicit mutable columns in the code that currently exists. Append-only journal/evidence and immutable setup
+      -- tables receive no UPDATE; PostgreSQL book-chain serialization uses a transaction advisory lock instead.
+      IF to_regclass(format('%I.%I', svc, 'service_period')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (state, closed_at) ON TABLE %I.service_period TO %I', svc, runtime);
+      END IF;
+      IF to_regclass(format('%I.%I', svc, 'service_balanceprojection')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (balance_minor, as_of_seq) ON TABLE %I.service_balanceprojection TO %I',
+                       svc, runtime);
+      END IF;
+      IF to_regclass(format('%I.%I', svc, 'service_payment')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (state, version, journal_id, failure_code, settled_at) ON TABLE %I.service_payment TO %I',
+                       svc, runtime);
+      END IF;
+      IF to_regclass(format('%I.%I', svc, 'service_paymentfact')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (published_at) ON TABLE %I.service_paymentfact TO %I', svc, runtime);
+      END IF;
+      IF to_regclass(format('%I.%I', svc, 'service_revenuerecord')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (state) ON TABLE %I.service_revenuerecord TO %I', svc, runtime);
+      END IF;
+      IF to_regclass(format('%I.%I', svc, 'service_sharingpolicyversion')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (status, approver_id, independent_evidence_ref, effective_from, effective_until, approved_at) '
+                       'ON TABLE %I.service_sharingpolicyversion TO %I', svc, runtime);
+      END IF;
+      EXECUTE format('GRANT DELETE ON TABLE %I.internal_request_nonce TO %I', svc, runtime);
+    ELSE
+      -- Existing services retain their reviewed broad DML contract.
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', svc, runtime);
+      EXECUTE format('GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA %I TO %I', svc, runtime);
+      EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I',
+                     rolename, svc, runtime);
+      EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I',
+                     rolename, svc, runtime);
+    END IF;
   END LOOP;
 END $do$;
 -- DBA must provision distinct LOGIN roles: one RUNTIME login per service granted exactly
