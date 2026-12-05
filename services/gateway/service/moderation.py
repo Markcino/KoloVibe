@@ -213,12 +213,12 @@ def moderation_endpoint(request, operation, target_id=None):
             allowed = {"cursor", "status"} | ({"target_type"} if comment_queue else set())
             if request.body or set(request.GET) - (allowed if operation in QUEUES - {"edit_queue"} else {"cursor"}) or any(len(request.GET.getlist(key)) > 1 for key in request.GET):
                 raise ValueError("Invalid queue request")
-            if comment_queue:
-                operation = "comment_" + operation
             cursor = request.GET.get("cursor")
             data = {"cursor": str(UUID(cursor)) if cursor is not None else None}
             if operation in QUEUES and "status" in request.GET:
                 data["status"] = request.GET["status"]
+            if comment_queue:
+                operation = "comment_" + operation
         elif operation in OWN_DETAILS | DETAILS | {"preview", "totals"}:
             if request.body or request.GET:
                 raise ValueError("Invalid record request")
