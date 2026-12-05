@@ -8,6 +8,7 @@ Each normal step prints one `RESULT <json>` line.
 import json
 import os
 import sys
+import time
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -184,12 +185,94 @@ def finance_reset(arguments):
 
 def events_worker(arguments):
     """Run the real worker entry point with a test-only single-process Celery pool."""
+    from pathlib import Path
+
     from service.domain_worker import app
     from staging_runtime.roles import run_celery
+
+    target = arguments.get("pause_event_id")
+    marker = arguments.get("pause_marker")
+    if target:
+        if not marker:
+            raise RuntimeError("pause_marker is required")
+        import service.api  # noqa: F401 - register operations before the task imports finance_facts
+        from service import finance_facts
+
+        receive = finance_facts.receive
+
+        def receive_then_hold(event_id, *args, **kwargs):
+            outcome = receive(event_id, *args, **kwargs)
+            if str(event_id) == target:
+                Path(marker).write_text(json.dumps({"event_id": str(event_id), "outcome": outcome}))
+                while True:
+                    time.sleep(30)
+            return outcome
+
+        finance_facts.receive = receive_then_hold
 
     app.conf.worker_pool = "solo"
     run_celery("service.domain_worker:app", "kolovibe.events")
     return {}
+
+
+def events_pending_order(arguments):
+    """Create a real pending Events order and held inventory for a Finance success fact."""
+    from django.test import RequestFactory
+    from django.utils import timezone
+    import service.api  # noqa: F401 - register operations before importing their dependency graph
+    from service import discovery
+    from service.api import dispatch
+    from service.models import Event, EventRevision, Organizer, OrganizerMembership, TicketType
+
+    now = timezone.now()
+    buyer = uuid.uuid4()
+    organizer = Organizer.objects.create(
+        display_name="Broker recovery", state="verified", verification_state="approved",
+        created_by_account_id=buyer,
+    )
+    OrganizerMembership.objects.create(
+        organizer=organizer, account_id=buyer, role="owner", granted_by_account_id=buyer,
+    )
+    event = Event.objects.create(
+        organizer=organizer, state="published", created_by_account_id=buyer,
+    )
+    revision = EventRevision.objects.create(
+        event=event, number=1, state="approved", submitted_by_account_id=buyer,
+        candidate={
+            "title": "PostgreSQL recovery",
+            "timezone": "Africa/Monrovia",
+            "starts_at": (now + timedelta(minutes=30)).isoformat(),
+            "ends_at": (now + timedelta(hours=3)).isoformat(),
+        },
+    )
+    discovery.refresh(event, revision)
+    ticket_type = TicketType.objects.create(
+        event=event, name="General", currency="USD", price_minor=1000, quantity_total=10,
+    )
+
+    def call(operation, data):
+        body = {
+            "actor_id": str(buyer), "role": "viewer", "mfa_verified": False, "email_verified": True,
+            "idempotency_key": f"broker-{uuid.uuid4().hex}", "origin": None, "data": data, "step_up": None,
+        }
+        request = RequestFactory().post(
+            "/internal/events/" + operation, json.dumps(body), content_type="application/json",
+        )
+        request.service_caller = "gateway"
+        response = dispatch(request, operation)
+        if response.status_code != 202:
+            raise RuntimeError(f"{operation} failed with {response.status_code}: {response.content!r}")
+        return json.loads(response.content)
+
+    held = call("reservation_create", {
+        "event_id": str(event.id),
+        "items": [{"ticket_type_id": str(ticket_type.id), "quantity": 2}],
+    })
+    order = call("order_create", {"event_id": str(event.id), "reservation_id": held["id"]})
+    return {
+        "buyer_id": str(buyer), "event_id": str(event.id), "order": order,
+        "reservation_id": held["id"], "ticket_type_id": str(ticket_type.id),
+    }
 
 
 def events_state(arguments):
@@ -202,29 +285,59 @@ def events_state(arguments):
 
 
 def events_inbox_transaction_probe(arguments):
-    """A failed consumer transaction must remove the inbox insert; the retry commits it once."""
+    """A failed ticket issuance must roll back the inbox and every domain mutation; retry commits them once."""
     from unittest.mock import patch
 
     from django.db import connection
     import service.api  # noqa: F401 - register the operation modules before ticketing imports finance_facts
     from service import finance_facts
-    from service.models import FinanceFact
+    from service.models import FinanceFact, Order, Reservation, Ticket, TicketType
 
     args = arguments["args"]
+    order_id = arguments["order_id"]
+    ticket_type_id = arguments["ticket_type_id"]
     before = FinanceFact.objects.filter(event_id=args[0]).count()
+    original_issue = finance_facts._issue
     error = None
+
+    def issue_then_interrupt(*issue_args, **issue_kwargs):
+        original_issue(*issue_args, **issue_kwargs)
+        raise RuntimeError("interrupted after inbox and ticket mutation")
+
     try:
-        with patch("service.finance_facts._failed", side_effect=RuntimeError("interrupted before consumer commit")):
+        with patch("service.finance_facts._issue", side_effect=issue_then_interrupt):
             finance_facts.receive(*args)
     except RuntimeError as raised:
         error = type(raised).__name__
-    after_rollback = FinanceFact.objects.filter(event_id=args[0]).count()
+    order = Order.objects.get(pk=order_id)
+    reservation = Reservation.objects.get(pk=order.reservation_id)
+    ticket_type = TicketType.objects.get(pk=ticket_type_id)
+    after_rollback = {
+        "inbox": FinanceFact.objects.filter(event_id=args[0]).count(),
+        "order_state": order.state,
+        "reservation_state": reservation.state,
+        "tickets": Ticket.objects.filter(order=order).count(),
+        "reserved": ticket_type.quantity_reserved,
+        "sold": ticket_type.quantity_sold,
+    }
+
     applied = finance_facts.receive(*args)
+    committed = {
+        "inbox": FinanceFact.objects.filter(event_id=args[0]).count(),
+        "order_state": Order.objects.get(pk=order_id).state,
+        "reservation_state": Reservation.objects.get(pk=order.reservation_id).state,
+        "tickets": Ticket.objects.filter(order_id=order_id).count(),
+    }
     duplicate = finance_facts.receive(*args)
+    committed_again = {
+        "inbox": FinanceFact.objects.filter(event_id=args[0]).count(),
+        "order_state": Order.objects.get(pk=order_id).state,
+        "reservation_state": Reservation.objects.get(pk=order.reservation_id).state,
+        "tickets": Ticket.objects.filter(order_id=order_id).count(),
+    }
     return {
         "vendor": connection.vendor, "error": error, "before": before, "after_rollback": after_rollback,
-        "after_commit": FinanceFact.objects.filter(event_id=args[0]).count(),
-        "outcomes": [applied, duplicate],
+        "after_commit": committed, "after_duplicate": committed_again, "outcomes": [applied, duplicate],
     }
 
 
@@ -235,6 +348,7 @@ STEPS = {("finance", "migrate"): migrate, ("finance", "failed_fact"): finance_fa
          ("finance", "dispatch_lost_confirmation"): finance_dispatch_lost_confirmation,
          ("finance", "state"): finance_state,
          ("events", "migrate"): migrate, ("events", "worker"): events_worker, ("events", "state"): events_state,
+         ("events", "pending_order"): events_pending_order,
          ("events", "inbox_transaction_probe"): events_inbox_transaction_probe}
 
 

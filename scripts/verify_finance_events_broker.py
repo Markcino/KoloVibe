@@ -16,8 +16,11 @@ What this proves:
   4. Finance can WRITE to the Events exchange and do nothing else; Events cannot reach another exchange or read its
      own dead-letter queue.
   5. an unroutable mandatory publish and a lost/unavailable publisher confirmation remain in the Finance outbox and
-     succeed after recovery; a worker/process interruption after broker acceptance rolls back published_at while the
-     same durable event is redelivered and deduplicated by the PostgreSQL inbox.
+     succeed after recovery; a Finance publisher process interruption after broker acceptance rolls back published_at
+     while the durable message remains available;
+  6. the Events consumer can execute and commit its PostgreSQL inbox/effect transaction, then be killed before task
+     return and broker acknowledgement; RabbitMQ requeues the delivery, and the restarted worker records a duplicate
+     without a second domain effect.
 
 It does not prove the deployed broker, its definitions or its sizing; applying the grants needs the owner's approved
 broker plan. Needs RabbitMQ and openssl, an unprivileged user and a free port 5671 (set KOLOVIBE_RABBITMQ_SBIN as for
@@ -53,6 +56,7 @@ EVENTS, IDENTITY = "kolovibe.events", "kolovibe.identity"
 DEAD_LETTER = EVENTS + ".deadletter"
 TASK = "kolovibe.events.domain_event.v1"
 FAILED = "kolovibe.finance.payment.failed.v1"
+SUCCEEDED = "kolovibe.finance.payment.succeeded.v1"
 ACCOUNTS = gen.PROPOSED_FINANCE_EVENTS_BROKER_ACCOUNTS
 GRANTS = gen.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS
 TEST_MAX_LENGTH = 1000  # test-only bound: the staging length is an owner decision
@@ -213,10 +217,13 @@ class FinanceEventsBrokerTests(unittest.TestCase):
                 log.close()
 
     @classmethod
-    def start_worker(cls):
+    def start_worker(cls, *, pause_event_id=None, pause_marker=None):
         cls.log = open(Path(cls.directory) / "events-worker.log", "ab")
+        arguments = {}
+        if pause_event_id is not None:
+            arguments = {"pause_event_id": str(pause_event_id), "pause_marker": str(pause_marker)}
         cls.worker = subprocess.Popen(
-            [sys.executable, str(STEPS), "events", "worker", "{}"], env=cls.env["events"],
+            [sys.executable, str(STEPS), "events", "worker", json.dumps(arguments)], env=cls.env["events"],
             stdout=cls.log, stderr=subprocess.STDOUT,
         )
         eventually(lambda: cls.broker.consumers(EVENTS) >= 1 or cls.worker.poll() is not None, 60,
@@ -301,6 +308,22 @@ class FinanceEventsBrokerTests(unittest.TestCase):
                                     "KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.finance_key)}):
             return signing.domain_wire_args(envelope, audience="events")
 
+    def signed_success(self, order):
+        payment = str(uuid.uuid4())
+        data = {
+            "order_id": order["id"],
+            "payment_id": payment,
+            "journal_id": str(uuid.uuid4()),
+            "money": order["total"],
+        }
+        envelope = signing.domain_envelope(
+            uuid.uuid4(), SUCCEEDED, producer="finance", aggregate_id=payment,
+            aggregate_version=2, data=data,
+        )
+        with patch.dict(os.environ, {"KOLOVIBE_ENV": "local",
+                                    "KOLOVIBE_EVENT_SIGNING_KEY": json.dumps(self.finance_key)}):
+            return signing.domain_wire_args(envelope, audience="events")
+
     def test_0_postgresql_transaction_rollback_commit_and_inbox_are_atomic(self):
         settled = self.run_step("finance", "transaction_probe")
         self.assertEqual(settled["vendor"], "postgresql")
@@ -312,10 +335,21 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         eventually(lambda: [row for row in self.state()["facts"] if row[0] == settled["commit"]["fact_id"]], 45,
                    "the committed outbox row was not consumed")
 
-        inbox = self.run_step("events", "inbox_transaction_probe", args=self.signed_failure())
+        pending = self.run_step("events", "pending_order")
+        inbox = self.run_step(
+            "events", "inbox_transaction_probe", args=self.signed_success(pending["order"]),
+            order_id=pending["order"]["id"], ticket_type_id=pending["ticket_type_id"],
+        )
         self.assertEqual((inbox["vendor"], inbox["error"], inbox["before"], inbox["after_rollback"]),
-                         ("postgresql", "RuntimeError", 0, 0))
-        self.assertEqual((inbox["after_commit"], inbox["outcomes"]), (1, ["unknown_order", "duplicate"]))
+                         ("postgresql", "RuntimeError", 0, {
+                             "inbox": 0, "order_state": "pending_payment", "reservation_state": "active",
+                             "tickets": 0, "reserved": 2, "sold": 0,
+                         }))
+        self.assertEqual(inbox["after_commit"], {
+            "inbox": 1, "order_state": "paid", "reservation_state": "converted", "tickets": 2,
+        })
+        self.assertEqual(inbox["after_duplicate"], inbox["after_commit"])
+        self.assertEqual(inbox["outcomes"], ["applied", "duplicate"])
 
     def test_1_a_committed_fact_crosses_the_real_broker_and_is_recorded_once(self):
         fact = self.run_step("finance", "failed_fact")
@@ -414,7 +448,7 @@ class FinanceEventsBrokerTests(unittest.TestCase):
                    "the restored binding did not deliver the fact")
         self.drained()
 
-    def test_7_finance_process_crash_and_events_worker_restart_recover_the_postgresql_outbox(self):
+    def test_7_finance_process_crash_after_publish_recovers_its_postgresql_outbox(self):
         self.stop_worker()
         fact = self.run_step("finance", "failed_fact")
         self.run_interrupted_step("finance", "dispatch_crash_after_publish")
@@ -433,6 +467,31 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         self.assertEqual((retry["errors"], retry["sent"], retry["unpublished"]), ([], 1, 0))
         self.drained()
         self.assertEqual(self.state(), before)
+
+    def test_9_killed_in_flight_delivery_is_redelivered_and_deduplicated_after_worker_restart(self):
+        fact = self.run_step("finance", "failed_fact")
+        self.stop_worker()
+        marker = Path(self.directory) / f"in-flight-{fact['fact_id']}.json"
+        self.start_worker(pause_event_id=fact["fact_id"], pause_marker=marker)
+        self.run_step("finance", "dispatch")
+        eventually(marker.exists, 45, "the worker never reached the after-receipt, before-ack pause")
+        self.assertEqual(self.broker.queue_state(EVENTS), (0, 1))
+        recorded = marker.read_text()
+        self.assertEqual(json.loads(recorded), {"event_id": fact["fact_id"], "outcome": "unknown_order"})
+
+        self.worker.kill()
+        self.worker.wait(timeout=30)
+        self.log.close()
+        eventually(lambda: self.broker.queue_state(EVENTS) == (1, 0), 45,
+                   "the killed worker's unacknowledged delivery was not requeued")
+        before = self.state()
+        self.assertEqual([row for row in before["facts"] if row[0] == fact["fact_id"]],
+                         [[fact["fact_id"], FAILED, "unknown_order"]])
+
+        self.start_worker()
+        self.drained()
+        eventually(lambda: self.state() == before, 30, "the redelivery changed the committed inbox state")
+        self.assertEqual(self.broker.queue_state(EVENTS), (0, 0))
 
     def test_8_unconfirmed_publish_keeps_postgresql_outbox_and_deduplicates_after_retry(self):
         self.stop_worker()
