@@ -62,7 +62,9 @@ void main() {
       expect(const ScreenRoute(144).valid, isTrue);
       expect(const ScreenRoute(0).valid, isFalse);
       expect(const ScreenRoute(145).isBusiness, isFalse);
-      expect(const ScreenRoute(153).valid, isFalse);
+      expect(const ScreenRoute(153).isEvents, isTrue);
+      expect(const ScreenRoute(154).isEvents, isTrue);
+      expect(const ScreenRoute(155).valid, isFalse);
       expect(const ScreenRoute(109).name, '/mobile/M-109');
     });
     test(

@@ -3,8 +3,8 @@ import '../account/live_account_repository.dart';
 import '../business/business_json.dart';
 import 'event_models.dart';
 
-/// The Events attendee operations the app calls (DOC-205; Gateway capabilities `event_discovery` and
-/// `event_checkout`), over the one authenticated client.
+/// The Events attendee operations the app calls (DOC-205; Gateway capabilities `event_discovery`, `event_checkout` and
+/// `event_tickets`), over the one authenticated client.
 ///
 /// Signed-in calls go through [LiveAccountRepository.authenticatedRequest]; the public reads go through
 /// [LiveAccountRepository.publicRequest] and work without a session. The app never sends an account, organizer,
@@ -145,4 +145,20 @@ class LiveEventsRepository {
 
   Future<TicketOrder> order(String orderId) async => TicketOrder.fromJson(
       await account.authenticatedRequest('/orders/${_id(orderId)}'));
+
+  /// The server derives ticket ownership from the authenticated account; the client never supplies an owner id.
+  Future<ResultPage<OwnedTicket>> tickets({String? cursor}) async => _parsePage(
+      await account.authenticatedRequest('/tickets', query: _page(cursor)),
+      'tickets',
+      OwnedTicket.fromJson);
+
+  Future<OwnedTicket> ticket(String ticketId) async {
+    final id = _id(ticketId);
+    final result =
+        OwnedTicket.fromJson(await account.authenticatedRequest('/tickets/$id'));
+    if (result.id.toLowerCase() != id.toLowerCase()) {
+      throw const FormatException('Invalid ticket');
+    }
+    return result;
+  }
 }

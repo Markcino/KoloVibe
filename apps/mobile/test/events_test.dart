@@ -1,6 +1,8 @@
-// Events attendee flows M-145..M-152 (#324 partial scope): the repository over a recording fake gateway, the screens
+// Events attendee flows M-145..M-154 (#324 partial scope): the repository over a recording fake gateway, the screens
 // with real parsing, the closed feature flag and the route range. Response shapes follow the merged Events service
 // (services/events/service/discovery.py, ticketing.py, orders.py) and DOC-205.
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kolovibe/app/app_dependencies.dart';
@@ -13,7 +15,9 @@ import 'package:kolovibe/features/events/event_checkout_screens.dart';
 import 'package:kolovibe/features/events/event_discovery_screens.dart';
 import 'package:kolovibe/features/events/event_models.dart';
 import 'package:kolovibe/features/events/event_screens.dart';
+import 'package:kolovibe/features/events/event_ticket_screens.dart';
 import 'package:kolovibe/features/events/live_events_repository.dart';
+import 'package:kolovibe/shared/widgets/kolo_components.dart';
 
 import 'support/audit_harness.dart' show AuditViewport, settleAsync;
 import 'support/business_harness.dart';
@@ -25,6 +29,8 @@ const typeB = '00000000-0000-4000-8000-0000000000a2';
 const typeC = '00000000-0000-4000-8000-0000000000a3';
 const reservationId = '00000000-0000-4000-8000-0000000000b2';
 const orderId = '00000000-0000-4000-8000-0000000000c2';
+const ownedTicketId = '00000000-0000-4000-8000-0000000000d2';
+const secondTicketId = '00000000-0000-4000-8000-0000000000d3';
 
 /// A clearly fake pricing snapshot digest: 64 lowercase hex characters (the shape DOC-205 requires), built at runtime
 /// from a repeated pattern so it carries no real hash or secret-like entropy.
@@ -91,6 +97,22 @@ Map<String, dynamic> orderJson({String state = 'pending_payment'}) => {
       'created_at': '2026-12-03T10:00:00+00:00',
     };
 
+Map<String, dynamic> ownedTicketJson(
+        {String id = ownedTicketId,
+        String state = 'issued',
+        String admission = 'not_admitted'}) =>
+    {
+      'id': id,
+      'state': state,
+      'version': 1,
+      'event_id': eventId,
+      'order_id': orderId,
+      'ticket_type_id': typeA,
+      'event_title': 'Monrovia Jazz Night',
+      'starts_at': '2026-12-20T18:00:00+00:00',
+      'admission_state': admission,
+    };
+
 Reply ok(Map<String, dynamic> body, [int status = 200]) =>
     (status: status, body: body);
 Reply page(List<Map<String, dynamic>> items, [String? next]) =>
@@ -112,6 +134,8 @@ Reply standard(Recorded r) => switch ((r.method, r.path)) {
       ('POST', '/events/$eventId/orders') => ok(orderJson(), 202),
       ('GET', '/orders') => page([orderJson()]),
       ('GET', '/orders/$orderId') => ok(orderJson()),
+      ('GET', '/tickets') => page([ownedTicketJson()]),
+      ('GET', '/tickets/$ownedTicketId') => ok(ownedTicketJson()),
       _ => failure(404),
     };
 
@@ -142,6 +166,42 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('repository', () {
+    test('own ticket reads use authenticated routes and bounded pagination',
+        () async {
+      final events = EventsBed();
+      final first = await events.repository.tickets(cursor: 'next');
+      expect(first.items.single.id, ownedTicketId);
+      expect(events.requests.last.path, '/tickets');
+      expect(events.requests.last.query, {'limit': '20', 'cursor': 'next'});
+      expect(events.requests.last.headers['Authorization'], 'Bearer access');
+      expect((await events.repository.ticket(ownedTicketId)).title,
+          'Monrovia Jazz Night');
+      expect(events.requests.last.path, '/tickets/$ownedTicketId');
+      await expectLater(
+          events.repository.ticket('not-an-id'), throwsArgumentError);
+      expect(events.requests.length, 2);
+    });
+
+    test('rejects malformed or contradictory ticket data', () {
+      expect(
+          () => OwnedTicket.fromJson(
+              {...ownedTicketJson(), 'admission_state': 'refunded'}),
+          throwsFormatException);
+      expect(
+          () => OwnedTicket.fromJson({...ownedTicketJson(), 'extra': true}),
+          throwsFormatException);
+      expect(
+          () => OwnedTicket.fromJson({...ownedTicketJson(), 'state': 'other'}),
+          throwsFormatException);
+    });
+
+    test('rejects a ticket detail response for another identifier', () async {
+      final events =
+          EventsBed(answer: (_) => ok(ownedTicketJson(id: secondTicketId)));
+      await expectLater(
+          events.repository.ticket(ownedTicketId), throwsFormatException);
+    });
+
     test('discovery is public: no session, bounded page, words and dates sent',
         () async {
       final events = EventsBed(signedIn: false);
@@ -280,6 +340,9 @@ void main() {
       await events.bed.back(tester);
       await events.bed.tap(tester, 'My orders');
       expect(events.bed.last, 'M-151:');
+      await events.bed.back(tester);
+      await events.bed.tap(tester, 'My tickets');
+      expect(events.bed.last, 'M-153:');
     });
 
     testWidgets('a search sends the words and an empty answer says so',
@@ -610,6 +673,154 @@ void main() {
     });
   });
 
+  group('M-153 and M-154 tickets', () {
+    testWidgets('lists own tickets and opens the ticket id', (tester) async {
+      final events = EventsBed();
+      await events.bed.pump(
+          tester,
+          (c) =>
+              EventMyTicketsScreen(repository: events.repository, catalog: c));
+      expect(find.text('Monrovia Jazz Night'), findsOneWidget);
+      expect(events.requests.single.headers['Authorization'], 'Bearer access');
+      await events.bed.tap(tester, 'Monrovia Jazz Night');
+      expect(events.bed.last, 'M-154:$ownedTicketId');
+    });
+
+    testWidgets('ticket row exposes a screen-reader tap action',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final events = EventsBed();
+      await events.bed.pump(
+          tester,
+          (c) =>
+              EventMyTicketsScreen(repository: events.repository, catalog: c));
+      final semantics =
+          tester.getSemantics(find.byType(KoloListRow)).getSemanticsData();
+      expect(semantics.hasAction(SemanticsAction.tap), isTrue);
+      expect(semantics.label, contains('Monrovia Jazz Night'));
+      expect(semantics.label, contains('Issued'));
+      handle.dispose();
+    });
+
+    testWidgets('empty and recoverable error states', (tester) async {
+      var fail = true;
+      final events =
+          EventsBed(answer: (_) => fail ? failure(503) : page([]));
+      await events.bed.pump(
+          tester,
+          (c) =>
+              EventMyTicketsScreen(repository: events.repository, catalog: c));
+      expect(find.text('Something went wrong'), findsOneWidget);
+      fail = false;
+      await events.bed.tap(tester, 'Try again');
+      expect(find.text('No tickets yet'), findsOneWidget);
+    });
+
+    testWidgets('a signed-out user sends no ticket request', (tester) async {
+      final events = EventsBed(signedIn: false);
+      await events.bed.pump(
+          tester,
+          (c) =>
+              EventMyTicketsScreen(repository: events.repository, catalog: c));
+      expect(find.text('Session expired'), findsOneWidget);
+      expect(events.requests, isEmpty);
+    });
+
+    testWidgets('pagination appends the next page', (tester) async {
+      final events = EventsBed(
+          answer: (r) => r.query.containsKey('cursor')
+              ? page([ownedTicketJson(id: secondTicketId)])
+              : page([ownedTicketJson()], 'next'));
+      await events.bed.pump(
+          tester,
+          (c) =>
+              EventMyTicketsScreen(repository: events.repository, catalog: c));
+      await events.bed.tap(tester, 'Show more');
+      expect(find.text('Monrovia Jazz Night'), findsNWidgets(2));
+      expect(events.requests.last.query['cursor'], 'next');
+    });
+
+    testWidgets('pagination clears private data when the session expires',
+        (tester) async {
+      final events = EventsBed(
+          answer: (r) => r.query.containsKey('cursor')
+              ? refused(401, 'unauthorized')
+              : page([ownedTicketJson()], 'next'));
+      await events.bed.pump(
+          tester,
+          (c) =>
+              EventMyTicketsScreen(repository: events.repository, catalog: c));
+      expect(find.text('Monrovia Jazz Night'), findsOneWidget);
+      await events.bed.tap(tester, 'Show more');
+      expect(find.text('Monrovia Jazz Night'), findsNothing);
+      expect(find.text('Session expired'), findsOneWidget);
+      await events.bed.tap(tester, 'Sign in');
+      expect(events.bed.last, 'M-004:');
+    });
+
+    testWidgets('detail shows truthful information without a QR request',
+        (tester) async {
+      final events = EventsBed();
+      await events.bed.pump(
+          tester,
+          (c) => EventOwnedTicketScreen(
+              repository: events.repository,
+              catalog: c,
+              ticketId: ownedTicketId));
+      expect(find.text('Monrovia Jazz Night'), findsOneWidget);
+      expect(find.text('Issued'), findsOneWidget);
+      expect(find.bySemanticsLabel('Event: Monrovia Jazz Night'),
+          findsOneWidget);
+      expect(find.text('QR credential unavailable'), findsOneWidget);
+      expect(events.requests.single.path, '/tickets/$ownedTicketId');
+      noOverflow(tester);
+    });
+
+    testWidgets('a missing or unauthorized ticket is not displayed',
+        (tester) async {
+      final events = EventsBed(answer: (_) => failure(404));
+      await events.bed.pump(
+          tester,
+          (c) => EventOwnedTicketScreen(
+              repository: events.repository,
+              catalog: c,
+              ticketId: ownedTicketId));
+      expect(find.text('Not found'), findsOneWidget);
+      expect(find.text('QR credential unavailable'), findsNothing);
+    });
+
+    testWidgets('ticket detail retries a recoverable failure', (tester) async {
+      var fail = true;
+      final events = EventsBed(
+          answer: (_) => fail ? failure(503) : ok(ownedTicketJson()));
+      await events.bed.pump(
+          tester,
+          (c) => EventOwnedTicketScreen(
+              repository: events.repository,
+              catalog: c,
+              ticketId: ownedTicketId));
+      expect(find.text('Something went wrong'), findsOneWidget);
+      fail = false;
+      await events.bed.tap(tester, 'Try again');
+      expect(find.text('Monrovia Jazz Night'), findsOneWidget);
+      expect(events.requests.map((request) => request.path),
+          ['/tickets/$ownedTicketId', '/tickets/$ownedTicketId']);
+    });
+
+    testWidgets('small screen and large text do not overflow', (tester) async {
+      final events = EventsBed();
+      await events.bed.pump(
+          tester,
+          (c) => EventOwnedTicketScreen(
+              repository: events.repository,
+              catalog: c,
+              ticketId: ownedTicketId),
+          viewport: AuditViewport.small,
+          textScale: 2);
+      noOverflow(tester);
+    });
+  });
+
   group('M-152 order status', () {
     testWidgets('shows the status, event, total and the payment note',
         (tester) async {
@@ -652,16 +863,16 @@ void main() {
             dependencies: deps,
             session: AppSession()));
 
-    test('Events own M-145 to M-152 and nothing else', () {
+    test('Events own M-145 to M-154 and nothing else', () {
       expect(EventScreens.first, 145);
-      expect(EventScreens.last, 152);
-      for (var screen = 145; screen <= 152; screen++) {
+      expect(EventScreens.last, 154);
+      for (var screen = 145; screen <= 154; screen++) {
         final route = ScreenRoute(screen);
         expect(route.valid && route.isEvents && !route.isBusiness, isTrue,
             reason: 'M-$screen');
       }
       expect(const ScreenRoute(144).isEvents, isFalse);
-      expect(const ScreenRoute(153).valid, isFalse);
+      expect(const ScreenRoute(155).valid, isFalse);
     });
 
     test('the flag is closed by default: no repository and no Events screens',
@@ -669,7 +880,7 @@ void main() {
       expect(EventsFeature.enabled, isFalse);
       final closed = AppDependencies.live('https://api.example.test/api/v1');
       expect(closed.liveEvents, isNull);
-      for (var screen = 145; screen <= 152; screen++) {
+      for (var screen = 145; screen <= 154; screen++) {
         expect(
             build(screen, closed, id: eventId), isA<EventsUnavailableScreen>(),
             reason: 'M-$screen');
@@ -692,6 +903,9 @@ void main() {
           build(150, open, id: reservationId), isA<EventReservationScreen>());
       expect(build(151, open), isA<EventMyOrdersScreen>());
       expect(build(152, open, id: orderId), isA<EventOrderScreen>());
+      expect(build(153, open), isA<EventMyTicketsScreen>());
+      expect(build(154, open, id: ownedTicketId),
+          isA<EventOwnedTicketScreen>());
       // A screen about one thing without its id falls back to discovery.
       expect(build(147, open), isA<EventDiscoverScreen>());
     });
