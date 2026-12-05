@@ -8,8 +8,10 @@ import uuid
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from django.core.management import call_command
+from django.db import IntegrityError
 from django.test import override_settings
 from django.utils import timezone
 
@@ -301,6 +303,25 @@ class ProviderContractTests(PaymentTestCase):
             payments.reconcile_daily(
                 adapter, day, self.statement(day, [wrong_day]))
         self.assertEqual(raised.exception.code, "provider_statement_day_mismatch")
+
+    def test_first_reconciliation_creation_retries_a_conflicted_day_lock_without_lookup_errors(self):
+        adapter = payment_providers.sandbox_provider()
+        day = timezone.now().astimezone(UTC).date() - timedelta(days=1)
+        statement = self.statement(day, [])
+        real_create = PaymentReconciliationRun.objects.create
+        attempts = {"count": 0}
+
+        def conflicted_once(*args, **kwargs):
+            attempts["count"] += 1
+            if attempts["count"] == 1:
+                raise IntegrityError("simulated first-insert race")
+            return real_create(*args, **kwargs)
+
+        with patch.object(PaymentReconciliationRun.objects, "create", side_effect=conflicted_once):
+            run = payments.reconcile_daily(adapter, day, statement)
+        self.assertEqual((run.revision, attempts["count"],
+                          PaymentReconciliationRun.objects.filter(
+                              provider="sandbox", reconciliation_date=day).count()), (1, 2, 1))
 
     def test_reconciliation_verifies_the_actual_journal_contract(self):
         payment = self.created()

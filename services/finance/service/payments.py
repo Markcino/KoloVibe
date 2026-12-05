@@ -31,12 +31,14 @@ from django.views.decorators.http import require_POST
 
 from . import fees, internal_client, ledger, money, payment_providers, policy, posting
 from .models import (Payment, PaymentFact, PaymentProviderOutcome, PaymentProviderSubmission,
-                     PaymentReconciliationRecord, PaymentReconciliationRun, PaymentWebhookReceipt)
+                     PaymentReconciliationDayLock, PaymentReconciliationRecord, PaymentReconciliationRun,
+                     PaymentWebhookReceipt)
 
 logger = logging.getLogger(__name__)
 MAX_BODY = 4096
 MAX_WEBHOOK_BODY = 64 * 1024
 MAX_PROVIDER_STATEMENT = 1024 * 1024
+MAX_RECONCILIATION_LOCK_RETRIES = 3
 MAX_INTENT_TTL = timedelta(hours=2)  # engineering bound: no hold lasts longer (Events policy bound, 120 minutes)
 HEX64 = frozenset("0123456789abcdef")
 ZERO = re.compile(r"0(\.0+)?")
@@ -476,43 +478,7 @@ def _expected_reconciliation_outcome(payment, outcome):
     }
 
 
-def reconcile_daily(adapter, reconciliation_date, statement_raw, *, completed_at=None):
-    """Compare an independently supplied completed-day provider statement with immutable Finance evidence.
-
-    Reconciliation never posts or repairs. Identical statement bytes return the same run. A changed statement for
-    a completed day creates a new append-only revision and supersedes the previous run. Current/future UTC days are
-    refused, because accepting them would freeze an incomplete provider day.
-    """
-    adapter = _approved_adapter(adapter)
-    if not isinstance(reconciliation_date, date) or isinstance(reconciliation_date, datetime):
-        raise ledger.LedgerError("reconciliation_date_invalid")
-    if not isinstance(statement_raw, bytes) or not statement_raw or len(statement_raw) > MAX_PROVIDER_STATEMENT:
-        raise ledger.LedgerError("provider_statement_invalid")
-    if reconciliation_date >= timezone.now().astimezone(UTC).date():
-        raise ledger.LedgerError("reconciliation_day_incomplete")
-    if completed_at is None:
-        completed_at = timezone.now()
-    if completed_at.tzinfo is None:
-        raise ledger.LedgerError("provider_timestamp")
-    day_end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
-    if completed_at.astimezone(UTC) < day_end:
-        raise ledger.LedgerError("reconciliation_day_incomplete")
-    try:
-        supplied = adapter.parse_reconciliation_statement(
-            statement_raw, reconciliation_date=reconciliation_date)
-        raw = [_entry_value(entry) for entry in supplied]
-    except (TypeError, ValueError):
-        raise ledger.LedgerError("provider_statement_invalid") from None
-    if any(datetime.fromisoformat(value["occurred_at"]).astimezone(UTC).date() != reconciliation_date
-           for value in raw):
-        raise ledger.LedgerError("provider_statement_day_mismatch")
-    input_hash = hashlib.sha256(statement_raw).hexdigest()
-    existing = PaymentReconciliationRun.objects.filter(
-        provider=adapter.name, reconciliation_date=reconciliation_date, input_hash=input_hash
-    ).first()
-    if existing is not None:
-        return existing
-
+def _reconciliation_rows(adapter, reconciliation_date, raw):
     grouped = defaultdict(list)
     for value in raw:
         grouped[value["provider_reference"]].append(value)
@@ -580,19 +546,72 @@ def reconcile_daily(adapter, reconciliation_date, statement_raw, *, completed_at
             "reason_codes": sorted(set(reason_codes)),
         })
 
+    return rows
+
+
+def _create_reconciliation_run(adapter, reconciliation_date, input_hash, completed_at, raw):
+    """Serialize first-run and correction creation behind a conflict-safe provider/day row."""
+    for attempt in range(MAX_RECONCILIATION_LOCK_RETRIES):
+        try:
+            with transaction.atomic():
+                PaymentReconciliationDayLock.objects.get_or_create(
+                    provider=adapter.name, reconciliation_date=reconciliation_date)
+                PaymentReconciliationDayLock.objects.select_for_update().get(
+                    provider=adapter.name, reconciliation_date=reconciliation_date)
+                existing = PaymentReconciliationRun.objects.filter(
+                    provider=adapter.name, reconciliation_date=reconciliation_date,
+                    input_hash=input_hash
+                ).first()
+                if existing is not None:
+                    return existing
+                latest = PaymentReconciliationRun.objects.filter(
+                    provider=adapter.name, reconciliation_date=reconciliation_date
+                ).order_by("-revision").first()
+                run = PaymentReconciliationRun.objects.create(
+                    provider=adapter.name, reconciliation_date=reconciliation_date,
+                    revision=1 if latest is None else latest.revision + 1, supersedes=latest,
+                    input_hash=input_hash, completed_at=completed_at)
+                PaymentReconciliationRecord.objects.bulk_create([
+                    PaymentReconciliationRecord(run=run, **row)
+                    for row in _reconciliation_rows(adapter, reconciliation_date, raw)
+                ])
+                return run
+        except IntegrityError:
+            if attempt + 1 == MAX_RECONCILIATION_LOCK_RETRIES:
+                raise ledger.LedgerError("reconciliation_conflict") from None
+    raise ledger.LedgerError("reconciliation_conflict")  # unreachable; documents the bounded retry contract
+
+
+def reconcile_daily(adapter, reconciliation_date, statement_raw, *, completed_at=None):
+    """Compare an independently supplied completed-day provider statement with immutable Finance evidence.
+
+    Reconciliation never posts or repairs. Identical statement bytes return the same run. A changed statement for
+    a completed day creates a new append-only revision and supersedes the previous run. Current/future UTC days are
+    refused, because accepting them would freeze an incomplete provider day.
+    """
+    adapter = _approved_adapter(adapter)
+    if not isinstance(reconciliation_date, date) or isinstance(reconciliation_date, datetime):
+        raise ledger.LedgerError("reconciliation_date_invalid")
+    if not isinstance(statement_raw, bytes) or not statement_raw or len(statement_raw) > MAX_PROVIDER_STATEMENT:
+        raise ledger.LedgerError("provider_statement_invalid")
+    if reconciliation_date >= timezone.now().astimezone(UTC).date():
+        raise ledger.LedgerError("reconciliation_day_incomplete")
+    if completed_at is None:
+        completed_at = timezone.now()
+    if completed_at.tzinfo is None:
+        raise ledger.LedgerError("provider_timestamp")
+    day_end = datetime.combine(reconciliation_date + timedelta(days=1), time.min, tzinfo=UTC)
+    if completed_at.astimezone(UTC) < day_end:
+        raise ledger.LedgerError("reconciliation_day_incomplete")
     try:
-        with transaction.atomic():
-            latest = PaymentReconciliationRun.objects.select_for_update().filter(
-                provider=adapter.name, reconciliation_date=reconciliation_date
-            ).order_by("-revision").first()
-            run = PaymentReconciliationRun.objects.create(
-                provider=adapter.name, reconciliation_date=reconciliation_date,
-                revision=1 if latest is None else latest.revision + 1, supersedes=latest,
-                input_hash=input_hash, completed_at=completed_at)
-            PaymentReconciliationRecord.objects.bulk_create([
-                PaymentReconciliationRecord(run=run, **row) for row in rows
-            ])
-    except IntegrityError:
-        run = PaymentReconciliationRun.objects.get(
-            provider=adapter.name, reconciliation_date=reconciliation_date, input_hash=input_hash)
-    return run
+        supplied = adapter.parse_reconciliation_statement(
+            statement_raw, reconciliation_date=reconciliation_date)
+        raw = [_entry_value(entry) for entry in supplied]
+    except (TypeError, ValueError):
+        raise ledger.LedgerError("provider_statement_invalid") from None
+    if any(datetime.fromisoformat(value["occurred_at"]).astimezone(UTC).date() != reconciliation_date
+           for value in raw):
+        raise ledger.LedgerError("provider_statement_day_mismatch")
+    input_hash = hashlib.sha256(statement_raw).hexdigest()
+    return _create_reconciliation_run(
+        adapter, reconciliation_date, input_hash, completed_at, raw)

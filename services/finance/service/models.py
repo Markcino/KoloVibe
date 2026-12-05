@@ -296,6 +296,19 @@ class PaymentReconciliationRun(models.Model):
         ]
 
 
+class PaymentReconciliationDayLock(models.Model):
+    """Stable provider/day row used only to serialize reconciliation creation across concurrent workers."""
+    provider = models.CharField(max_length=16)
+    reconciliation_date = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_payment_reconciliation_lock_sandbox"),
+            models.UniqueConstraint(fields=["provider", "reconciliation_date"],
+                                    name="fin_payment_reconciliation_day_lock"),
+        ]
+
+
 class PaymentReconciliationRecord(models.Model):
     """An immutable per-reference result. Reconciliation never posts, reverses or repairs a journal."""
     class State(models.TextChoices):
