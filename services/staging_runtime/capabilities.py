@@ -106,6 +106,7 @@ def _rules():
     add("gateway", "account_management", "POST", r"/api/v1/auth/verification/resend",
         r"/api/v1/auth/password/reset-request", r"/api/v1/auth/password/reset", r"/api/v1/me/reauthenticate",
         r"/api/v1/me/step-up", r"/api/v1/me/preferences", r"/api/v1/me/privacy-requests",
+        r"/api/v1/auth/privacy-recovery",
         rf"/api/v1/me/privacy-requests/{UUID}/export")
     add("gateway", "account_management", "PATCH", r"/api/v1/me", r"/api/v1/me/password", r"/api/v1/me/preferences")
     add("gateway", "account_management", "DELETE", rf"/api/v1/me/sessions/{UUID}")
@@ -193,7 +194,7 @@ def _rules():
         r"/internal/auth/moderator-invitations/(?:setup|complete)", privileged=True)
     add("identity", "account_management", "POST",
         r"/internal/auth/(?:verification/resend|password/reset-request|password/reset|password/change|profile"
-        r"|reauthenticate|step-up|step-up/consume|preferences|privacy-requests|sessions)")
+        r"|reauthenticate|step-up|step-up/consume|preferences|privacy-requests|privacy-recovery|sessions)")
     add("identity", "moderation", "POST", r"/internal/auth/standing")
     add("identity", "comments", "POST", r"/internal/auth/account-standing", privileged=True)
     add("identity", "notifications", "POST", r"/internal/auth/(?:notifications|notification-preferences|devices)")

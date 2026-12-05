@@ -167,6 +167,14 @@ def _decline(administrator, data, now):
         status=PrivacyRequest.Status.DECLINED, decline_code=data["decline_code"], reviewed_by=administrator.id,
         decided_at=now)
     item.refresh_from_db()
+    if (item.lifecycle_started_at is not None
+            and item.lifecycle_policy_id):
+        account = Account.objects.select_for_update().get(pk=item.account_id)
+        if account.privacy_deactivation_request_id == item.id and not account.is_active:
+            account.is_active = True
+            account.privacy_deactivation_request_id = None
+            account.save(update_fields=["is_active", "privacy_deactivation_request_id"])
+            record("account.privacy_lifecycle_cancelled", account.id)
     notifications.privacy_notice(record("account.privacy_request_declined", administrator.id), item)
     return JsonResponse(request_row(item))
 

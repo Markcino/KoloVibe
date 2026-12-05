@@ -165,6 +165,27 @@ class PrivacyReviewTests(TestCase):
         self.call("start-review", id=str(own.id))
         self.assertEqual(self.call("approve-deletion", id=str(own.id))[1]["code"], "own_account")
 
+    def test_declining_a_lifecycle_request_reactivates_only_its_own_account_deactivation(self):
+        now = timezone.now()
+        PrivacyRequest.objects.filter(pk=self.deletion.pk).update(
+            lifecycle_policy_id="synthetic-local", lifecycle_started_at=now)
+        Account.objects.filter(pk=self.person.pk).update(
+            is_active=False, privacy_deactivation_request_id=self.deletion.id)
+        LoginSession.objects.filter(account=self.person).update(revoked_at=now)
+        self.call("start-review", id=str(self.deletion.id))
+
+        status, row = self.call(
+            "decline", id=str(self.deletion.id), decline_code="IDENTITY_NOT_CONFIRMED")
+
+        self.assertEqual((status, row["status"]), (200, "declined"))
+        self.person.refresh_from_db()
+        self.assertTrue(self.person.is_active)
+        self.assertIsNone(self.person.privacy_deactivation_request_id)
+        self.assertFalse(LoginSession.objects.filter(
+            account=self.person, revoked_at__isnull=True).exists())
+        self.assertEqual(SecurityEvent.objects.filter(
+            kind="account.privacy_lifecycle_cancelled", actor_id=self.person.id).count(), 1)
+
     def test_a_processing_request_still_counts_as_open(self):
         self.call("start-review", id=str(self.access_request.id))
         PrivacyRequest.objects.filter(pk=self.access_request.pk).update(status="processing")

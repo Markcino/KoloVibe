@@ -30,7 +30,15 @@ NO_ROUTES = {("engagement", "points"), ("creators", "account_management"), ("mod
              ("moderation", "comments")}
 IMAGE_ROUTES = {("identity", "/internal/auth/image-session"),
                 *(("content", f"/internal/images/{operation}") for operation in ("intent", "complete", "delete", "status"))}
-UNEXPOSED = {("content", "/videos"), ("content", f"/videos/{SAMPLE_UUID}")} | IMAGE_ROUTES
+EVENT_REPLAY_ROUTES = {
+    ("gateway", "/api/v1/admin/event-replay"),
+    ("identity", "/internal/auth/event-replay/start"),
+    ("identity", "/internal/auth/event-replay/recover"),
+    ("identity", "/internal/auth/event-replay/complete"),
+    ("engagement", "/internal/event-replay"),
+    ("finance", "/internal/event-replay"),
+}
+UNEXPOSED = {("content", "/videos"), ("content", f"/videos/{SAMPLE_UUID}")} | IMAGE_ROUTES | EVENT_REPLAY_ROUTES
 
 
 def routes(service):  # noqa: D103
