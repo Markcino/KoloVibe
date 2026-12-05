@@ -328,12 +328,12 @@ def _record_outcome_locked(payment, submission, adapter, outcome, *, received_at
                      "platform_fee": payment.platform_fee_minor},
             reference=f"order:{payment.order_id}")
         payment.state = Payment.State.SUCCEEDED
-        payment.save()
+        payment.save(update_fields=["state", "version", "journal", "settled_at"])
         _fact(payment, SUCCEEDED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
                                    "journal_id": str(payment.journal_id), "money": view(payment)["money"]}, now)
     else:
         payment.state, payment.failure_code = Payment.State.FAILED, outcome.reason_code
-        payment.save()
+        payment.save(update_fields=["state", "version", "failure_code", "settled_at"])
         _fact(payment, FAILED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
                                 "reason_code": outcome.reason_code}, now)
     PaymentProviderOutcome.objects.create(
