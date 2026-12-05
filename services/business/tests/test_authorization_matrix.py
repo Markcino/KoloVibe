@@ -85,7 +85,11 @@ class Matrix(ReviewBase):
 
     def as_actor(self, label, operation, data):
         role, mfa = ("moderator", True) if label in REVIEWER_LABELS else ("viewer", False)
-        return self.call(operation, data, actor=self.actors[label], role=role, mfa=mfa)
+        # Exercise the operation behind the exact proof Identity/Gateway allow for it.
+        # The Business handler still enforces the actor's owner membership independently.
+        step_up = ({"purpose": "business.member_remove", "resource_id": str(data["business_id"])}
+                   if operation == "member_remove" else None)
+        return self.call(operation, data, actor=self.actors[label], role=role, mfa=mfa, step_up=step_up)
 
     # ---- the object matrix: (operation, payload, labels entitled to the object) ---------------------------------
     def cases(self):
@@ -139,9 +143,6 @@ class Matrix(ReviewBase):
             "report_decide": ({"report_id": self.report_id, "decision": "remove", "reason_code": "misleading"},
                               {"granted"}, set()),
         }
-
-    # Entitled callers are still refused by design: these need the purpose-bound step-up proof (P6B-04, DR-BZ-33).
-    FAIL_CLOSED = {"member_remove": "step-up in Identity does not exist"}
 
     # Operations with no object id to isolate. Each names the test in this class that covers its refusals.
     EXEMPT = {
@@ -242,8 +243,7 @@ class Matrix(ReviewBase):
                 status, body = self.as_actor(label, name, data)
                 self.assertEqual((status, body), self.as_actor(label, name, baseline), f"{name}: a foreign object id is distinguishable")
                 self.assertIn(status, (403, 404), f"{name}: member of {self.other} reached an object of {self.bid}")
-                if name != "member_remove":      # member_remove is closed for everyone until step-up exists
-                    self.assertEqual(status, 404, name)
+                self.assertEqual(status, 404, name)
                 self.assertEqual(_snapshot(), before, f"{name} changed data")
 
     def test_entitled_actors_are_not_blocked_by_the_matrix_itself(self):
@@ -256,11 +256,6 @@ class Matrix(ReviewBase):
                 status, body = self.as_actor(label, name, data)
                 transaction.set_rollback(True)
             self.assertNotEqual(status, 404, f"{name} as entitled {label} was refused as unknown: payload is invalid")
-            if name in self.FAIL_CLOSED:   # refuses for every caller until the named prerequisite exists
-                self.assertEqual(status, 403, f"{name} must stay closed ({self.FAIL_CLOSED[name]})")
-                self.assertEqual(_snapshot(), before)
-                reached.append(name)
-                continue
             self.assertNotIn(status, (400, 403), f"{name} as entitled {label} was refused: {status}")
             reached.append(name)
             if status in (200, 201, 204):

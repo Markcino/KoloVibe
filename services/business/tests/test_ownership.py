@@ -203,17 +203,21 @@ class StaffTests(BusinessTestCase):
         member = BusinessMembership.objects.get(account_id=staff)
         data = {"business_id": self.bid, "member_id": str(member.id)}
         other_business = self.register(self.owner, name="Other Shop")[1]["id"]
+        audit_count = AuditEvent.objects.count()
         for label, proof in {"no proof": None,
                              "another purpose": {"purpose": "business.contact_change", "resource_id": self.bid},
                              "another business": {"purpose": "business.member_remove", "resource_id": other_business}}.items():
             with self.subTest(label):
                 status, body = self.call("member_remove", data, actor=self.owner, step_up=proof)
                 self.assertEqual((status, body["code"]), (403, "step_up_required"))
+        self.assertEqual(AuditEvent.objects.count(), audit_count)  # refusals precede any membership/audit mutation
         member.refresh_from_db()
         self.assertEqual(member.status, "active")
         proof = {"purpose": "business.member_remove", "resource_id": self.bid}
         self.assertEqual(self.call("member_remove", data, actor=staff, step_up=proof)[0], 404)  # staff are not owners
+        self.assertEqual(AuditEvent.objects.count(), audit_count)
         self.assertEqual(self.call("member_remove", data, actor=self.owner, step_up=proof)[0], 200)
+        self.assertEqual(AuditEvent.objects.count(), audit_count + 1)
         member.refresh_from_db()
         self.assertNotEqual(member.status, "active")
         self.assertEqual(self.call("get_mine", {"business_id": self.bid}, actor=staff)[0], 404)  # next request
