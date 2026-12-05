@@ -84,7 +84,8 @@ confirmed:
   ruleset is the effective protection source.
 
 The verified local regression command was
-`python -m unittest scripts.test_ci_cd` (16 tests, PASS). Main CI run
+`python -m unittest scripts.test_ci_cd` from the authorized worktree (18 tests,
+PASS). Main CI run
 47545571695 passed on `dd5f0606939184b2d686512890515045e4fd3651` and confirmed
 the exact required contexts are present and successful.
 
