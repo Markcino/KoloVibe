@@ -81,10 +81,14 @@ class EvidenceMatchesTheBuildRecipeTests(unittest.TestCase):
         self.assertRegex(APKBUILD, r'(?m)^arch="x86_64 aarch64"$')
 
     def test_the_enabled_codecs_are_exactly_the_ones_the_exceptions_were_argued_against(self):
+        # The shared image pipeline (#384) added the native mjpeg, png and webp decoders with their single-image pipe
+        # demuxers. No evidence row depends on those being absent: libwebp, APNG, PSD and the JPEG CBS filters stay out.
         self.assertEqual(sorted(re.findall(r"--enable-decoder=(\w+)", CONFIGURE)),
-                         ["aac", "alac", "h264", "hevc", "mp3float", "pcm_s16be", "pcm_s16le", "pcm_s24le"])
+                         ["aac", "alac", "h264", "hevc", "mjpeg", "mp3float", "pcm_s16be", "pcm_s16le", "pcm_s24le",
+                          "png", "webp"])
         self.assertEqual(sorted(re.findall(r"--enable-encoder=(\w+)", CONFIGURE)), ["aac", "libx264", "mjpeg", "pcm_s16le"])
-        self.assertEqual(re.findall(r"--enable-demuxer=(\w+)", CONFIGURE), ["mov"])
+        self.assertEqual(re.findall(r"--enable-demuxer=(\w+)", CONFIGURE),
+                         ["mov", "image_jpeg_pipe", "image_png_pipe", "image_webp_pipe"])
         self.assertEqual(re.findall(r"--enable-muxer=(\w+)", CONFIGURE), ["mp4", "image2", "wav"])
         self.assertEqual(re.findall(r"--enable-bsf=(\w+)", CONFIGURE), ["null", "aac_adtstoasc"])
 

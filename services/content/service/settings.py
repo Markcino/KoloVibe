@@ -1,4 +1,5 @@
 """Fail-closed application settings; production activation requires approved deployment configuration."""
+import json
 import os
 from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -52,6 +53,10 @@ else:
         "NAME": BASE_DIR / "local.sqlite3",
     }}
 KOLOVIBE_SERVICE_NAME = "content"
+# The shared image policy (P2-E17; the `shared_images` block of the provisional policy, as JSON) comes only from a
+# reviewed file supplied by deployment. Absent, every image operation answers 503 (service/image_policy.py).
+_image_policy_file = os.environ.get("KOLOVIBE_CONTENT_IMAGE_POLICY_FILE")
+CONTENT_IMAGE_POLICY = json.loads(Path(_image_policy_file).read_text()) if _image_policy_file else None
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 if ENVIRONMENT == "staging":

@@ -39,8 +39,10 @@ class ServiceIdentityDriftTests(unittest.TestCase):
     def test_each_service_accepts_only_least_privilege_callers(self):
         policies = {service: policy(service) for service in SERVICES}
         self.assertEqual(policies["gateway"], {})
-        for service in ("identity", "points", "moderation"):
+        for service in ("points", "moderation"):
             self.assertEqual(set(policies[service]), {"gateway"}, service)
+        self.assertEqual(policies["identity"], {"gateway": ("/internal/",),
+                                                "content": ("/internal/auth/image-session",)})
         # FP-NT: Engagement and Content read one creator's account for their notification-context answers.
         self.assertEqual(set(policies["creators"]), {"gateway", "engagement", "content"})
         for caller in ("engagement", "content"):

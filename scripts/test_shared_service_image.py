@@ -112,6 +112,8 @@ class ImageSecurityContractTests(unittest.TestCase):
         self.assertIn("COPY --chown=builder:builder infra/docker/ffmpeg/APKBUILD", stage)
         # Packaged as an apk named ffmpeg at the true version, so the scanner and the SBOM can see and judge it.
         self.assertIn("pkgname=ffmpeg\n", apkbuild)
+        # abuild validation rejects a package description longer than 128 characters.
+        self.assertLessEqual(len(re.search(r'(?m)^pkgdesc="([^"]*)"$', apkbuild).group(1)), 128)
         self.assertIn("pkgver=9.1\n", apkbuild)  # 9.1 fixes CVE-2026-135722 to -135743 (24 November 2026 advisories)
         self.assertRegex(apkbuild, r'(?s)sha512sums="\s*[0-9a-f]{128}  ffmpeg-9\.1\.tar\.xz\s*"')
         self.assertIn('source="https://ffmpeg.org/releases/ffmpeg-$pkgver.tar.xz"', apkbuild)
@@ -126,7 +128,17 @@ class ImageSecurityContractTests(unittest.TestCase):
             self.assertNotIn(forbidden, configure)
         self.assertEqual(sorted(re.findall(r"--enable-encoder=(\w+)", configure)), ["aac", "libx264", "mjpeg", "pcm_s16le"])
         self.assertEqual(re.findall(r"--enable-muxer=(\w+)", configure), ["mp4", "image2", "wav"])
-        self.assertEqual(re.findall(r"--enable-demuxer=(\w+)", configure), ["mov"])
+        # The shared image pipeline (#384) reads still JPEG, PNG and WebP through single-image pipe demuxers only.
+        self.assertEqual(re.findall(r"--enable-demuxer=(\w+)", configure),
+                         ["mov", "image_jpeg_pipe", "image_png_pipe", "image_webp_pipe"])
+        self.assertEqual(sorted(re.findall(r"--enable-decoder=(\w+)", configure)),
+                         ["aac", "alac", "h264", "hevc", "mjpeg", "mp3float", "pcm_s16be", "pcm_s16le", "pcm_s24le",
+                          "png", "webp"])
+        self.assertEqual(sorted(re.findall(r"--enable-parser=(\w+)", configure)),
+                         ["aac", "h264", "hevc", "mjpeg", "mpegaudio", "png", "webp"])
+        for absent in ("--enable-demuxer=image2 ", "--enable-demuxer=gif", "--enable-decoder=gif",
+                       "--enable-decoder=svg", "--enable-libwebp", "--enable-encoder=png", "--enable-encoder=apng"):
+            self.assertNotIn(absent, configure)
         # The default build copies an empty directory, so the shared image never builds or contains FFmpeg.
         self.assertIn("ARG FFMPEG_SOURCE=ffmpeg-empty", self.dockerfile)
         self.assertNotIn("ffmpeg", self.stages()["ffmpeg-empty"].lower().replace("ffmpeg-empty", "").replace("/ffmpeg", ""))

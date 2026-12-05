@@ -73,6 +73,19 @@ def render_cover(self, video_id):
         raise self.retry(countdown=min(30 * (self.request.retries + 1), 180)) from None
 
 
+@app.task(bind=True, name="kolovibe.content.process_image", max_retries=12)
+def process_image(self, asset_id):
+    """Shared image pipeline (P2-E17): the same queue, broker account and retry shape as video processing."""
+    from .image_processing import LeaseBusy, process
+
+    try:
+        process(asset_id)
+    except LeaseBusy:
+        raise self.retry(countdown=60) from None
+    except (media_storage.StorageUnavailable, media_encoding.EncoderUnavailable, DatabaseError, OSError):
+        raise self.retry(countdown=min(30 * (self.request.retries + 1), 180)) from None
+
+
 # Bounded retry and sanitized dead-lettering (#311, DEC-P2-21): service/delivery_policy.py. An R2 outage or a local
 # I/O failure is transient, like a database outage.
 @app.task(name="kolovibe.content.event", ignore_result=True,

@@ -39,6 +39,7 @@ urlpatterns = [
     path("internal/auth/refresh", accounts.refresh, name="internal-refresh"),
     path("internal/auth/standing", accounts.standing_context, name="internal-standing"),
     path("internal/auth/creator-role", accounts.sync_creator_role, name="internal-creator-role"),
+    path("internal/auth/image-session", accounts.image_session, name="internal-image-session"),
     path("internal/auth/validate", accounts.validate_access, name="internal-validate"),
     path("internal/auth/sessions", accounts.manage_sessions, name="internal-sessions"),
     path("internal/auth/revoke", accounts.revoke, name="internal-revoke"),

@@ -1,7 +1,7 @@
 """Local first-party account and revocable session operations.
 
-Only the authenticated gateway may call these internal views. Production use is
-gated on ADR-013, transport approval, and deployment review.
+The authenticated gateway calls the account views; Content may call only the image-session view.
+Production use is gated on ADR-013, transport approval, and deployment review.
 """
 
 import hashlib
@@ -729,6 +729,25 @@ def refresh(request):
         result = _issue(session)
         record("session.rotated", session.account_id)
     return JsonResponse(result)
+
+
+@require_POST
+def image_session(request):
+    if getattr(request, "service_caller", None) != "content":
+        return _error("Forbidden", 403)
+    try:
+        data = _body(request, {"access_token"})
+        token = data["access_token"]
+        if not isinstance(token, str):
+            raise ValueError("Invalid token")
+    except (KeyError, ValueError, json.JSONDecodeError):
+        return _error("Invalid session", 401)
+    session = _session_for_access(token)
+    if session is None:
+        return _error("Invalid session", 401)
+    response = JsonResponse({"actor_id": str(session.account_id)})
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @require_POST

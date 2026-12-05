@@ -19,8 +19,11 @@ urlpatterns = [
 if settings.LOCAL_MEDIA_ENABLED:
     from .media_api import media_api
     from .analytics import content_analytics
+    from .images import image_api
 
     urlpatterns.append(path("internal/videos/media/<slug:operation>", media_api, name="internal-media"))
+    # Shared images (P2-E17) need the same R2 and worker as video. Each purpose stays closed by its policy flag.
+    urlpatterns.append(path("internal/images/<slug:operation>", image_api, name="internal-images"))
     urlpatterns.append(path("internal/videos/analytics/<slug:operation>", content_analytics, name="internal-analytics"))
 
 if settings.LOCAL_MODERATION_ENABLED:
