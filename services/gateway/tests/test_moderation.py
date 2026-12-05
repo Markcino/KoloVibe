@@ -112,6 +112,23 @@ class CommentModerationGatewayTests(SimpleTestCase):
         moderation_endpoint(RequestFactory().get("/x"), "reports")
         self.assertEqual(self.peer.call_args.args[1], "/internal/moderation/reports")
 
+    def test_queue_status_is_forwarded_for_comment_and_legacy_targets(self):
+        cursor = str(uuid4())
+        self.peer.return_value = StatusResponse(200, json.dumps({"items": [], "next_cursor": None}).encode())
+        with patch("service.moderation.enabled", return_value=True):
+            for operation, status in (("reports", "resolved"), ("appeals", "denied")):
+                for comment in (True, False):
+                    with self.subTest(operation=operation, comment=comment):
+                        query = {"status": status, "cursor": cursor}
+                        if comment:
+                            query["target_type"] = "comment"
+                        response = moderation_endpoint(RequestFactory().get("/x", query), operation)
+                        self.assertEqual(response.status_code, 200)
+                        target = "comment_" + operation if comment else operation
+                        self.assertEqual(self.peer.call_args.args[1], f"/internal/moderation/{target}")
+                        self.assertEqual(json.loads(self.peer.call_args.kwargs["payload"])["data"],
+                                         {"cursor": cursor, "status": status})
+
     def test_a_target_aware_body_becomes_a_comment_decision(self):
         report = str(uuid4())
         body = {"action": "remove", "reason_code": "harassment", "policy_version": "community_v1", "version": 2}
