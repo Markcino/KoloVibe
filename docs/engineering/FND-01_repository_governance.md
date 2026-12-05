@@ -1,111 +1,101 @@
 # FND-01 — Repository governance
 
-Status: COMPLETE — owner-declared on 1 November 2026, at Mark's direction.
-
-On 10 November 2026 GitHub reported `protected: false` for `main` and returned HTTP 403 with a plan restriction for repository rulesets. Server-side enforcement and the acceptance exercise remain pending.
+Status: owner-declared complete on 1 November 2026 for the governance
+deliverable. Server-side enforcement was applied and verified on 5 December
+2026. Non-destructive pull-request enforcement evidence is still being
+collected under #142; keep the issue open until its written acceptance
+criteria pass.
 
 ## Ownership and review model
 
-Mark Allen Gbalazeh (`@Markcino`) is KoloVibe's sole developer and repository owner. Engineering, database, security and operations roles in the tracker describe his responsibilities, not additional team members.
+Mark Allen Gbalazeh (`@Markcino`) is KoloVibe's sole developer and repository
+owner. Engineering, database, security and operations roles describe his
+responsibilities, not additional people.
 
-Development changes go through pull requests with documented owner self-review, mandatory CI and resolved conversations. Required approving reviews are zero; code-owner approval, latest-push approval and stale-approval dismissal are disabled. CODEOWNERS remains an ownership record. No additional developer or reviewer appointment is a prerequisite for FND-01.
+All changes go through pull requests with documented owner self-review,
+mandatory current CI, and resolved conversations. Required approving reviews
+are zero. Code-owner approval, latest-push approval, and stale-approval
+dismissal and extra approval for unattributed changes are disabled.
+CODEOWNERS records responsibility; it does not require an additional
+reviewer. The documented solo-developer workflow is not a waiver of
+independent security assurance or any other acceptance gate.
 
-Self-review and AI assistance do not provide independent security assurance. This adjustment covers the development PR workflow; it does not waive the security evidence or acceptance gates in the approved architecture and Stage 3 plan.
+## Canonical policy
 
-## Prepared controls
+`.github/branch-protection/main.json` is the canonical complete payload for
+the existing repository ruleset `26202507` (not the classic branch-protection
+API). It targets the active default-branch ruleset and requires:
 
-- `.github/CODEOWNERS`: existing ownership retained under `@Markcino`.
-- `.github/PULL_REQUEST_TEMPLATE.md`: owner self-review, validation and rollout checklist.
-- `.github/branch-protection/main.json`: proposed REST payload requiring pull requests, all 12 existing GitHub Actions checks, up-to-date branches, resolved conversations and administrator enforcement. Force pushes and branch deletion are disabled.
-- No approval or bypass account is invented. Branch locking stays disabled so changes can merge after required checks.
+- Pull requests; zero approving reviews and no CODEOWNERS or latest-push
+  approval requirement; no extra approval for unattributed changes.
+- Strict/up-to-date status checks for the exact 16 current pull-request
+  CI contexts, all from GitHub Actions app ID `15368`.
+- Resolved review conversations.
+- Enforcement for administrators with no bypass actors.
+- The existing deletion and non-fast-forward protections, unchanged.
 
-The committed JSON is configuration to apply; it does not activate protection on GitHub.
+The rule payload and local regression test are reconciled to
+`.github/workflows/ci_cd.yml`. The required set includes Django services,
+Flutter, security/SBOM, osv-scan, disposable RabbitMQ broker verification,
+shared/media/web image build and scan, and the eight service image scan jobs.
+It excludes manual-only, publish-only, and third-party GitGuardian jobs.
+See the exact names and source evidence in
+[`R1_Main_Ruleset_Plan_2026-11-27.md`](../operations/R1_Main_Ruleset_Plan_2026-11-27.md).
 
-## Historical observations — 30 October 2026
+## Live baseline and current evidence
 
-| Item | Observed state | Intervention |
-| --- | --- | --- |
-| Private repository feature eligibility | GitHub rulesets API returns 403 requiring an eligible plan. | Mark arranges an eligible plan for this private repository. |
-| Server-side protection | Branch API reports `protected: false`. | Mark applies the policy through administrator settings or GitHub CLI. |
-| Administration tooling | Connected tools support repository content changes but no protection-setting writes. | An authenticated administrator performs activation. |
-| Acceptance | Effective protection and a protected-PR exercise have not been verified. | Mark records the readback and PR exercise below. |
+The authenticated pre-change readback showed ruleset `26202507` active on
+`~DEFAULT_BRANCH`, with no bypass actors and only `deletion` and
+`non_fast_forward`. The classic `branches/main/protection` endpoint returned
+404. Main CI run
+[47545571695](https://github.com/Markcino/KoloVibe/actions/runs/47545571695)
+passed on `dd5f0606939184b2d686512890515045e4fd3651`; its check-suite
+confirmed the 16 intended contexts with app ID `15368`. This CI run proves
+the source contexts exist and pass on that commit; it is not itself ruleset
+enforcement evidence.
 
-No reviewer invitation, billing change or protection activation has been performed.
+At 17:24 UTC on 5 December 2026, the full canonical payload was applied to
+that existing ruleset and immediately read back. The effective branch-rules
+API confirmed all four rules; zero required approving reviews; no CODEOWNERS,
+last-push, or unattributed-change extra approval; resolved conversations;
+strict checks; exact equality of the 16 contexts and app IDs; and preserved
+deletion/non-fast-forward restrictions. Readback returned an empty bypass
+list and `current_user_can_bypass: never`. The ruleset is active for
+`~DEFAULT_BRANCH`, so administrator enforcement is effective. See the
+[operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md) for the
+exact contexts and evidence. Draft PR #401 run 47548045010 passed all 16
+required contexts on head `a15c052f5ef89fb5e142c03c30f2d90099b40e4e`.
+A safe pending-check merge attempt against draft PR #401 was rejected with
+HTTP 405 while required checks were pending. A failing-status rejection test
+was **NOT RUN**; #142 remains open.
 
-## Activation order
+## Safe application and verification
 
-1. Enable an eligible plan for the personal account owning the private repository.
-2. Merge the solo-developer governance correction before activation.
-3. Review existing rulesets and classic rules. The PUT below replaces classic protection for `main`; reconcile any settings added after this record.
-4. Apply the policy through settings or CLI.
-5. Read back the effective settings and run the acceptance exercise.
+The full payload was applied only after the config, focused tests and docs
+were committed and locally verified. The API accepted the committed ruleset
+schema; the subsequent ruleset and effective branch-rule reads matched the
+canonical policy exactly. The repository-rulesets schema and evidence are
+documented in the [operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md).
 
-There is no independent-reviewer setup step.
+Never use an emergency bypass, change enforcement to `evaluate` or
+`disabled`, remove an existing protection, or push directly to `main`.
+There is no weaker rollback payload; restore only the complete canonical
+ruleset from `.github/branch-protection/main.json`. Do not test deletion,
+force push, or non-fast-forward behavior destructively.
 
-## Apply through GitHub settings
+## Non-destructive acceptance
 
-Open [KoloVibe branch settings](https://github.com/Markcino/KoloVibe/settings/branches), create or edit a classic rule targeting `main`, and mirror the JSON:
-
-- Enable **Require a pull request before merging**.
-- Leave **Require approvals**, **Require review from Code Owners**, **Require approval of the most recent reviewable push**, and **Dismiss stale pull request approvals** disabled.
-- Require all 12 CI checks listed in the JSON, selecting GitHub Actions as their source, and require the branch to be up to date.
-- Require resolved conversations and enforce protection for administrators.
-- Disable force pushes and deletions. Keep branch locking disabled.
-
-## Apply through GitHub CLI
-
-Run from the repository root using GitHub CLI authenticated as an administrator. Use the existing credential store; do not put tokens into commands, files or commits.
-
-Inspect current access and protection:
-
-```sh
-gh auth status --hostname github.com
-gh api --hostname github.com repos/Markcino/KoloVibe/branches/main
-gh api --hostname github.com repos/Markcino/KoloVibe/branches/main/protection
-```
-
-A 403 requires resolving plan/permission access. A 404 may mean no protection exists or the caller cannot read it; confirm administrator access.
-
-After the prerequisites are satisfied:
-
-```sh
-gh api --hostname github.com --method PUT repos/Markcino/KoloVibe/branches/main/protection --input .github/branch-protection/main.json
-gh api --hostname github.com repos/Markcino/KoloVibe/branches/main/protection
-```
-
-Check the effective response:
-
-| Field | Expected |
-| --- | --- |
-| `enforce_admins.enabled` | `true` |
-| `required_status_checks.strict` | `true` |
-| `required_status_checks.checks` | All 12 configured names with GitHub Actions app ID 15368 |
-| `required_pull_request_reviews.required_approving_review_count` | `0` |
-| `required_pull_request_reviews.require_code_owner_reviews` | `false` |
-| `required_pull_request_reviews.require_last_push_approval` | `false` |
-| `required_pull_request_reviews.dismiss_stale_reviews` | `false` |
-| `required_conversation_resolution.enabled` | `true` |
-| `allow_force_pushes.enabled` | `false` |
-| `allow_deletions.enabled` | `false` |
-
-Do not set `required_pull_request_reviews` to `null`: the object with zero required approvals retains the pull-request requirement.
-
-## Acceptance evidence
-
-Use a small, reversible documentation change on a separate branch:
-
-- [ ] Confirm the owner can open and self-review a PR without being required to approve it.
-- [ ] Confirm all 12 required CI checks are attached to the PR.
-- [ ] Confirm pending or failed required checks block merging.
-- [ ] Push another documentation change and confirm checks apply to the latest commit.
-- [ ] Confirm unresolved conversations block merging.
-- [ ] Confirm merge becomes available after successful current checks and resolved conversations, with zero required approvals.
-- [ ] Retain the settings screenshot, effective configuration readback and PR URL.
-
-Verify force-push and deletion restrictions from the effective settings; do not attempt destructive tests against `main`. Retain future verification evidence separately from the owner's completion declaration.
+On documentation-only PR #401, while the PR was temporarily marked ready and
+required checks were pending, its merge API attempt returned HTTP 405
+(`Repository rule violations found`: 15 of 16 required checks had not
+succeeded; 8 were expected). The PR was immediately returned to draft and
+remains open. A failing-status rejection proof was **NOT RUN**; no CI failure
+was manufactured. Keep #142 open unless its written acceptance criteria are
+fully met. Review-rule, thread-resolution and bypass settings were verified
+by effective readback.
 
 ## References
 
-- [GitHub branch protection REST API](https://docs.github.com/en/rest/branches/branch-protection)
-- [Managing branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule)
+- [GitHub REST API endpoints for rules](https://docs.github.com/en/rest/repos/rules)
 - [Stage 3 current status](Stage3_Current_Status.md)
+- [Issue #142](https://github.com/Markcino/KoloVibe/issues/142)

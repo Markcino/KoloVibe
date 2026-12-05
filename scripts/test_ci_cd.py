@@ -428,13 +428,51 @@ docker() {
         self.assertNotIn("secrets.", json.dumps(job))
 
     def test_existing_required_check_names_are_preserved(self):
-        checks = json.loads((ROOT / ".github/branch-protection/main.json").read_text())
-        required = {check["context"] for check in checks["required_status_checks"]["checks"]}
-        provided = {self.jobs[job]["name"] for job in ("python", "security", "flutter")}
-        provided.add(self.jobs["osv"]["name"])
+        policy = json.loads((ROOT / ".github/branch-protection/main.json").read_text())
+        required_rule = next(rule for rule in policy["rules"]
+                             if rule["type"] == "required_status_checks")
+        required = {check["context"] for check in
+                    required_rule["parameters"]["required_status_checks"]}
+        provided = {self.jobs[job]["name"] for job in QUALITY - {"build-and-verify"}}
         provided.update(self.jobs["build-and-verify"]["name"].replace("${{ matrix.service }}", service)
                         for service in SERVICES)
         self.assertEqual(provided, required)
+        self.assertEqual(len(required), 16)
+
+    def test_main_ruleset_policy_enforces_the_solo_developer_workflow(self):
+        policy = json.loads((ROOT / ".github/branch-protection/main.json").read_text())
+        documented_policy = json.loads(
+            (ROOT / "docs/operations/R1_Main_Ruleset_2026-11-27.json").read_text())
+        self.assertEqual(documented_policy, policy)
+        self.assertEqual(policy["name"], "KoloVibe Rules")
+        self.assertEqual(policy["target"], "branch")
+        self.assertEqual(policy["enforcement"], "active")
+        self.assertEqual(policy["conditions"]["ref_name"],
+                         {"include": ["~DEFAULT_BRANCH"], "exclude": []})
+        self.assertEqual(policy["bypass_actors"], [])
+
+        rules = {rule["type"]: rule for rule in policy["rules"]}
+        self.assertEqual(set(rules),
+                         {"deletion", "non_fast_forward", "pull_request", "required_status_checks"})
+        pull_request = rules["pull_request"]["parameters"]
+        self.assertEqual(pull_request["allowed_merge_methods"], ["merge", "squash", "rebase"])
+        self.assertEqual(pull_request["required_approving_review_count"], 0)
+        self.assertFalse(pull_request["require_code_owner_review"])
+        self.assertFalse(pull_request["require_extra_approval_for_unattributed_changes"])
+        self.assertFalse(pull_request["require_last_push_approval"])
+        self.assertFalse(pull_request["dismiss_stale_reviews_on_push"])
+        self.assertTrue(pull_request["required_review_thread_resolution"])
+
+        checks = rules["required_status_checks"]["parameters"]
+        self.assertTrue(checks["strict_required_status_checks_policy"])
+        self.assertEqual(
+            {check["integration_id"] for check in checks["required_status_checks"]},
+            {15368},
+        )
+        self.assertEqual(
+            len(checks["required_status_checks"]),
+            len({check["context"] for check in checks["required_status_checks"]}),
+        )
 
 
 if __name__ == "__main__":
