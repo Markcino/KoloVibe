@@ -242,12 +242,12 @@ def settle(payment_id, outcome, *, reason_code="sandbox_declined", now=None):
                          "platform_fee": payment.platform_fee_minor},
                 reference=f"order:{payment.order_id}")
             payment.state = Payment.State.SUCCEEDED
-            payment.save()
+            payment.save(update_fields=["state", "version", "journal", "settled_at"])
             _fact(payment, SUCCEEDED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
                                        "journal_id": str(payment.journal_id), "money": view(payment)["money"]}, now)
         else:
             payment.state, payment.failure_code = Payment.State.FAILED, reason_code
-            payment.save()
+            payment.save(update_fields=["state", "version", "failure_code", "settled_at"])
             _fact(payment, FAILED, {"order_id": str(payment.order_id), "payment_id": str(payment.id),
                                     "reason_code": reason_code}, now)
     return payment
