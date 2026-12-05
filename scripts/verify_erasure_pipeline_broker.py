@@ -190,7 +190,9 @@ class ErasurePipelineTests(unittest.TestCase):
         result = eventually(confirmed, 60, "Identity never confirmed every job")
         jobs = result["jobs"]
         self.assertEqual(set(jobs), set(PARTICIPANTS))
-        self.assertEqual(jobs["engagement"]["counts"], {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1})
+        # The harness seeds no comments (FP-CM, aa0cd0fa), so Engagement reports those categories as zero.
+        self.assertEqual(jobs["engagement"]["counts"], {"likes": 1, "follows": 1, "shares": 1, "watch_sessions": 1,
+                                                        "comments": 0, "comment_blocks": 0})
         self.assertEqual(jobs["engagement"]["retained"], ["qualified_watches"])
         self.assertEqual(jobs["creators"]["counts"], {"application": 1, "profile": 1, "profile_deidentified": 0,
                                                       "copyright_review_grant": 0,
@@ -238,7 +240,8 @@ class ErasurePipelineTests(unittest.TestCase):
                             "the export never became ready")
         self.assertEqual(result["waiting_on"], [])
         self.assertEqual(result["parts"]["engagement"]["counts"], {"likes": 1, "follows": 1, "shares": 1,
-                                                                   "watch_sessions": 1, "qualified_watches": 1})
+                                                                   "watch_sessions": 1, "qualified_watches": 1,
+                                                                   "comments": 0})
         self.assertEqual(result["parts"]["creators"]["counts"]["profile"], 1)
         self.assertEqual(result["retrieval"], [200, ["business", "content", "creators", "engagement", "identity",
                                                      "moderation"]])
