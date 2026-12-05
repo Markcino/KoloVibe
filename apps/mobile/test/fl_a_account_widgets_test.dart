@@ -53,7 +53,10 @@ void main() {
           builder: (_) =>
               Scaffold(body: Text('Destination ${settings.name}'))));
   Future<AccountFixture> form(WidgetTester tester, int id,
-      {int? failure, bool offline = false}) async {
+      {int? failure,
+      bool offline = false,
+      int? returnTo,
+      bool setupAfterLogin = false}) async {
     final fixture = AccountFixture(handler: (request) async {
       if (request.url.path.contains('/legal/')) {
         return jsonResponse(legalDocument(request.url.pathSegments.last));
@@ -75,7 +78,9 @@ void main() {
         screen: id,
         account: fixture.account,
         catalog: catalog,
-        initialEmail: 'mark@example.test')));
+        initialEmail: 'mark@example.test',
+        returnTo: returnTo,
+        setupAfterLogin: setupAfterLogin)));
     await settle(tester);
     return fixture;
   }
@@ -135,6 +140,37 @@ void main() {
     16: 79,
     80: 79
   };
+
+  for (final invalid in [4, 999]) {
+    testWidgets('sign-in ignores invalid return screen $invalid',
+        (tester) async {
+      await form(tester, 4, returnTo: invalid);
+      await fill(tester, 4);
+      await tap(tester, 'Sign in');
+      expect(find.text('Destination ${const ScreenRoute(79).name}'),
+          findsOneWidget);
+    });
+  }
+  testWidgets('sign-in does not infer a legacy non-notification return route',
+      (tester) async {
+    // Business, Events and analytics callers pass screen numbers without a
+    // complete entity route. Keep their established profile landing behavior.
+    await form(tester, 4, returnTo: 147);
+    await fill(tester, 4);
+    await tap(tester, 'Sign in');
+    expect(
+        find.text('Destination ${const ScreenRoute(79).name}'), findsOneWidget);
+    expect(
+        find.text('Destination ${const ScreenRoute(147).name}'), findsNothing);
+  });
+  testWidgets('new-account setup takes precedence over a return screen',
+      (tester) async {
+    await form(tester, 4, returnTo: 420, setupAfterLogin: true);
+    await fill(tester, 4);
+    await tap(tester, 'Sign in');
+    expect(find.byKey(const ValueKey('live-M-013')), findsOneWidget);
+  });
+
   for (final entry in actions.entries) {
     testWidgets('M-${entry.key} live action succeeds and clears secrets',
         (tester) async {
@@ -331,6 +367,42 @@ void main() {
     expect(find.text('Request ID: $receiptId'), findsOneWidget);
     expect(find.text('Status: in review'), findsOneWidget);
     expect(find.text('Created: 2026-11-11T00:00:00.000Z'), findsOneWidget);
+  });
+  testWidgets('a privacy receipt route displays only the requested receipt',
+      (tester) async {
+    const otherId = '00000000-0000-4000-8000-000000000003';
+    final fixture = AccountFixture(
+        handler: (_) async => jsonResponse({
+              'items': [
+                {...privacyData('deletion'), 'id': otherId},
+                privacyData('deletion', 'in_review'),
+              ]
+            }));
+    await tester.pumpWidget(app(LiveSettingsScreen(
+        route: const ScreenRoute(93, entityId: receiptId),
+        catalog: catalog,
+        repository: LiveSettingsRepository(fixture.account),
+        account: fixture.account)));
+    await settle(tester);
+    expect(find.text('Request ID: $receiptId'), findsOneWidget);
+    expect(find.text('Request ID: $otherId'), findsNothing);
+  });
+  testWidgets('a missing privacy receipt does not display a different request',
+      (tester) async {
+    const missingId = '00000000-0000-4000-8000-000000000003';
+    final fixture = AccountFixture(
+        handler: (_) async => jsonResponse({
+              'items': [privacyData('deletion')]
+            }));
+    await tester.pumpWidget(app(LiveSettingsScreen(
+        route: const ScreenRoute(93, entityId: missingId),
+        catalog: catalog,
+        repository: LiveSettingsRepository(fixture.account),
+        account: fixture.account)));
+    await settle(tester);
+    expect(find.text('Request ID: $receiptId'), findsNothing);
+    expect(find.text('No request of this kind was found for this account.'),
+        findsOneWidget);
   });
   testWidgets('M-092 intake uses proof and does not disable or sign out',
       (tester) async {

@@ -8,6 +8,7 @@ import 'package:kolovibe/features/creators/live_creator_repository.dart';
 import 'package:kolovibe/features/discovery/discovery_catalog_screen.dart';
 import 'package:kolovibe/features/discovery/home_dashboard.dart';
 import 'package:kolovibe/features/discovery/live_video_repository.dart';
+import 'package:kolovibe/features/notifications/live_notifications_repository.dart';
 import 'fl_a_support.dart';
 import 'fl_b_repositories_test.dart' show videoJson, creatorJson;
 import 'support/audit_harness.dart';
@@ -101,8 +102,14 @@ void main() {
     bool followed = false,
     Future<dynamic> Function(String method)? onFollow,
     Map<String, Object?>? me,
+    int notificationCount = 0,
+    int notificationStatus = 200,
   }) =>
       AccountFixture(handler: (request) async {
+        if (request.url.path.endsWith('/me/notifications/unread-count')) {
+          return jsonResponse(
+              {'unread_count': notificationCount}, notificationStatus);
+        }
         if (request.url.path.contains('/follow')) {
           final id =
               request.url.pathSegments[request.url.pathSegments.length - 2];
@@ -131,6 +138,8 @@ void main() {
     double textScale = 1,
     double keyboard = 0,
     bool events = false,
+    bool notifications = false,
+    LiveNotificationsRepository? notificationsRepository,
   }) async {
     useViewport(tester, viewport, textScale: textScale, keyboard: keyboard);
     destinations.clear();
@@ -140,7 +149,9 @@ void main() {
         catalog: catalog,
         creators: creators ?? HomeCreators(),
         account: account?.account,
-        events: events)));
+        events: events,
+        notifications: notifications,
+        notificationsRepository: notificationsRepository)));
     await settleAsync(tester);
   }
 
@@ -172,6 +183,90 @@ void main() {
       await tapText(tester, 'Events & tickets');
       expect(destinations.last, '/mobile/M-145:');
       noException(tester);
+    });
+  });
+
+  group('Notifications entry (closed flag)', () {
+    testWidgets('Home shows no Notifications entry while the flag is closed',
+        (tester) async {
+      await pumpHome(tester,
+          videos: HomeVideos(trending: () async => twoVideos()),
+          account: signedIn());
+      expect(find.byKey(const ValueKey('home-notifications')), findsNothing);
+    });
+
+    testWidgets('with the flag open, Home links to the inbox (M-420)',
+        (tester) async {
+      await pumpHome(tester,
+          videos: HomeVideos(trending: () async => twoVideos()),
+          account: signedIn(),
+          notifications: true);
+      final bell = find.byKey(const ValueKey('home-notifications'));
+      expect(bell, findsOneWidget);
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+      await tester.tap(bell);
+      await settleAsync(tester);
+      expect(destinations.last, '/mobile/M-420:');
+      noException(tester);
+    });
+
+    testWidgets('the enabled signed-in bell shows its authorized unread count',
+        (tester) async {
+      final account = signedIn(notificationCount: 7);
+      await pumpHome(tester,
+          videos: HomeVideos(trending: () async => twoVideos()),
+          account: account,
+          notifications: true,
+          notificationsRepository:
+              LiveNotificationsRepository(account.account));
+      expect(find.byKey(const ValueKey('home-notifications-badge')),
+          findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(
+          account.requests.any((request) =>
+              request.url.path.endsWith('/me/notifications/unread-count')),
+          isTrue);
+    });
+
+    testWidgets('returning from the inbox refreshes the unread badge',
+        (tester) async {
+      var count = 7;
+      final account = AccountFixture(handler: (request) async {
+        if (request.url.path.endsWith('/me/notifications/unread-count')) {
+          return jsonResponse({'unread_count': count});
+        }
+        return jsonResponse({});
+      });
+      await pumpHome(tester,
+          videos: HomeVideos(),
+          account: account,
+          notifications: true,
+          notificationsRepository:
+              LiveNotificationsRepository(account.account));
+      expect(find.text('7'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-notifications')));
+      await settleAsync(tester);
+      count = 2;
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await settleAsync(tester);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('7'), findsNothing);
+    });
+
+    testWidgets('an expired unread count signs Home out and hides the badge',
+        (tester) async {
+      final account = signedIn(notificationCount: 7, notificationStatus: 401);
+      await pumpHome(tester,
+          videos: HomeVideos(trending: () async => twoVideos()),
+          account: account,
+          notifications: true,
+          notificationsRepository:
+              LiveNotificationsRepository(account.account));
+      expect(find.byKey(const ValueKey('home-notifications')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('home-notifications-badge')), findsNothing);
+      expect(find.text('Sign in'), findsWidgets);
+      expect(find.text('Mark'), findsNothing);
     });
   });
 

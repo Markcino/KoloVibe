@@ -458,7 +458,9 @@ class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
       };
   List<Widget> receiptContent() {
     final matches = receipts.where(
-      (r) => r.kind == (id == 93 ? 'deletion' : 'access'),
+      (r) =>
+          r.kind == (id == 93 ? 'deletion' : 'access') &&
+          (widget.route.entityId == null || r.id == widget.route.entityId),
     );
     if (matches.isEmpty) {
       return [
