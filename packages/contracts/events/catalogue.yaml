@@ -3556,12 +3556,16 @@ audit_http:
     - advertising.advertiser_updated
     - advertising.campaign_cancelled
     - advertising.campaign_created
+    - advertising.campaign_restored
     - advertising.campaign_review_case_read
     - advertising.campaign_review_claimed
     - advertising.campaign_review_decided
     - advertising.campaign_review_queue_read
     - advertising.campaign_submitted
+    - advertising.campaign_suspended
     - advertising.campaign_updated
+    - advertising.creative_appeal_decided
+    - advertising.creative_appeal_filed
     - advertising.creative_created
     - advertising.creative_review_case_read
     - advertising.creative_review_claimed

@@ -68,7 +68,8 @@ class Operation:
     member_roles: tuple | None = None  # advertiser roles entitled to the advertiser named in `data`
     secret_once: bool = False  # the answer carries a one-time secret: a replay is refused, never re-issued
     # Object entitlement decided before the body, the idempotency key or a replay is looked at, for operations whose
-    # advertiser is not named in `data`. The callback receives the authenticated context and raises before replay.
+    # advertiser is not named in `data` (check-in resolves it from the event). The callback receives the
+    # authenticated context and raises before replay.
     authorize: object = None
 
 
@@ -194,5 +195,4 @@ def dispatch(request, operation):
         return _error(503, "Advertising service unavailable", "service_unavailable")
 
 
-from . import (advertisers, appeals, campaign_enforcement, campaigns, creatives, enforcement, grants, review,
-               verification)  # noqa: E402,F401  (registers the operations)
+from . import advertisers, appeals, campaign_enforcement, campaigns, creatives, enforcement, grants, review, verification  # noqa: E402,F401  (registers the operations)
