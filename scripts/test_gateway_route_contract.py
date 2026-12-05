@@ -156,6 +156,7 @@ class GatewayRouteContractTests(unittest.TestCase):
             {"POST /auth/register", "POST /auth/verification/resend", "POST /auth/verify",
              "POST /auth/password/reset-request", "POST /auth/password/reset", "POST /auth/login",
              "POST /auth/mfa/verify", "POST /auth/refresh", "POST /auth/logout", "GET /creators/search",
+             "POST /auth/privacy-recovery",
              "GET /creators/{id}", "GET /videos", "GET /videos/{id}", "GET /app/compatibility",
              "GET /health/live", "GET /health/ready", "POST /auth/moderator-invitations/setup",
              "POST /auth/moderator-invitations/complete",

@@ -28,6 +28,8 @@ Consumers requiring a particular mode validate it at startup and keep it for the
 
 Replay is never done from a dead-letter record. The owning service re-publishes the original event id and digest from
 its own PostgreSQL record, through its normal publisher, by an administrator (catalogue `retry_policy.replay`).
+For a supported v2 record, publish mode records a consumer-owned digest receipt only after the broker confirms the
+mandatory dead-letter publication; without that receipt the replay path refuses before consuming step-up.
 """
 import hashlib
 import json
@@ -45,7 +47,8 @@ BACKOFF_CAP_SECONDS = 900
 DEAD_LETTER_RETENTION_DAYS = 14
 DEAD_LETTER_SUFFIX = ".deadletter"
 DEAD_LETTER_MODES = ("log", "publish")
-RECORD_VERSION = 1
+LEGACY_RECORD_VERSION = 1
+RECORD_VERSION = 2
 # While the dead-letter queue cannot take a record the worker holds the delivery (unacknowledged) and tries again
 # every 30 seconds, 10 times (5 minutes of pauses, excluding publishing). Only then is the delivery
 # requeued, which re-runs the handler: so the 10-attempt bound can be exceeded only while the dead-letter path itself
@@ -55,6 +58,23 @@ UNAVAILABLE_PUBLISH_ATTEMPTS = 10
 
 EVENT_TYPE = re.compile(r"[a-z][a-z0-9_.]{0,99}")
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+PRODUCER_NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
+SIGNATURE_FIELDS = {"v", "producer", "audience", "key_id", "issued_at", "signature"}
+DOMAIN_ENVELOPE_FIELDS = {
+    "schema_version", "event_id", "producer", "type", "occurred_at", "aggregate_id", "aggregate_version",
+    "correlation_id", "payload_hash", "data",
+}
+REPLAYABLE_EVENT_TYPES = {
+    ("engagement", "identity"): frozenset({
+        "kolovibe.engagement.comment.created.v1",
+        "kolovibe.engagement.comment.removed.v1",
+        "kolovibe.engagement.follow.created.v1",
+    }),
+    ("finance", "events"): frozenset({
+        "kolovibe.finance.payment.succeeded.v1",
+        "kolovibe.finance.payment.failed.v1",
+    }),
+}
 _random = random.SystemRandom()
 
 
@@ -101,11 +121,48 @@ def body_digest(args, kwargs):
     return hashlib.sha256(canonical.encode("ascii")).hexdigest()
 
 
+def _canonical_digest(value):
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+    return hashlib.sha256(canonical.encode("ascii")).hexdigest()
+
+
 def _event_id(value):
     try:
         return str(uuid.UUID(str(value)))
     except (TypeError, ValueError, AttributeError):
         return None
+
+
+def _domain_replay_metadata(service, args):
+    """Return safe v2 locator metadata only for a structurally valid signed domain-v1 envelope.
+
+    The producer field and signature header are not trusted here. Replay treats them only as locators and verifies
+    every value against the authoritative producer-owned row before publishing anything.
+    """
+    if len(args) != 4:
+        return None
+    event_id = _event_id(args[0])
+    event_type, envelope, signature = args[1], args[2], args[3]
+    if (event_id is None or not isinstance(event_type, str) or not EVENT_TYPE.fullmatch(event_type)
+            or not isinstance(envelope, dict) or set(envelope) != DOMAIN_ENVELOPE_FIELDS
+            or type(envelope.get("schema_version")) is not int or envelope["schema_version"] != 1
+            or event_type not in REPLAYABLE_EVENT_TYPES.get((envelope.get("producer"), service), frozenset())
+            or envelope.get("event_id") != event_id or envelope.get("type") != event_type
+            or not isinstance(envelope.get("producer"), str) or not PRODUCER_NAME.fullmatch(envelope["producer"])
+            or not isinstance(envelope.get("data"), dict)
+            or envelope.get("payload_hash") != _canonical_digest(envelope["data"])
+            or not isinstance(signature, dict) or set(signature) != SIGNATURE_FIELDS
+            or signature.get("v") != 1 or signature.get("producer") != envelope["producer"]
+            or signature.get("audience") != service or not isinstance(signature.get("signature"), str)
+            or not signature["signature"] or len(signature["signature"]) > 128):
+        return None
+    return {
+        "event_id": event_id,
+        "event_type": event_type,
+        "producer": envelope["producer"],
+        "event_version": envelope["schema_version"],
+        "envelope_digest": _canonical_digest(envelope),
+    }
 
 
 def dead_letter_record(*, service, route, args, kwargs, attempts, failure_class, error, now=None):
@@ -114,8 +171,20 @@ def dead_letter_record(*, service, route, args, kwargs, attempts, failure_class,
     args = tuple(args or ())
     event_type = args[1] if len(args) > 1 else None
     error_type = type(error).__name__
+    event = _domain_replay_metadata(service, args)
+    if event is not None:
+        return {
+            "record_version": RECORD_VERSION,
+            "service": service,
+            "route": route,
+            **event,
+            "attempts": attempts,
+            "failure_class": failure_class,
+            "error_type": error_type if TYPE_NAME.fullmatch(error_type) else "Exception",
+            "dead_lettered_at": (now or datetime.now(timezone.utc)).isoformat(),
+        }
     return {
-        "record_version": RECORD_VERSION,
+        "record_version": LEGACY_RECORD_VERSION,
         "service": service,
         "route": route,
         "event_id": _event_id(args[0]) if args else None,
@@ -145,8 +214,15 @@ def publish_dead_letter(app, queue, record, *, timeout=None, confirm_timeout=Non
             mandatory=True, retry=True,
             timeout=timeout, confirm_timeout=confirm_timeout,
             retry_policy={"max_retries": 2, "interval_start": 1, "interval_step": 1, "interval_max": 2},
-            headers={"kolovibe-record": "dead-letter-v%d" % RECORD_VERSION},
+            headers={"kolovibe-record": "dead-letter-v%d" % record["record_version"]},
         )
+
+
+def confirm_dead_letter_evidence(record):
+    """Persist consumer-owned proof only after the broker confirmed the v2 record's publication."""
+    if record["record_version"] == RECORD_VERSION:
+        from .event_replay_evidence import confirm
+        confirm(record)
 
 
 def _log(kind, record):
@@ -217,13 +293,15 @@ def consumer_task_base(service, queue, transient=(), sleep=time.sleep, required_
                 try:
                     publish_dead_letter(self.app, queue, record, timeout=publish_timeout,
                                         confirm_timeout=confirm_timeout)
+                    confirm_dead_letter_evidence(record)
                     return None
                 except Exception as failure:  # noqa: BLE001 - the delivery stays on the broker
                     logging_failed = False
                     try:
                         _log("kolovibe_dead_letter_unavailable",
                              {"service": service, "route": self.name, "event_id": record["event_id"],
-                              "body_digest": record["body_digest"], "attempts": attempt,
+                              "integrity_digest": record.get("envelope_digest", record.get("body_digest")),
+                              "attempts": attempt,
                               "publish_attempt": publish_attempt, "publish_error_type": type(failure).__name__})
                     except Exception:
                         logging_failed = True

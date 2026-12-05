@@ -14,6 +14,9 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
+import yaml
+from jsonschema import Draft202012Validator, FormatChecker
+
 ROOT = Path(__file__).resolve().parents[1]
 CONSUMERS = {  # service -> (module that declares the consumer task, task name)
     "points": ("celery_app.py", "kolovibe.points.event"),
@@ -133,6 +136,24 @@ class ClassificationTests(unittest.TestCase):
 class RecordTests(unittest.TestCase):
     EVENT = "8d0c1b4e-58f1-4d2c-9f2e-0d8f4c0b9a11"
 
+    def domain_args(self, *, producer="engagement", audience="identity",
+                    event_type="kolovibe.engagement.comment.created.v1"):
+        import hashlib
+
+        payload = {"comment_id": "c0b8d804-220b-48fc-9dae-419c2e0d64ee",
+                   "video_id": "fb188e76-d6cc-4bc4-a48b-90b146f8854b", "parent_id": None}
+        digest = lambda value: hashlib.sha256(json.dumps(
+            value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
+        ).encode("ascii")).hexdigest()
+        envelope = {
+            "schema_version": 1, "event_id": self.EVENT, "producer": producer, "type": event_type,
+            "occurred_at": "2025-01-01T00:00:00+00:00", "aggregate_id": payload["comment_id"],
+            "aggregate_version": 1, "correlation_id": self.EVENT, "payload_hash": digest(payload), "data": payload,
+        }
+        signature = {"v": 1, "producer": producer, "audience": audience, "key_id": "fixture",
+                     "issued_at": "2025-01-01T00:00:00+00:00", "signature": "a" * 64}
+        return (self.EVENT, event_type, envelope, signature), envelope
+
     def test_identifiers_and_integrity_metadata_only(self):
         payload = {"email": "person@example.test", "export": {"name": "Ama"}, "token": "secret-token"}
         record = policy.dead_letter_record(
@@ -148,6 +169,60 @@ class RecordTests(unittest.TestCase):
                          (self.EVENT, "privacy.export_delivered", "ValueError", 10))
         self.assertEqual(record["body_digest"],
                          policy.body_digest((self.EVENT, "privacy.export_delivered", payload), {}))
+
+    def test_supported_domain_event_gets_v2_stable_locator_only(self):
+        args, envelope = self.domain_args()
+        record = policy.dead_letter_record(
+            service="identity", route="kolovibe.identity.domain_event.v1", args=args, kwargs={}, attempts=1,
+            failure_class="terminal", error=ValueError("private event data"))
+        self.assertEqual(set(record), {
+            "record_version", "service", "route", "event_id", "event_type", "producer", "event_version",
+            "envelope_digest", "attempts", "failure_class", "error_type", "dead_lettered_at",
+        })
+        self.assertEqual((record["record_version"], record["event_version"]), (2, 1))
+        digest = policy._canonical_digest(envelope)
+        self.assertEqual(record["envelope_digest"], digest)
+        changed_signature = dict(args[3], signature="b" * 64, issued_at="2025-01-02T00:00:00+00:00")
+        repeated = policy.dead_letter_record(
+            service="identity", route="kolovibe.identity.domain_event.v1",
+            args=args[:3] + (changed_signature,), kwargs={}, attempts=2,
+            failure_class="terminal", error=ValueError())
+        self.assertEqual(repeated["envelope_digest"], record["envelope_digest"])
+        self.assertNotIn("body_digest", record)
+        self.assertNotIn("private event data", json.dumps(record))
+
+    def test_only_catalogued_producer_consumer_pairs_get_v2(self):
+        cases = (
+            ("identity", "identity", "privacy.export_delivered"),
+            ("engagement", "events", "kolovibe.engagement.comment.created.v1"),
+            ("finance", "identity", "kolovibe.finance.payment.succeeded.v1"),
+        )
+        for service, producer, event_type in cases:
+            with self.subTest(service=service, producer=producer, event_type=event_type):
+                args, _ = self.domain_args(producer=producer, event_type=event_type)
+                record = policy.dead_letter_record(
+                    service=service, route="untrusted.route", args=args, kwargs={}, attempts=1,
+                    failure_class="terminal", error=ValueError())
+                self.assertEqual(record["record_version"], 1)
+
+    def test_v2_record_matches_the_catalogue_schema(self):
+        catalogue = yaml.safe_load((ROOT / "packages/contracts/events/catalogue.yaml").read_text())
+        validator = Draft202012Validator(
+            catalogue["schemas"]["dead_letter_record_v2"], format_checker=FormatChecker(),
+        )
+        cases = (
+            ("engagement", "identity", "kolovibe.identity.domain_event.v1",
+             "kolovibe.engagement.comment.created.v1"),
+            ("finance", "events", "kolovibe.events.domain_event.v1",
+             "kolovibe.finance.payment.succeeded.v1"),
+        )
+        for producer, service, route, event_type in cases:
+            with self.subTest(producer=producer, service=service):
+                args, _ = self.domain_args(producer=producer, audience=service, event_type=event_type)
+                record = policy.dead_letter_record(
+                    service=service, route=route, args=args, kwargs={}, attempts=1,
+                    failure_class="terminal", error=ValueError())
+                validator.validate(record)
 
     def test_free_text_in_identifier_positions_is_dropped(self):
         weird = type("Weird Error!", (Exception,), {})
@@ -271,6 +346,47 @@ class TaskPolicyTests(unittest.TestCase):
         publish.assert_called_once()
         self.assertEqual(publish.call_args.args[1], "kolovibe.points")
 
+    def test_v2_evidence_is_recorded_only_after_broker_confirmation(self):
+        record = {
+            "record_version": 2, "service": "identity",
+            "route": "kolovibe.identity.domain_event.v1",
+            "event_id": "8d0c1b4e-58f1-4d2c-9f2e-0d8f4c0b9a11",
+            "event_type": "kolovibe.engagement.follow.created.v1", "producer": "engagement",
+            "event_version": 1, "envelope_digest": "a" * 64, "attempts": 1,
+            "failure_class": "terminal", "error_type": "IntegrityError",
+            "dead_lettered_at": "2026-12-05T00:00:00+00:00",
+        }
+        order = []
+        with patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "publish"}), \
+                patch.object(policy, "dead_letter_record", return_value=record), \
+                patch.object(policy, "publish_dead_letter", side_effect=lambda *args, **kwargs: order.append("broker")), \
+                patch.object(policy, "confirm_dead_letter_evidence",
+                             side_effect=lambda received: order.append(("evidence", received))):
+            self.task.apply_delivery_policy(ValueError(), ("event", "type", {}), {}, Request(0))
+        self.assertEqual(order, ["broker", ("evidence", record)])
+
+    def test_v2_publish_without_consumer_evidence_is_never_acknowledged(self):
+        from celery.exceptions import Reject
+
+        record = {
+            "record_version": 2, "service": "identity",
+            "route": "kolovibe.identity.domain_event.v1",
+            "event_id": "8d0c1b4e-58f1-4d2c-9f2e-0d8f4c0b9a11",
+            "event_type": "kolovibe.engagement.follow.created.v1", "producer": "engagement",
+            "event_version": 1, "envelope_digest": "a" * 64, "attempts": 1,
+            "failure_class": "terminal", "error_type": "IntegrityError",
+            "dead_lettered_at": "2026-12-05T00:00:00+00:00",
+        }
+        with patch.dict(os.environ, {"KOLOVIBE_DEAD_LETTER_MODE": "publish"}), \
+                patch.object(policy, "dead_letter_record", return_value=record), \
+                patch.object(policy, "publish_dead_letter") as publish, \
+                patch.object(policy, "confirm_dead_letter_evidence", side_effect=RuntimeError()), \
+                patch("sys.stderr"):
+            with self.assertRaises(Reject) as raised:
+                self.task.apply_delivery_policy(ValueError(), ("event", "type", {}), {}, Request(0))
+        self.assertTrue(raised.exception.requeue)
+        self.assertEqual(publish.call_count, policy.UNAVAILABLE_PUBLISH_ATTEMPTS)
+
     def test_configured_timeouts_reach_retry_and_dead_letter_publishers(self):
         from celery.exceptions import Retry
 
@@ -327,7 +443,10 @@ class TaskPolicyTests(unittest.TestCase):
     def test_the_publish_is_confirmed_mandatory_and_on_the_services_own_exchange(self):
         app = MagicMock()
         with patch("kombu.Producer") as producer:
-            policy.publish_dead_letter(app, "kolovibe.points", {"event_id": None}, timeout=3, confirm_timeout=4)
+            policy.publish_dead_letter(
+                app, "kolovibe.points", {"record_version": policy.LEGACY_RECORD_VERSION, "event_id": None},
+                timeout=3, confirm_timeout=4,
+            )
         self.assertIs(producer.call_args.kwargs["on_return"], policy._reject_returned_message)
         self.assertFalse(producer.call_args.kwargs["auto_declare"])
         producer = producer.return_value
