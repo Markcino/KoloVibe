@@ -133,7 +133,7 @@ class DisposableBrokerTests(unittest.TestCase):
         setup_error = RuntimeError("setup failed")
         cleanup_error = RuntimeError("cleanup failed")
         with (
-            patch.object(finance_broker.tempfile, "mkdtemp", side_effect=setup_error),
+            patch.object(finance_broker, "postgres_fixture", side_effect=setup_error),
             patch.object(fixture, "tearDownClass", side_effect=cleanup_error),
         ):
             with self.assertRaises(BaseExceptionGroup) as raised:
