@@ -171,9 +171,9 @@ def _scan_event(actor_id, data, *, lock=False):
     return event
 
 
-def _may_scan(actor_id, data):
+def _may_scan(ctx, data):
     """Dispatcher pre-gate: runs before the body, the idempotency key or a stored replay is looked at."""
-    _scan_event(actor_id, data)
+    _scan_event(ctx.actor_id, data)
 
 
 def _gate(value):

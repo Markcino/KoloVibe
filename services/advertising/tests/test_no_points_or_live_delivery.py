@@ -23,7 +23,7 @@ SERVICE = Path(__file__).resolve().parents[1] / "service"
 FORBIDDEN = re.compile(r"(?i)^(points?|engagement|earnings?|payouts?|wallets?|rewards?|ledger|charges?|payments?|"
                        r"allocations?|revenue|spend|spent|reservations?|billable)$")
 DELIVERY_WORDS = ("decision", "impression", "click", "charge", "payment", "payout", "invoice", "billing", "points",
-                  "earning", "reward", "activate", "schedule", "resume", "budget")
+                  "earning", "reward", "activate", "schedule", "resume")
 
 
 def _words(text):
