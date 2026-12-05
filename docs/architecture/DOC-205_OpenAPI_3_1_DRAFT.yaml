@@ -347,6 +347,74 @@ paths:
         cookie; mobile uses OS secure storage. Single-use rotation and reuse-family revocation apply. Production
         remains gated.
       x-service-owner: identity
+  /auth/privacy-recovery:
+    post:
+      tags:
+      - Identity
+      operationId: recoverPrivacyRequest
+      x-implementation: local
+      x-capability: account_management
+      summary: Recover an open reversible deletion request
+      description: Authenticates the inactive account with its email and current password. Only the matching request
+        owner may withdraw a deletion request whose reversible lifecycle is still open and inside its configured
+        window. The request becomes declined/WITHDRAWN, the account is reactivated, previous sessions remain revoked
+        and a fresh sign-in is required. Wrong credentials, replay, policy mismatch and expired recovery are audited
+        and refused. Permanent erasure, purge, backup expiry and completion-notice delivery are not enabled here.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - email
+              - current_password
+              - request_id
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                current_password:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                request_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Deletion request withdrawn and account reactivated; fresh sign-in is required
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - status
+                - request
+                properties:
+                  status:
+                    const: recovered
+                  request:
+                    $ref: '#/components/schemas/PrivacyRequestReceipt'
+        '400':
+          description: Invalid recovery request
+        '401':
+          description: Unknown account, wrong password or non-owned request
+        '409':
+          description: Recovery unavailable, expired, already used or outside the reversible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/LocalUnavailable'
+      x-service-owner: identity
   /auth/logout:
     post:
       tags:
@@ -494,9 +562,11 @@ paths:
         current_password remains accepted for compatibility, with the same account-wide reauthentication attempt
         budget. If both are supplied, the token takes precedence with no password fallback. A valid token is consumed
         even when an open request returns 409. A received, in_review or processing request blocks another request
-        of the same kind. This operation never disables accounts or purges data: an administrator reviews each request
-        (Decision C), and an approved deletion deactivates the account. Erasure in every service, and completed,
-        come later.'
+        of the same kind. With the reversible lifecycle runtime policy explicitly enabled for local/test, a deletion
+        request immediately deactivates sign-in and revokes all sessions while remaining recoverable through the
+        bounded owner-authenticated recovery operation. Without that policy, the existing administrative review
+        remains in force. No request endpoint performs irreversible erasure, scheduled purge, backup expiry or
+        completion-notice delivery; those controls stay closed pending approved policy and review.'
       security:
       - bearerAuth: []
       requestBody:
