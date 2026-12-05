@@ -63,7 +63,9 @@ deletion/non-fast-forward restrictions. Readback returned an empty bypass
 list and `current_user_can_bypass: never`. The ruleset is active for
 `~DEFAULT_BRANCH`, so administrator enforcement is effective. See the
 [operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md) for the
-exact contexts and evidence. Behavioral merge rejection remains pending.
+exact contexts and evidence. A safe pending-check merge attempt against draft
+PR #401 was rejected with HTTP 405 while required checks were pending. A
+failing-status rejection test was **NOT RUN**; #142 remains open.
 
 ## Safe application and verification
 
@@ -81,14 +83,14 @@ force push, or non-fast-forward behavior destructively.
 
 ## Non-destructive acceptance
 
-Use a documentation-only pull request to verify the configured contexts.
-If a required check is pending and the pull request is not a draft, an
-attempted merge may be used to confirm the API rejects it for pending
-checks. Never attempt an actual update to `main`; never manufacture a
-failing CI status. If a safe pending-check proof is unavailable, record it as
-**NOT RUN** and keep #142 open. Review-rule, thread-resolution, and bypass
-settings must be verified by effective readback; configuration is not
-substituted for unperformed behavioral evidence.
+On documentation-only PR #401, while the PR was temporarily marked ready and
+required checks were pending, its merge API attempt returned HTTP 405
+(`Repository rule violations found`: 15 of 16 required checks had not
+succeeded; 8 were expected). The PR was immediately returned to draft and
+remains open. A failing-status rejection proof was **NOT RUN**; no CI failure
+was manufactured. Keep #142 open unless its written acceptance criteria are
+fully met. Review-rule, thread-resolution and bypass settings were verified
+by effective readback.
 
 ## References
 

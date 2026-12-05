@@ -26,8 +26,9 @@ approval; preserve deletion and non-fast-forward protection; and have no
 bypass actors (`current_user_can_bypass: never`). All 16 current CI contexts
 match GitHub Actions app ID `15368`. Classic branch protection remains absent
 (HTTP 404); the active repository ruleset enforces the policy. Behavioral
-pending-check merge rejection is still awaiting a safe PR exercise under
-[#142](https://github.com/Markcino/KoloVibe/issues/142). See the
+pending-check merge rejection was proven safely against documentation-only
+draft PR #401 (HTTP 405 while CI was pending), then returned to draft. A
+failing-status rejection test remains **NOT RUN**; #142 stays open. See the
 [ruleset operations plan](../operations/R1_Main_Ruleset_Plan_2026-11-27.md);
 the 22 November readback is historical and superseded.
 
@@ -43,7 +44,7 @@ These counts describe task evidence, not overall percentage completion or formal
 
 | ID | Deliverable | Assessment | Remaining work |
 | --- | --- | --- | --- |
-| FND-01 | Repo governance, branch protection, CODEOWNERS | Owner-declared governance complete; active ruleset and exact effective policy verified 5 December. | Complete a safe pending-check merge-rejection exercise if available; keep #142 open if any acceptance proof remains NOT RUN. |
+| FND-01 | Repo governance, branch protection, CODEOWNERS | Owner-declared governance complete; active ruleset and exact effective policy verified 5 December. | Failing-status rejection proof remains NOT RUN; #142 stays open pending full written acceptance. |
 | FND-02 | Pin toolchains and dependency lockfiles | Complete - CI scope | Continue toolchain/dependency maintenance |
 | FND-03 | Django microservice skeletons and health checks | Complete - CI scope | Production runtime/deployment tracked under FND-12 and FND-14 |
 | FND-04 | Flutter and Django web shells | Partial - mobile and local web shells | Live R1 service contracts and staging security profile remain open |

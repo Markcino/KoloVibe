@@ -86,8 +86,15 @@ confirmed:
 The verified local regression command was
 `python -m unittest scripts.test_ci_cd` (16 tests, PASS). Main CI run
 47545571695 passed on `dd5f0606939184b2d686512890515045e4fd3651` and confirmed
-the exact required contexts are present and successful. This is not a PR
-pending-check merge-rejection exercise.
+the exact required contexts are present and successful.
+
+At 17:27 UTC, documentation-only draft PR #401 ran workflow 47547890498.
+While the run was active with required contexts pending, the PR was
+temporarily marked ready and a merge API attempt returned HTTP 405:
+`Repository rule violations found; 15 of 16 required status checks have not
+succeeded: 8 expected.` The PR was immediately returned to draft and remains
+open. The pending-check rejection is verified. A separate failing-status
+rejection test was **NOT RUN**; no CI failure was introduced. Keep #142 open.
 
 ## API schema
 
@@ -137,13 +144,13 @@ policy to make it pass.
 ## Non-destructive acceptance evidence
 
 - Confirm a documentation-only pull request receives all 16 required
-  contexts.
-- If at least one required check is pending, a merge attempt may be made only
-  against that pull request, and only if the PR is not a draft. Confirm the
-  API rejects it because the required check is pending; do not retry once all
-  checks pass. Never attempt an update or push to `main`.
-- If no safe pending-check rejection can be observed, record that test as
-  **NOT RUN**. Do not manufacture a failing CI job or bypass a rule.
+  contexts. PR #401 is the exercise; check completion is still pending.
+- The pending-check test passed: the PR API rejected merge with HTTP 405
+  while required jobs were running. It was restored to draft; no merge or
+  update to `main` was attempted.
+- Failing-status rejection was **NOT RUN**. Do not manufacture a failed CI
+  job or bypass a rule. Keep #142 open while required written acceptance
+  evidence remains outstanding.
 - Verify the review rule configuration and resolved-conversation setting by
   readback. Do not invent an extra reviewer for the solo-developer workflow.
 - Do not test deletion, force-push, or non-fast-forward behavior destructively.
