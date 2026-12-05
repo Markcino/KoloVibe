@@ -3,7 +3,7 @@
 // merged Identity notifications service and Gateway checks (services/identity/service/notifications.py,
 // services/gateway/service/notifications.py) and DOC-205.
 import 'dart:async';
-import 'dart:ui' show SemanticsAction, SemanticsFlag;
+import 'dart:ui' show SemanticsAction;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -459,7 +459,7 @@ void main() {
           RegExp(r'^There was a security change on your account'));
       final data = tester.getSemantics(notice).getSemanticsData();
       expect(data.hasAction(SemanticsAction.tap), isFalse);
-      expect(data.hasFlag(SemanticsFlag.isButton), isFalse);
+      expect(data.flagsCollection.isButton, isFalse);
       handle.dispose();
     });
 
