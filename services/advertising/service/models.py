@@ -315,6 +315,23 @@ class CampaignReviewDecision(models.Model):
                                               name="ad_campaign_decision_outcome")]
 
 
+class CampaignBudgetChange(models.Model):
+    """Append-only owner command history for the configured campaign limit (no spend or reservation facts)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="budget_changes")
+    changed_by_account_id = models.UUIDField()
+    from_currency = models.CharField(max_length=3)
+    from_minor = models.BigIntegerField()
+    to_currency = models.CharField(max_length=3)
+    to_minor = models.BigIntegerField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(from_minor__gt=0) & Q(to_minor__gt=0),
+                                              name="ad_campaign_budget_change_positive")]
+        indexes = [models.Index(fields=["campaign", "created_at"], name="ad_budget_change_idx")]
+
+
 class Creative(models.Model):
     """A creative of a campaign. Its reviewable content lives only in immutable versions (AD-R-020)."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -386,6 +403,41 @@ class CreativeReviewDecision(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(outcome__in=REVIEW_OUTCOMES),
                                               name="ad_creative_decision_outcome")]
+
+
+class CreativeAppeal(models.Model):
+    """The single permitted appeal of one rejected creative version."""
+
+    class State(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    creative_version = models.OneToOneField(CreativeVersion, on_delete=models.PROTECT, related_name="appeal")
+    requested_by_account_id = models.UUIDField()
+    reason_code = models.CharField(max_length=80)
+    state = models.CharField(max_length=8, choices=State.choices, default=State.PENDING)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(state__in=["pending", "approved", "rejected"]),
+                                              name="ad_creative_appeal_state")]
+
+
+class CreativeAppealDecision(models.Model):
+    """Append-only administrator outcome for a creative appeal."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    appeal = models.OneToOneField(CreativeAppeal, on_delete=models.PROTECT, related_name="decision")
+    decided_by_account_id = models.UUIDField()
+    outcome = models.CharField(max_length=8)
+    reason_code = models.CharField(max_length=80)
+    policy_version = models.CharField(max_length=80)
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(outcome__in=["approve", "reject"]),
+                                              name="ad_creative_appeal_outcome")]
 
 
 class IdempotencyRecord(models.Model):

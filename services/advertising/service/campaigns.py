@@ -10,7 +10,8 @@ The policy values come from the reviewed policy file and fail closed (policy.py)
 Two structural rules need no policy: a campaign cannot start in the past and must end after it starts.
 
 Delivery stays closed (flags.py). An approved campaign stays `approved`: nothing schedules or activates it, nothing
-spends or reserves its budget, and no ad event exists. Budget change, pause and resume are therefore not built yet.
+spends or reserves its budget, and no ad event exists. Budget limits may be changed without opening a delivery path;
+pause and resume remain held back.
 """
 import re
 from datetime import timedelta
@@ -18,10 +19,10 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import authz, limits, policy, security_audit
+from . import authz, limits, policy, security_audit, step_up
 from .api import Result, operation
 from .errors import conflict, invalid, not_found
-from .models import Advertiser, Campaign, CampaignStateEvent, CreativeVersion
+from .models import Advertiser, Campaign, CampaignBudgetChange, CampaignStateEvent, CreativeVersion
 from .present import page
 from .validation import PAGE, clean_text, code_text, instant, page_params, parse, uuid_text, version
 
@@ -67,10 +68,12 @@ FIELDS = {"name": (lambda v: clean_text(v, 1, 160), True), "starts_at": (instant
           "placement_id": (uuid_text, True), "budget": (lambda v: v, True)}
 
 
-def check_schedule(starts, ends, *, submitting=False):
+def check_schedule(starts, ends, *, submitting=False, in_flight=False):
     """Structural rules always; the DR-AD-23 flight limit always; the lead time when the campaign goes to review."""
     now = timezone.now()
-    if starts <= now or not starts < ends:
+    if not starts < ends:
+        raise conflict("schedule_invalid", "The campaign must end after it starts")
+    if (not in_flight and starts <= now) or (in_flight and (starts > now or ends <= now)):
         raise conflict("schedule_invalid", "The campaign must start in the future and end after it starts")
     if ends - starts > timedelta(days=policy.value("campaign_max_flight_days")):
         raise conflict("schedule_invalid", "The campaign runs longer than allowed")
@@ -91,12 +94,12 @@ def _validated(fields):
             "placement_id": fields["placement_id"], "budget_currency": currency, "budget_total_minor": minor}
 
 
-def revalidate(campaign, *, submitting=True):
+def revalidate(campaign, *, submitting=True, in_flight=False):
     """Check a stored campaign against today's policy and clock (submission and approval)."""
     exponent, minimum, maximum = policy.campaign_currencies().get(campaign.budget_currency) or (None, None, None)
     if exponent is None or not minimum <= campaign.budget_total_minor <= maximum:
         raise conflict("budget_out_of_bounds", "The budget is outside the allowed range")
-    check_schedule(campaign.starts_at, campaign.ends_at, submitting=submitting)
+    check_schedule(campaign.starts_at, campaign.ends_at, submitting=submitting, in_flight=in_flight)
     check_placement(campaign.placement_id)
 
 
@@ -239,4 +242,42 @@ def campaign_cancel(ctx, data):
             raise conflict("state_conflict", "Only a draft or approved campaign can be cancelled")
         move(campaign, ctx.actor_id, S.CANCELLED, fields["reason_code"])
         security_audit.record("advertising.campaign_cancelled", ctx.actor_id, "advertiser", advertiser.id)
+    return Result(202, campaign_view(campaign))
+
+
+@operation("campaign_budget_change", roles=CUSTOMER, idempotent=True, budget="edit", member_roles=OWNER)
+def campaign_budget_change(ctx, data):
+    """Change only the configured total limit. A raise is action-bound step-up; lowering needs none.
+
+    Delivery is closed, so there are no current consumption or reservation rows. The lowest permitted change is still
+    the configured DR-AD-21 minimum; later delivery work must add its authoritative floor without weakening this
+    owner-only command.
+    """
+    fields = parse(data, {**CAMPAIGN, "version": (version, True), "budget": (lambda value: value, True)})
+    currency, minor = _money(fields["budget"])
+    with transaction.atomic():
+        advertiser = authz.lock_advertiser(fields["advertiser_id"])
+        authz.require_member(ctx.actor_id, advertiser.id, OWNER)
+        campaign = find(advertiser, fields["campaign_id"], lock=True)
+        if campaign.version != fields["version"]:
+            raise conflict("stale_version", "The campaign changed; reload and retry")
+        verified(advertiser)
+        if campaign.state not in (S.DRAFT, S.APPROVED, S.SCHEDULED, S.ACTIVE, S.PAUSED):
+            raise conflict("state_conflict", "The campaign's state does not allow a budget change")
+        if campaign.budget_currency != currency:
+            raise conflict("currency_change_not_allowed", "The campaign currency cannot change")
+        if campaign.budget_total_minor == minor:
+            raise conflict("budget_unchanged", "The configured budget did not change")
+        if minor > campaign.budget_total_minor:
+            step_up.require(ctx, "p2_post_advertisers_id_campaigns_campaign_budget",
+                            campaign.id, data)
+        before = campaign.budget_total_minor
+        campaign.budget_total_minor = minor
+        campaign.version += 1
+        campaign.save(update_fields=["budget_total_minor", "version"])
+        CampaignBudgetChange.objects.create(
+            campaign=campaign, changed_by_account_id=ctx.actor_id,
+            from_currency=campaign.budget_currency, from_minor=before,
+            to_currency=currency, to_minor=minor)
+        security_audit.record("advertising.campaign_updated", ctx.actor_id, "advertiser", advertiser.id)
     return Result(202, campaign_view(campaign))
