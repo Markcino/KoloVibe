@@ -389,7 +389,7 @@ class FinanceEventsBrokerTests(unittest.TestCase):
             self.assertNotIn("sandbox_declined", text)  # ids and digest only, never the body
             self.assertNotIn(payment, text)
 
-    def test_4_finance_can_only_write_to_the_events_exchange(self):
+    def test_4_finance_writes_only_events_and_privacy_replies(self):
         from kombu import Exchange
 
         def publish(exchange, key):
@@ -400,19 +400,21 @@ class FinanceEventsBrokerTests(unittest.TestCase):
         refused = {
             "consume the Events queue": self.attempt("finance", lambda c: c.default_channel.basic_get(EVENTS)),
             "declare a queue": self.attempt("finance", lambda c: c.default_channel.queue_declare("rogue.queue")),
-            "publish to Identity": self.attempt("finance", publish(IDENTITY, IDENTITY)),
             "publish via the default exchange": self.attempt("finance", publish("", EVENTS)),
             "read the dead letters": self.attempt("finance", lambda c: c.default_channel.basic_get(DEAD_LETTER)),
         }
+        self.assertEqual(self.attempt("finance", publish(IDENTITY, IDENTITY)), "allowed",
+                         "Finance must return privacy confirmations to Identity")
         for what, outcome in refused.items():
             self.assertEqual(outcome, "AccessRefused", f"Finance was able to {what}: {outcome}")
 
-    def test_5_events_reaches_only_its_own_queue_and_exchange(self):
+    def test_5_events_reaches_its_queue_and_identity_privacy_reply_only(self):
         from kombu import Exchange
 
         publish = lambda exchange: lambda c: c.Producer().publish(  # noqa: E731
             {"probe": 1}, exchange=Exchange(exchange, no_declare=True), routing_key=exchange, declare=[], retry=False)
-        self.assertEqual(self.attempt("events", publish(IDENTITY)), "AccessRefused")
+        self.assertEqual(self.attempt("events", publish(IDENTITY)), "allowed",
+                         "Events must return privacy confirmations to Identity")
         self.assertEqual(self.attempt("events", lambda c: c.default_channel.basic_get(IDENTITY)), "AccessRefused")
         self.assertEqual(self.attempt("events", lambda c: c.default_channel.basic_get(DEAD_LETTER)), "AccessRefused")
         self.assertIsNone(self.worker.poll(), "the worker died")

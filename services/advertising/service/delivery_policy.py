@@ -64,17 +64,9 @@ DOMAIN_ENVELOPE_FIELDS = {
     "schema_version", "event_id", "producer", "type", "occurred_at", "aggregate_id", "aggregate_version",
     "correlation_id", "payload_hash", "data",
 }
-REPLAYABLE_EVENT_TYPES = {
-    ("engagement", "identity"): frozenset({
-        "kolovibe.engagement.comment.created.v1",
-        "kolovibe.engagement.comment.removed.v1",
-        "kolovibe.engagement.follow.created.v1",
-    }),
-    ("finance", "events"): frozenset({
-        "kolovibe.finance.payment.succeeded.v1",
-        "kolovibe.finance.payment.failed.v1",
-    }),
-}
+# Advertising's privacy consumer never replays an export payload from a dead letter. Recovery sends a fresh
+# Identity-owned request for only the missing part.
+REPLAYABLE_EVENT_TYPES = {}
 _random = random.SystemRandom()
 
 
