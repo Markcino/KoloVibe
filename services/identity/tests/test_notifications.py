@@ -330,7 +330,7 @@ class DeliveryTests(Base):
         notifications.dispatch_due(providers, now=now + timedelta(days=1))
         self.assertEqual(len(providers.push.sent), 10)
 
-    def test_activity_push_is_rate_limited_and_quiet_hours_suppress_activity_only(self):
+    def test_activity_push_is_rate_limited_and_quiet_hours_defer_activity_only(self):
         self.register()
         for _ in range(3):
             self.notify()
@@ -353,6 +353,8 @@ class DeliveryTests(Base):
             notifications.dispatch_due(self.providers(), now=noon + timedelta(seconds=1))
         states = dict(NotificationDelivery.objects.values_list("notification__key", "reason"))
         self.assertEqual(states, {"NT-CR-UPLOAD": "quiet_hours", "NT-MOD-OUTCOME": ""})
+        held = NotificationDelivery.objects.get(notification__key="NT-CR-UPLOAD")
+        self.assertEqual((held.state, held.attempts, held.finished_at), ("queued", 0, None))
 
     def test_channel_kill_switch_and_email(self):
         NotificationControl.objects.create(key="push", kind="channel", enabled=False, reason_code="incident",

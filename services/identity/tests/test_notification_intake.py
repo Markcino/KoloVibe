@@ -190,6 +190,26 @@ class IntakeTests(TestCase):
             self.assertEqual(notifications.dispatch_due(providers), {"suppressed": 1})
         providers.push.send.assert_not_called()
 
+    def test_a_quiet_hold_resolves_again_at_release_and_suppresses_a_withdrawn_recipient(self):
+        row = self.row(self.person)
+        self.receive(self.answer([row]))
+        self.device()
+        now = timezone.now().replace(hour=22, minute=30, second=0, microsecond=0)
+        NotificationPreferences.objects.create(account=self.person, quiet_hours={
+            "enabled": True, "timezone": "UTC", "start": "22:00", "end": "07:00"})
+        providers = Mock()
+        self.answers = []
+        with patch("service.internal_client.signed_internal_request", side_effect=self._request):
+            self.assertEqual(notifications.dispatch_due(providers, now=now), {"queued": 1})
+        delivery = NotificationDelivery.objects.get()
+        self.assertEqual((delivery.attempts, len(self.asked)), (0, 1))
+        with patch("django.utils.timezone.now", return_value=delivery.next_attempt_at):
+            answer = self.answer([])
+        counts, providers = self.dispatch(answer, now=delivery.next_attempt_at)
+        self.assertEqual(counts, {"suppressed": 1})
+        providers.push.send.assert_not_called()
+        self.assertEqual(len(self.asked), 2)
+
     def test_a_redelivered_fact_creates_nothing_twice(self):
         self.receive(self.answer([self.row(self.person)]))
         self.assertFalse(self.receive(self.answer([self.row(self.person)])))

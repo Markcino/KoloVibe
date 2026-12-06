@@ -15,7 +15,7 @@ settings, never constants buried in code: NOTIFICATIONS_INBOX_DAYS, NOTIFICATION
 import hashlib
 import json
 import uuid
-from datetime import datetime, time as clock, timedelta
+from datetime import UTC, datetime, time as clock, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -168,13 +168,45 @@ def parse_preferences(data):
     return stored, quiet
 
 
-def in_quiet_hours(row, now):
-    quiet = row.quiet_hours if row is not None and isinstance(row.quiet_hours, dict) else {}
-    if not quiet.get("enabled"):
-        return False
-    local = now.astimezone(ZoneInfo(quiet["timezone"])).time().replace(second=0, microsecond=0)
-    start, end = _hhmm(quiet["start"]), _hhmm(quiet["end"])
+def _quiet_window(row):
+    quiet = row.quiet_hours if row is not None else {}
+    if not isinstance(quiet, dict):
+        raise ValueError("invalid_quiet_hours")
+    if quiet == {}:  # the model's default means quiet hours are off
+        return None
+    parse_preferences({"categories": [], "version": 1, "quiet_hours": quiet})
+    if not quiet["enabled"]:
+        return None
+    return ZoneInfo(quiet["timezone"]), _hhmm(quiet["start"]), _hhmm(quiet["end"])
+
+
+def _inside_quiet(window, now):
+    zone, start, end = window
+    local = now.astimezone(zone).time().replace(second=0, microsecond=0)
     return start <= local < end if start < end else local >= start or local < end
+
+
+def in_quiet_hours(row, now):
+    window = _quiet_window(row)
+    return window is not None and _inside_quiet(window, now)
+
+
+def quiet_resume_at(row, now):
+    """The next real eligible minute, or None if delivery is allowed now.
+
+    Walk real UTC minutes, not guessed local end datetimes: a configured end may be skipped by a spring transition
+    or occur twice in autumn. A validated start != end defines an open interval each local day, so this reaches
+    that interval even across an offset transition. No provider, database or network call occurs in this loop.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("invalid_quiet_hours")
+    window = _quiet_window(row)
+    if window is None or not _inside_quiet(window, now):
+        return None
+    candidate = now.astimezone(UTC).replace(second=0, microsecond=0) + timedelta(minutes=1)
+    while _inside_quiet(window, candidate):
+        candidate += timedelta(minutes=1)
+    return candidate
 
 
 def legacy_flags(row):
@@ -281,7 +313,25 @@ def live_devices(account_id, now):
                                              session__expires_at__gt=now, session__account__is_active=True)
 
 
+def _defer_quiet(delivery, item, now):
+    if delivery.channel != "push" or item.category not in QUIET_CATEGORIES:
+        return False
+    try:
+        resume = quiet_resume_at(NotificationPreferences.objects.filter(account_id=item.account_id).first(), now)
+    except (ValueError, TypeError, KeyError):
+        _finish(delivery, NotificationDelivery.State.FAILED, now, "invalid_quiet_hours")
+        return True
+    if resume is None:
+        return False
+    delivery.next_attempt_at, delivery.reason, delivery.finished_at = resume, "quiet_hours", None
+    return True
+
+
 def _push(delivery, item, providers, now):
+    # Time may have entered quiet hours during the owner lookup. No provider attempt was made in that case.
+    if _defer_quiet(delivery, item, now):
+        delivery.attempts -= 1
+        return
     if item.category in RATE_LIMITED_CATEGORIES:
         sent = NotificationDelivery.objects.filter(
             notification__account_id=item.account_id, notification__category__in=RATE_LIMITED_CATEGORIES,
@@ -289,9 +339,6 @@ def _push(delivery, item, providers, now):
             finished_at__gt=now - timedelta(hours=1)).count()
         if sent >= max_push_per_hour():
             return _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "rate_limited")
-    if item.category in QUIET_CATEGORIES and in_quiet_hours(
-            NotificationPreferences.objects.filter(account_id=item.account_id).first(), now):
-        return _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "quiet_hours")
     devices = list(live_devices(item.account_id, now))
     if not devices:
         return _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "no_device")
@@ -357,30 +404,44 @@ def dispatch_due(providers, limit=100, now=None):
     from .notification_intake import ContractViolation, TransientError, delivery_allowed
 
     counts = {}
-    now = now or timezone.now()
-    due = list(NotificationDelivery.objects.filter(state=NotificationDelivery.State.QUEUED, next_attempt_at__lte=now)
+    fixed_now = now
+    due_at = now or timezone.now()
+    due = list(NotificationDelivery.objects.filter(state=NotificationDelivery.State.QUEUED, next_attempt_at__lte=due_at)
                .order_by("next_attempt_at", "id").values_list("id", flat=True)[:limit])
     for ident in due:
         with transaction.atomic():
+            # Use the same order as preference updates: recipient lock, then delivery row. Holding the row while
+            # waiting for the recipient would deadlock against a preference update that wakes queued holds.
+            candidate = (NotificationDelivery.objects.filter(pk=ident, state=NotificationDelivery.State.QUEUED)
+                         .values_list("channel", "notification__account_id").first())
+            if candidate is None:
+                continue
+            if candidate[0] == "push":
+                _lock_push_recipient(candidate[1])
             delivery = (NotificationDelivery.objects.select_for_update(skip_locked=True)
-                        .filter(pk=ident, state=NotificationDelivery.State.QUEUED).first())
+                        .filter(pk=ident, state=NotificationDelivery.State.QUEUED, next_attempt_at__lte=due_at).first())
             if delivery is None:
                 continue
             item = delivery.notification
-            delivery.attempts += 1
+            if (delivery.channel, item.account_id) != candidate:
+                continue
+            now = fixed_now or timezone.now()
             rejection = _delivery_rejection(item, delivery.channel)
             if rejection:
+                delivery.attempts += 1
                 _finish(delivery, rejection[0], now, rejection[1])
+            elif _defer_quiet(delivery, item, now):
+                pass
             else:
-                if delivery.channel == "push":
-                    _lock_push_recipient(item.account_id)
+                delivery.attempts += 1
                 try:
                     allowed = delivery_allowed(item, now=now)
                 except TransientError:
-                    _retry(delivery, now, "source_unavailable")
+                    _retry(delivery, fixed_now or timezone.now(), "source_unavailable")
                 except ContractViolation:
                     _finish(delivery, NotificationDelivery.State.FAILED, now, "source_context_invalid")
                 else:
+                    now = fixed_now or timezone.now()
                     if not allowed:
                         _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "recipient_not_authorized")
                     else:
@@ -633,6 +694,7 @@ def preferences(request):
     except ValueError as error:
         return _fail(str(error))
     with transaction.atomic():
+        _lock_push_recipient(session.account_id)
         account = _locked(session)
         if account is None:
             return _fail("unauthorized", 401)
@@ -650,6 +712,11 @@ def preferences(request):
             row.email_notifications, row.push_notifications = flags["email_notifications"], flags["push_notifications"]
             row.version += 1
             row.save()
+            if quiet is not None:
+                NotificationDelivery.objects.filter(
+                    notification__account=account, channel="push", notification__category__in=QUIET_CATEGORIES,
+                    state=NotificationDelivery.State.QUEUED, reason="quiet_hours",
+                ).update(next_attempt_at=timezone.now())
             record("account.preferences_updated", account.id)
             return 200, preferences_view(row)
 
