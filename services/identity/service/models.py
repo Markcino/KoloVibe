@@ -477,6 +477,10 @@ class Notification(models.Model):
     title = models.CharField(max_length=160)
     target_type = models.CharField(max_length=32, blank=True, default="")
     target_id = models.UUIDField(null=True, blank=True)
+    target_context = models.JSONField(default=dict)
+    # Only verified ids/type/version needed to repeat the source owner's signed entitlement read. No event body,
+    # recipient list, callback URL or signature is retained in this record.
+    source_context = models.JSONField(default=dict)
     created_at = models.DateTimeField(default=timezone.now)
     read_at = models.DateTimeField(null=True, blank=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
