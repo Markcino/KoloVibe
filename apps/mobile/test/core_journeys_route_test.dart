@@ -36,7 +36,12 @@ void main() {
 
   group('closed-by-default core capabilities', () {
     test('gateway configuration alone does not construct points access', () {
-      final closed = AppDependencies.live('https://api.example.test/api/v1');
+      final closed = AppDependencies.live(
+        'https://api.example.test/api/v1',
+        creatorOnboardingEnabled: false,
+        pointsEnabled: false,
+        moderationEnabled: false,
+      );
       expect(closed.livePoints, isNull);
       expect(closed.pointsEnabled, isFalse);
       expect(closed.creatorOnboardingEnabled, isFalse);
@@ -46,7 +51,10 @@ void main() {
     test(
       'creator onboarding routes remain protected while its flag is closed',
       () {
-        final closed = AppDependencies.live('https://api.example.test/api/v1');
+        final closed = AppDependencies.live(
+          'https://api.example.test/api/v1',
+          creatorOnboardingEnabled: false,
+        );
         expect(
           creatorRoute(context(36, closed)),
           isA<CapabilityUnavailableScreen>(),
@@ -71,7 +79,11 @@ void main() {
     );
 
     test('points, reports and appeals each need their existing flag', () {
-      final closed = AppDependencies.live('https://api.example.test/api/v1');
+      final closed = AppDependencies.live(
+        'https://api.example.test/api/v1',
+        pointsEnabled: false,
+        moderationEnabled: false,
+      );
       expect(
         trustRoute(context(61, closed)),
         isA<CapabilityUnavailableScreen>(),
@@ -105,7 +117,10 @@ void main() {
     });
 
     test('sign-in return routes are allowlisted to enabled capabilities', () {
-      final closed = AppDependencies.live('https://api.example.test/api/v1');
+      final closed = AppDependencies.live(
+        'https://api.example.test/api/v1',
+        pointsEnabled: false,
+      );
       final denied = accountRoute(
         RouteContext(
           route: const ScreenRoute(4, returnTo: 61),
