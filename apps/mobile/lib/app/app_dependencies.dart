@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+
 import '../core/presentation/feature_repository.dart';
 import 'service_repositories.dart';
 import '../core/network/api_client.dart';
@@ -21,65 +22,78 @@ import '../features/notifications/notification_screens.dart';
 
 class AppDependencies {
   const AppDependencies.unavailable()
-      : services = const ServiceRepositories.unavailable(),
-        liveAccount = null,
-        liveVideos = null,
-        liveCreators = null,
-        livePoints = null,
-        liveContent = null,
-        liveBusiness = null,
-        liveEvents = null,
-        liveAdvertising = null,
-        liveNotifications = null,
-        creatorOnboardingEnabled = false,
-        pointsEnabled = false,
-        moderationEnabled = false,
-        businessContext = null,
-        searchHistory = null,
-        api = null,
-        device = const PlatformDeviceBridge();
+    : services = const ServiceRepositories.unavailable(),
+      liveAccount = null,
+      liveVideos = null,
+      liveCreators = null,
+      livePoints = null,
+      liveContent = null,
+      liveBusiness = null,
+      liveEvents = null,
+      liveAdvertising = null,
+      liveNotifications = null,
+      creatorOnboardingEnabled = false,
+      pointsEnabled = false,
+      moderationEnabled = false,
+      businessContext = null,
+      searchHistory = null,
+      api = null,
+      device = const PlatformDeviceBridge();
 
   const AppDependencies._(
-      this.services,
-      this.liveAccount,
-      this.liveVideos,
-      this.liveCreators,
-      this.livePoints,
-      this.liveContent,
-      this.liveBusiness,
-      this.liveEvents,
-      this.liveAdvertising,
-      this.liveNotifications,
-      this.creatorOnboardingEnabled,
-      this.pointsEnabled,
-      this.moderationEnabled,
-      this.businessContext,
-      this.searchHistory,
-      this.api,
-      this.device);
+    this.services,
+    this.liveAccount,
+    this.liveVideos,
+    this.liveCreators,
+    this.livePoints,
+    this.liveContent,
+    this.liveBusiness,
+    this.liveEvents,
+    this.liveAdvertising,
+    this.liveNotifications,
+    this.creatorOnboardingEnabled,
+    this.pointsEnabled,
+    this.moderationEnabled,
+    this.businessContext,
+    this.searchHistory,
+    this.api,
+    this.device,
+  );
 
-  factory AppDependencies.live(String baseUrl,
-      {CredentialStore? credentialStore,
-      DeviceBridge? device,
-      SearchHistoryStore? searchHistoryStore,
-      BusinessContextStore? businessContextStore,
-      http.Client? client,
-      bool eventsEnabled = EventsFeature.enabled,
-      bool advertisingEnabled = AdvertisingFeature.enabled,
-      bool notificationsEnabled = NotificationsFeature.enabled,
-      bool creatorOnboardingEnabled =
-          const bool.fromEnvironment('KOLOVIBE_CREATOR_ONBOARDING_ENABLED'),
-      bool pointsEnabled =
-          const bool.fromEnvironment('KOLOVIBE_POINTS_ENABLED'),
-      bool moderationEnabled =
-          const bool.fromEnvironment('KOLOVIBE_MODERATION_ENABLED')}) {
+  factory AppDependencies.live(
+    String baseUrl, {
+    CredentialStore? credentialStore,
+    DeviceBridge? device,
+    SearchHistoryStore? searchHistoryStore,
+    BusinessContextStore? businessContextStore,
+    http.Client? client,
+    bool eventsEnabled = EventsFeature.enabled,
+    bool advertisingEnabled = AdvertisingFeature.enabled,
+    bool notificationsEnabled = NotificationsFeature.enabled,
+    bool creatorOnboardingEnabled = const bool.fromEnvironment(
+      'KOLOVIBE_CREATOR_ONBOARDING_ENABLED',
+      defaultValue: true,
+    ),
+    bool pointsEnabled = const bool.fromEnvironment(
+      'KOLOVIBE_POINTS_ENABLED',
+      defaultValue: true,
+    ),
+    bool moderationEnabled = const bool.fromEnvironment(
+      'KOLOVIBE_MODERATION_ENABLED',
+      defaultValue: true,
+    ),
+  }) {
     final api = ApiClient(baseUrl, client: client);
     final account = LiveAccountRepository(
-        api, credentialStore ?? const PlatformCredentialStore());
-    final history =
-        SearchHistory(searchHistoryStore ?? const SecureSearchHistoryStore());
+      api,
+      credentialStore ?? const PlatformCredentialStore(),
+    );
+    final history = SearchHistory(
+      searchHistoryStore ?? const SecureSearchHistoryStore(),
+    );
     final context = BusinessContext(
-        businessContextStore ?? const SecureBusinessContextStore());
+      businessContextStore ?? const SecureBusinessContextStore(),
+    );
     // Signing out forgets the recent searches and the remembered business on this device.
     account.onSessionEnded = () async {
       await history.clearAll();
