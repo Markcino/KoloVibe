@@ -237,6 +237,49 @@ class DeliveryTests(Base):
     def providers(self, push="ok", email="ok"):
         return notification_providers_for(Push(push), Email(email))
 
+    def test_preferences_changed_after_enqueue_prevent_push_and_email(self):
+        self.register()
+        self.notify(key="NT-CR-MEASURE")
+        NotificationPreferences.objects.create(account=self.person, categories={
+            "account_safety": {"inbox": True, "push": False, "email": False}})
+        providers = self.providers()
+        self.assertEqual(notifications.dispatch_due(providers), {"suppressed": 2})
+        self.assertEqual((providers.push.sent, providers.email.sent), ([], []))
+        self.assertEqual(set(NotificationDelivery.objects.values_list("reason", flat=True)), {"preference_disabled"})
+
+    def test_disabling_a_template_after_enqueue_suppresses_both_channels(self):
+        self.register()
+        self.notify(key="NT-CR-MEASURE")
+        NotificationControl.objects.create(key="nt_cr_measure", kind="template", enabled=False,
+                                           reason_code="incident", changed_by=self.person.id)
+        providers = self.providers()
+        self.assertEqual(notifications.dispatch_due(providers), {"suppressed": 2})
+        self.assertEqual((providers.push.sent, providers.email.sent), ([], []))
+
+    def test_mandatory_security_email_survives_stored_category_and_template_disable(self):
+        self.notify(key="NT-SEC")
+        NotificationPreferences.objects.create(account=self.person, categories={
+            "security": {"inbox": False, "push": False, "email": False}})
+        NotificationControl.objects.create(key="nt_sec", kind="template", enabled=False,
+                                           reason_code="incident", changed_by=self.person.id)
+        providers = self.providers()
+        self.assertEqual(notifications.dispatch_due(providers), {"delivered": 1})
+        self.assertEqual(len(providers.email.sent), 1)
+
+    def test_a_channel_switch_changed_during_the_batch_applies_to_the_next_delivery(self):
+        self.register()
+        self.notify()
+        self.notify()
+
+        def disable(_token):
+            NotificationControl.objects.create(key="push", kind="channel", enabled=False,
+                                               reason_code="incident", changed_by=self.person.id)
+            return "ok"
+
+        providers = self.providers(push=disable)
+        self.assertEqual(notifications.dispatch_due(providers), {"delivered": 1, "suppressed": 1})
+        self.assertEqual(len(providers.push.sent), 1)
+
     def test_push_reaches_live_sessions_only_with_a_generic_payload(self):
         self.register()
         self.register(self.other_token, "fcm-token-other")
@@ -267,6 +310,25 @@ class DeliveryTests(Base):
         delivery = NotificationDelivery.objects.get(state__in=("queued", "failed"), reason="provider_unavailable")
         self.assertEqual((delivery.state, delivery.attempts), ("failed", notifications.MAX_ATTEMPTS))
         self.assertEqual(Notification.objects.count(), 2)  # the inbox item stays through a provider outage
+
+    def test_provider_outage_obeys_the_approved_ten_attempt_limit_and_jitter_bounds(self):
+        self.register()
+        self.notify()
+        providers = self.providers(push="transient")
+        now = timezone.now()
+        for attempt in range(1, 11):
+            notifications.dispatch_due(providers, now=now)
+            delivery = NotificationDelivery.objects.get()
+            self.assertEqual(delivery.attempts, attempt)
+            if attempt < 10:
+                self.assertEqual(delivery.state, "queued")
+                delay = (delivery.next_attempt_at - now).total_seconds()
+                self.assertGreaterEqual(delay, 0)
+                self.assertLessEqual(delay, min(900, 2 * 2 ** (attempt - 1)))
+                now = delivery.next_attempt_at
+        self.assertEqual((delivery.state, len(providers.push.sent)), ("failed", 10))
+        notifications.dispatch_due(providers, now=now + timedelta(days=1))
+        self.assertEqual(len(providers.push.sent), 10)
 
     def test_activity_push_is_rate_limited_and_quiet_hours_suppress_activity_only(self):
         self.register()
