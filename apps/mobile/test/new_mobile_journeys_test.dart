@@ -205,7 +205,7 @@ void main() {
         final created = await flow.repository.registerOrganizer(
           displayName: ' City Events ',
           description: ' Organized community events. ',
-          key: '0123456789abcdef0123456789abcdef',
+          key: 'organizer-registration-key',
         );
         expect(created.id, organizerId);
         expect(flow.harness.last.path, '/organizers');
