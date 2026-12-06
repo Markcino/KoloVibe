@@ -80,10 +80,11 @@ class AccessExportTests(TestCase):
         row = self.approve()
         self.assertEqual(row["export"], {"waiting_on": sorted(access_export.EXPORT_SERVICES), "ready_at": None,
                                          "expires_at": None, "purged": False, "retrievals": 0})
+        initial = set(access_export.EXPORT_SERVICES) - set(events.AFTER_CREATORS)
         self.assertEqual(sorted(self.outbox(), key=lambda row: row[1]["service"]), [
             ("privacy.export_requested", {"request_id": str(self.access_request.id),
                                           "account_id": str(self.person.id), "service": service})
-            for service in ("business", "creators", "engagement")], "Moderation and Content wait for Creators")
+            for service in sorted(initial)], "Moderation and Content wait for Creators")
         identity = AccessExportPart.objects.get(service="identity")
         self.assertEqual(identity.data["account"][0]["email"], "person@example.test")
         text = json.dumps(identity.data)
@@ -91,7 +92,8 @@ class AccessExportTests(TestCase):
             self.assertNotIn(secret, text)
         with patch.dict(os.environ, WINDOW):
             self.assertEqual(self.call("approve-access", id=str(self.access_request.id))[0], 200)
-        self.assertEqual((AccessExport.objects.count(), len(self.outbox())), (1, 3), "a repeat opens nothing more")
+        self.assertEqual((AccessExport.objects.count(), len(self.outbox())), (1, len(initial)),
+                         "a repeat opens nothing more")
         self.assertEqual(SecurityEvent.objects.filter(kind="account.privacy_access_approved").count(), 1)
 
     def test_a_part_is_stored_once_and_the_export_waits_for_every_service(self):
@@ -102,8 +104,10 @@ class AccessExportTests(TestCase):
         self.assertTrue(access_export.deliver(str(uuid.uuid4()), self.part(data={})), "a re-sent part is accepted")
         self.assertEqual(AccessExportPart.objects.get(service="engagement").data, first["data"],
                          "the first part stands")
-        self.assertEqual(access_export.waiting_on(self.access_request), ["business", "content", "creators",
-                                                                         "moderation"])
+        self.assertEqual(
+            access_export.waiting_on(self.access_request),
+            sorted(set(access_export.EXPORT_SERVICES) - {"engagement"}),
+        )
         self.access_request.refresh_from_db()
         self.assertEqual(self.access_request.status, "processing", "never ready while a service has not answered")
 
@@ -117,19 +121,20 @@ class AccessExportTests(TestCase):
         self.assertFalse(access_export.valid_delivery(self.part(creator_id=profile)), "only Creators reports one")
         event = str(uuid.uuid4())
         self.assertTrue(access_export.deliver(event, self.part(service="creators", creator_id=profile)))
-        self.assertEqual(sorted(self.outbox()[3:], key=lambda row: row[1]["service"]), [
+        initial = len(access_export.EXPORT_SERVICES) - len(events.AFTER_CREATORS)
+        self.assertEqual(sorted(self.outbox()[initial:], key=lambda row: row[1]["service"]), [
             ("privacy.export_requested", {"request_id": str(self.access_request.id),
                                           "account_id": str(self.person.id), "service": service,
                                           "creator_id": profile})
             for service in ("content", "moderation")])
         self.assertFalse(access_export.deliver(event, self.part(service="creators", creator_id=profile)))
         self.assertTrue(access_export.deliver(str(uuid.uuid4()), self.part(service="creators", creator_id=profile)))
-        self.assertEqual(len(self.outbox()), 5, "a repeated part asks nothing more")
+        self.assertEqual(len(self.outbox()), len(access_export.EXPORT_SERVICES), "a repeated part asks nothing more")
         self.assertNotIn("creator_id", AccessExportPart.objects.get(service="creators").data)
 
     def test_malformed_or_foreign_deliveries_are_refused(self):
         self.approve()
-        for bad in (self.part(service="points"), self.part(extra=1), self.part(withheld=["A"]),
+        for bad in (self.part(service="identity"), self.part(extra=1), self.part(withheld=["A"]),
                     self.part(truncated=["x", "x"]), self.part(data={"Likes": []}), self.part(data={"likes": [1]}),
                     self.part(data=[]), self.part(request_id="nope")):
             with self.subTest(bad=bad):
@@ -166,8 +171,52 @@ class AccessExportTests(TestCase):
         export.refresh_from_db()
         self.assertIsNotNone(export.purged_at)
         self.assertFalse(AccessExportPart.objects.exclude(data={}).exists(), "expired data is removed")
+        self.assertFalse(AccessExportPart.objects.filter(creator_id__isnull=False).exists())
         self.assertEqual(self.retrieve(self.person, password)[0], 410)
-        self.assertEqual(AccessExportPart.objects.count(), 6, "the dated record stays")
+        self.assertEqual(AccessExportPart.objects.count(), 1 + len(access_export.EXPORT_SERVICES),
+                         "the dated record stays")
+
+    def test_every_ready_export_stays_below_the_gateway_transport_budget(self):
+        password = self.password(self.person)
+        self.approve()
+        large = [{"text": "x" * 1024, "sequence": number} for number in range(100)]
+        with patch.object(access_export, "MAX_SERIALIZED_EXPORT_BYTES", 6000), patch.dict(os.environ, WINDOW):
+            for service in access_export.EXPORT_SERVICES:
+                self.assertTrue(access_export.deliver(
+                    str(uuid.uuid4()),
+                    self.part(service=service, data={"large": large}, withheld=[], truncated=[]),
+                ))
+        status, body = self.retrieve(self.person, password)
+        self.assertEqual(status, 200)
+        self.assertLessEqual(
+            len(json.dumps(body, separators=(",", ":"), ensure_ascii=True).encode("utf-8")),
+            6000,
+        )
+        self.assertTrue(any(
+            "large" in part["truncated"] for part in body["services"].values()
+        ))
+
+    def test_missing_parts_are_reassembled_without_replaying_export_payloads(self):
+        self.approve()
+        profile = str(uuid.uuid4())
+        self.assertTrue(access_export.deliver(
+            str(uuid.uuid4()), self.part(service="creators", creator_id=profile),
+        ))
+        before = len(self.outbox())
+        out = StringIO()
+        call_command("reapply_exports", "--request", str(self.access_request.id), stdout=out)
+        resent = self.outbox()[before:]
+        self.assertEqual(
+            {row[1]["service"] for row in resent},
+            set(access_export.EXPORT_SERVICES) - {"creators"},
+        )
+        for kind, payload in resent:
+            self.assertEqual(kind, "privacy.export_requested")
+            self.assertNotIn("data", payload)
+            if payload["service"] in events.AFTER_CREATORS:
+                self.assertEqual(payload["creator_id"], profile)
+        self.assertIn("service requests", out.getvalue())
+        self.assertNotIn(self.person.email, out.getvalue())
 
     def test_only_the_account_itself_freshly_reauthenticated_retrieves(self):
         password = self.password(self.person)

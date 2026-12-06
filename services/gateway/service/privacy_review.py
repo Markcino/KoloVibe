@@ -21,7 +21,10 @@ STEPS = {"review": "start-review", "decline": "decline", "approve-deletion": "ap
          "approve-access": "approve-access"}
 CONFLICTS = {"request_not_received", "request_not_in_review", "request_not_deletion", "own_account",
              "account_on_hold", "request_not_access", "export_window_not_configured"}
-ERASURE_SERVICES = ("engagement", "creators", "moderation", "content", "business")
+ERASURE_SERVICES = (
+    "engagement", "creators", "moderation", "content", "business",
+    "finance", "events", "advertising", "points",
+)
 CATEGORY = re.compile(r"[a-z][a-z0-9_]{0,39}")
 ZONED = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)")
 

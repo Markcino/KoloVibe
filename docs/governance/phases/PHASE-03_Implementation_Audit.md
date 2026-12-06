@@ -30,7 +30,7 @@ Figma parity is the Phase 8 thread's work and was not re-checked here. A row the
 | FP-AU-02 | Partial | Signals built | Alert channel (#145) | Staging thread |
 | FP-PV-01, 03 | Partial | Built | Retention values and export window (#136, #152) are owner values and stay fail-closed | None until values are decided |
 | FP-PV-02 | Development complete | Erasure dispatchers, consumers and roles on `main` | D13-003: not deployed on staging | Staging thread owns the rollout |
-| **FP-PV-04** | **Missing** | No lifecycle execution or completion notice | Completion email decision (GD-12) | Later batch: build behind the decision, notice through NT-PV-REQUEST |
+| **FP-PV-04** | **Partial** | Reversible deactivation/revocation and owner recovery are merged; purge, production schedule and completion notice remain closed | Completion email decision (GD-12), legal schedule and runtime evidence (#310/#136) | Do not claim lifecycle closure until notice, measured timing and staging/device acceptance pass |
 | FP-PV-05 | Partial | Policies page built | Hosting and legal review | External |
 | **FP-NT-01 Notifications** | **Missing** | No inbox, devices or dispatcher; DOC-205 operations all planned | Whole chain | **Done in this batch** (section 3). Cross-service producers: Engagement in batch 5a (section 6), the other owners in batch 5b |
 

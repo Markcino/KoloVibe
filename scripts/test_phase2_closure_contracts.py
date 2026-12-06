@@ -461,7 +461,7 @@ class PrivacyFanOutTests(unittest.TestCase):
                 self.assertIn((kind, 'identity', service), routes)
             for kind in ('privacy.erasure_confirmed', 'privacy.export_delivered'):
                 self.assertIn((kind, service, 'identity'), routes)
-        for service in ('finance', 'events', 'advertising'):
+        for service in ('finance', 'events', 'advertising', 'points'):
             for kind in ('erasure_requested', 'export_requested'):
                 self.assertIn((f'kolovibe.identity.privacy.{kind}.v1', 'identity', service), routes)
             for kind in ('erasure_confirmed', 'export_delivered'):
@@ -469,7 +469,7 @@ class PrivacyFanOutTests(unittest.TestCase):
                 event = next(e for e in catalogue['events'] if e['event_type'] == f'kolovibe.{service}.privacy.{kind}.v1')
                 self.assertEqual(event['queue'], 'kolovibe.identity')
         request = catalogue['schemas']['kolovibe_identity_privacy_erasure_requested_v1']['properties']['data']
-        self.assertEqual(request['properties']['service'], {'enum': ['finance', 'events', 'advertising']})
+        self.assertEqual(request['properties']['service'], {'enum': ['finance', 'events', 'advertising', 'points']})
 
     def test_points_retention_is_an_explicit_decision_not_a_silent_gap(self):
         plan = (ROOT / 'docs/privacy/account-erasure-plan-PROPOSED.md').read_text()
@@ -786,10 +786,30 @@ class RemainingOwnerReviewPackTests(unittest.TestCase):
             self.assertTrue(all(r[key].strip() for r in records), key)
         self.assertFalse(any(r['Design risk trace'].startswith('Mark Allen') for r in records))
         untested = sorted(r['Requirement ID'] for r in records if r['Automated test'].strip() == 'None')
-        self.assertEqual(untested, ['FP-EN-05', 'FP-GA-01', 'FP-MB-02', 'FP-OP-02', 'FP-OP-06', 'FP-PV-04'])
-        text = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
-        self.assertIn(f'{len(body)} feature rows', text)
-        self.assertIn(f'{len(body) - len(untested)} rows name an existing automated test', text)
+        self.assertEqual(untested, ['FP-EN-05', 'FP-GA-01', 'FP-MB-02', 'FP-OP-02', 'FP-OP-06'])
+        excluded = [r for r in records if r['Automated test'].strip() == '—']
+        self.assertEqual([r['Requirement ID'] for r in excluded], ['FP-X-01', 'FP-X-02'])
+        historical = list(csv.reader(io.StringIO(
+            at_commit(
+                REVIEWED_E02_E04_E14_E17_E18_E21,
+                'docs/governance/phase1/PHASE-01_Feature_Traceability_Matrix.csv',
+            ).decode('utf-8')
+        )))
+        historical_untested = sum(
+            1 for row in historical[1:] if row[12].strip() == 'None'
+        )
+        review = (ROOT / 'docs/governance/phases/PHASE-02_Owner_Review_Session_E14.md').read_text()
+        self.assertIn(f'{len(historical) - 1} feature rows', review)
+        self.assertIn(
+            f'{len(historical) - 1 - historical_untested} rows name an existing automated test',
+            review,
+        )
+        closure = (ROOT / 'docs/privacy/PRIVACY_Closure_Matrix.md').read_text()
+        self.assertIn(
+            f'{len(body) - len(untested) - len(excluded)} of {len(body) - len(excluded)} applicable '
+            'traceability rows name an existing automated test',
+            closure,
+        )
 
 
 class DecisionP2_24Tests(unittest.TestCase):

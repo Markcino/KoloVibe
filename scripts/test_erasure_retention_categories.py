@@ -25,7 +25,10 @@ def reported(service):
 
 class RetentionVocabularyTests(unittest.TestCase):
     def test_every_reported_category_is_either_evidence_or_unfinished_work(self):
-        for service in ("engagement", "creators", "moderation", "content", "business"):
+        for service in (
+            "engagement", "creators", "moderation", "content", "business",
+            "finance", "events", "advertising", "points",
+        ):
             with self.subTest(service):
                 self.assertEqual(reported(service),
                                  retention_policy.EVIDENCE_CATEGORIES[service]

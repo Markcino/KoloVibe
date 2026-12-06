@@ -14,7 +14,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from service import erasure
+from service import erasure, events
 from service.management.commands import recover_erasures_from_audit as command
 from service.models import Account, ErasureJob, LoginSession, PrivacyRequest, SecurityEvent, TotpFactor
 
@@ -77,9 +77,12 @@ class ErasureRecoveryTests(TestCase):
         self.assertFalse(TotpFactor.objects.filter(account=person).exists())
         self.request.refresh_from_db()
         self.assertEqual(self.request.status, "processing", "never marked completed here")
-        self.assertEqual(ErasureJob.objects.filter(request=self.request).count(), 5)
-        self.assertEqual(sorted(row["service"] for row in self.outbox()), ["business", "creators", "engagement"],
-                         "every service is asked again, Moderation and Content after Creators")
+        self.assertEqual(ErasureJob.objects.filter(request=self.request).count(), len(events.ERASURE_SERVICES))
+        self.assertEqual(
+            sorted(row["service"] for row in self.outbox()),
+            sorted(set(events.ERASURE_SERVICES) - set(events.AFTER_CREATORS)),
+            "every direct participant is asked again; Moderation and Content wait for Creators",
+        )
         self.assertEqual(Account.objects.get(pk=self.bystander.pk).email, "other@example.test")
         self.assertEqual(SecurityEvent.objects.filter(kind="account.privacy_erasure_recovered").count(), 2)
 

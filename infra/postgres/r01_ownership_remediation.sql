@@ -20,7 +20,8 @@ DO $r01$
 DECLARE svc text := current_setting('r01.service'); login text := current_setting('r01.login');
         owner text := 'kolovibe_' || svc; rt text := 'kolovibe_' || svc || '_rt';
 BEGIN
-  IF svc NOT IN ('gateway','identity','creators','content','engagement','points','moderation','audit','business') THEN
+  IF svc NOT IN ('gateway','identity','creators','content','engagement','points','moderation','audit',
+                'business','finance','events','advertising') THEN
     RAISE EXCEPTION 'unknown service %', svc;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = login AND rolcanlogin AND NOT rolsuper) THEN

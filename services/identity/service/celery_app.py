@@ -7,6 +7,14 @@ from .broker import build_app, validate_broker_url  # noqa: F401 - the broker ch
 from .delivery_policy import consumer_task_base
 
 QUEUE = "kolovibe.identity"
+DOMAIN_ERASURE_CONFIRMED = {
+    service: f"kolovibe.{service}.privacy.erasure_confirmed.v1"
+    for service in ("finance", "events", "advertising", "points")
+}
+DOMAIN_EXPORT_DELIVERED = {
+    service: f"kolovibe.{service}.privacy.export_delivered.v1"
+    for service in ("finance", "events", "advertising", "points")
+}
 
 
 # Explicit worker entrypoint: celery -A service.celery_app:app worker -Q kolovibe.identity
@@ -40,3 +48,32 @@ def receive_event(event_id, event_type, payload, signature=None):
     if event_type == EXPORT_DELIVERED:
         return deliver(event_id, payload)
     raise ValueError("Unexpected Identity event")
+
+
+@app.task(name="kolovibe.identity.domain_event.v1", ignore_result=True,
+          base=consumer_task_base("identity", QUEUE))
+def receive_domain_event(event_id, event_type, envelope, signature=None):
+    """Receive one signed domain-v1 privacy confirmation or export from a commercial/data service."""
+    from .event_signing import UnverifiedEvent, verify_domain
+
+    producers = {
+        **{kind: frozenset({service}) for service, kind in DOMAIN_ERASURE_CONFIRMED.items()},
+        **{kind: frozenset({service}) for service, kind in DOMAIN_EXPORT_DELIVERED.items()},
+    }
+    producer = verify_domain(
+        event_id, event_type, envelope, signature, audience="identity", producers=producers,
+    )
+    payload = envelope.get("data") if isinstance(envelope, dict) else None
+    if not isinstance(payload, dict) or payload.get("service") != producer:
+        raise UnverifiedEvent("A service may only report its own erasure or export")
+
+    import django
+    django.setup()
+    from .access_export import deliver
+    from .erasure import confirm
+
+    if event_type in DOMAIN_ERASURE_CONFIRMED.values():
+        return confirm(event_id, payload)
+    if event_type in DOMAIN_EXPORT_DELIVERED.values():
+        return deliver(event_id, payload)
+    raise UnverifiedEvent("Unexpected Identity domain event")

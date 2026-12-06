@@ -73,6 +73,10 @@ class AccessExport {
     'moderation',
     'content',
     'business',
+    'finance',
+    'events',
+    'advertising',
+    'points',
   };
   static final _name = RegExp(r'^[a-z][a-z0-9_]{0,39}$');
 

@@ -75,6 +75,9 @@ What remains is an opaque UUID. It is still needed to prove which terms version 
 | Business | Owner memberships | Retain, decision pending: the last owner cannot be removed except by closing the business (BZ-R-002) | **DR-BZ-08** |
 | Business | Reviews written, inquiry threads, messages and blocks | Retain, decision pending | **DR-BZ-25** (already waiting on the owner) |
 | Business | Verification cases and decisions, profile revisions submitted or reviewed, the append-only audit trail | Retain as evidence | Retention period |
+| Finance | Payments, immutable journal evidence, provider evidence, allocations and Points weights | Never mutate/delete the monetary ledger. Report named retained categories only and export a safe subset without amounts, provider records or destinations | #136 and EA-01/EA-03 |
+| Events | Organizer/owner relationships, verification/review evidence, events, reservations, orders, tickets, check-in and Finance facts | Revoke mutable non-owner team access, grants, invitations and check-in assignments; retain and name protected evidence | Owner transition, ticket/financial retention and #136 |
+| Advertising | Advertiser/owner relationships, verification/review evidence, campaigns, creatives, budgets and decisions | Revoke mutable non-owner team access, grants and invitations; retain and name protected evidence | Owner transition, advertising retention and #136 |
 | Audit | Security events | Retain (append-only, separate store) | Retention period |
 | Every service | Idempotency records and throttle counters | Expire on their normal schedule | None |
 
@@ -85,6 +88,10 @@ What remains is an opaque UUID. It is still needed to prove which terms version 
 - **Retention policy (27 November 2026, mandate 3.2):** which retained evidence is compatible with a completed request is now configurable, not hard-coded. `services/identity/service/retention_policy.py` reads an owner-approved JSON policy (`KOLOVIBE_ERASURE_RETENTION_POLICY_FILE`) naming, per service, the evidence categories that may stay; the completed request records the policy id. With no policy, as today, every retained category keeps the request `processing`. Unfinished work (`business_ownership`, `untracked_media`) can never be waived by a policy. A `sandbox` policy is refused outside local development and tests. No category is approved: the values are the ADR-020 / RV2-04 / #136 owner decision.
 - **2c (built):** Content on its media worker, which alone holds the R2 credentials, removing objects before any database change. The real-broker script runs the real media worker with a file-backed stand-in for the bucket. Real R2 deletion also needs the staging R2 token to allow `DELETE`, which is not yet verified.
 - **2d (built):** Business, limited to categories that need no pending decision. Its worker reads the broker URI from settings and starts only locally, because Business is not deployed to staging.
+- **2g (local implementation, 6 December 2026):** Finance, Events, Advertising and Points are now explicit signed
+  domain-v1 participants. Finance/Points append-only records are never changed. Events/Advertising deactivate only
+  mutable authority and report unresolved ownership/evidence categories. No broker grant, worker activation, destructive
+  policy or production completion is authorized.
 - **2e (built):**
   - Identity's own de-identification and completion, in one transaction with the last clean confirmation.
   - A later confirmation of the same job replaces the earlier counts, so a request completes once a retention decision lets every service erase the rest.
@@ -99,12 +106,16 @@ What remains is an opaque UUID. It is still needed to prove which terms version 
   - Expiry: `KOLOVIBE_EXPORT_RETRIEVAL_SECONDS` sets the retrieval window. It is an owner decision with **no default**: without it an access request cannot be approved (409 `export_window_not_configured`). Expired data is removed on the first retrieval after expiry and by `purge_expired_exports`; the dated export row stays. A completed erasure also removes an earlier export.
   - Engagement withholds fraud holds by name (`withheld`), since whether a person may see an abuse-investigation record is an owner decision. A category over 5,000 rows is cut and named (`truncated`).
   - Proven by the Identity, Engagement, gateway and console suites, and over a real local RabbitMQ by test 3 of `scripts/verify_erasure_pipeline_broker.py`. No broker grant changes: the Identity→Engagement and Engagement→Identity paths are the ones erasure already uses.
-- **Access export, 3.3b (built, 27 November 2026):** Creators, Moderation, Content and Business assemble their parts, so every participating service now delivers one.
+- **Access export, 3.3b (built, 27 November 2026):** Creators, Moderation, Content and Business assemble their parts.
   - As with erasure, Moderation and Content key a creator's records by the creator profile id. Identity asks them only when Creators delivers its part, which carries the profile id (null for someone who was never a creator).
   - Exported: the creator profile, application, onboarding history, measures and appeals; reports, copyright claims, appeals, counter-notices, and the decisions and strikes on the person's profile; the creator's videos (no storage key or provider id), proposed edits, uploads and originality attestations; business memberships, businesses created, the registration grant, reviews, inquiries, messages and reports.
   - Withheld by name, pending an owner decision on what a person may see: Creators' copyright review grant; staff decisions, reviewer previews and assignments, and a rights-holder verification's evidence note; the media files themselves, and the copyright and safety evidence (prescreening, fingerprints, screening, rights events, claim states); business verification cases and decisions, profile revisions, staff invitations (codes are never exported), reviewer grants and inquiry blocks; every service's audit trail.
   - Business is not deployed on staging, so an export there waits on it, as erasure does.
-  - Proven by each service's suite, and over a real local RabbitMQ by test 3 of `scripts/verify_erasure_pipeline_broker.py`: all six parts arrive, the export completes, the account retrieves it, and another account gets 404. No broker grant changes.
+  - Proven by each service's suite, and by the original six-part real-broker test.
+- **Access export, 3.3d (local implementation, 6 December 2026):** Finance, Events, Advertising and Points each assemble
+  a bounded service-owned part and return it through the signed domain-v1 privacy route. Provider secrets, Finance
+  amounts, ticket credentials, creative/verification content and Points values can be named as withheld without entering
+  the export. The Flutter view recognizes and labels every service.
 - **Access export, 3.3c (built, 27 November 2026):** the app shows a completed export.
   - Privacy settings has a "Your account data request" row. On a completed access request, "View my data" asks the person to confirm their identity, fetches the export with a single-use re-authentication token, and shows it by service and category, including what was withheld and what was cut.
   - The export is held in memory only and is gone when the person leaves the view; nothing is written to the device. "Copy all as text" puts it on the clipboard only when the person asks, with a note that other apps can read the clipboard.

@@ -255,10 +255,16 @@ def _release_hold(administrator, data, now):
     item = AccountHold.objects.select_for_update().filter(pk=data["id"]).first()
     if item is None:
         return _error("Hold not found", 404)
+    Account.objects.select_for_update().get(pk=item.account_id)
     if item.released_at is None:
         AccountHold.objects.filter(pk=item.pk).update(released_by=administrator.id, released_at=now)
         record("account.privacy_hold_released", administrator.id)
         item.refresh_from_db()
+        if not AccountHold.objects.filter(account_id=item.account_id, released_at__isnull=True).exists():
+            for request in PrivacyRequest.objects.select_for_update().filter(
+                    account_id=item.account_id, kind=PrivacyRequest.Kind.DELETION,
+                    status=PrivacyRequest.Status.PROCESSING):
+                erasure._complete_if_ready(request)
     return JsonResponse(hold_row(item))
 
 

@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points",
-            "moderation", "audit", "business")
+            "moderation", "audit", "business", "finance", "events", "advertising")
 
 
 def run(command, **kwargs):

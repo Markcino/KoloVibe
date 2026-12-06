@@ -89,7 +89,7 @@ def identity(step, work):
             answer = privacy_review._approve_deletion(admin, {"id": ids["request"]}, timezone.now())
         _check(answer.status_code == 200, "the deletion is approved by Identity's own review step")
         creator = str(uuid.uuid4())
-        for service in ("engagement", "creators", "business", "moderation", "content"):
+        for service in events.ERASURE_SERVICES:
             payload = {"request_id": ids["request"], "account_id": ids["person"], "service": service,
                        "counts": {"rows": 1}, "retained": []}
             if service == "creators":
@@ -139,14 +139,15 @@ def identity(step, work):
                and not LoginSession.objects.filter(account=person, revoked_at__isnull=True).exists(),
                "after recovery the person is erased again and signed out")
         item.refresh_from_db()
-        _check(item.status == "processing" and ErasureJob.objects.filter(request=item).count() == 5,
+        _check(item.status == "processing"
+               and ErasureJob.objects.filter(request=item).count() == len(events.ERASURE_SERVICES),
                "the restored request is back in processing, never marked completed by recovery")
         with connection.cursor() as cursor:
             cursor.execute("SELECT payload FROM event_outbox WHERE event_type = %s", [events.ERASURE_REQUESTED])
             rows = [row[0] if isinstance(row[0], dict) else json.loads(row[0]) for row in cursor.fetchall()]
             services = sorted(row["service"] for row in rows if row["request_id"] == ids["request"])
-        _check(services == ["business", "creators", "engagement"],
-               "every service is asked to erase again (Moderation and Content follow Creators)")
+        _check(services == sorted(set(events.ERASURE_SERVICES) - set(events.AFTER_CREATORS)),
+               "every direct participant is asked again (Moderation and Content follow Creators)")
         _check(Account.objects.get(pk=ids["admin"]).is_active, "the administrator's account is untouched")
         asked.clear()
         again = StringIO()
@@ -208,9 +209,9 @@ def main():
         work.chmod(0o700)
         backup = work / "identity-older.dump"
         sample = environments["identity"]
-        admin = dict(os.environ, PGHOST="127.0.0.1", PGPORT=sample["KOLOVIBE_DB_PORT"], PGUSER="kolovibe_ci_admin",
+        admin = dict(os.environ, PGHOST="localhost", PGPORT=sample["KOLOVIBE_DB_PORT"], PGUSER="kolovibe_ci_admin",
                      PGDATABASE="kolovibe_ci", PGSSLMODE="verify-full", PGSSLROOTCERT=sample["KOLOVIBE_DB_SSLROOTCERT"],
-                     PGPASSWORD=(base / "admin-password").read_text())
+                     PGGSSENCMODE="disable", PGPASSWORD=(base / "admin-password").read_text())
 
         def step(service, name):
             subprocess.run([sys.executable, str(Path(__file__).resolve()), "--" + service, name, str(work)],

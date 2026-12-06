@@ -209,7 +209,7 @@ schemas:
         propertyNames: *id002
         additionalProperties:
           type: array
-          maxItems: 1000
+          maxItems: 5000
           items:
             type: object
       withheld:
@@ -287,7 +287,7 @@ schemas:
         propertyNames: *id002
         additionalProperties:
           type: array
-          maxItems: 1000
+          maxItems: 5000
           items:
             type: object
       withheld:
@@ -363,7 +363,7 @@ schemas:
         propertyNames: *id002
         additionalProperties:
           type: array
-          maxItems: 1000
+          maxItems: 5000
           items:
             type: object
       withheld:
@@ -437,7 +437,7 @@ schemas:
         propertyNames: *id002
         additionalProperties:
           type: array
-          maxItems: 1000
+          maxItems: 5000
           items:
             type: object
       withheld:
@@ -509,7 +509,7 @@ schemas:
         propertyNames: *id002
         additionalProperties:
           type: array
-          maxItems: 1000
+          maxItems: 5000
           items:
             type: object
       withheld:
@@ -1835,6 +1835,7 @@ schemas:
             - finance
             - events
             - advertising
+            - points
         required:
         - request_id
         - account_id
@@ -1893,6 +1894,7 @@ schemas:
             - finance
             - events
             - advertising
+            - points
         required:
         - request_id
         - account_id
@@ -2029,7 +2031,7 @@ schemas:
               pattern: ^[a-z][a-z0-9_]{0,39}$
             additionalProperties:
               type: array
-              maxItems: 1000
+              maxItems: 5000
               items:
                 type: object
           withheld:
@@ -2185,7 +2187,7 @@ schemas:
               pattern: ^[a-z][a-z0-9_]{0,39}$
             additionalProperties:
               type: array
-              maxItems: 1000
+              maxItems: 5000
               items:
                 type: object
           withheld:
@@ -2341,7 +2343,163 @@ schemas:
               pattern: ^[a-z][a-z0-9_]{0,39}$
             additionalProperties:
               type: array
-              maxItems: 1000
+              maxItems: 5000
+              items:
+                type: object
+          withheld:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+          truncated:
+            type: array
+            maxItems: 40
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - data
+        - withheld
+        - truncated
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_points_privacy_erasure_confirmed_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: points
+      type:
+        const: kolovibe.points.privacy.erasure_confirmed.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: points
+          counts:
+            type: object
+            maxProperties: 20
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: integer
+              minimum: 0
+          retained:
+            type: array
+            maxItems: 20
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+        required:
+        - request_id
+        - account_id
+        - service
+        - counts
+        - retained
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
+  kolovibe_points_privacy_export_delivered_v1:
+    type: object
+    additionalProperties: false
+    properties:
+      schema_version:
+        const: 1
+      event_id:
+        type: string
+        format: uuid
+      producer:
+        const: points
+      type:
+        const: kolovibe.points.privacy.export_delivered.v1
+      occurred_at:
+        type: string
+        format: date-time
+      aggregate_id:
+        type: string
+        format: uuid
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id:
+        type: string
+        format: uuid
+      payload_hash:
+        type: string
+        pattern: ^[a-f0-9]{64}$
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          request_id:
+            type: string
+            format: uuid
+          account_id:
+            type: string
+            format: uuid
+          service:
+            const: points
+          data:
+            type: object
+            maxProperties: 40
+            propertyNames:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,39}$
+            additionalProperties:
+              type: array
+              maxItems: 5000
               items:
                 type: object
           withheld:
@@ -2385,11 +2543,17 @@ schemas:
       service:
         enum:
         - identity
+        - finance
         - events
+        - advertising
+        - points
       route:
         enum:
         - kolovibe.identity.domain_event.v1
+        - kolovibe.finance.domain_event.v1
         - kolovibe.events.domain_event.v1
+        - kolovibe.advertising.domain_event.v1
+        - kolovibe.points.domain_event.v1
       event_id:
         type: string
         format: uuid
@@ -2401,10 +2565,24 @@ schemas:
         - kolovibe.engagement.follow.created.v1
         - kolovibe.finance.payment.succeeded.v1
         - kolovibe.finance.payment.failed.v1
+        - kolovibe.identity.privacy.erasure_requested.v1
+        - kolovibe.identity.privacy.export_requested.v1
+        - kolovibe.finance.privacy.erasure_confirmed.v1
+        - kolovibe.finance.privacy.export_delivered.v1
+        - kolovibe.events.privacy.erasure_confirmed.v1
+        - kolovibe.events.privacy.export_delivered.v1
+        - kolovibe.advertising.privacy.erasure_confirmed.v1
+        - kolovibe.advertising.privacy.export_delivered.v1
+        - kolovibe.points.privacy.erasure_confirmed.v1
+        - kolovibe.points.privacy.export_delivered.v1
       producer:
         enum:
         - engagement
         - finance
+        - events
+        - advertising
+        - points
+        - identity
       event_version:
         const: 1
       envelope_digest:
@@ -2461,6 +2639,69 @@ schemas:
           enum:
           - kolovibe.finance.payment.succeeded.v1
           - kolovibe.finance.payment.failed.v1
+    - properties:
+        producer:
+          const: identity
+        service:
+          enum:
+          - finance
+          - events
+          - advertising
+          - points
+        route:
+          enum:
+          - kolovibe.finance.domain_event.v1
+          - kolovibe.events.domain_event.v1
+          - kolovibe.advertising.domain_event.v1
+          - kolovibe.points.domain_event.v1
+        event_type:
+          enum:
+          - kolovibe.identity.privacy.erasure_requested.v1
+          - kolovibe.identity.privacy.export_requested.v1
+    - properties:
+        producer:
+          const: finance
+        service:
+          const: identity
+        route:
+          const: kolovibe.identity.domain_event.v1
+        event_type:
+          enum:
+          - kolovibe.finance.privacy.erasure_confirmed.v1
+          - kolovibe.finance.privacy.export_delivered.v1
+    - properties:
+        producer:
+          const: events
+        service:
+          const: identity
+        route:
+          const: kolovibe.identity.domain_event.v1
+        event_type:
+          enum:
+          - kolovibe.events.privacy.erasure_confirmed.v1
+          - kolovibe.events.privacy.export_delivered.v1
+    - properties:
+        producer:
+          const: advertising
+        service:
+          const: identity
+        route:
+          const: kolovibe.identity.domain_event.v1
+        event_type:
+          enum:
+          - kolovibe.advertising.privacy.erasure_confirmed.v1
+          - kolovibe.advertising.privacy.export_delivered.v1
+    - properties:
+        producer:
+          const: points
+        service:
+          const: identity
+        route:
+          const: kolovibe.identity.domain_event.v1
+        event_type:
+          enum:
+          - kolovibe.points.privacy.erasure_confirmed.v1
+          - kolovibe.points.privacy.export_delivered.v1
 events:
 - event_type: dec003.qualified_view
   producer: engagement
@@ -3366,6 +3607,36 @@ events:
   requirements: DEC-P2-18; ADR-FIN-001, ADR-EVT-001 and ADR-AD-001 erasure clauses
   authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
     alone
+- event_type: kolovibe.identity.privacy.erasure_requested.v1
+  producer: identity
+  consumer: points
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_erasure_requested_v1
+  task: kolovibe.points.domain_event.v1
+  queue: kolovibe.points
+  exchange: kolovibe.points
+  routing_key: kolovibe.points
+  effect: Points retains or de-identifies only its own evidence and reports every category honestly
+  issue: 273
+  requirements: DEC-P2-18; Points ledger remains append-only and non-cash
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
+    field alone
+- event_type: kolovibe.identity.privacy.export_requested.v1
+  producer: identity
+  consumer: points
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_identity_privacy_export_requested_v1
+  task: kolovibe.points.domain_event.v1
+  queue: kolovibe.points
+  exchange: kolovibe.points
+  routing_key: kolovibe.points
+  effect: Points assembles only account-owned rows and returns the bounded part without ledger credentials
+  issue: 273
+  requirements: DEC-P2-18; Points ledger remains append-only and non-cash
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
+    field alone
 - event_type: kolovibe.finance.privacy.erasure_confirmed.v1
   producer: finance
   consumer: identity
@@ -3457,6 +3728,36 @@ events:
   issue: 305
   requirements: 'DEC-P2-18; same sensitive-data exception as privacy.export_delivered: restricted Identity privacy queue,
     per-category allowlist, never other payees, buyers or counterparties'
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.points.privacy.erasure_confirmed.v1
+  producer: points
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_points_privacy_erasure_confirmed_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Identity records the durable Points outcome but never completes while an unresolved category remains
+  issue: 273
+  requirements: DEC-P2-18; Points ledger remains append-only and non-cash
+  authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
+    alone
+- event_type: kolovibe.points.privacy.export_delivered.v1
+  producer: points
+  consumer: identity
+  status: planned
+  envelope: domain-v1
+  schema: kolovibe_points_privacy_export_delivered_v1
+  task: kolovibe.identity.domain_event.v1
+  queue: kolovibe.identity
+  exchange: kolovibe.identity
+  routing_key: kolovibe.identity
+  effect: Identity stores the bounded service-owned part under owner-only retrieval and expiry controls
+  issue: 273
+  requirements: DEC-P2-18; no aggregate data about other accounts or credentials
   authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer field
     alone
 audit_http:
@@ -3728,13 +4029,11 @@ consumer_sources:
 - services/moderation/service/celery_app.py
 - services/business/service/celery_app.py
 - services/content/service/media_tasks.py
+- services/finance/service/privacy_worker.py
+- services/events/service/domain_worker.py
+- services/advertising/service/privacy_worker.py
+- services/points/service/celery_app.py
 legacy_gaps:
-- source: services/identity/service/events.py
-  issue: 305
-  detail: ERASURE_SERVICES lists the five built participants only. The release that first deploys Finance, Events or
-    Advertising must add that service in the same change, or Identity would report erasure complete before it confirms
-    (DEC-P2-18). Points retains its non-cash ledger under the erasure plan; pseudonymisation remains an open retention
-    decision.
 - source: services/points/service/events.py
   issue: 305
   detail: Generic local/foundation events publish via default Celery exchange; not an approved cross-service domain

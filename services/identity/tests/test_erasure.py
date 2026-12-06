@@ -35,28 +35,29 @@ class ErasureTests(TestCase):
 
     def test_approval_opens_one_job_and_one_event_per_service(self):
         target = self.approve()
-        self.assertEqual(set(ErasureJob.objects.values_list("service", flat=True)),
-                         {"engagement", "creators", "moderation", "content", "business"})
+        self.assertEqual(set(ErasureJob.objects.values_list("service", flat=True)), set(events.ERASURE_SERVICES))
+        initial = set(events.ERASURE_SERVICES) - set(events.AFTER_CREATORS)
         self.assertEqual(sorted(self.outbox(), key=lambda row: row[1]["service"]),
                          [("privacy.erasure_requested", {"request_id": target, "account_id": str(self.person.id),
                                                          "service": service})
-                          for service in ("business", "creators", "engagement")],
+                          for service in sorted(initial)],
                          "Moderation and Content wait for Creators")
         self.call("approve-deletion", id=target)
-        self.assertEqual(len(self.outbox()), 3, "repeating the approval opens nothing more")
+        self.assertEqual(len(self.outbox()), len(initial), "repeating the approval opens nothing more")
 
     def test_creators_confirmation_sends_moderation_its_request_with_the_profile_id(self):
         target = self.approve()
+        initial = len(events.ERASURE_SERVICES) - len(events.AFTER_CREATORS)
         profile = str(uuid.uuid4())
         creators = self.confirmation(service="creators", creator_id=profile, counts={"profile": 1}, retained=[])
         event = str(uuid.uuid4())
         self.assertTrue(erasure.confirm(event, creators))
-        self.assertEqual(sorted(self.outbox()[3:], key=lambda row: row[1]["service"]), [
+        self.assertEqual(sorted(self.outbox()[initial:], key=lambda row: row[1]["service"]), [
             ("privacy.erasure_requested", {"request_id": target, "account_id": str(self.person.id),
                                            "service": service, "creator_id": profile})
             for service in ("content", "moderation")])
         self.assertFalse(erasure.confirm(event, creators))
-        self.assertEqual(len(self.outbox()), 5, "a repeated confirmation sends nothing more")
+        self.assertEqual(len(self.outbox()), len(events.ERASURE_SERVICES), "a repeated confirmation sends nothing more")
         self.assertIsNone(ErasureJob.objects.get(service="moderation").confirmed_at)
 
     def test_a_person_who_was_never_a_creator_still_reaches_moderation(self):
@@ -90,7 +91,7 @@ class ErasureTests(TestCase):
         self.assertFalse(ErasureJob.objects.filter(confirmed_at__isnull=False).exists())
 
     def test_malformed_confirmations_are_refused(self):
-        for bad in (self.confirmation(service="points"), self.confirmation(counts={"Likes": 1}),
+        for bad in (self.confirmation(service="identity"), self.confirmation(counts={"Likes": 1}),
                     self.confirmation(counts={"likes": -1}), self.confirmation(counts={"likes": True}),
                     self.confirmation(retained=["a", "a"]), self.confirmation(extra=1),
                     self.confirmation(counts={"email": "person@example.test"}),
@@ -138,6 +139,29 @@ class ErasureTests(TestCase):
         self.deletion.refresh_from_db()
         self.assertEqual(self.deletion.status, "completed")
 
+    def test_a_hold_added_after_approval_blocks_completion_until_release(self):
+        self.approve()
+        status, hold = self.call(
+            "hold-place",
+            account_id=str(self.person.id),
+            reason_code="LEGAL_CLAIM",
+            note="New claim received after approval",
+        )
+        self.assertEqual(status, 201)
+        self.confirm_all()
+        self.deletion.refresh_from_db()
+        self.person.refresh_from_db()
+        self.assertEqual(self.deletion.status, "processing")
+        self.assertEqual(self.person.email, "person@example.test")
+
+        status, released = self.call("hold-release", id=hold["id"])
+        self.assertEqual(status, 200)
+        self.assertIsNotNone(released["released_at"])
+        self.deletion.refresh_from_db()
+        self.person.refresh_from_db()
+        self.assertEqual(self.deletion.status, "completed")
+        self.assertFalse(self.person.is_active)
+
     def test_reapply_sends_every_service_its_request_again_with_the_stored_profile_id(self):
         from io import StringIO
         from django.core.management import call_command
@@ -151,16 +175,20 @@ class ErasureTests(TestCase):
         self.assertEqual(sorted(row[1]["service"] for row in sent), sorted(events.ERASURE_SERVICES))
         self.assertTrue(all(row[1].get("creator_id") == profile for row in sent
                             if row[1]["service"] in events.AFTER_CREATORS))
-        self.assertIn("Re-applied 1 erasures (5 service requests)", out.getvalue())
+        self.assertIn(f"Re-applied 1 erasures ({len(events.ERASURE_SERVICES)} service requests)", out.getvalue())
         self.assertNotIn(str(self.person.id), out.getvalue())
         self.assertEqual(SecurityEvent.objects.filter(kind="account.privacy_erasure_reapplied").count(), 1)
 
-    def test_reapply_skips_requests_creators_has_not_answered_and_completed_ones_accept_confirmations(self):
+    def test_reapply_resends_direct_participants_before_creators_answers_and_completed_ones_accept_confirmations(self):
         from django.core.management import call_command
         self.approve()
         before = len(self.outbox())
-        call_command("reapply_erasures", "--request", str(self.deletion.id), stdout=StringIO())
-        self.assertEqual(len(self.outbox()), before, "Creators' first answer releases the rest")
+        out = StringIO()
+        call_command("reapply_erasures", "--request", str(self.deletion.id), stdout=out)
+        resent = self.outbox()[before:]
+        direct = set(events.ERASURE_SERVICES) - set(events.AFTER_CREATORS)
+        self.assertEqual({row[1]["service"] for row in resent}, direct)
+        self.assertIn(f"Re-applied 1 erasures ({len(direct)} service requests)", out.getvalue())
         self.confirm_all()
         self.deletion.refresh_from_db()
         self.assertEqual(self.deletion.status, "completed")
@@ -172,7 +200,7 @@ class ErasureTests(TestCase):
         from django.db import transaction
         with transaction.atomic():
             with self.assertRaises(ValueError):
-                events.record_event("privacy.erasure_requested", {"service": "points"})
+                events.record_event("privacy.erasure_requested", {"service": "identity"})
             with self.assertRaises(ValueError):
                 events.record_event("account.registered", {"service": "engagement"})
 
@@ -192,6 +220,9 @@ class DispatchRoutingTests(TestCase):
         self.assertEqual(task_name, "kolovibe.engagement.event")
         self.assertEqual(options, {"exchange": "kolovibe.engagement", "routing_key": "kolovibe.engagement"})
         self.assertTrue(queue.no_declare)
+        task_name, queue, options = events._destination({"service": "finance"})
+        self.assertEqual((task_name, queue.name),
+                         ("kolovibe.finance.domain_event.v1", "kolovibe.finance"))
         with self.assertRaises(ValueError):
             events._destination({"service": "identity"})
 
@@ -215,3 +246,21 @@ class DispatchRoutingTests(TestCase):
         with patch("service.event_signing.verify", return_value="engagement"), \
                 self.assertRaises(UnverifiedEvent):
             celery_app.receive_event.run("e", "privacy.erasure_confirmed", mismatched)
+
+    def test_worker_accepts_only_the_matching_domain_privacy_producer(self):
+        with patch.dict("os.environ", {"KOLOVIBE_ENV": "local",
+                                       "KOLOVIBE_RABBITMQ_URL": "amqps://u:p@localhost:5671/kv"}):
+            from service import celery_app
+        payload = {"request_id": str(uuid.uuid4()), "account_id": str(uuid.uuid4()),
+                   "service": "finance", "counts": {}, "retained": ["financial_evidence"]}
+        envelope = {"data": payload}
+        event_type = "kolovibe.finance.privacy.erasure_confirmed.v1"
+        from service.event_signing import UnverifiedEvent
+
+        with patch("service.event_signing.verify_domain", return_value="finance"), \
+                patch("service.erasure.confirm", return_value=True) as confirm:
+            self.assertTrue(celery_app.receive_domain_event.run("e", event_type, envelope))
+        confirm.assert_called_once_with("e", payload)
+        with patch("service.event_signing.verify_domain", return_value="events"), \
+                self.assertRaises(UnverifiedEvent):
+            celery_app.receive_domain_event.run("e", event_type, envelope)

@@ -5,6 +5,7 @@ Usage: python scripts/erasure_pipeline_steps.py <identity|engagement|creators|mo
 Each step runs one service's real code against its own disposable PostgreSQL schema and prints one JSON line.
 """
 import json
+import os
 import sys
 import uuid
 
@@ -124,14 +125,18 @@ def engagement_seed(arguments):
 def _export_pending(arguments):
     from django.db import connection
 
+    service = os.environ["KOLOVIBE_SERVICE_NAME"]
+    event_type = ("privacy.export_delivered" if service in {
+        "engagement", "creators", "moderation", "content", "business",
+    } else f"kolovibe.{service}.privacy.export_delivered.v1")
     with connection.cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM event_outbox WHERE event_type = 'privacy.export_delivered' "
-                       "AND published_at IS NULL")
+        cursor.execute("SELECT count(*) FROM event_outbox WHERE event_type = %s AND published_at IS NULL", [event_type])
         return {"pending": cursor.fetchone()[0]}
 
 
 engagement_export_pending = creators_export_pending = moderation_export_pending = _export_pending
 content_export_pending = business_export_pending = _export_pending
+finance_export_pending = events_export_pending = advertising_export_pending = points_export_pending = _export_pending
 
 
 def engagement_dispatch_real(arguments):
@@ -167,9 +172,12 @@ def engagement_worker(arguments):
 def _pending_confirmations():
     from django.db import connection
 
+    service = os.environ["KOLOVIBE_SERVICE_NAME"]
+    event_type = ("privacy.erasure_confirmed" if service in {
+        "engagement", "creators", "moderation", "content", "business",
+    } else f"kolovibe.{service}.privacy.erasure_confirmed.v1")
     with connection.cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM event_outbox WHERE event_type = 'privacy.erasure_confirmed' "
-                       "AND published_at IS NULL")
+        cursor.execute("SELECT count(*) FROM event_outbox WHERE event_type = %s AND published_at IS NULL", [event_type])
         return cursor.fetchone()[0]
 
 
@@ -341,6 +349,183 @@ def business_worker(arguments):
     from staging_runtime import roles
 
     roles.run_celery("service.celery_app:app", "kolovibe.business")
+    return {}
+
+
+def finance_seed(arguments):
+    from datetime import timedelta
+    from django.utils import timezone
+    from service.models import Payment
+
+    for account in (arguments["account_id"], arguments["other_id"]):
+        Payment.objects.create(
+            order_id=uuid.uuid4(), buyer_id=account, event_id=uuid.uuid4(), organizer_id=uuid.uuid4(),
+            currency="USD", amount_minor=1000, organizer_payable_minor=950, platform_fee_minor=50,
+            fee_policy_id=uuid.uuid4(), pricing_snapshot_hash="a" * 64,
+            state=Payment.State.FAILED, expires_at=timezone.now() + timedelta(hours=1), failure_code="test_decline",
+        )
+    return {}
+
+
+def finance_dispatch_real(arguments):
+    from service import events
+    from service.domain_worker import app
+
+    return _dispatch(events.dispatch_one, app)
+
+
+def finance_state(arguments):
+    from service.models import Payment
+
+    def counts(account):
+        return {"payments": Payment.objects.filter(buyer_id=account).count()}
+
+    return {"person": counts(arguments["account_id"]), "other": counts(arguments["other_id"]),
+            "confirmations_pending": _pending_confirmations()}
+
+
+def finance_worker(arguments):
+    from staging_runtime import roles
+
+    roles.run_celery("service.domain_worker:app", "kolovibe.finance")
+    return {}
+
+
+def events_seed(arguments):
+    from service.models import Organizer, OrganizerMembership
+
+    for account in (arguments["account_id"], arguments["other_id"]):
+        organizer = Organizer.objects.create(display_name="Organizer", created_by_account_id=account)
+        OrganizerMembership.objects.create(
+            organizer=organizer, account_id=account, role="owner", granted_by_account_id=account,
+        )
+        team = Organizer.objects.create(display_name="Team", created_by_account_id=uuid.uuid4())
+        team_owner = uuid.uuid4()
+        OrganizerMembership.objects.create(
+            organizer=team, account_id=team_owner, role="owner", granted_by_account_id=team_owner,
+        )
+        OrganizerMembership.objects.create(
+            organizer=team, account_id=account, role="manager", granted_by_account_id=team_owner,
+        )
+    return {}
+
+
+def events_dispatch_real(arguments):
+    from service import events
+    from service.domain_worker import app
+
+    return _dispatch(events.dispatch_one, app)
+
+
+def events_state(arguments):
+    from service.models import Organizer, OrganizerMembership
+
+    def counts(account):
+        return {
+            "organizers": Organizer.objects.filter(created_by_account_id=account).count(),
+            "active_memberships": OrganizerMembership.objects.filter(
+                account_id=account, state="active").count(),
+        }
+
+    return {"person": counts(arguments["account_id"]), "other": counts(arguments["other_id"]),
+            "confirmations_pending": _pending_confirmations()}
+
+
+def events_worker(arguments):
+    from staging_runtime import roles
+
+    roles.run_celery("service.domain_worker:app", "kolovibe.events")
+    return {}
+
+
+def advertising_seed(arguments):
+    from service.models import Advertiser, AdvertiserMembership
+
+    for account in (arguments["account_id"], arguments["other_id"]):
+        advertiser = Advertiser.objects.create(display_name="Advertiser", created_by_account_id=account)
+        AdvertiserMembership.objects.create(
+            advertiser=advertiser, account_id=account, role="owner", granted_by_account_id=account,
+        )
+        team = Advertiser.objects.create(display_name="Team", created_by_account_id=uuid.uuid4())
+        team_owner = uuid.uuid4()
+        AdvertiserMembership.objects.create(
+            advertiser=team, account_id=team_owner, role="owner", granted_by_account_id=team_owner,
+        )
+        AdvertiserMembership.objects.create(
+            advertiser=team, account_id=account, role="manager", granted_by_account_id=team_owner,
+        )
+    return {}
+
+
+def advertising_dispatch_real(arguments):
+    from service import events
+    from service.domain_worker import app
+
+    return _dispatch(events.dispatch_one, app)
+
+
+def advertising_state(arguments):
+    from service.models import Advertiser, AdvertiserMembership
+
+    def counts(account):
+        return {
+            "advertisers": Advertiser.objects.filter(created_by_account_id=account).count(),
+            "active_memberships": AdvertiserMembership.objects.filter(
+                account_id=account, state="active").count(),
+        }
+
+    return {"person": counts(arguments["account_id"]), "other": counts(arguments["other_id"]),
+            "confirmations_pending": _pending_confirmations()}
+
+
+def advertising_worker(arguments):
+    from staging_runtime import roles
+
+    roles.run_celery("service.domain_worker:app", "kolovibe.advertising")
+    return {}
+
+
+def points_seed(arguments):
+    from service.models import DailyAwardCount, PointsEntry, QualificationReceipt
+    from django.utils import timezone
+
+    for account in (arguments["account_id"], arguments["other_id"]):
+        PointsEntry.objects.create(
+            creator_user_id=account, delta=1, entry_type="ADJUSTMENT", rule_version="test",
+            reason_code="test",
+        )
+        QualificationReceipt.objects.create(
+            id=uuid.uuid4(), creator_user_id=account, qualified_at=timezone.now(),
+        )
+        DailyAwardCount.objects.create(creator_user_id=account, day=timezone.localdate(), awards=1)
+    return {}
+
+
+def points_dispatch_real(arguments):
+    from service import events
+    from service.celery_app import app
+
+    return _dispatch(events.dispatch_one, app)
+
+
+def points_state(arguments):
+    from service.models import DailyAwardCount, PointsEntry, QualificationReceipt
+
+    def counts(account):
+        return {
+            "entries": PointsEntry.objects.filter(creator_user_id=account).count(),
+            "receipts": QualificationReceipt.objects.filter(creator_user_id=account).count(),
+            "daily_counts": DailyAwardCount.objects.filter(creator_user_id=account).count(),
+        }
+
+    return {"person": counts(arguments["account_id"]), "other": counts(arguments["other_id"]),
+            "confirmations_pending": _pending_confirmations()}
+
+
+def points_worker(arguments):
+    from staging_runtime import roles
+
+    roles.run_celery("service.celery_app:app", "kolovibe.points")
     return {}
 
 

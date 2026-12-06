@@ -17,6 +17,10 @@ class AccessExportView extends StatelessWidget {
     'moderation': 'Reports, appeals and decisions',
     'content': 'Videos',
     'business': 'Businesses',
+    'finance': 'Payments and financial records',
+    'events': 'Events, orders and tickets',
+    'advertising': 'Advertising and campaigns',
+    'points': 'Points activity',
   };
 
   static String label(String name) {
@@ -25,28 +29,29 @@ class AccessExportView extends StatelessWidget {
   }
 
   static String value(Object? value) => switch (value) {
-        null => '—',
-        final List<dynamic> items => items.join(', '),
-        _ => '$value',
-      };
+    null => '—',
+    final List<dynamic> items => items.join(', '),
+    _ => '$value',
+  };
 
   Widget _row(BuildContext context, Map<String, Object?> row) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final entry in row.entries)
-              SelectableText('${label(entry.key)}: ${value(entry.value)}'),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final entry in row.entries)
+          SelectableText('${label(entry.key)}: ${value(entry.value)}'),
+      ],
+    ),
+  );
 
   Future<void> _copy(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: export.toText()));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-          content: Text('Your data was copied. Paste it somewhere safe.')),
+        content: Text('Your data was copied. Paste it somewhere safe.'),
+      ),
     );
   }
 
@@ -92,13 +97,17 @@ class AccessExportView extends StatelessWidget {
                       in part.data.entries) ...[
                     Padding(
                       padding: const EdgeInsets.only(top: 8, bottom: 8),
-                      child: Text('${label(name)} (${rows.length})',
-                          style: theme.titleSmall),
+                      child: Text(
+                        '${label(name)} (${rows.length})',
+                        style: theme.titleSmall,
+                      ),
                     ),
                     if (rows.isEmpty) const Text('None'),
                     for (final row in rows) _row(context, row),
                     if (part.truncated.contains(name))
-                      const Text('Only the first 5,000 entries are included.'),
+                      const Text(
+                        'Some entries are omitted to keep this export bounded.',
+                      ),
                   ],
                   if (part.withheld.isNotEmpty)
                     Padding(

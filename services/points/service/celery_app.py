@@ -112,3 +112,26 @@ def receive_event(event_id, event_type, payload, signature=None):
         return apply_qualified_view(event_id, payload)
     with transaction.atomic():
         return accept_once(event_id, event_type)
+
+
+@app.task(name="kolovibe.points.domain_event.v1", ignore_result=True,
+          base=consumer_task_base(SERVICE, QUEUE))
+def receive_domain_event(event_id, event_type, payload, signature=None):
+    """Accept only signed Identity privacy requests on the domain-v1 route."""
+    from .event_signing import verify_domain
+
+    producers = {
+        "kolovibe.identity.privacy.erasure_requested.v1": frozenset({"identity"}),
+        "kolovibe.identity.privacy.export_requested.v1": frozenset({"identity"}),
+    }
+    verify_domain(event_id, event_type, payload, signature, audience="points", producers=producers)
+    import django
+    django.setup()
+    from .privacy import erase, export
+
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if event_type == "kolovibe.identity.privacy.erasure_requested.v1":
+        return erase(event_id, data)
+    if event_type == "kolovibe.identity.privacy.export_requested.v1":
+        return export(event_id, data)
+    raise ValueError("Unexpected Points privacy event")
