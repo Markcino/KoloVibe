@@ -60,11 +60,14 @@ def dispatch_one(celery_app):
     """At-least-once dispatch: publishing may succeed before DB acknowledgment."""
     with transaction.atomic():
         with connection.cursor() as cur:
-            lock = " FOR UPDATE SKIP LOCKED" if connection.vendor == "postgresql" else ""
-            cur.execute(
-                "SELECT id,event_type,payload FROM event_outbox "
-                f"WHERE published_at IS NULL ORDER BY created_at{lock} LIMIT 1"
+            statement = (
+                "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1"
+                if connection.vendor == "postgresql"
+                else "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                     "ORDER BY created_at LIMIT 1"
             )
+            cur.execute(statement)
             row = cur.fetchone()
             if row is None:
                 return False

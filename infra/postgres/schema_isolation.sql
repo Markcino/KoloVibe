@@ -66,7 +66,7 @@ BEGIN
 
       -- Every Finance model is read/insert-only by default. Existing objects receive the same repair as future ones.
       EXECUTE format('GRANT SELECT, INSERT ON TABLE %I.internal_request_nonce TO %I', svc, runtime);
-      EXECUTE format('GRANT SELECT, INSERT, UPDATE (published_at, attempts) ON TABLE %I.event_outbox TO %I',
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE (payload, published_at, attempts) ON TABLE %I.event_outbox TO %I',
                      svc, runtime);
       EXECUTE format('GRANT SELECT, INSERT ON TABLE %I.event_inbox TO %I', svc, runtime);
       FOR relation IN

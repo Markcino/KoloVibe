@@ -171,7 +171,7 @@ void main() {
     for (final wrong in [
       {'services': <String, Object?>{}},
       {
-        'services': {'finance': part({}), 'identity': part({})}
+        'services': {'unknown': part({}), 'identity': part({})}
       },
       {
         'services': {

@@ -57,11 +57,14 @@ def dispatch_one(celery_app):
 
     with transaction.atomic():
         with connection.cursor() as cursor:
-            lock = " FOR UPDATE SKIP LOCKED" if connection.vendor == "postgresql" else ""
-            cursor.execute(
+            statement = (
                 "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
-                f"AND event_type IN (%s,%s) ORDER BY created_at{lock} LIMIT 1", REPLIES,
+                "AND event_type IN (%s,%s) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1"
+                if connection.vendor == "postgresql"
+                else "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                     "AND event_type IN (%s,%s) ORDER BY created_at LIMIT 1"
             )
+            cursor.execute(statement, REPLIES)
             row = cursor.fetchone()
             if row is None:
                 return False
