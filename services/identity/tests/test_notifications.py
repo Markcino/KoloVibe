@@ -330,7 +330,7 @@ class DeliveryTests(Base):
         notifications.dispatch_due(providers, now=now + timedelta(days=1))
         self.assertEqual(len(providers.push.sent), 10)
 
-    def test_activity_push_is_rate_limited_and_quiet_hours_defer_activity_only(self):
+    def test_activity_push_is_rate_limited_and_quiet_hours_suppress_activity_only(self):
         self.register()
         for _ in range(3):
             self.notify()
