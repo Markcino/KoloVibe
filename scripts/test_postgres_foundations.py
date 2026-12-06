@@ -181,98 +181,6 @@ def service_tests(service):
     from service.service_auth import CALLER_PATHS, ServiceAuthMiddleware
 
     class Foundations(unittest.TestCase):
-        def test_concurrent_notification_dispatch_cannot_exceed_the_recipient_cap(self):
-            """#309 NT-R-011: two workers may own different rows for the same recipient."""
-            from threading import Barrier, Lock
-            from types import SimpleNamespace
-            from unittest.mock import Mock
-            from django.test import override_settings
-            from django.utils import timezone
-            from service import notifications
-            from service.models import Account, LoginSession, NotificationDelivery, NotificationDevice
-
-            account = Account.objects.create(email=f"notify-cap-{uuid.uuid4()}@example.test",
-                                             display_name="Notification cap fixture", password="!")
-            try:
-                session = LoginSession.objects.create(account=account, refresh_digest=secrets.token_hex(32),
-                                                       expires_at=timezone.now() + timedelta(hours=1))
-                NotificationDevice.objects.create(account=account, session=session, token="cap-fixture",
-                                                    token_digest=notifications.token_digest("cap-fixture"),
-                                                    platform="android", app_version="1", locale="en")
-                with transaction.atomic():
-                    for _ in range(2):
-                        notifications.enqueue(account.id, "NT-CR-UPLOAD", uuid.uuid4())
-                # Both workers begin before the first provider call. Keeping that call open exposes an unlocked
-                # count-then-send race; the lock must serialize the entire decision, not only the final update.
-                started = Barrier(2)
-                sent, guard = [], Lock()
-
-                def send(*args):
-                    time.sleep(0.1)
-                    with guard:
-                        sent.append(args)
-                    return "ok"
-
-                providers = SimpleNamespace(push=Mock(side_effect=None), email=Mock())
-                providers.push.send = send
-
-                def dispatch():
-                    try:
-                        started.wait(timeout=10)
-                        return notifications.dispatch_due(providers)
-                    finally:
-                        connection.close()
-
-                with override_settings(NOTIFICATIONS_MAX_PUSH_PER_HOUR=1), ThreadPoolExecutor(max_workers=2) as workers:
-                    results = list(workers.map(lambda _: dispatch(), range(2)))
-                self.assertEqual(len(sent), 1, results)
-                states = list(NotificationDelivery.objects.filter(notification__account=account)
-                              .order_by("state").values_list("state", "reason"))
-                self.assertEqual(states, [("delivered", ""), ("suppressed", "rate_limited")])
-            finally:
-                account.delete()
-
-        def test_notification_delivery_reauthorizes_with_persisted_context(self):
-            """#309: runtime-role JSON roundtrip and entitlement recheck on real PostgreSQL."""
-            from types import SimpleNamespace
-            from unittest.mock import Mock
-            from django.utils import timezone
-            from service import notifications
-            from service.models import Account, LoginSession, Notification, NotificationDevice
-
-            account = Account.objects.create(email=f"notify-{uuid.uuid4()}@example.test",
-                                             display_name="Notification fixture", password="!")
-            try:
-                session = LoginSession.objects.create(account=account, refresh_digest=secrets.token_hex(32),
-                                                       expires_at=timezone.now() + timedelta(hours=1))
-                NotificationDevice.objects.create(account=account, session=session, token="notification-fixture",
-                                                    token_digest=notifications.token_digest("notification-fixture"),
-                                                    platform="android", app_version="1", locale="en")
-                target = {"type": "comment", "id": str(uuid.uuid4()), "context": {"video_id": str(uuid.uuid4())}}
-                source = {"producer": "engagement", "event_type": "kolovibe.engagement.comment.created.v1",
-                          "aggregate_id": target["id"], "aggregate_version": 1}
-                for entitled in (True, False):
-                    with transaction.atomic():
-                        item = notifications.enqueue(account.id, "NT-CM", uuid.uuid4(), target,
-                                                     source_context=source)
-                    item = Notification.objects.get(pk=item.pk)
-                    self.assertEqual((item.source_context, item.target_context), (source, target["context"]))
-                    now = timezone.now()
-                    answer = {"event_id": str(item.event_id), "event_type": source["event_type"],
-                              "resource_id": target["id"], "aggregate_version": 1, "next_cursor": None,
-                              "resolved_at": now.isoformat(), "expires_at": (now + timedelta(minutes=1)).isoformat(),
-                              "recipient_page": [{"account_id": str(account.id), "category": "activity",
-                                                  "template_key": "NT-CM", "target": target}] if entitled else []}
-                    providers = SimpleNamespace(push=Mock(), email=Mock())
-                    providers.push.send.return_value = "ok"
-                    with patch("service.notification_intake._page", return_value=answer):
-                        result = notifications.dispatch_due(providers)
-                    self.assertEqual(result, {"delivered" if entitled else "suppressed": 1})
-                    self.assertEqual(providers.push.send.call_count, int(entitled))
-                    providers.email.send.assert_not_called()
-            finally:
-                account.delete()
-
         def test_actual_cross_service_sql_access_is_denied(self):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT rolsuper,rolcreatedb,rolcreaterole "
@@ -487,9 +395,6 @@ def service_tests(service):
     if service == "engagement":
         names.append("test_qualified_view_reaches_the_points_queue")
     suite = unittest.TestSuite(Foundations(name) for name in names)
-    if service == "identity":
-        suite.addTest(Foundations("test_notification_delivery_reauthorizes_with_persisted_context"))
-        suite.addTest(Foundations("test_concurrent_notification_dispatch_cannot_exceed_the_recipient_cap"))
     if service in {"content", "moderation"}:
         suite.addTests(unittest.defaultTestLoader.loadTestsFromName("tests.test_copyright"))
     if service == "content":

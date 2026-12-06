@@ -4048,11 +4048,9 @@ legacy_gaps:
   detail: Non-qualified/non-privacy events loop to own queue; generic foundation handler records receipt. Not a
     domain catalogue authorization.
 notification_resolution:
-  status: Engagement recipient resolution is implemented locally at enqueue and again before each queued delivery
-    (P3-TD-17, P3-OPEN-NT-1, issue 309). Identity retains only verified source ids/type/version and typed target context;
-    missing provenance or a changed recipient/target never authorizes delivery. The read is the same signed POST.
-    Other producers, provider retry details and dispatcher isolation remain incomplete; contract review and staging,
-    device and independent acceptance are still pending. No environment activation is implied.
+  status: Planned, contract review pending; not a running dispatcher. Phase 3 built the Engagement route in code, local
+    only (status local on its three events; no environment runs it). The read is a signed POST with a JSON body
+    (P3-TD-17), and recipients are resolved when the fact arrives, not again at delivery (P3-OPEN-NT-1).
   authority: Identity owns inbox/preferences/consent/device bindings; source service alone resolves resource entitlement.
     Event account ids are hints, never authority. Identity checks current account, consent, age, block relationships
     and channel before each delivery.
@@ -4092,9 +4090,7 @@ notification_resolution:
       deduplicate a repeated push; exactly-once delivery is not claimed.
     verification_required: 'Provider outage, throttling, Retry-After, permanent-failure and duplicate tests (Phase 3,
       issue 309) and device tests (issue 158). Not run; the values are re-measured in Phase 3.'
-    status: PARTIAL. The dispatcher reuses DEC-P2-21's maximum-ten-attempt/full-jitter helper and records bounded
-      terminal outcomes. Provider-specific throttling/Retry-After, permanent-error classification and stable
-      collapse identifiers remain unimplemented. No provider, staging or device acceptance is inferred.
+    status: PLANNED, not built
   dispatcher_isolation: DEC-P2-24 keeps ADR-NT-001 as approved. notify-dispatch runs as identity_notify_rt with no
     access to password, session, MFA or step-up tables or other authentication secrets, and broker account
     identity_notify reads only kolovibe.identity.notify, never the Identity privacy queue.

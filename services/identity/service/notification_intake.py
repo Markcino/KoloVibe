@@ -6,8 +6,8 @@ from its current state, so an undone follow or a hidden comment resolves to nobo
 field before anything is created, and the inbox and every notice commit in one transaction, so a redelivery creates
 nothing twice. An owner that cannot answer is retried; an answer that breaks the contract is never partly applied.
 
-The ids-only source context is retained transactionally with each notice so a queued delivery repeats the same
-signed entitlement read against current owner state. The original recipient and target must still match.
+Recipients are resolved when the fact arrives. A notice queued for later delivery is not resolved again (Phase 3 open
+item P3-OPEN-NT-1).
 """
 import json
 import uuid
@@ -142,33 +142,5 @@ def receive(event_id, event_type, envelope, producer):
         if not accept_once(event_id, event_type):
             return False
         for account_id, key, target in recipients:  # enqueue keeps one notice per event, account and template
-            enqueue(account_id, key, event_id, target, source_context={
-                "producer": producer, "event_type": event_type,
-                "aggregate_id": envelope["aggregate_id"], "aggregate_version": envelope["aggregate_version"],
-            })
+            enqueue(account_id, key, event_id, target)
     return True
-
-
-def delivery_allowed(item, now=None):
-    """A source-owned notice is sent only while its owner still names this same recipient/key/target.
-
-    Older source-owned rows have no proof needed to repeat the read: never guess a version or send them unchecked.
-    Identity's own security/privacy notices use their existing account/channel checks and need no remote lookup.
-    A transient owner outage is raised to the bounded dispatcher retry, not interpreted as entitlement.
-    """
-    source = item.source_context
-    sourced_keys = set().union(*(route[1] for route in ROUTES.values()))
-    if source == {} and item.key not in sourced_keys:
-        return True
-    if (not isinstance(source, dict)
-            or set(source) != {"producer", "event_type", "aggregate_id", "aggregate_version"}
-            or not isinstance(source["event_type"], str) or source["event_type"] not in ROUTES
-            or type(source["aggregate_version"]) is not int or source["aggregate_version"] < 1):
-        raise ContractViolation("Missing or invalid source context")
-    _canonical_uuid(source["aggregate_id"])
-    owner, templates, _ = ROUTES[source["event_type"]]
-    if source["producer"] != owner or item.key not in templates:
-        raise ContractViolation("Source does not own this notice")
-    target = {"type": item.target_type, "id": str(item.target_id), "context": item.target_context}
-    return any(account == str(item.account_id) and key == item.key and current_target == target
-               for account, key, current_target in resolve(item.event_id, source["event_type"], source, owner, now=now))

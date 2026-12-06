@@ -27,7 +27,6 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
 
-from .delivery_policy import MAX_DELIVERY_ATTEMPTS, backoff_delay
 from .models import (Account, IdempotencyRecord, LoginSession, Notification, NotificationControl,
                      NotificationDelivery, NotificationDevice, NotificationPreferences)
 from .security_audit import record
@@ -78,8 +77,8 @@ PAGE = 20
 MAX_PAGE = 100
 CURSOR_SALT = "kolovibe.identity.notifications.cursor.v1"
 IDEMPOTENCY_HOURS = 24
-# DEC-P2-24 O-E04-3 adopts DEC-P2-21's ten-attempt/full-jitter bounds for provider delivery too.
-MAX_ATTEMPTS = MAX_DELIVERY_ATTEMPTS
+MAX_ATTEMPTS = 8
+BACKOFF_SECONDS = (30, 60, 300, 900, 1800, 3600, 3600, 3600)
 
 
 def inbox_days():
@@ -202,7 +201,7 @@ def _controls():
     return {row.key: row.enabled for row in NotificationControl.objects.all()}
 
 
-def enqueue(account_id, key, event_id, target=None, now=None, source_context=None):
+def enqueue(account_id, key, event_id, target=None, now=None):
     """Within the caller's transaction: create the inbox item once and queue one delivery per enabled channel.
 
     Returns the item, the existing item for a redelivered event, or None when nothing is created (unknown or erased
@@ -237,8 +236,6 @@ def enqueue(account_id, key, event_id, target=None, now=None, source_context=Non
                 account=account, key=key, category=template.category, template_version=template.version,
                 event_id=event_id, title=template.title, created_at=now,
                 target_type=target["type"] if target else "", target_id=target["id"] if target else None,
-                target_context=dict(target.get("context", {})) if target else {},
-                source_context=source_context or {},
                 # The item exists for deduplication and push deep links even when the person hid this category's
                 # inbox; it is simply never listed.
                 deleted_at=None if matrix["inbox"] else now)
@@ -269,7 +266,7 @@ def _retry(delivery, now, reason):
     if delivery.attempts >= MAX_ATTEMPTS:
         delivery.state, delivery.finished_at = NotificationDelivery.State.FAILED, now
     else:
-        delivery.next_attempt_at = now + timedelta(seconds=backoff_delay(delivery.attempts))
+        delivery.next_attempt_at = now + timedelta(seconds=BACKOFF_SECONDS[min(delivery.attempts, 7) - 1])
 
 
 def _finish(delivery, state, now, reason=""):
@@ -281,7 +278,7 @@ def live_devices(account_id, now):
                                              session__expires_at__gt=now, session__account__is_active=True)
 
 
-def _push(delivery, item, providers, now):
+def _push(delivery, item, providers, now, controls):
     if item.category in RATE_LIMITED_CATEGORIES:
         sent = NotificationDelivery.objects.filter(
             notification__account_id=item.account_id, notification__category__in=RATE_LIMITED_CATEGORIES,
@@ -311,53 +308,17 @@ def _push(delivery, item, providers, now):
 
 def _email(delivery, item, providers, now):
     account = Account.objects.filter(pk=item.account_id, is_active=True).first()
-    if account is None:
-        return _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "account_inactive")
     outcome = providers.email.send(account.email, item.title)
     if outcome == "ok":
         return _finish(delivery, NotificationDelivery.State.DELIVERED, now)
     return _retry(delivery, now, "provider_unavailable")
 
 
-def _delivery_rejection(item, channel):
-    """Current local controls; called again after the potentially slow owner lookup."""
-    suppressed, failed = NotificationDelivery.State.SUPPRESSED, NotificationDelivery.State.FAILED
-    if not Account.objects.filter(pk=item.account_id, is_active=True).exists():
-        return suppressed, "account_inactive"
-    controls = _controls()
-    if not controls.get(channel, True):
-        return suppressed, "channel_disabled"
-    if item.key not in TEMPLATES or item.category != TEMPLATES[item.key].category:
-        return failed, "invalid_template"
-    if not controls.get(control_key(item.key), True) and item.key not in MANDATORY_TEMPLATES:
-        return suppressed, "template_disabled"
-    preferences = NotificationPreferences.objects.filter(account_id=item.account_id).first()
-    if (channel not in SENT_CHANNELS or channel not in TEMPLATES[item.key].channels
-            or not effective(preferences)[item.category][channel]):
-        return suppressed, "preference_disabled"
-    return None
-
-
-def _lock_push_recipient(account_id):
-    """Serialize a recipient's push decision and outcome across workers (NT-R-011).
-
-    Delivery-row locks alone do not coordinate two different notices for the same account. A transaction-scoped,
-    namespaced PostgreSQL advisory lock covers the rate check, provider call and recorded outcome together. Other
-    recipients proceed independently. SQLite is the local test profile; concurrent acceptance uses PostgreSQL.
-    """
-    if connection.vendor == "postgresql":
-        key = int.from_bytes(hashlib.sha256(("identity.notification.push\0" + str(account_id)).encode()).digest()[:8],
-                             byteorder="big", signed=True)
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [key])
-
-
 def dispatch_due(providers, limit=100, now=None):
     """Hand a bounded batch of due deliveries to the providers. Returns counts by resulting state."""
-    from .notification_intake import ContractViolation, TransientError, delivery_allowed
-
     counts = {}
     now = now or timezone.now()
+    controls = _controls()
     due = list(NotificationDelivery.objects.filter(state=NotificationDelivery.State.QUEUED, next_attempt_at__lte=now)
                .order_by("next_attempt_at", "id").values_list("id", flat=True)[:limit])
     for ident in due:
@@ -368,29 +329,14 @@ def dispatch_due(providers, limit=100, now=None):
                 continue
             item = delivery.notification
             delivery.attempts += 1
-            rejection = _delivery_rejection(item, delivery.channel)
-            if rejection:
-                _finish(delivery, rejection[0], now, rejection[1])
+            if not Account.objects.filter(pk=item.account_id, is_active=True).exists():
+                _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "account_inactive")
+            elif not controls.get(delivery.channel, True):
+                _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "channel_disabled")
+            elif delivery.channel == "push":
+                _push(delivery, item, providers, now, controls)
             else:
-                if delivery.channel == "push":
-                    _lock_push_recipient(item.account_id)
-                try:
-                    allowed = delivery_allowed(item, now=now)
-                except TransientError:
-                    _retry(delivery, now, "source_unavailable")
-                except ContractViolation:
-                    _finish(delivery, NotificationDelivery.State.FAILED, now, "source_context_invalid")
-                else:
-                    if not allowed:
-                        _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "recipient_not_authorized")
-                    else:
-                        rejection = _delivery_rejection(item, delivery.channel)
-                        if rejection:
-                            _finish(delivery, rejection[0], now, rejection[1])
-                        elif delivery.channel == "push":
-                            _push(delivery, item, providers, now)
-                        else:
-                            _email(delivery, item, providers, now)
+                _email(delivery, item, providers, now)
             delivery.save(update_fields=["state", "reason", "attempts", "next_attempt_at", "finished_at"])
             counts[delivery.state] = counts.get(delivery.state, 0) + 1
     return counts
@@ -466,7 +412,7 @@ def _fail(code, status=400, detail=None):
 def _target(item):
     if not item.target_type or item.target_id is None:
         return None
-    return {"type": item.target_type, "id": str(item.target_id), "context": item.target_context}
+    return {"type": item.target_type, "id": str(item.target_id), "context": {}}
 
 
 def item_view(item):
