@@ -177,7 +177,7 @@ class PrivacyExportGatewayTests(SimpleTestCase):
     def test_a_malformed_export_is_not_passed_on(self):
         for wrong in ({"extra": 1}, {"request_id": "nope"},
                       {"services": {"engagement": self.export["services"]["engagement"]}},
-                      {"services": {**self.export["services"], "finance": {"data": {}, "withheld": [],
+                      {"services": {**self.export["services"], "unknown": {"data": {}, "withheld": [],
                                                                             "truncated": []}}},
                       {"services": {"identity": {"data": {"account": [{"nested": {"a": 1}}]},
                                                  "withheld": [], "truncated": []}}},

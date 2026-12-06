@@ -140,13 +140,14 @@ class ScanTests(LedgerTestCase):
         Decision J (ADR-FIN-001; FIN accounting design 1.8) supersedes the original INV-19 wording: Finance holds a
         finalized eligible-Points snapshot, received as a signed event, as relative allocation weights only. Only
         the modules listed in `weight_modules` (paths relative to service/, so a same-named file in a subpackage is
-        not exempt) may name it; the ledger, posting, payment, fee, money and policy code may not, and no module
-        imports Points code (the inbox reads only the signed event; see also test_allocation).
+        not exempt) may name it; `privacy.py` only reads the Finance-owned snapshot copy for owner export/retention and
+        never allocates or posts it. The ledger, posting, payment, fee, money and policy code may not name it, and no
+        module imports Points code (the inbox reads only the signed event; see also test_allocation).
 
         The service-identity modules are verbatim shared copies with timing floats and no money path; their drift
         test keeps them identical, so they are excluded here by name.
         """
-        weight_modules = ("models.py", "inbox.py", "snapshots.py", "allocation.py")
+        weight_modules = ("models.py", "inbox.py", "snapshots.py", "allocation.py", "privacy.py")
         import ast
         import pathlib
         root = pathlib.Path(__file__).resolve().parents[1] / "service"

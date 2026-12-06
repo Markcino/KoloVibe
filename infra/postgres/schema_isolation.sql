@@ -23,7 +23,8 @@ DO $do$
 DECLARE svc text; rolename text; runtime text; relation regclass;
 BEGIN
   EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
-  FOREACH svc IN ARRAY ARRAY['gateway','identity','creators','content','engagement','points','moderation','audit','business','finance'] LOOP
+  FOREACH svc IN ARRAY ARRAY['gateway','identity','creators','content','engagement','points','moderation','audit',
+                             'business','finance','events','advertising'] LOOP
     rolename := 'kolovibe_' || svc;
     runtime := rolename || '_rt';
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = rolename) THEN
@@ -65,6 +66,9 @@ BEGIN
 
       -- Every Finance model is read/insert-only by default. Existing objects receive the same repair as future ones.
       EXECUTE format('GRANT SELECT, INSERT ON TABLE %I.internal_request_nonce TO %I', svc, runtime);
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE (payload, published_at, attempts) ON TABLE %I.event_outbox TO %I',
+                     svc, runtime);
+      EXECUTE format('GRANT SELECT, INSERT ON TABLE %I.event_inbox TO %I', svc, runtime);
       FOR relation IN
         SELECT c.oid::regclass
         FROM pg_class c

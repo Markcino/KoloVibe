@@ -26,6 +26,12 @@ SUCCEEDED, FAILED = "kolovibe.finance.payment.succeeded.v1", "kolovibe.finance.p
 # The same allow-list as service/finance_facts.PRODUCERS (tests/test_domain_worker.py keeps them equal); repeated here
 # so that verification runs before Django and the models load.
 PRODUCERS = {SUCCEEDED: frozenset({"finance"}), FAILED: frozenset({"finance"})}
+PRIVACY_ERASURE = "kolovibe.identity.privacy.erasure_requested.v1"
+PRIVACY_EXPORT = "kolovibe.identity.privacy.export_requested.v1"
+PRIVACY_PRODUCERS = {
+    PRIVACY_ERASURE: frozenset({"identity"}),
+    PRIVACY_EXPORT: frozenset({"identity"}),
+}
 
 
 class IntegrityConflict(ValueError):
@@ -59,7 +65,7 @@ def require_trust(producers):
 
 # Explicit worker entrypoint: celery -A service.domain_worker:app worker -Q kolovibe.events
 app = build_app(QUEUE, "kolovibe-events")
-require_trust(PRODUCERS)
+require_trust({**PRODUCERS, **PRIVACY_PRODUCERS})
 
 
 @app.task(name="kolovibe.events.domain_event.v1", ignore_result=True,
@@ -70,9 +76,15 @@ def receive_event(event_id, event_type, payload, signature=None):
     """Verify, then apply one Finance payment fact once. Returns the finance_facts outcome code."""
     from .event_signing import verify_domain
 
-    verify_domain(event_id, event_type, payload, signature, audience="events", producers=PRODUCERS)
+    verify_domain(event_id, event_type, payload, signature, audience="events",
+                  producers={**PRODUCERS, **PRIVACY_PRODUCERS})
     import django
     django.setup()
+    if event_type in PRIVACY_PRODUCERS:
+        from .privacy import erase, export
+
+        data = payload.get("data") if isinstance(payload, dict) else None
+        return (erase if event_type == PRIVACY_ERASURE else export)(event_id, data)
     from .errors import ApiError
     from .finance_facts import INTEGRITY_CONFLICT, receive
 

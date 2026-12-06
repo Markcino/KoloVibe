@@ -23,6 +23,7 @@ KINDS = {
     "account.privacy_erasure_completed", "account.privacy_erasure_reapplied",
     "account.privacy_access_approved", "account.privacy_export_part_received", "account.privacy_export_ready",
     "account.privacy_export_retrieved", "account.privacy_export_denied", "account.privacy_export_purged",
+    "account.privacy_export_reapplied",
     "account.privacy_erasure_recovered",
     "account.notification_admin_denied", "account.notification_metrics_read", "account.notification_control_changed",
     "account.standing_read", "account.standing_read_denied",

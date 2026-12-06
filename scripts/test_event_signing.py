@@ -19,7 +19,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICES = ("identity", "engagement", "creators", "moderation", "content", "business", "points", "finance", "events")
+SERVICES = (
+    "identity", "engagement", "creators", "moderation", "content", "business",
+    "points", "finance", "events", "advertising",
+)
 # Services that publish the legacy routes through service/events.py (Finance and Events publish domain-v1 only).
 LEGACY_PRODUCERS = ("identity", "engagement", "creators", "moderation", "content", "business", "points")
 CONSUMERS = {"identity": "celery_app.py", "engagement": "celery_app.py", "creators": "celery_app.py",
@@ -49,6 +52,11 @@ class SharedCodeTests(unittest.TestCase):
         for service in LEGACY_PRODUCERS:
             text = (ROOT / "services" / service / "service/events.py").read_text()
             with self.subTest(service=service):
+                if service == "identity":
+                    self.assertIn("domain_wire_args(envelope, audience=service)", text)
+                    self.assertIn("wire_args(ident, event_type, payload, producer=SERVICE, audience=service)", text)
+                    self.assertNotIn("args=[str(ident)", text)
+                    continue
                 # FP-NT: an ids-only domain-v1 fact is always signed, through domain_wire_args.
                 self.assertRegex(text, r'args=(domain_wire_args\(payload, audience="identity"\) if event_type in '
                                        r'NOTIFY_TYPES else\s+)?wire_args\(ident, event_type, payload, producer=SERVICE')
@@ -355,8 +363,13 @@ class ProposedSecretsTests(unittest.TestCase):
         catalogue = yaml.safe_load((ROOT / "packages/contracts/events/catalogue.yaml").read_text())
         expected = {}
         for event in catalogue["events"]:
-            if event["envelope"] == "legacy":
+            privacy_route = event["event_type"].endswith((
+                "privacy.erasure_requested.v1", "privacy.export_requested.v1",
+                "privacy.erasure_confirmed.v1", "privacy.export_delivered.v1",
+            ))
+            if event["envelope"] == "legacy" or privacy_route:
                 expected.setdefault(event["consumer"], set()).add(event["producer"])
+        expected.setdefault("events", set()).add("finance")
         expected.setdefault("engagement", set()).add("engagement")  # its own outbox loop
         expected.setdefault("points", set()).add("points")
         self.assertEqual({k: set(v) for k, v in trust.items()}, expected)

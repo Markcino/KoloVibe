@@ -34,8 +34,25 @@ EVIDENCE_CATEGORIES = {
                           "screening_records", "source_digests", "moderation_receipts", "audit_events"}),
     "business": frozenset({"reviews", "inquiries", "inquiry_messages", "inquiry_blocks", "verification_evidence",
                            "verification_decisions", "profile_revisions", "audit_events"}),
+    "finance": frozenset({"payment_ledger_evidence", "allocation_records", "points_snapshot_weights",
+                          "policy_authorship", "provider_submissions", "provider_evidence",
+                          "provider_webhook_receipts"}),
+    "events": frozenset({"verification_cases", "verification_evidence", "verification_decisions", "event_history",
+                         "event_content_revisions", "review_decisions", "enforcement_evidence", "reservations",
+                         "order_and_ticket_evidence", "checkin_evidence", "finance_facts", "audit_events"}),
+    "advertising": frozenset({"verification_cases", "verification_evidence", "verification_decisions",
+                              "campaign_history", "campaign_review_decisions", "creative_history",
+                              "creative_review_decisions", "creative_appeals", "creative_appeal_decisions",
+                              "campaign_budget_history", "campaign_state_history", "audit_events"}),
+    "points": frozenset({"qualification_receipts", "daily_counts", "audit_events"}),
 }
-NEVER_COMPATIBLE = {"business": frozenset({"business_ownership"}), "content": frozenset({"untracked_media"})}
+NEVER_COMPATIBLE = {
+    "business": frozenset({"business_ownership"}),
+    "content": frozenset({"untracked_media"}),
+    "events": frozenset({"organizer_ownership", "owner_memberships"}),
+    "advertising": frozenset({"advertiser_ownership", "owner_memberships"}),
+    "points": frozenset({"points_ledger"}),
+}
 FIELDS = {"policy_id", "status", "approved_by", "approved_on", "reference", "compatible"}
 EMPTY = {"policy_id": "", "compatible": {}}
 

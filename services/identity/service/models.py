@@ -454,6 +454,7 @@ class AccessExportPart(models.Model):
     export = models.ForeignKey(AccessExport, on_delete=models.CASCADE, related_name="parts")
     service = models.CharField(max_length=16)
     delivered_at = models.DateTimeField(null=True, blank=True)
+    creator_id = models.UUIDField(null=True, blank=True)
     data = models.JSONField(default=dict)
     withheld = models.JSONField(default=list)
     truncated = models.JSONField(default=list)

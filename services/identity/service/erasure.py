@@ -22,7 +22,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import events, notifications, retention_policy
-from .models import (AccessExport, Account, EmailVerification, ErasureJob, LoginSession, MfaChallenge,
+from .models import (AccessExport, Account, AccountHold, EmailVerification, ErasureJob, LoginSession, MfaChallenge,
                      NotificationPreferences, PasswordReset, PrivacyRequest, RecoveryCode, TotpFactor)
 from .security_audit import record
 
@@ -95,10 +95,13 @@ def _complete_if_ready(item):
     jobs = list(ErasureJob.objects.filter(request=item))
     if {job.service for job in jobs} != set(events.ERASURE_SERVICES) or any(job.confirmed_at is None for job in jobs):
         return False
+    account = Account.objects.select_for_update().get(pk=item.account_id)
+    if AccountHold.objects.filter(account_id=item.account_id, released_at__isnull=True).exists():
+        return False
     policy = retention_policy.current() if any(job.retained for job in jobs) else retention_policy.EMPTY
     if any(retention_policy.blocking(job.service, job.retained, policy) for job in jobs):
         return False
-    deidentify(Account.objects.select_for_update().get(pk=item.account_id))
+    deidentify(account)
     PrivacyRequest.objects.filter(pk=item.pk).update(
         status=PrivacyRequest.Status.COMPLETED,
         completed_under_policy=policy["policy_id"] if any(job.retained for job in jobs) else "")
@@ -142,16 +145,17 @@ def reapply(item):
 
     For a restore (a restored service database no longer reflects an erasure it confirmed) or after a retention
     decision lets services erase more. Each service's erasure is idempotent, so a service with nothing left simply
-    confirms again. Requests still waiting for Creators' first answer are left alone: that answer releases the rest.
+    confirms again. Direct participants and Creators are always re-requested. Moderation and Content wait only while
+    the creator profile id is unavailable.
     """
     if item.kind != PrivacyRequest.Kind.DELETION or item.status not in (PrivacyRequest.Status.PROCESSING,
                                                                        PrivacyRequest.Status.COMPLETED):
         return 0
     creators = ErasureJob.objects.filter(request=item, service="creators").first()
-    if creators is None or creators.confirmed_at is None:
-        return 0
     sent = 0
     for service in events.ERASURE_SERVICES:
+        if service in events.AFTER_CREATORS and (creators is None or creators.confirmed_at is None):
+            continue
         extra = {"creator_id": str(creators.creator_id) if creators.creator_id else None} \
             if service in events.AFTER_CREATORS else {}
         _request(item, service, **extra)

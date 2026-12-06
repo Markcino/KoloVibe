@@ -14,6 +14,7 @@ expired data is purged (`purge_expired_exports`).
 - A service whose export is not built (`EXPORT_PENDING_SERVICES`, empty since slice 3.3b) would not be asked; its part
   would stay undelivered, so the export never claims to be complete.
 """
+import json
 import os
 import re
 import uuid
@@ -32,6 +33,7 @@ EXPORT_PENDING_SERVICES = ()  # every participating service assembles its part (
 CATEGORY = re.compile(r"[a-z][a-z0-9_]{0,39}")
 MAX_ROWS = 5000
 MAX_RETRIEVAL_SECONDS = 366 * 24 * 3600  # a sanity bound on configuration, not a policy value
+MAX_SERIALIZED_EXPORT_BYTES = 16 * 1024 * 1024 - 64 * 1024  # remain below Gateway's 16 MiB transport bound
 
 
 class NotConfigured(Exception):
@@ -134,7 +136,12 @@ def deliver(event_id, payload):
         now = timezone.now()
         part.delivered_at, part.data = now, payload["data"]
         part.withheld, part.truncated = payload["withheld"], payload["truncated"]
-        part.save(update_fields=["delivered_at", "data", "withheld", "truncated"])
+        if part.service == "creators":
+            part.creator_id = payload["creator_id"]
+        part.save(update_fields=[
+            "delivered_at", "data", "withheld", "truncated",
+            *(["creator_id"] if part.service == "creators" else []),
+        ])
         record("account.privacy_export_part_received", part.export.request.account_id)
         if part.service == "creators":  # releases the parts keyed by the creator profile id
             for service in events.AFTER_CREATORS:
@@ -144,6 +151,61 @@ def deliver(event_id, payload):
         return True
 
 
+def _assembled(export, parts, now, expires_at):
+    return {
+        "request_id": str(export.request_id),
+        "generated_at": now.isoformat(),
+        "expires_at": expires_at.isoformat(),
+        "services": {
+            part.service: {
+                "data": part.data,
+                "withheld": part.withheld,
+                "truncated": part.truncated,
+            }
+            for part in parts
+        },
+    }
+
+
+def _size(export, parts, now, expires_at):
+    return len(json.dumps(
+        _assembled(export, parts, now, expires_at),
+        separators=(",", ":"), ensure_ascii=True, allow_nan=False,
+    ).encode("utf-8"))
+
+
+def _bound_export(export, parts, now, expires_at):
+    """Trim deterministic category tails until the assembled owner response fits below Gateway's transport bound."""
+    if _size(export, parts, now, expires_at) <= MAX_SERIALIZED_EXPORT_BYTES:
+        return
+    categories = [
+        (part, name, list(rows))
+        for part in parts
+        for name, rows in sorted(part.data.items())
+        if rows
+    ]
+    changed = set()
+    for part, name, rows in reversed(categories):
+        low, high = 0, len(rows)
+        while low < high:
+            middle = (low + high + 1) // 2
+            part.data[name] = rows[:middle]
+            if _size(export, parts, now, expires_at) <= MAX_SERIALIZED_EXPORT_BYTES:
+                low = middle
+            else:
+                high = middle - 1
+        part.data[name] = rows[:low]
+        if low < len(rows):
+            part.truncated = sorted(set(part.truncated) | {name})
+            changed.add(part)
+        if _size(export, parts, now, expires_at) <= MAX_SERIALIZED_EXPORT_BYTES:
+            break
+    for part in changed:
+        part.save(update_fields=["data", "truncated"])
+    if _size(export, parts, now, expires_at) > MAX_SERIALIZED_EXPORT_BYTES:
+        raise ValueError("Export metadata exceeds the serialized transport budget")
+
+
 def _ready_if_complete(export, now):
     if AccessExportPart.objects.filter(export=export, delivered_at__isnull=True).exists():
         return False
@@ -151,7 +213,10 @@ def _ready_if_complete(export, now):
         window = retrieval_window()
     except NotConfigured:
         return False  # stays processing; approval already required the window, so this means it was removed
-    AccessExport.objects.filter(pk=export.pk).update(ready_at=now, expires_at=now + window)
+    expires_at = now + window
+    parts = list(AccessExportPart.objects.select_for_update().filter(export=export).order_by("service"))
+    _bound_export(export, parts, now, expires_at)
+    AccessExport.objects.filter(pk=export.pk).update(ready_at=now, expires_at=expires_at)
     PrivacyRequest.objects.filter(pk=export.request_id).update(status=PrivacyRequest.Status.COMPLETED)
     notifications.privacy_notice(record("account.privacy_export_ready", export.request.account_id), export.request)
     return True
@@ -168,8 +233,37 @@ def waiting_on(item):
 
 def purge(export):
     """Remove the assembled data once; the export row and its dates stay as the record of what happened."""
-    AccessExportPart.objects.filter(export=export).update(data={}, withheld=[], truncated=[])
+    AccessExportPart.objects.filter(export=export).update(
+        data={}, withheld=[], truncated=[], creator_id=None,
+    )
     AccessExport.objects.filter(pk=export.pk, purged_at__isnull=True).update(purged_at=timezone.now())
+
+
+def reapply(item):
+    """Re-ask each still-missing participant for current data; never replay a personal export body."""
+    if item.kind != PrivacyRequest.Kind.ACCESS or item.status != PrivacyRequest.Status.PROCESSING:
+        return 0
+    export = AccessExport.objects.filter(request=item, purged_at__isnull=True).first()
+    if export is None:
+        return 0
+    parts = {
+        part.service: part
+        for part in AccessExportPart.objects.select_for_update().filter(export=export)
+    }
+    creators = parts.get("creators")
+    sent = 0
+    for service in EXPORT_SERVICES:
+        part = parts.get(service)
+        if part is None or part.delivered_at is not None:
+            continue
+        if service in events.AFTER_CREATORS and (
+                creators is None or creators.delivered_at is None):
+            continue
+        extra = {"creator_id": str(creators.creator_id) if creators.creator_id else None} \
+            if service in events.AFTER_CREATORS else {}
+        _ask(item, service, **extra)
+        sent += 1
+    return sent
 
 
 def retrieve(account, request_id, now):

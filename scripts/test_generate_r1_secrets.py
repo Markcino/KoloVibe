@@ -185,13 +185,13 @@ class ProposedErasureGrantTests(unittest.TestCase):
         configure, write, read = gen.PROPOSED_BROKER_PERMISSIONS["identity"]
         self.assertEqual((configure, read), (r"^kolovibe\.identity$",) * 2)
         self.assertIn("kolovibe\\.engagement", write)
-        self.assertNotIn("points", write)
+        self.assertIn("points", write)
         self.assertIn("kolovibe\\.content\\.media", write)
         self.assertEqual(gen.BROKER_PERMISSIONS["content"], (r"^kolovibe\.content\.media$",) * 3,
                          "the applied Content grant is unchanged until the broker plan is approved")
         self.assertEqual(gen.PROPOSED_BROKER_PERMISSIONS["content"][1],
                          r"^(kolovibe\.content\.media|kolovibe\.identity)$")
-        for service in ("creators", "moderation", "business"):
+        for service in ("creators", "moderation", "business", "advertising", "points"):
             self.assertIn(f"kolovibe\\.{service}", write, "Identity may send erasure requests there")
             own = rf"^kolovibe\.{service}$"
             self.assertEqual(gen.PROPOSED_BROKER_PERMISSIONS[service],
@@ -212,13 +212,18 @@ class ProposedFinanceEventsGrantTests(unittest.TestCase):
         grants = gen.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS
         for pattern in (p for grant in grants.values() for p in grant):
             self.assertTrue(pattern.startswith("^") and pattern.endswith("$") and ".*" not in pattern, pattern)
-        self.assertEqual(grants["events"], (r"^kolovibe\.events$",) * 3)
+        self.assertEqual(grants["events"], (
+            r"^kolovibe\.events$", r"^(kolovibe\.events|kolovibe\.identity)$", r"^kolovibe\.events$"))
         configure, write, read = grants["finance"]
         for name in ("kolovibe.events", "kolovibe.events.deadletter", "kolovibe.identity", "amq.default",
                      "kolovibe.finance", "rogue.queue"):
-            self.assertIsNone(re.search(configure, name), name)
-            self.assertIsNone(re.search(read, name), name)
-            self.assertEqual(bool(re.search(write, name)), name == "kolovibe.events", name)
+            self.assertEqual(bool(re.search(configure, name)), name == "kolovibe.finance", name)
+            self.assertEqual(bool(re.search(read, name)), name == "kolovibe.finance", name)
+            self.assertEqual(
+                bool(re.search(write, name)),
+                name in {"kolovibe.events", "kolovibe.identity", "kolovibe.finance"},
+                name,
+            )
         for service, (_configure, _write, events_read) in grants.items():
             self.assertIsNone(re.search(events_read, "kolovibe.events.deadletter"), service)
         self.assertEqual(gen.PROPOSED_FINANCE_EVENTS_TRUST, {"events": ("finance",)})

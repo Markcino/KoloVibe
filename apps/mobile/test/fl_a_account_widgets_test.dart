@@ -739,6 +739,15 @@ void main() {
                   'withheld': ['media_files'],
                   'truncated': <String>[],
                 },
+                'finance': {
+                  'data': {
+                    'payments': [
+                      {'currency': 'USD', 'amount_minor': 2500},
+                    ],
+                  },
+                  'withheld': ['provider_credentials'],
+                  'truncated': <String>[],
+                },
               },
             });
           }
@@ -767,6 +776,7 @@ void main() {
         'reauth_token',
       ], reason: 'only the fresh proof is sent');
       expect(find.byKey(const ValueKey('access-export')), findsOneWidget);
+      expect(find.text('Payments and financial records'), findsOneWidget);
       await tester.tap(find.text('Videos'));
       await settle(tester);
       expect(find.text('Title: My song'), findsOneWidget);

@@ -110,7 +110,10 @@ def privacy_recovery(request):
     return _json(body, 200)
 
 
-EXPORT_SERVICES = {"identity", "engagement", "creators", "moderation", "content", "business"}
+EXPORT_SERVICES = {
+    "identity", "engagement", "creators", "moderation", "content", "business",
+    "finance", "events", "advertising", "points",
+}
 EXPORT_MAX_RESPONSE = 16 * 1024 * 1024  # a transport bound for an assembled export, not a policy value
 EXPORT_CATEGORY = re.compile(r"[a-z][a-z0-9_]{0,39}")
 SCALARS = (str, int, float, bool, type(None))

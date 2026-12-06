@@ -265,7 +265,7 @@ class AwsStackRejectionTests(unittest.TestCase):
         from validate_staging_stack import ERASURE_PROCESS_MOUNTS
 
         services = {name.split("-")[0] for name in ERASURE_PROCESS_MOUNTS}
-        self.assertEqual(services, set(gen.PROPOSED_BROKER_ACCOUNTS) - {"business"})
+        self.assertEqual(services, set(gen.PROPOSED_BROKER_ACCOUNTS) - {"business", "advertising"})
         for name, mounts in ERASURE_PROCESS_MOUNTS.items():
             self.assertEqual(mounts["rabbitmq_url"], "kolovibe_" + name.split("-")[0] + "_rabbitmq_url_20261127_v1")
 

@@ -42,11 +42,13 @@ BROKER_PERMISSIONS = {
 # also WRITE confirmations to Identity's exchange. Creators, Moderation and Business get their first broker accounts for this. scripts/verify_erasure_pipeline_broker.py proves these grants
 # on a disposable broker. Applying them to staging needs the owner's approved broker plan.
 PROPOSED_BROKER_ACCOUNTS = {"identity": "kolovibe_identity", "creators": "kolovibe_creators",
-                            "moderation": "kolovibe_moderation", "business": "kolovibe_business"}
+                            "moderation": "kolovibe_moderation", "business": "kolovibe_business",
+                            "advertising": "kolovibe_advertising"}
 PROPOSED_BROKER_PERMISSIONS = {
     "identity": (r"^kolovibe\.identity$",
                  r"^(kolovibe\.identity|kolovibe\.engagement|kolovibe\.creators|kolovibe\.moderation"
-                 r"|kolovibe\.content\.media|kolovibe\.business)$",
+                 r"|kolovibe\.content\.media|kolovibe\.business|kolovibe\.finance|kolovibe\.events"
+                 r"|kolovibe\.advertising|kolovibe\.points)$",
                  r"^kolovibe\.identity$"),
     # Content's existing account, widened only to WRITE confirmations to Identity's exchange.
     "content": (r"^kolovibe\.content\.media$", r"^(kolovibe\.content\.media|kolovibe\.identity)$",
@@ -57,6 +59,9 @@ PROPOSED_BROKER_PERMISSIONS = {
     "moderation": (r"^kolovibe\.moderation$", r"^(kolovibe\.moderation|kolovibe\.identity)$",
                    r"^kolovibe\.moderation$"),
     "business": (r"^kolovibe\.business$", r"^(kolovibe\.business|kolovibe\.identity)$", r"^kolovibe\.business$"),
+    "advertising": (r"^kolovibe\.advertising$", r"^(kolovibe\.advertising|kolovibe\.identity)$",
+                    r"^kolovibe\.advertising$"),
+    "points": (r"^kolovibe\.points$", r"^(kolovibe\.points|kolovibe\.identity)$", r"^kolovibe\.points$"),
 }
 # DEC-P2-21 item 4 (signed domain-v1 messages, service/event_signing.py): PROPOSED and not applied. Nothing here generates
 # a key or changes a stack. Each publishing service would get its own Ed25519 signing key, and each consuming service a
@@ -67,13 +72,16 @@ PROPOSED_EVENT_SIGNING = {
     service: {"signing_key": (f"kolovibe_event_signing_key_{service}", "/run/secrets/event_signing_key",
                               "KOLOVIBE_EVENT_SIGNING_KEY_FILE"),
               "trust": (f"kolovibe_event_trust_{service}", "/run/secrets/event_trust", "KOLOVIBE_EVENT_TRUST_FILE")}
-    for service in ("identity", "engagement", "creators", "moderation", "content", "business", "points")
+    for service in ("identity", "engagement", "creators", "moderation", "content", "business",
+                    "finance", "events", "advertising", "points")
 }
 # Which producers each consumer's trust file names (catalogue `events`, the 21 built legacy routes).
 PROPOSED_EVENT_TRUST = {
-    "identity": ("business", "content", "creators", "engagement", "moderation"),
+    "identity": ("advertising", "business", "content", "creators", "engagement", "events", "finance",
+                 "moderation", "points"),
     "engagement": ("engagement", "identity"), "creators": ("identity",), "moderation": ("identity",),
-    "content": ("identity",), "business": ("identity",), "points": ("engagement", "points"),
+    "content": ("identity",), "business": ("identity",), "finance": ("identity",), "events": ("finance", "identity"),
+    "advertising": ("identity",), "points": ("engagement", "identity", "points"),
 }
 # FP-NT cross-service notifications (Phase 3, owner decision of 2 December 2026): PROPOSED and not applied. Nothing here
 # generates a key, creates an account or changes a stack. Identity's notification worker gets its own broker account,
@@ -95,9 +103,10 @@ PROPOSED_NOTIFY_BROKER_PERMISSIONS = {
 # broker. Applying them needs the owner's approved broker plan.
 PROPOSED_FINANCE_EVENTS_BROKER_ACCOUNTS = {"finance": "kolovibe_finance", "events": "kolovibe_events"}
 PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS = {
-    "events": (r"^kolovibe\.events$",) * 3,
+    "events": (r"^kolovibe\.events$", r"^(kolovibe\.events|kolovibe\.identity)$", r"^kolovibe\.events$"),
     # "^$" (RabbitMQ's documented synonym for "") matches no resource name: no configure, no read.
-    "finance": (r"^$", r"^kolovibe\.events$", r"^$"),
+    "finance": (r"^kolovibe\.finance$", r"^(kolovibe\.events|kolovibe\.identity|kolovibe\.finance)$",
+                r"^kolovibe\.finance$"),
 }
 PROPOSED_FINANCE_EVENTS_SIGNING = {
     "finance": {"signing_key": ("kolovibe_event_signing_key_finance", "/run/secrets/event_signing_key",

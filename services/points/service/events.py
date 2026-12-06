@@ -7,10 +7,19 @@ import json
 import uuid
 from django.db import connection, transaction
 
-from .event_signing import wire_args
+from .event_signing import domain_envelope, domain_wire_args, wire_args
 
 SERVICE = "points"
 TASK_NAME = f"kolovibe.{SERVICE}.event"
+ERASURE_REQUESTED = "kolovibe.identity.privacy.erasure_requested.v1"
+EXPORT_REQUESTED = "kolovibe.identity.privacy.export_requested.v1"
+ERASURE_CONFIRMED = "kolovibe.points.privacy.erasure_confirmed.v1"
+EXPORT_DELIVERED = "kolovibe.points.privacy.export_delivered.v1"
+PRIVACY_REPLIES = (ERASURE_CONFIRMED, EXPORT_DELIVERED)
+EXPORT_METADATA_FIELDS = {
+    "schema_version", "event_id", "producer", "type", "occurred_at",
+    "aggregate_id", "aggregate_version", "correlation_id", "payload_hash",
+}
 
 def record_event(event_type, payload):
     if not connection.in_atomic_block:
@@ -25,30 +34,78 @@ def record_event(event_type, payload):
         )
     return str(ident)
 
+
+def record_reply(event_type, data, *, account_id, correlation_id):
+    if not connection.in_atomic_block:
+        raise RuntimeError("Record the event in the same transaction as the privacy handling")
+    if event_type not in PRIVACY_REPLIES or data.get("service") != SERVICE:
+        raise ValueError("Invalid Points privacy reply")
+    ident = str(uuid.uuid4())
+    envelope = domain_envelope(
+        ident, event_type, producer=SERVICE, aggregate_id=account_id, aggregate_version=1,
+        data=data, correlation_id=correlation_id,
+    )
+    statement = (
+        "INSERT INTO event_outbox (id,event_type,payload) VALUES (%s,%s,%s::jsonb)"
+        if connection.vendor == "postgresql"
+        else "INSERT INTO event_outbox (id,event_type,payload) VALUES (%s,%s,%s)"
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(statement, [
+            ident, event_type, json.dumps(envelope, separators=(",", ":"), allow_nan=False),
+        ])
+    return ident
+
 def dispatch_one(celery_app):
     """At-least-once dispatch: publishing may succeed before DB acknowledgment."""
     with transaction.atomic():
         with connection.cursor() as cur:
-            cur.execute(
-                "SELECT id,event_type,payload FROM event_outbox "
-                "WHERE published_at IS NULL ORDER BY created_at "
-                "FOR UPDATE SKIP LOCKED LIMIT 1"
+            statement = (
+                "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1"
+                if connection.vendor == "postgresql"
+                else "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                     "ORDER BY created_at LIMIT 1"
             )
+            cur.execute(statement)
             row = cur.fetchone()
             if row is None:
                 return False
             ident, event_type, payload = row
-            celery_app.send_task(
-                TASK_NAME,
-                args=wire_args(ident, event_type, payload, producer=SERVICE, audience=SERVICE),
-                queue=f"kolovibe.{SERVICE}",
-                task_id=str(ident),
-                delivery_mode=2,
+            payload = json.loads(payload) if isinstance(payload, str) else payload
+            if event_type in PRIVACY_REPLIES:
+                from kombu import Exchange, Queue
+
+                name = "kolovibe.identity"
+                queue = Queue(
+                    name, exchange=Exchange(name, type="direct", durable=True, no_declare=True),
+                    routing_key=name, durable=True, no_declare=True,
+                )
+                celery_app.send_task(
+                    "kolovibe.identity.domain_event.v1",
+                    args=domain_wire_args(payload, audience="identity"),
+                    queue=queue, task_id=str(ident), delivery_mode=2, exchange=name, routing_key=name,
+                )
+            else:
+                celery_app.send_task(
+                    TASK_NAME,
+                    args=wire_args(ident, event_type, payload, producer=SERVICE, audience=SERVICE),
+                    queue=f"kolovibe.{SERVICE}",
+                    task_id=str(ident),
+                    delivery_mode=2,
+                )
+            stored = payload if event_type != EXPORT_DELIVERED else {
+                field: payload[field] for field in EXPORT_METADATA_FIELDS
+            }
+            encoded = json.dumps(stored, separators=(",", ":"), allow_nan=False)
+            statement = (
+                "UPDATE event_outbox SET payload=%s::jsonb, published_at=CURRENT_TIMESTAMP, attempts=attempts+1 "
+                "WHERE id=%s"
+                if connection.vendor == "postgresql"
+                else "UPDATE event_outbox SET payload=%s, published_at=CURRENT_TIMESTAMP, attempts=attempts+1 "
+                     "WHERE id=%s"
             )
-            cur.execute(
-                "UPDATE event_outbox SET published_at = now(), attempts = attempts + 1 "
-                "WHERE id = %s", [ident]
-            )
+            cur.execute(statement, [encoded, ident])
     return True
 
 def accept_once(event_id, event_type):

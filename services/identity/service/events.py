@@ -12,8 +12,9 @@ import json
 import uuid
 
 from django.db import connection, transaction
+from django.utils.dateparse import parse_datetime
 
-from .event_signing import wire_args
+from .event_signing import domain_envelope, domain_wire_args, wire_args
 
 SERVICE = "identity"
 QUEUE = "kolovibe.identity"
@@ -21,8 +22,11 @@ ERASURE_REQUESTED = "privacy.erasure_requested"
 ERASURE_CONFIRMED = "privacy.erasure_confirmed"
 EXPORT_REQUESTED = "privacy.export_requested"
 EXPORT_DELIVERED = "privacy.export_delivered"
-# Decision C: the services that erase their own data, in the order they were added (2a, 2b, 2c, then 2d).
-ERASURE_SERVICES = ("engagement", "creators", "moderation", "content", "business")
+# Decision C: every service that owns account data. The first five use the original privacy route; the four services
+# added after the domain-v1 contract use the catalogue's signed envelope and service-specific task.
+LEGACY_SERVICES = ("engagement", "creators", "moderation", "content", "business")
+DOMAIN_SERVICES = ("finance", "events", "advertising", "points")
+ERASURE_SERVICES = LEGACY_SERVICES + DOMAIN_SERVICES
 # Moderation and Content key a creator's records by the creator profile id, which only Creators knows.
 # Identity asks them only after Creators has confirmed, passing on the profile id Creators reported.
 AFTER_CREATORS = ("moderation", "content")
@@ -54,25 +58,39 @@ def _destination(payload):
     name = QUEUES.get(service, f"kolovibe.{service}")
     queue = Queue(name, exchange=Exchange(name, type="direct", durable=True, no_declare=True), routing_key=name,
                   durable=True, no_declare=True)
-    return f"kolovibe.{service}.event", queue, {"exchange": name, "routing_key": name}
+    task = f"kolovibe.{service}.domain_event.v1" if service in DOMAIN_SERVICES else f"kolovibe.{service}.event"
+    return task, queue, {"exchange": name, "routing_key": name}
 
 
 def dispatch_one(celery_app):
     """At-least-once dispatch: publishing may succeed before the database acknowledges it."""
     with transaction.atomic():
         with connection.cursor() as cur:
-            cur.execute("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+            cur.execute("SELECT id,event_type,payload,created_at FROM event_outbox WHERE published_at IS NULL "
                         "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
             row = cur.fetchone()
             if row is None:
                 return False
-            ident, event_type, payload = row
+            ident, event_type, payload, created_at = row
             if isinstance(payload, str):
                 payload = json.loads(payload)
+            if isinstance(created_at, str):
+                created_at = parse_datetime(created_at)
             task_name, queue, options = _destination(payload)
-            celery_app.send_task(task_name, args=wire_args(ident, event_type, payload, producer=SERVICE,
-                                                          audience=task_name.split(".")[1]), queue=queue,
-                                 task_id=str(ident), delivery_mode=2, **options)
+            service = payload["service"]
+            if service in DOMAIN_SERVICES:
+                domain_type = {
+                    ERASURE_REQUESTED: f"kolovibe.identity.privacy.erasure_requested.v1",
+                    EXPORT_REQUESTED: f"kolovibe.identity.privacy.export_requested.v1",
+                }[event_type]
+                envelope = domain_envelope(
+                    ident, domain_type, producer=SERVICE, aggregate_id=payload["request_id"],
+                    aggregate_version=1, data=payload, now=created_at,
+                )
+                args = domain_wire_args(envelope, audience=service)
+            else:
+                args = wire_args(ident, event_type, payload, producer=SERVICE, audience=service)
+            celery_app.send_task(task_name, args=args, queue=queue, task_id=str(ident), delivery_mode=2, **options)
             cur.execute("UPDATE event_outbox SET published_at = now(), attempts = attempts + 1 WHERE id = %s", [ident])
     return True
 

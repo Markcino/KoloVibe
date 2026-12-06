@@ -19,9 +19,10 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | Qualified reviewer required | Child-protection and privacy counsel (EA-03, EA-04); Trust and Safety owner |
 | Repository sources | Creator application requires `adult_attested` (`services/creators/service/onboarding.py`); [DEC-P2-05](../governance/Owner_Decisions_Phase2_2026-11-30.md) (verified financial users 18+); [DEC-P2-10](../governance/Owner_Decisions_Phase2_2026-11-30.md) and FP-GA GA-D3 (no ads to minors or unknown-age accounts; provisional policy `minors_enabled: false`, `unknown_age_enabled: false`); [creator profile photos](../privacy/creator-profile-photos.md) (rejection for minors in an unsafe context); [FP-DST](../requirements/FP-DST_Store_Distribution_Requirements_PROPOSED.md) DST-R-016 and DST-D3 ("development assumes the most restrictive answers"); [advertising policies](../architecture/advertising/AD-Policies_PROPOSED.md) DR-AD-43 |
 
-**Facts found in the repository on 3 December 2026:**
+**Requirements and facts reconciled on 6 December 2026:**
 
-- **No minimum account age is approved.** The served terms leave it to counsel.
+- The user-supplied KVB-LCF-001 framework clauses set a **platform-account requirement floor of 13** and financial eligibility at **18+**. The complete framework file was not present, and this requirements input is not owner approval, legal approval, production enforcement or store-rating approval.
+- **No minimum account age is enforced.** The served terms still leave it to counsel, and Identity/Flutter do not collect or check age.
 - **Identity collects no date of birth or age** from ordinary users. No age gate was found in the Identity service or the Flutter app. Every ordinary account is therefore "unknown age". Under the approved rule, it would receive no ads.
 - Creators make a declared, unverified adult attestation. Financial participation requires a verified user aged 18 or over, but no age or identity verification mechanism was found in the Finance service. Payouts are not built.
 - Moderation reviews uploads before publication. The report reason `harmful` exists. No known-CSAM hash-matching service was found. The optional safety-screening providers can only add manual holds. **Do not claim automated CSAM detection.**
@@ -29,7 +30,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 
 ## Owner decisions required
 
-- [OWNER DECISION REQUIRED: minimum account age and any age bands (FP-DST DST-D3)]
+- [OWNER/COUNSEL CONFIRMATION REQUIRED: apply the KVB requirement floor of 13, higher territorial requirements, 13–17 permission/guardian rules, and the approved age-assurance method (FP-DST DST-D3)]
 - [OWNER DECISION REQUIRED: store age-rating answers (DST-D3; Apple 13+, 16+ or 18+ under the updated system, S-APL-4 UNVERIFIED)]
 - [OWNER DECISION REQUIRED: named child-safety point of contact for Google Play (S-GP-1)]
 - [OWNER DECISION REQUIRED: where the CSAE standards are published (see question 5)]
@@ -45,7 +46,10 @@ KoloVibe prohibits child sexual abuse material and any content or behaviour that
 
 ### 2. Who may use KoloVibe
 
-You must be at least [OWNER DECISION REQUIRED: minimum age] to have an account. Creators must be adults. You must be 18 or over, and verified, to receive any money. No ads are shown to anyone under 18 or to anyone whose age is unknown.
+The KVB-LCF-001 requirements input proposes that the platform minimum be 13 and that accounts below 13 be refused.
+Creators must be adults; financial participation is a separate verified 18+ control. Live advertising must remain
+disabled for under-18 and unknown-age accounts. These are **target requirements, not implemented account facts** in
+this revision: regional applicability, age assurance and publication require the approvals named above.
 
 ### 3. Protecting young people
 

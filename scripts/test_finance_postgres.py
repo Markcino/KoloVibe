@@ -183,13 +183,48 @@ def tests():
                                "has_table_privilege(current_user, 'internal_request_nonce', 'DELETE'), "
                                "has_any_column_privilege(current_user, 'internal_request_nonce', 'UPDATE')")
                 self.assertEqual(cursor.fetchone(), (True, True, True, False))
-                for unused in ("event_outbox", "event_inbox", "django_migrations"):
-                    with self.subTest(table=unused):
-                        cursor.execute("SELECT has_table_privilege(current_user, %s, 'SELECT') "
-                                       "OR has_table_privilege(current_user, %s, 'INSERT') "
-                                       "OR has_table_privilege(current_user, %s, 'UPDATE') "
-                                       "OR has_table_privilege(current_user, %s, 'DELETE')", [unused] * 4)
-                        self.assertFalse(cursor.fetchone()[0])
+                for table, expected_updates in (
+                    ("event_outbox", {"payload", "published_at", "attempts"}),
+                    ("event_inbox", set()),
+                ):
+                    with self.subTest(table=table):
+                        cursor.execute(
+                            "SELECT has_table_privilege(current_user, %s, 'SELECT'), "
+                            "has_table_privilege(current_user, %s, 'INSERT'), "
+                            "has_table_privilege(current_user, %s, 'DELETE'), "
+                            "has_table_privilege(current_user, %s, 'TRUNCATE'), "
+                            "has_table_privilege(current_user, %s, 'TRIGGER'), "
+                            "has_table_privilege(current_user, %s, 'REFERENCES')",
+                            [table] * 6,
+                        )
+                        self.assertEqual(cursor.fetchone(), (True, True, False, False, False, False))
+                        cursor.execute(
+                            "SELECT column_name FROM information_schema.columns "
+                            "WHERE table_schema = %s AND table_name = %s",
+                            [SERVICE, table],
+                        )
+                        cursor.execute(
+                            "SELECT column_name FROM information_schema.columns "
+                            "WHERE table_schema = %s AND table_name = %s",
+                            [SERVICE, table],
+                        )
+                        columns = [row[0] for row in cursor.fetchall()]
+                        actual_updates = set()
+                        for column in columns:
+                            cursor.execute(
+                                "SELECT has_column_privilege(current_user, %s, %s, 'UPDATE')",
+                                [table, column],
+                            )
+                            if cursor.fetchone()[0]:
+                                actual_updates.add(column)
+                        self.assertEqual(actual_updates, expected_updates)
+                cursor.execute(
+                    "SELECT has_table_privilege(current_user, 'django_migrations', 'SELECT') "
+                    "OR has_table_privilege(current_user, 'django_migrations', 'INSERT') "
+                    "OR has_table_privilege(current_user, 'django_migrations', 'UPDATE') "
+                    "OR has_table_privilege(current_user, 'django_migrations', 'DELETE')"
+                )
+                self.assertFalse(cursor.fetchone()[0])
                 cursor.execute("SELECT c.relname, has_sequence_privilege(current_user, c.oid, 'USAGE'), "
                                "has_sequence_privilege(current_user, c.oid, 'SELECT'), "
                                "has_sequence_privilege(current_user, c.oid, 'UPDATE') "
@@ -463,8 +498,13 @@ def provision(base, environments):
             credentials[login] = base / f"{login}-password"
             credentials[login].touch(mode=0o600)
             credentials[login].write_text(secrets.token_urlsafe(48))
-            db.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
-                sql.Identifier(login), sql.Literal(credentials[login].read_text())))
+            exists = db.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", [login]).fetchone()
+            if exists:
+                db.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
+                    sql.Identifier(login), sql.Literal(credentials[login].read_text())))
+            else:
+                db.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                    sql.Identifier(login), sql.Literal(credentials[login].read_text())))
             db.execute(sql.SQL("GRANT {} TO {}").format(sql.Identifier(role), sql.Identifier(login)))
     policy = base / "finance-test-policy.json"
     policy.write_text(json.dumps(TEST_POLICY))

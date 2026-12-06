@@ -36,7 +36,7 @@ def _timeout(name):
     return value
 
 
-def build_app(name="kolovibe-finance"):
+def build_app(name="kolovibe-finance", queue=None):
     if os.getenv("KOLOVIBE_ENV") != "local":
         raise RuntimeError("Finance broker publishing is blocked outside local development until the broker plan is "
                            "approved")
@@ -57,4 +57,7 @@ def build_app(name="kolovibe-finance"):
         task_ignore_result=True, task_publish_retry=True,
         task_publish_retry_policy={"max_retries": 3, "interval_start": 0, "interval_step": 1, "interval_max": 3},
     )
+    if queue is not None:
+        app.conf.update(task_default_queue=queue, task_acks_late=True, task_reject_on_worker_lost=True,
+                        worker_prefetch_multiplier=1)
     return app

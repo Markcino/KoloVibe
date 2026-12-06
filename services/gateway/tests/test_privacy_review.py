@@ -72,7 +72,7 @@ class PrivacyReviewGatewayTests(SimpleTestCase):
     def test_answers_are_checked(self):
         for wrong in ({"status": "erased"}, {"decline_code": "WITHDRAWN"}, {"held": "no"},
                       {"created_at": "2026-11-26T10:00:00"}, {"extra": 1}, {"erasure": None},
-                      {"erasure": [{"service": "finance", "confirmed": True, "retained": []}]},
+                      {"erasure": [{"service": "identity", "confirmed": True, "retained": []}]},
                       {"erasure": [{"service": "content", "confirmed": "yes", "retained": []}]},
                       {"erasure": [{"service": "content", "confirmed": True, "retained": ["Person Name"]}]},
                       {"erasure": [{"service": "content", "confirmed": True, "retained": [], "counts": {}}]},
@@ -104,7 +104,7 @@ class PrivacyReviewGatewayTests(SimpleTestCase):
         self.assertEqual((response.status_code, json.loads(response.content)), (200, row))
         self.assertEqual(self.sent(call), {"access_token": "access-token", "operation": "approve-access",
                                            "id": self.target})
-        for wrong in ({"kind": "deletion"}, {"export": export | {"waiting_on": ["finance"]}},
+        for wrong in ({"kind": "deletion"}, {"export": export | {"waiting_on": ["identity"]}},
                       {"export": export | {"ready_at": "2026-11-27T10:00:00Z"}},
                       {"export": export | {"retrievals": -1}}, {"export": export | {"data": {}}},
                       {"export": export | {"waiting_on": ["content", "content"]}}):
