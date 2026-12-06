@@ -1,8 +1,8 @@
 # Mobile screen inventory (generated)
 
-Sources: `docs/mobile-design-coverage.md` (designed screens M-001 to M-108, with live-wiring status) and `apps/mobile/lib/features/business/business_screens.dart` (Business screens M-109 to M-144). **108 designed + 36 Business = 144 screens**; 106 Dart source files; 57 test files. There are **no** screens for events, ticketing, advertising or financial accounts (no approved design and no backend).
+Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **179 distinct route identifiers recorded**; 137 Dart source files; 66 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
 
-'Binding mode' and 'Endpoint' are copied from the coverage register's binding tables (latest wins); 'Visual class' from its 20 November review. They are a record, not a fresh assessment. A screen is accepted only through its tests and, later, device UAT; none has been run on a device.
+'Binding mode' and 'Endpoint' are copied from the coverage register's binding tables (latest wins); 'Visual class' from its 20 November review. They are historical records, not a fresh assessment. This generator does not run widgets, inspect Figma, or verify device, accessibility or staging acceptance.
 
 ## Designed screens (M-001 to M-108)
 
@@ -117,43 +117,101 @@ Sources: `docs/mobile-design-coverage.md` (designed screens M-001 to M-108, with
 | M-107 | Success Notification | states | PRD-F01, PRD-F04, PRD-F09 | Native/reusable | — | Not verified |
 | M-108 | Application Update / Compatibility Notice | states | PRD-F01, PRD-F04, PRD-F09 | Live/native | GET /app/compatibility?platform=&version= | Not verified |
 
-## Business screens (M-109 to M-144, native, no Figma recipe)
+## Advertising route declarations
 
-| Route | Screen |
+Source: `apps/mobile/lib/features/advertising/advertising_screens.dart`.
+
+| Route | Registry name |
 | --- | --- |
-| M-109 | Home |
-| M-110 | Categories |
-| M-111 | Results |
-| M-112 | Filters |
-| M-113 | Detail |
-| M-114 | Hours |
-| M-115 | Contact |
-| M-116 | Reviews |
-| M-117 | Privacy |
-| M-118 | Ask |
-| M-119 | My inquiries |
-| M-120 | Conversation |
-| M-121 | Write review |
-| M-122 | My reviews |
-| M-123 | Edit review |
-| M-124 | Withdraw review |
-| M-125 | Report |
-| M-126 | My businesses |
-| M-127 | Register |
-| M-128 | Manage |
-| M-129 | Edit profile |
-| M-130 | Edit contacts |
-| M-131 | Edit hours |
-| M-132 | Profile status |
-| M-133 | Verification |
-| M-134 | Listing |
-| M-135 | Inbox |
-| M-136 | Inbox thread |
-| M-137 | Owner reviews |
-| M-138 | Review invitations |
-| M-139 | Team |
-| M-140 | Redeem |
-| M-141 | Switcher |
-| M-142 | Access removed |
-| M-143 | Leave |
-| M-144 | Staff home |
+| M-220 | myAdvertisers |
+| M-221 | register |
+| M-222 | verification |
+| M-224 | team |
+| M-225 | joinTeam |
+| M-226 | dashboard |
+| M-227 | campaigns |
+| M-230 | campaignDetail |
+
+## Business route declarations
+
+Source: `apps/mobile/lib/features/business/business_screens.dart`.
+
+| Route | Registry name |
+| --- | --- |
+| M-109 | home |
+| M-110 | categories |
+| M-111 | results |
+| M-112 | filters |
+| M-113 | detail |
+| M-114 | hours |
+| M-115 | contact |
+| M-116 | reviews |
+| M-117 | privacy |
+| M-118 | ask |
+| M-119 | myInquiries |
+| M-120 | conversation |
+| M-121 | writeReview |
+| M-122 | myReviews |
+| M-123 | editReview |
+| M-124 | withdrawReview |
+| M-125 | report |
+| M-126 | myBusinesses |
+| M-127 | register |
+| M-128 | manage |
+| M-129 | editProfile |
+| M-130 | editContacts |
+| M-131 | editHours |
+| M-132 | profileStatus |
+| M-133 | verification |
+| M-134 | listing |
+| M-135 | inbox |
+| M-136 | inboxThread |
+| M-137 | ownerReviews |
+| M-138 | reviewInvitations |
+| M-139 | team |
+| M-140 | redeem |
+| M-141 | switcher |
+| M-142 | accessRemoved |
+| M-143 | leave |
+| M-144 | staffHome |
+
+## Events route declarations
+
+Source: `apps/mobile/lib/features/events/event_screens.dart`.
+
+| Route | Registry name |
+| --- | --- |
+| M-145 | discover |
+| M-146 | filters |
+| M-147 | detail |
+| M-148 | ticketTypes |
+| M-149 | reserve |
+| M-150 | reservation |
+| M-151 | myOrders |
+| M-152 | order |
+| M-153 | myTickets |
+| M-154 | ticket |
+| M-158 | myOrganizers |
+| M-159 | registerOrganizer |
+| M-160 | organizerVerification |
+| M-161 | organizerTeam |
+| M-162 | joinOrganizer |
+| M-163 | organizerDashboard |
+| M-164 | organizerVenues |
+| M-165 | organizerEvents |
+| M-167 | managedEvent |
+| M-170 | ticketInventory |
+| M-171 | eventOrders |
+
+## Notifications route declarations
+
+Source: `apps/mobile/lib/features/notifications/notification_screens.dart`.
+
+| Route | Registry name |
+| --- | --- |
+| M-420 | inbox |
+| M-421 | emptyInbox |
+| M-422 | preferences |
+| M-423 | enablePush |
+| M-424 | pushDenied |
+| M-425 | quietHours |

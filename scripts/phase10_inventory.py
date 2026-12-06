@@ -17,13 +17,20 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "engineering" / "phase10" / "inventory"
 HTTP = ("get", "post", "put", "patch", "delete")
-SERVICES = ("identity", "creators", "content", "engagement", "points", "moderation", "audit", "business", "gateway")
+SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit",
+            "business", "finance", "events", "advertising")
 
 
 def table(headers, rows):
     lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"]
     lines += ["| " + " | ".join(str(cell).replace("|", "\\|") for cell in row) + " |" for row in rows]
     return "\n".join(lines)
+
+
+def authentication(spec, operation):
+    """OpenAPI alternatives are OR; schemes within a requirement are AND."""
+    requirements = operation.get("security", spec.get("security", []))
+    return " OR ".join(" + ".join(requirement) or "anonymous" for requirement in requirements) or "anonymous"
 
 
 def api():
@@ -34,22 +41,29 @@ def api():
             operation = item.get(method)
             if not operation:
                 continue
-            roles = ", ".join(operation.get("x-required-roles", [])) or ("anonymous" if operation.get("security") == [] else "")
-            row = (method.upper(), path, operation.get("tags", [""])[0], "anonymous" if operation.get("security") == [] else "bearer",
-                   roles, operation.get("x-implementation", ""), operation.get("operationId", ""))
+            auth = authentication(spec, operation)
+            roles = ", ".join(operation.get("x-required-roles", []))
+            row = (method.upper(), path, operation.get("tags", [""])[0], auth,
+                   roles, operation.get("x-implementation", "unmarked"), operation.get("operationId", ""),
+                   operation.get("x-service-owner", "unmarked"), operation.get("x-capability", ""))
             rows.append(row)
             groups[row[2]].append(row)
     implementation = Counter(row[5] or "unmarked" for row in rows)
-    anonymous = sum(1 for row in rows if row[3] == "anonymous")
+    auth_counts = Counter(row[3] for row in rows)
     text = ["# API inventory (generated)", "",
             f"Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). "
-            f"**{len(rows)} operations**, {anonymous} anonymous, {len(rows) - anonymous} bearer-authenticated. "
+            f"**{len(rows)} contract operations**, including planned operations. "
             f"By `x-implementation` marker: " + ", ".join(f"{k} {v}" for k, v in sorted(implementation.items())) + ".", "",
-            "Gateway route parity with this contract is enforced by `scripts/test_gateway_route_contract.py`; Business parity "
-            "across Gateway, service, console and Dart by `scripts/test_business_contract_reconciliation.py`.", "",
+            "Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. "
+            "Authentication uses the operation override or inherited root security. `+` means all schemes are required; "
+            "`OR` separates alternatives. Planned operations are not counted as built. "
+            "Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks "
+            "are in `scripts/test_business_contract_reconciliation.py`.", "",
+            "## Authentication requirements", "", table(("Requirement", "Operations"), sorted(auth_counts.items())), "",
             "## Operations by tag", "", table(("Tag", "Operations"), [(k, len(v)) for k, v in sorted(groups.items())]), ""]
     for tag, items in sorted(groups.items()):
-        text += [f"## {tag}", "", table(("Method", "Path", "Tag", "Auth", "Roles", "Implementation", "operationId"), items), ""]
+        text += [f"## {tag}", "", table(("Method", "Path", "Tag", "Auth", "Roles", "Implementation", "operationId",
+                                          "Owner", "Capability"), items), ""]
     return "\n".join(text)
 
 
@@ -61,10 +75,11 @@ def migrations():
         total += len(names)
         rows.append((service, len(names), ", ".join(n.split("_", 1)[0] + " " + n.split("_", 1)[1] for n in names) or "none (no database)"))
     return "\n".join(["# Database migration inventory (generated)", "",
-                      f"{total} migrations across the services and the console. Each service owns its schema and role; there are no "
-                      "cross-service foreign keys. `makemigrations --check --dry-run` is clean for every service and the console "
-                      "(CI step 'Service checks'); every migration is applied to a real TLS PostgreSQL by "
-                      "`scripts/test_postgres_foundations.py` and `scripts/test_business_postgres.py`.", "",
+                      f"{total} migration files across all {len(SERVICES)} application services and the console. "
+                      "File presence is not evidence of migration application, database isolation, drift checks or acceptance. "
+                      "The PostgreSQL checks include `scripts/test_postgres_foundations.py`, "
+                      "`scripts/test_business_postgres.py`, `scripts/test_finance_postgres.py` and "
+                      "`scripts/test_events_postgres.py`; consult exact-revision CI and runtime records for results.", "",
                       table(("Service", "Count", "Migrations in order"), rows), ""])
 
 
@@ -88,32 +103,43 @@ def screens():
             binding[number] = (first, second)  # later tables are newer: they overwrite earlier rows
         elif header.startswith("| Screen | Class |"):
             visual[number] = first
-    business = {}
-    source = (ROOT / "apps/mobile/lib/features/business/business_screens.dart").read_text()
-    for name, number in re.findall(r"static const (\w+) = (\d+);", source):
-        if name not in ("first", "last") and 109 <= int(number) <= 144:
-            business[int(number)] = re.sub(r"(?<!^)([A-Z])", r" \1", name).capitalize()
+    registries, declared = [], set(designed)
+    route_source = (ROOT / "apps/mobile/lib/app/screen_route.dart").read_text()
+    # Use registries imported by ScreenRoute, rather than assuming numeric ranges are implemented.
+    for relative in re.findall(r"import '../(features/[^']+screens\.dart)';", route_source):
+        source = (ROOT / "apps/mobile/lib" / relative).read_text()
+        label = relative.split("/")[1].capitalize()
+        registry_rows = []
+        for name, number in re.findall(r"static const (\w+) = (\d+);", source):
+            if name in {"first", "last"} or int(number) in declared:
+                continue
+            declared.add(int(number))
+            registry_rows.append((f"M-{int(number):03d}", name))
+        registries.append((label, relative, registry_rows))
     rows = []
     for number in sorted(designed):
         name, group, prd = designed[number]
         mode, endpoint = binding.get(number, ("not in these tables (see FL-D and Phase 4 matrices)", ""))
         rows.append((f"M-{number:03d}", name, group.replace(".json", ""), prd, mode, endpoint, visual.get(number, "")))
-    business_rows = [(f"M-{n:03d}", business[n]) for n in sorted(business)]
     tests = len(list((ROOT / "apps/mobile/test").glob("*_test.dart")))
     files = len(list((ROOT / "apps/mobile/lib").rglob("*.dart")))
-    return "\n".join([
+    text = [
         "# Mobile screen inventory (generated)", "",
-        f"Sources: `docs/mobile-design-coverage.md` (designed screens M-001 to M-108, with live-wiring status) and "
-        f"`apps/mobile/lib/features/business/business_screens.dart` (Business screens M-109 to M-144). "
-        f"**{len(designed)} designed + {len(business)} Business = {len(designed) + len(business)} screens**; "
-        f"{files} Dart source files; {tests} test files. There are **no** screens for events, ticketing, advertising or "
-        "financial accounts (no approved design and no backend).", "",
+        f"Sources: `docs/mobile-design-coverage.md` ({len(designed)} original designed routes) and the domain registries "
+        f"imported by `apps/mobile/lib/app/screen_route.dart`. **{len(declared)} distinct route identifiers recorded**; "
+        f"{files} Dart source files; {tests} test files. A route declaration is not evidence of implementation or acceptance: "
+        "routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. "
+        "Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.", "",
         "'Binding mode' and 'Endpoint' are copied from the coverage register's binding tables (latest wins); 'Visual class' "
-        "from its 20 November review. They are a record, not a fresh assessment. A screen is accepted only through its tests "
-        "and, later, device UAT; none has been run on a device.", "",
+        "from its 20 November review. They are historical records, not a fresh assessment. This generator does not run "
+        "widgets, inspect Figma, or verify device, accessibility or staging acceptance.", "",
         "## Designed screens (M-001 to M-108)", "",
         table(("Route", "Screen", "Design group", "PRD", "Binding mode", "Endpoint / condition", "Visual class (20 Nov)"), rows), "",
-        "## Business screens (M-109 to M-144, native, no Figma recipe)", "", table(("Route", "Screen"), business_rows), ""])
+    ]
+    for label, relative, registry_rows in registries:
+        text += [f"## {label} route declarations", "", f"Source: `apps/mobile/lib/{relative}`.", "",
+                 table(("Route", "Registry name"), registry_rows), ""]
+    return "\n".join(text)
 
 
 def console():
@@ -125,9 +151,11 @@ def console():
     return "\n".join([
         "# Administrator and moderator dashboard inventory (generated)", "",
         f"Source: `apps/web_django/web/urls.py`. {len(rows)} route declarations (some are generated in loops over a kind), "
-        f"{len(templates)} templates. Per-route authentication, MFA, role and CSRF behaviour is proven by "
-        "`apps/web_django/tests/test_route_security_matrix.py` (`docs/engineering/phase5/P5-01_route_security_matrix.md`). "
-        "There are **no** ordinary-user routes, and **no** pages for events, ticketing, advertising or financial review.", "",
+        f"{len(templates)} templates. Static declarations are not evidence of implemented journeys, route security, "
+        "deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved "
+        "for administrators and moderators. Route-security checks are in "
+        "`apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, "
+        "object authorization and CSRF evidence.", "",
         table(("Path", "Route name", "View"), rows), "", "## Templates", "", ", ".join(templates), ""])
 
 
@@ -153,6 +181,7 @@ def main(argv=None):
     if stale:
         print("stale:", ", ".join(stale))
         return 1
+    return 0
     return 0
 
 
