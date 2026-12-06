@@ -313,7 +313,25 @@ def live_devices(account_id, now):
                                              session__expires_at__gt=now, session__account__is_active=True)
 
 
+def _defer_quiet(delivery, item, now):
+    if delivery.channel != "push" or item.category not in QUIET_CATEGORIES:
+        return False
+    try:
+        resume = quiet_resume_at(NotificationPreferences.objects.filter(account_id=item.account_id).first(), now)
+    except (ValueError, TypeError, KeyError):
+        _finish(delivery, NotificationDelivery.State.FAILED, now, "invalid_quiet_hours")
+        return True
+    if resume is None:
+        return False
+    delivery.next_attempt_at, delivery.reason, delivery.finished_at = resume, "quiet_hours", None
+    return True
+
+
 def _push(delivery, item, providers, now):
+    # Time may have entered quiet hours during the owner lookup. No provider attempt was made in that case.
+    if _defer_quiet(delivery, item, now):
+        delivery.attempts -= 1
+        return
     if item.category in RATE_LIMITED_CATEGORIES:
         sent = NotificationDelivery.objects.filter(
             notification__account_id=item.account_id, notification__category__in=RATE_LIMITED_CATEGORIES,
@@ -386,8 +404,9 @@ def dispatch_due(providers, limit=100, now=None):
     from .notification_intake import ContractViolation, TransientError, delivery_allowed
 
     counts = {}
-    now = now or timezone.now()
-    due = list(NotificationDelivery.objects.filter(state=NotificationDelivery.State.QUEUED, next_attempt_at__lte=now)
+    fixed_now = now
+    due_at = now or timezone.now()
+    due = list(NotificationDelivery.objects.filter(state=NotificationDelivery.State.QUEUED, next_attempt_at__lte=due_at)
                .order_by("next_attempt_at", "id").values_list("id", flat=True)[:limit])
     for ident in due:
         with transaction.atomic():
@@ -404,20 +423,25 @@ def dispatch_due(providers, limit=100, now=None):
             if delivery is None:
                 continue
             item = delivery.notification
-            delivery.attempts += 1
+            if (delivery.channel, item.account_id) != candidate:
+                continue
+            now = fixed_now or timezone.now()
             rejection = _delivery_rejection(item, delivery.channel)
             if rejection:
+                delivery.attempts += 1
                 _finish(delivery, rejection[0], now, rejection[1])
+            elif _defer_quiet(delivery, item, now):
+                pass
             else:
-                if delivery.channel == "push":
-                    _lock_push_recipient(item.account_id)
+                delivery.attempts += 1
                 try:
                     allowed = delivery_allowed(item, now=now)
                 except TransientError:
-                    _retry(delivery, now, "source_unavailable")
+                    _retry(delivery, fixed_now or timezone.now(), "source_unavailable")
                 except ContractViolation:
                     _finish(delivery, NotificationDelivery.State.FAILED, now, "source_context_invalid")
                 else:
+                    now = fixed_now or timezone.now()
                     if not allowed:
                         _finish(delivery, NotificationDelivery.State.SUPPRESSED, now, "recipient_not_authorized")
                     else:
