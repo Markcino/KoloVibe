@@ -46,7 +46,7 @@ FEATURE_SWITCHES = {
     "points": (("LOCAL_POINTS_ENABLED", "points"),),
     "moderation": (("LOCAL_MODERATION_ENABLED", "moderation"),),
     "gateway": (("LOCAL_MEDIA_ENABLED", "media"), ("LOCAL_MODERATION_ENABLED", "moderation"),
-                ("LOCAL_POINTS_ENABLED", "points")),
+                ("LOCAL_POINTS_ENABLED", "points"), ("LOCAL_BUSINESS_ENABLED", "business")),
 }
 
 
@@ -173,7 +173,8 @@ def configure(settings):
     # never read from the environment: only the approved capability set can turn them on.
     for switch, capability in FEATURE_SWITCHES.get(service, ()):
         settings[switch] = capability in caps
-    if (service in ("identity", "content", "creators") or caps and service in ("engagement", "points", "moderation")
+    if (service in ("identity", "content", "creators") or caps and service in (
+            "business", "engagement", "points", "moderation")
             ) and not callers_have_gateway:
         raise RuntimeError("Staging peer requires an approved gateway credential")
     if privileged == "1" and (not accounts or service not in ("gateway", "identity")):

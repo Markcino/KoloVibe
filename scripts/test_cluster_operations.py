@@ -1,5 +1,6 @@
 """Offline regression tests for live deployment boundaries; no Docker/VM required."""
 import copy
+from contextlib import nullcontext
 import importlib.util
 import json
 from pathlib import Path
@@ -80,10 +81,59 @@ class ClusterOperationsTests(unittest.TestCase):
                 cluster.plan({'available_memory_bytes': 100*cluster.MIB}, TARGET, TARGET_REVISION)
             api, gateway, new, broker, pending = cluster.plan({'available_memory_bytes': 3000*cluster.MIB}, TARGET, TARGET_REVISION)
         self.assertEqual(api, '1.52')
-        self.assertEqual(len(new), 7)
+        self.assertEqual(len(new), 8)
         self.assertNotIn('kvtest-gateway', [item['Name'] for item in new])
+        modes = {item['Name']: item['Mode']['Replicated']['Replicas'] for item in new}
+        self.assertEqual(modes['kvtest-business'], 0)
+        self.assertTrue(all(value == 1 for name, value in modes.items() if name != 'kvtest-business'))
         self.assertIsNone(broker)
         self.assertIn('no broker image was guessed', pending)
+
+    def test_deploy_does_not_start_or_wait_for_business_at_zero_replicas(self):
+        gateway = gateway_fixture()['Spec']
+        new = [
+            {'Name': 'kvtest-business', 'Mode': {'Replicated': {'Replicas': 0}}},
+            {'Name': 'kvtest-content', 'Mode': {'Replicated': {'Replicas': 1}}},
+        ]
+
+        def docker(method, path, *args):
+            if method == 'POST' and path.endswith('/services/create'):
+                return {'ID': 'id-' + args[0]['Name']}
+            if method == 'GET' and path.endswith('/services/kvtest-gateway'):
+                return {'Spec': gateway}
+            self.fail(f'unexpected Docker request {method} {path}')
+
+        with patch.object(cluster, 'plan', return_value=('1.52', {'Spec': gateway}, new, None, None)), \
+                patch.object(cluster, 'load_evidence', return_value={}), \
+                patch.object(cluster, 'registry_auth', return_value='registry-auth'), \
+                patch.object(cluster, 'allow_once', side_effect=lambda *_args, **_kwargs: nullcontext()), \
+                patch.object(cluster, 'docker', side_effect=docker), \
+                patch.object(cluster, 'wait_running') as wait:
+            cluster.deploy('evidence.json', 'operator', TARGET, TARGET_REVISION)
+        wait.assert_called_once_with('1.52', 'id-kvtest-content')
+
+    def test_rollback_refuses_a_one_replica_business_previous_spec(self):
+        gateway = gateway_fixture()
+        spec = cluster.api_spec(
+            gateway, 'business', all_secrets(), TARGET, TARGET_REVISION)
+        previous = copy.deepcopy(spec)
+        previous['Mode']['Replicated']['Replicas'] = 1
+        live = {'ID': 'business-id', 'Spec': spec, 'PreviousSpec': previous}
+        secrets = [{'ID': sid, 'Spec': {'Name': name}}
+                   for name, sid in all_secrets().items()]
+
+        def docker(method, path, *args):
+            self.assertEqual(method, 'GET')
+            if path.endswith('/services'):
+                return [live]
+            if path.endswith('/secrets'):
+                return secrets
+            self.fail(f'unexpected Docker request {method} {path}')
+
+        with patch.object(cluster, 'manager_checks', return_value='1.52'), \
+                patch.object(cluster, 'docker', side_effect=docker):
+            with self.assertRaisesRegex(RuntimeError, 'previous spec.*replica count'):
+                cluster.rollback(['business'], None)
 
     def test_existing_different_service_is_not_overwritten(self):
         responses = self.manager_responses()
@@ -124,7 +174,7 @@ class ClusterOperationsTests(unittest.TestCase):
     def test_secret_count_is_not_a_contract_but_missing_gateway_secrets_are(self):
         responses = self.manager_responses()
         responses['/v1.52/secrets'].append({'ID': 'id-new', 'Spec': {'Name': 'content_callers_2'}})
-        self.assertEqual(len(self.plan_with(responses)[2]), 7)  # a new versioned secret is fine
+        self.assertEqual(len(self.plan_with(responses)[2]), 8)  # a new versioned secret is fine
         responses = self.manager_responses()
         responses['/v1.52/services/kvtest-gateway']['Spec']['TaskTemplate']['ContainerSpec']['Secrets'] = [
             # Offline fixture: a secret name and id placeholder, no key material.
@@ -144,7 +194,7 @@ class ClusterOperationsTests(unittest.TestCase):
         responses = self.manager_responses()
         responses['/v1.52/secrets'].append({'ID': 'id-content_callers_2', 'Spec': {'Name': 'content_callers_2'}})
         responses['/v1.52/services'].append(self.deployed('content', names))
-        self.assertEqual(len(self.plan_with(responses)[2]), 6)  # content is adopted, not recreated
+        self.assertEqual(len(self.plan_with(responses)[2]), 7)  # content is adopted, not recreated
 
     def test_existing_service_with_another_services_secret_is_refused(self):
         names = cluster.convention_secrets('content')

@@ -9,7 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 INPUT = re.compile(r"\$\{([A-Z0-9_]+):\?[^}]+\}")
 SERVICES = {"gateway", "identity", "content", "creators", "engagement", "points",
-            "moderation", "audit"}
+            "moderation", "audit", "business"}
 
 
 def memory_bytes(value):
@@ -48,7 +48,7 @@ def validate(stack, profile=ORACLE_PROFILE):
     if profile != ORACLE_PROFILE:
         raise ValueError("Unknown placement profile; choose one of: " + ", ".join(PROFILES))
     if set(stack["services"]) != SERVICES | {"rabbitmq"}:
-        raise ValueError("Single deployment must define eight API services and RabbitMQ")
+        raise ValueError("Single deployment must define nine API services and RabbitMQ")
     if len({stack["services"][name]["image"] for name in SERVICES}) != 1:
         raise ValueError("All staging services must use the same shared image digest")
     for name in SERVICES:

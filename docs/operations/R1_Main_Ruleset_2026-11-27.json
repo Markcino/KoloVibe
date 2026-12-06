@@ -48,6 +48,7 @@
           {"context": "Build and scan media worker image", "integration_id": 15368},
           {"context": "Build and scan staging web image", "integration_id": 15368},
           {"context": "Image build and security / audit", "integration_id": 15368},
+          {"context": "Image build and security / business", "integration_id": 15368},
           {"context": "Image build and security / content", "integration_id": 15368},
           {"context": "Image build and security / creators", "integration_id": 15368},
           {"context": "Image build and security / engagement", "integration_id": 15368},

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 QUALITY = {"python", "broker", "security", "flutter", "osv", "image-build", "media-image-build",
            "web-image-build", "build-and-verify"}
 SERVICES = {"gateway", "identity", "creators", "content", "engagement", "points",
-            "moderation", "audit"}
+            "moderation", "audit", "business"}
 MAIN_PUSH = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 
 
@@ -437,7 +437,7 @@ docker() {
         provided.update(self.jobs["build-and-verify"]["name"].replace("${{ matrix.service }}", service)
                         for service in SERVICES)
         self.assertEqual(provided, required)
-        self.assertEqual(len(required), 16)
+        self.assertEqual(len(required), 17)
 
     def test_main_ruleset_policy_enforces_the_solo_developer_workflow(self):
         policy = json.loads((ROOT / ".github/branch-protection/main.json").read_text())

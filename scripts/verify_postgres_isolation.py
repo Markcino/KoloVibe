@@ -1,7 +1,8 @@
 """Execute as each PostgreSQL service login to verify least-privilege schema access."""
 import os
 from pathlib import Path
-SERVICES = ("gateway","identity","creators","content","engagement","points","moderation","audit")
+SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points",
+            "moderation", "audit", "business")
 service = os.environ["KOLOVIBE_SERVICE_NAME"]
 if service not in SERVICES:
     raise SystemExit("Unknown service")

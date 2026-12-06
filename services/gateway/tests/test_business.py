@@ -221,3 +221,7 @@ class BusinessGatewayTests(SimpleTestCase):
             self.assertEqual(business_routes.patterns(), [])
         with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset()):
             self.assertEqual(business_routes.patterns(), [])
+        with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset({"business"})):
+            staged = {op for pattern in business_routes.patterns()
+                      for op in pattern.default_args["operations"].values()}
+            self.assertEqual(staged, set(OPERATIONS))

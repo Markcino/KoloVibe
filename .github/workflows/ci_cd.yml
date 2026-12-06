@@ -681,7 +681,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [gateway, identity, creators, content, engagement, points, moderation, audit]
+        service: [gateway, identity, creators, content, engagement, points, moderation, audit, business]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

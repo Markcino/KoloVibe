@@ -15,9 +15,9 @@ Identity and the Gateway stay the authority; this module only decides whether a 
 
 import re
 
-SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit")
-CAPABILITIES = ("account_management", "analytics", "audit_read", "comments", "engagement", "media", "moderation",
-                "notifications", "points", "watch")
+SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit", "business")
+CAPABILITIES = ("account_management", "analytics", "audit_read", "business", "comments", "engagement", "media",
+                "moderation", "notifications", "points", "watch")
 
 # Which capabilities each service may carry. Creator onboarding keeps its own, older flag.
 APPLICABLE = {
@@ -31,8 +31,8 @@ APPLICABLE = {
     "points": frozenset({"points"}),
     "moderation": frozenset({"moderation", "account_management", "comments"}),
     "audit": frozenset({"audit_read"}),
-    # Business carries no Gateway capability yet: its own flags stay closed and nothing is reachable through it.
-    "business": frozenset(),
+    # Dependency-ready Business slice: every route is still closed unless the single `business` capability is named.
+    "business": frozenset({"business"}),
     # Events (Phase 6 development) carries no staging capability: nothing is reachable through it in staging.
     "events": frozenset(),
     # Advertising (Phase 7 development) likewise carries none; live advertising stays unauthorized.
@@ -53,6 +53,7 @@ REQUIRES = {
     "analytics": frozenset({"engagement", "media"}),
     "points": frozenset({"engagement"}),
     "watch": frozenset({"media", "points"}),
+    "business": frozenset({"account_management"}),
 }
 
 # Peers the Gateway must be able to reach for each capability (its trusted-peers file must equal the union).
@@ -68,6 +69,7 @@ GATEWAY_PEERS = {
     "comments": frozenset({"content", "creators", "engagement", "identity", "moderation"}),
     "points": frozenset({"engagement", "points"}),
     "watch": frozenset({"content", "engagement"}),
+    "business": frozenset({"business"}),
 }
 
 # Peers a receiver itself calls (its trusted-peers file) when it carries the capability.
@@ -83,6 +85,27 @@ RECEIVER_PEERS = {
 
 UUID = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
 OP = r"[a-z][a-z0-9-]{0,40}"
+BUSINESS_PUBLIC_OPERATIONS = (
+    "category_list", "public_search", "public_detail", "review_list_public",
+)
+BUSINESS_PRIVILEGED_OPERATIONS = (
+    "category_put", "profile_decide", "profile_queue", "profile_revision", "registration_grant", "report_case",
+    "report_decide", "report_queue", "reviewer_grant", "verification_case", "verification_claim",
+    "verification_decide", "verification_queue",
+)
+BUSINESS_MEMBER_OPERATIONS = (
+    "get_mine", "hours_replace", "inquiry_block", "inquiry_close_business", "inquiry_close_customer",
+    "inquiry_confirm_business", "inquiry_confirm_customer", "inquiry_create", "inquiry_get_mine", "inquiry_inbox",
+    "inquiry_inbox_get", "inquiry_list_mine", "inquiry_message_customer", "inquiry_reply", "list_mine", "listing_publish",
+    "listing_status", "listing_unpublish", "member_leave", "member_list", "member_remove", "profile_edit", "profile_get",
+    "profile_submit", "register", "report_create", "review_create", "review_edit_mine", "review_invite_create",
+    "review_invite_revoke", "review_list_mine", "review_respond", "review_response_delete", "review_withdraw_mine",
+    "staff_invitation_revoke", "staff_invite", "staff_redeem", "verification_respond", "verification_status",
+    "verification_submit",
+)
+BUSINESS_OPERATIONS = BUSINESS_MEMBER_OPERATIONS + BUSINESS_PUBLIC_OPERATIONS
+BUSINESS_OPERATION_PATTERN = r"(?:%s)" % "|".join(BUSINESS_OPERATIONS)
+BUSINESS_PRIVILEGED_OPERATION_PATTERN = r"(?:%s)" % "|".join(BUSINESS_PRIVILEGED_OPERATIONS)
 
 
 class Rule:
@@ -186,6 +209,51 @@ def _rules():
     add("audit", "audit_read", "POST", r"/internal/audit/read")
     # Mandate 3.4 (proposed contract): Identity's erasure recovery source after a restore; Audit lets only Identity in.
     add("audit", "audit_read", "POST", r"/internal/audit/erasure-recovery")
+
+    # ---- Business: the approved-safe Gateway surface and exact internal operation allow-list ----------
+    add("gateway", "business", "GET POST", r"/api/v1/me/businesses")
+    add("gateway", "business", "GET", rf"/api/v1/me/businesses/{UUID}", r"/api/v1/me/inquiries",
+        rf"/api/v1/me/reviews")
+    add("gateway", "business", "GET", rf"/api/v1/me/businesses/{UUID}/members",
+        rf"/api/v1/me/businesses/{UUID}/verification",
+        rf"/api/v1/me/businesses/{UUID}/profile", rf"/api/v1/me/businesses/{UUID}/listing")
+    add("gateway", "business", "POST", r"/api/v1/me/business-invitations/redeem",
+        rf"/api/v1/me/businesses/{UUID}/members/invitations",
+        rf"/api/v1/me/businesses/{UUID}/leave", rf"/api/v1/me/businesses/{UUID}/verification",
+        rf"/api/v1/me/businesses/{UUID}/verification/evidence",
+        rf"/api/v1/me/businesses/{UUID}/profile/submit",
+        rf"/api/v1/me/businesses/{UUID}/listing/(?:publish|unpublish)")
+    add("gateway", "business", "DELETE", rf"/api/v1/me/businesses/{UUID}/members/invitations/{UUID}",
+        rf"/api/v1/me/businesses/{UUID}/members/{UUID}")
+    add("gateway", "business", "PATCH", rf"/api/v1/me/businesses/{UUID}/profile")
+    add("gateway", "business", "PUT", rf"/api/v1/me/businesses/{UUID}/hours")
+    add("gateway", "business", "GET", r"/api/v1/business-categories", r"/api/v1/businesses",
+        rf"/api/v1/businesses/{UUID}")
+    add("gateway", "business", "POST", rf"/api/v1/businesses/{UUID}/inquiries")
+    add("gateway", "business", "GET", rf"/api/v1/me/inquiries/{UUID}",
+        rf"/api/v1/me/businesses/{UUID}/inquiries(?:/{UUID})?")
+    add("gateway", "business", "POST", rf"/api/v1/me/inquiries/{UUID}/(?:messages|close|confirm)",
+        rf"/api/v1/me/businesses/{UUID}/inquiries/{UUID}/(?:messages|close|confirm|block)")
+    add("gateway", "business", "GET POST", rf"/api/v1/businesses/{UUID}/reviews")
+    add("gateway", "business", "PATCH DELETE", rf"/api/v1/me/reviews/{UUID}")
+    add("gateway", "business", "PUT DELETE", rf"/api/v1/me/businesses/{UUID}/reviews/{UUID}/response")
+    add("gateway", "business", "POST", rf"/api/v1/me/businesses/{UUID}/review-invitations",
+        r"/api/v1/business-reports")
+    add("gateway", "business", "DELETE", rf"/api/v1/me/businesses/{UUID}/review-invitations/{UUID}")
+    add("gateway", "business", "PUT", rf"/api/v1/admin/business-registration-grants/{UUID}",
+        r"/api/v1/admin/business-reviewer-grants", r"/api/v1/admin/business-categories/[a-z0-9][a-z0-9-]{0,79}",
+        privileged=True)
+    add("gateway", "business", "GET", r"/api/v1/moderation/business-(?:reports|profile-revisions|verifications)",
+        rf"/api/v1/moderation/business-(?:reports|profile-revisions|verifications)/{UUID}", privileged=True)
+    add("gateway", "business", "POST",
+        rf"/api/v1/moderation/business-reports/{UUID}/decision",
+        rf"/api/v1/moderation/business-profile-revisions/{UUID}/decision",
+        rf"/api/v1/moderation/business-verifications/{UUID}/(?:claim|decision)", privileged=True)
+    # The service's single dynamic dispatcher is restricted to the exact operations already declared above.
+    # Ownership transfer, closure, suspension and any future operation stay closed until a reviewed rule names them.
+    add("business", "business", "POST", rf"/internal/business/{BUSINESS_OPERATION_PATTERN}")
+    # Gateway owns the privileged staging gate and attests MFA; Business independently rechecks its role and MFA.
+    add("business", "business", "POST", rf"/internal/business/{BUSINESS_PRIVILEGED_OPERATION_PATTERN}")
 
     # ---- Identity (internal) ----------------------------------------------------------------------
     add("identity", "account_management", "POST", r"/internal/auth/account-lookup", privileged=True)

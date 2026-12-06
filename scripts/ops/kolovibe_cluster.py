@@ -44,7 +44,8 @@ from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request
 from urllib.error import HTTPError
 
-SERVICES = ('gateway', 'content', 'creators', 'identity', 'engagement', 'points', 'moderation', 'audit')
+SERVICES = ('gateway', 'content', 'creators', 'identity', 'engagement', 'points', 'moderation', 'audit', 'business')
+ZERO_REPLICA_SERVICES = frozenset({'business'})
 REPOSITORY = 'ghcr.io/markcino/kolovibe/services'
 # The 1 November image the running staging services were created from. It is only the
 # historical baseline: it is never a deployment target and never a silent default.
@@ -57,7 +58,7 @@ REVISION_RE = re.compile(r'[0-9a-f]{40}')
 REF_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{3,63}')
 # Leaf-most services first so audit ingest is ready before its producers; the public
 # Gateway is always last and is rolled back first.
-UPDATE_ORDER = ('audit', 'identity', 'creators', 'content', 'engagement', 'points', 'moderation', 'gateway')
+UPDATE_ORDER = ('audit', 'identity', 'creators', 'content', 'engagement', 'points', 'moderation', 'business', 'gateway')
 # Swarm rolling-update guards recorded in infra/swarm/staging.yml.
 UPDATE_CONFIG = {'Parallelism': 1, 'Delay': 0, 'FailureAction': 'rollback', 'Monitor': 30_000_000_000,
                  'MaxFailureRatio': 0, 'Order': 'stop-first'}
@@ -150,6 +151,7 @@ def r1_flag_table():
         'points': row('0', '0', '0', 'points'),
         'moderation': row('0', '0', '0', 'moderation'),
         'audit': row('0', '0', '0', ''),
+        'business': row('0', '0', '0', ''),
     }
 
 
@@ -374,7 +376,7 @@ def check_flag_table(profile):
     every login with 403 while still reporting ready."""
     table = profile.service_flags
     if set(table) != set(SERVICES):
-        raise ValueError(profile.name + ': flag table must name exactly the eight services')
+        raise ValueError(profile.name + ': flag table must name exactly the nine services')
     for service, flags in table.items():
         if set(flags) != set(FLAG_NAMES) or any(value not in ('0', '1') for value in flags.values()):
             raise ValueError(profile.name + ': ' + service + ' flags must be exactly the two names with 0 or 1')
@@ -416,7 +418,7 @@ def check_media_table(profile):
     if profile.r1_flags is None:
         raise ValueError(profile.name + ': a media stage needs the R1 table it leads to')
     if set(table) != set(SERVICES):
-        raise ValueError(profile.name + ': media stage table must name exactly the eight services')
+        raise ValueError(profile.name + ': media stage table must name exactly the nine services')
     for service, row in table.items():
         if set(row) != set(FLAG_R1_NAMES):
             raise ValueError(profile.name + ': ' + service + ' media row must carry exactly the four flag names')
@@ -434,7 +436,7 @@ def check_r1_table(profile):
     """The R1 rows must be exactly what the staging runtime's capability policy would accept."""
     table = profile.r1_flags
     if set(table) != set(SERVICES):
-        raise ValueError(profile.name + ': R1 table must name exactly the eight services')
+        raise ValueError(profile.name + ': R1 table must name exactly the nine services')
     for service, row in table.items():
         if set(row) != set(FLAG_R1_NAMES):
             raise ValueError(profile.name + ': ' + service + ' R1 row must carry exactly the four flag names')
@@ -514,7 +516,7 @@ def use_profile(name):
 
 
 def svc(service):
-    """Swarm service name of one of the eight services in the selected profile."""
+    """Swarm service name of one of the release-manifest services in the selected profile."""
     return PROFILE.service_prefix + service
 
 
@@ -684,7 +686,7 @@ def resolve_release(image=None, revision=None, release_dir=None):
 
     The target is never defaulted. It comes from the operator naming a digest, or from the
     `published-image-<sha>` artifact written by the CI publish job, which only runs after
-    the image scan, the SQLite-free checks and the eight-service smoke matrix pass. A
+    the image scan, the SQLite-free checks and the nine-service smoke matrix pass. A
     digest that was not published by that job cannot be cross-checked, so --release-dir
     is the preferred input and --image/--revision alone are only a shape check.
     """
@@ -886,6 +888,7 @@ def api_spec(gateway, service, all_secrets, image, revision, names=None):
     c = task['ContainerSpec']
     c.pop('Hostname', None)
     c.pop('Labels', None)
+    spec['Mode'] = {'Replicated': {'Replicas': 0 if service in ZERO_REPLICA_SERVICES else 1}}
     env = env_dict(c)
     # Retain the proven DB host and hosts entry. Replace service-specific identity.
     env.update(KOLOVIBE_SERVICE_NAME=service, KOLOVIBE_ALLOWED_HOSTS=service,
@@ -1033,7 +1036,11 @@ def plan(evidence, image, revision):
     broker_memory = 0
     if broker and broker['Spec']['Mode']['Replicated']['Replicas'] == 0:
         broker_memory = broker['Spec']['TaskTemplate']['Resources']['Limits']['MemoryBytes']
-    need = len(new)*256*MIB + broker_memory + 384*MIB
+    active = sum(
+        spec['Mode']['Replicated']['Replicas'] > 0
+        for spec in new
+    )
+    need = active*256*MIB + broker_memory + 384*MIB
     if evidence.get('available_memory_bytes', 0) < need:
         fail('VM2 capacity: need at least ' + str(need//MIB) + ' MiB available for planned limits plus headroom; observed '
              + str(evidence.get('available_memory_bytes', 0)//MIB) + ' MiB')
@@ -1091,8 +1098,11 @@ def deploy(path, username, image, revision, dry_run=False):
         path_api = '/v' + api + '/services/create'
         with allow_once(api, path_api, spec):
             sid = docker('POST', path_api, spec, auth)['ID']
-        wait_running(api, sid)
-        print('RUNNING: ' + spec['Name'] + '; live verification still required', file=sys.stderr)
+        if spec['Mode']['Replicated']['Replicas'] > 0:
+            wait_running(api, sid)
+            print('RUNNING: ' + spec['Name'] + '; live verification still required', file=sys.stderr)
+        else:
+            print('CREATED SCALED TO ZERO: ' + spec['Name'] + '; activation still required', file=sys.stderr)
     if broker and broker['Spec']['Mode']['Replicated']['Replicas'] == 0:
         updated = copy.deepcopy(broker['Spec'])
         updated['Mode']['Replicated']['Replicas'] = 1
@@ -1162,8 +1172,11 @@ def update_plan(evidence, image, revision, services, restore_ref=None, secret_ov
         current = live_image(spec)
         if not IMAGE_RE.fullmatch(current):
             fail(name + ' is not pinned to an immutable GHCR digest; inspect before updating')
-        if spec.get('Mode') != {'Replicated': {'Replicas': 1}}:
-            fail(name + ' must be a single replica service before an image update')
+        expected_replicas = 0 if service in ZERO_REPLICA_SERVICES else 1
+        if spec.get('Mode') != {'Replicated': {'Replicas': expected_replicas}}:
+            if expected_replicas == 1:
+                fail(name + ' must be a single replica service before an image update')
+            fail(name + ' must remain scaled to zero before an image update')
         if (spec.get('EndpointSpec') or {}).get('Ports'):
             fail(name + ' publishes ports; refusing to update')
         health = ((spec['TaskTemplate']['ContainerSpec'].get('Healthcheck') or {}).get('Test') or ['NONE'])[0]
@@ -1471,12 +1484,15 @@ def update(path, username, image, revision, services, restore_ref, confirm_image
                 fail('Service finished updating with different secret references than planned')
             if r1 and flag_state(entry['service'], env_dict(after['TaskTemplate']['ContainerSpec'])) != 'r1':
                 fail('Service finished updating without the reviewed R1 capability flags')
-            wait_running(api, live['ID'])
+            if spec['Mode']['Replicated']['Replicas'] > 0:
+                wait_running(api, live['ID'])
         except RuntimeError as error:
             fail(str(error).replace('BLOCKED: ', '') + ' Not yet updated: '
                  + (', '.join(remaining[1:]) or 'none') + '. Rollback record: ' + str(rollback_file))
         remaining.pop(0)
-        print('UPDATED: ' + name + '; run verify-worker before the next service', file=sys.stderr)
+        print('UPDATED: ' + name + '; '
+              + ('run verify-worker before the next service' if spec['Mode']['Replicated']['Replicas'] > 0
+                 else 'service remains scaled to zero'), file=sys.stderr)
     if gateway_before is not None and docker('GET', '/v' + api + '/services/' + svc('gateway'))['Spec'] != gateway_before:
         fail('Gateway changed during the update; investigate')
 
@@ -1496,6 +1512,9 @@ def rollback(services, confirm):
         target = live_image(previous or {})
         if not previous or not IMAGE_RE.fullmatch(target):
             fail(svc(service) + ' has no previous spec; re-pin with update and the prior approved digest')
+        expected_replicas = 0 if service in ZERO_REPLICA_SERVICES else 1
+        if previous.get('Mode') != {'Replicated': {'Replicas': expected_replicas}}:
+            fail(svc(service) + f' previous spec must retain its reviewed replica count ({expected_replicas})')
         safe_spec(live['Spec'])
         # A rolled-back service gets its previous secrets back, so those must still exist.
         gone = sorted(set(secret_refs(previous).values()) - known)
@@ -1525,7 +1544,8 @@ def rollback(services, confirm):
         wait_update(api, live['ID'], started, target, rollback=True)
         if secret_refs(docker('GET', '/v' + api + '/services/' + live['ID'])['Spec']) != secret_refs(live['PreviousSpec']):
             fail(svc(service) + ' rolled back with different secret references than its previous spec')
-        wait_running(api, live['ID'])
+        if live['PreviousSpec']['Mode']['Replicated']['Replicas'] > 0:
+            wait_running(api, live['ID'])
         print('ROLLED BACK: ' + svc(service) + '; run verify-worker', file=sys.stderr)
 
 
@@ -1924,7 +1944,7 @@ def verify_worker(image, services=SERVICES):
     reports.append(broker)
     return {'scope': 'private-deployed-services', 'time': datetime.now(timezone.utc).isoformat(),
             'image': image, 'services_checked': list(services), 'reports': reports,
-            'not_tested': ['live account flows (gated)', 'unfinished business APIs',
+            'not_tested': ['live account flows (gated)', 'Business capability route acceptance',
                            'AMQP publish/consume and Celery integration', 'external ingress',
                            'backup/restore and failover']}
 
@@ -1948,7 +1968,7 @@ def verify_edge():
         rows = list(executor.map(check, jobs))
     return {'scope': 'public-api', 'time': datetime.now(timezone.utc).isoformat(), 'origin': 'https://api.cabetechs.shop',
             'checks': rows, 'not_tested': ['private service health', 'live account success flows',
-                                           'unimplemented business routes', 'Cloudflare access policy']}
+                                           'Business capability route acceptance', 'Cloudflare access policy']}
 
 
 def has_failures(report):
