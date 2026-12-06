@@ -96,22 +96,8 @@ def child_environments(directory, broker, finance_key, trust, databases=None):
 
 
 def provision_events(base, template):
-    """Reuse the Events PostgreSQL fixture's owner-login model in the foundations cluster."""
+    """Add the Events policy/key files to the already migrated Events foundation fixture."""
     import base64
-
-    import psycopg
-    from psycopg import sql
-
-    password = secrets.token_urlsafe(32)
-    password_file = base / "events-password"
-    password_file.touch(mode=0o600)
-    password_file.write_text(password)
-    admin = dict(host="127.0.0.1", port=int(template["KOLOVIBE_DB_PORT"]), user="kolovibe_ci_admin",
-                 password=(base / "admin-password").read_text(), sslmode="verify-full",
-                 sslrootcert=template["KOLOVIBE_DB_SSLROOTCERT"])
-    with psycopg.connect(dbname=template["KOLOVIBE_DB_NAME"], autocommit=True, **admin) as db:
-        db.execute(sql.SQL("CREATE ROLE ci_events LOGIN PASSWORD {}").format(sql.Literal(password)))
-        db.execute("CREATE SCHEMA events AUTHORIZATION ci_events")
 
     policy = base / "events-broker-policy.json"
     policy.write_text(json.dumps(_test_policy()))
@@ -121,15 +107,10 @@ def provision_events(base, template):
         "active_key_id": "tk-broker",
         "keys": {"tk-broker": base64.b64encode(secrets.token_bytes(32)).decode()},
     }))
-    environment = dict(
-        template, KOLOVIBE_DB_USER="ci_events", KOLOVIBE_DB_PASSWORD_FILE=str(password_file),
-        KOLOVIBE_SERVICE_NAME="events", KOLOVIBE_EVENTS_POLICY_FILE=str(policy),
+    return dict(
+        template, KOLOVIBE_SERVICE_NAME="events", KOLOVIBE_EVENTS_POLICY_FILE=str(policy),
         KOLOVIBE_EVENTS_TICKET_KEYS_FILE=str(ticket_keys),
     )
-    subprocess.run([sys.executable, "manage.py", "migrate", "--noinput"],
-                   cwd=ROOT / "services" / "events", env=environment, check=True,
-                   stdout=subprocess.DEVNULL)
-    return environment
 
 
 class FinanceEventsBroker(Broker):
@@ -175,7 +156,7 @@ class FinanceEventsBrokerTests(unittest.TestCase):
             cls.pg_base, cls.pg_environments = cls.postgres.__enter__()
             cls.stack.append(lambda: cls.postgres.__exit__(None, None, None))
             cls.finance_environment = provision_finance(cls.pg_base, cls.pg_environments)
-            cls.events_environment = provision_events(cls.pg_base, cls.pg_environments["business"])
+            cls.events_environment = provision_events(cls.pg_base, cls.pg_environments["events"])
             cls.directory = tempfile.mkdtemp(prefix="kolovibe-fin-ev-")
             cls.stack.append(cls.cleanup_directory)
             cls.broker = FinanceEventsBroker(cls.directory)

@@ -155,10 +155,21 @@ class FullApplicationContractTests(unittest.TestCase):
         self.assertFalse(validator.is_valid(changed))
 
     def test_points_only_supplies_a_weight_snapshot_to_finance(self):
-        points = [e for e in self.catalogue['events'] if e['producer'] == 'points']
-        self.assertEqual({e['event_type'] for e in points}, {'kolovibe.points.eligible_snapshot.finalized.v1'})
-        self.assertTrue(all(e['consumer'] == 'finance' for e in points))
-        data = self.catalogue['schemas'][points[0]['schema']]['properties']['data']
+        points_to_finance = [
+            e for e in self.catalogue['events']
+            if e['producer'] == 'points' and e['consumer'] == 'finance'
+        ]
+        self.assertEqual(
+            {e['event_type'] for e in points_to_finance},
+            {'kolovibe.points.eligible_snapshot.finalized.v1'},
+        )
+        privacy = [
+            e for e in self.catalogue['events']
+            if e['producer'] == 'points' and '.privacy.' in e['event_type']
+        ]
+        self.assertTrue(privacy)
+        self.assertTrue(all(e['consumer'] == 'identity' for e in privacy))
+        data = self.catalogue['schemas'][points_to_finance[0]['schema']]['properties']['data']
         self.assertNotIn('money', data['properties'])
         self.assertIn('snapshot_hash', data['properties'])
 
