@@ -338,6 +338,20 @@ def _delivery_rejection(item, channel):
     return None
 
 
+def _lock_push_recipient(account_id):
+    """Serialize a recipient's push decision and outcome across workers (NT-R-011).
+
+    Delivery-row locks alone do not coordinate two different notices for the same account. A transaction-scoped,
+    namespaced PostgreSQL advisory lock covers the rate check, provider call and recorded outcome together. Other
+    recipients proceed independently. SQLite is the local test profile; concurrent acceptance uses PostgreSQL.
+    """
+    if connection.vendor == "postgresql":
+        key = int.from_bytes(hashlib.sha256(("identity.notification.push\0" + str(account_id)).encode()).digest()[:8],
+                             byteorder="big", signed=True)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [key])
+
+
 def dispatch_due(providers, limit=100, now=None):
     """Hand a bounded batch of due deliveries to the providers. Returns counts by resulting state."""
     from .notification_intake import ContractViolation, TransientError, delivery_allowed
@@ -358,6 +372,8 @@ def dispatch_due(providers, limit=100, now=None):
             if rejection:
                 _finish(delivery, rejection[0], now, rejection[1])
             else:
+                if delivery.channel == "push":
+                    _lock_push_recipient(item.account_id)
                 try:
                     allowed = delivery_allowed(item, now=now)
                 except TransientError:
