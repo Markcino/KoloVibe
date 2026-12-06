@@ -14,9 +14,15 @@ class LiveAccountScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.catalog,
+    this.creatorOnboarding = false,
+    this.points = false,
+    this.moderation = false,
   });
   final LiveAccountRepository repository;
   final DesignCatalog catalog;
+  final bool creatorOnboarding;
+  final bool points;
+  final bool moderation;
 
   @override
   State<LiveAccountScreen> createState() => _LiveAccountScreenState();
@@ -85,7 +91,7 @@ class _LiveAccountScreenState extends State<LiveAccountScreen> {
                                   style: KoloVibeText.body(12)),
                             ])),
                       ]),
-                      if (creator) ...[
+                      if (creator && widget.creatorOnboarding) ...[
                         const SizedBox(height: 12),
                         const Wrap(spacing: 8, runSpacing: 8, children: [
                           KoloBadge('Creator enabled', filled: true),
@@ -126,29 +132,31 @@ class _LiveAccountScreenState extends State<LiveAccountScreen> {
                           title: 'Account settings',
                           icon: Icons.settings_outlined,
                           onTap: () => navigate(81)),
-                      KoloListRow(
-                          title: 'Account status',
-                          icon: Icons.verified_user_outlined,
-                          onTap: () => navigate(77)),
+                      if (widget.moderation)
+                        KoloListRow(
+                            title: 'Account status',
+                            icon: Icons.verified_user_outlined,
+                            onTap: () => navigate(77)),
                       KoloListRow(
                           title: 'Help & Support',
                           icon: Icons.help_outline,
                           onTap: () => navigate(89)),
-                      if (creator) ...[
+                      if (creator && widget.creatorOnboarding)
                         KoloListRow(
                             title: 'Create a video',
                             icon: Icons.videocam_outlined,
                             onTap: () => navigate(37)),
+                      if (creator)
                         KoloListRow(
                             title: 'Creator studio',
                             subtitle: 'Public bio and identity',
                             icon: Icons.movie_creation_outlined,
                             onTap: () => navigate(38)),
-                      ] else
+                      if (!creator && widget.creatorOnboarding)
                         KoloListRow(
                             title: 'Become a creator',
                             icon: Icons.movie_creation_outlined,
-                            onTap: () => navigate(14)),
+                            onTap: () => navigate(36)),
                       KoloListRow(
                           title: 'Active sessions',
                           icon: Icons.devices_outlined,
@@ -157,7 +165,7 @@ class _LiveAccountScreenState extends State<LiveAccountScreen> {
                             Navigator.of(context)
                                 .pushNamed(route.name, arguments: route);
                           }),
-                      if (creator)
+                      if (creator && widget.points)
                         KoloListRow(
                             title: 'Lone Stars',
                             subtitle: 'Non-cash community recognition',

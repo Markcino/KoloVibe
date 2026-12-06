@@ -1,7 +1,11 @@
+import 'dart:math';
+
 import '../../core/network/api_client.dart';
 import '../account/live_account_repository.dart';
 import '../business/business_json.dart';
+import '../organizations/organization_models.dart';
 import 'event_models.dart';
+import 'event_organizer_models.dart';
 
 /// The Events attendee operations the app calls (DOC-205; Gateway capabilities `event_discovery`, `event_checkout` and
 /// `event_tickets`), over the one authenticated client.
@@ -18,6 +22,12 @@ class LiveEventsRepository {
   /// client's default response bound.
   static const pageSize = 20;
   static const _listBytes = 262144;
+  static final _random = Random.secure();
+
+  static String newKey() {
+    final bytes = List<int>.generate(24, (_) => _random.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
 
   static final _control = RegExp(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]');
 
@@ -161,4 +171,160 @@ class LiveEventsRepository {
     }
     return result;
   }
+
+  // ---- organizer workspace -------------------------------------------------------------------------------------
+
+  static const _organizerRoles = {'owner', 'manager', 'checkin'};
+
+  Future<ResultPage<OrganizationAccount>> organizers(
+          {String? cursor}) async =>
+      _parsePage(
+        await account
+            .authenticatedRequest('/organizers/mine', query: _page(cursor)),
+        'organizers',
+        (value) => OrganizationAccount.fromJson(value,
+            what: 'organizer', withDescription: true, roles: _organizerRoles),
+      );
+
+  Future<OrganizationAccount> organizer(String organizerId) async {
+    final result = OrganizationAccount.fromJson(
+      await account.authenticatedRequest('/organizers/${_id(organizerId)}'),
+      what: 'organizer',
+      withDescription: true,
+      roles: _organizerRoles,
+    );
+    if (result.id.toLowerCase() != organizerId.toLowerCase()) {
+      throw const FormatException('Invalid organizer');
+    }
+    return result;
+  }
+
+  Future<OrganizationAccount> registerOrganizer(
+      {required String displayName,
+      required String description,
+      required String key}) async {
+    final name = displayName.trim();
+    final about = description.trim();
+    if (name.isEmpty ||
+        name.length > 160 ||
+        about.length > 3000 ||
+        name.contains('\n') ||
+        _control.hasMatch(about.replaceAll('\n', ''))) {
+      throw const FormatException('Invalid organizer');
+    }
+    return OrganizationAccount.fromJson(
+      await account.authenticatedRequest('/organizers',
+          method: 'POST',
+          body: {
+            'display_name': name,
+            if (about.isNotEmpty) 'description': about,
+          },
+          idempotencyKey: key),
+      what: 'organizer',
+      withDescription: true,
+      roles: _organizerRoles,
+    );
+  }
+
+  Future<OrganizationMember> redeemOrganizerInvitation(String code,
+      {required String key}) async {
+    final cleaned = code.trim();
+    if (cleaned.isEmpty ||
+        cleaned.length > 256 ||
+        _control.hasMatch(cleaned)) {
+      throw const FormatException('Invalid invitation');
+    }
+    return OrganizationMember.fromJson(
+      await account.authenticatedRequest('/organizers/invitations/redeem',
+          method: 'POST',
+          body: {'code': cleaned},
+          idempotencyKey: key),
+      'organizer membership',
+      _organizerRoles,
+    );
+  }
+
+  Future<OrganizerDashboard> organizerDashboard(String organizerId) async =>
+      OrganizerDashboard.fromJson(await account.authenticatedRequest(
+          '/organizers/${_id(organizerId)}/dashboard'));
+
+  Future<OrganizationVerification> organizerVerification(
+      String organizerId) async {
+    final result = OrganizationVerification.fromJson(
+      await account.authenticatedRequest(
+          '/organizers/${_id(organizerId)}/verification'),
+      'organizer verification',
+    );
+    if (result.organizationId.toLowerCase() != organizerId.toLowerCase()) {
+      throw const FormatException('Invalid organizer verification');
+    }
+    return result;
+  }
+
+  Future<ResultPage<OrganizationMember>> organizerMembers(String organizerId,
+          {String? cursor}) async =>
+      _parsePage(
+        await account.authenticatedRequest(
+            '/organizers/${_id(organizerId)}/members',
+            query: _page(cursor)),
+        'organizer members',
+        (value) => OrganizationMember.fromJson(
+            value, 'organizer membership', _organizerRoles),
+      );
+
+  Future<ResultPage<ManagedVenue>> organizerVenues(String organizerId,
+          {String? cursor}) async {
+    final result = _parsePage(
+      await account.authenticatedRequest(
+          '/organizers/${_id(organizerId)}/venues',
+          query: _page(cursor)),
+      'venues',
+      ManagedVenue.fromJson,
+    );
+    if (result.items.any((venue) =>
+        venue.organizerId.toLowerCase() != organizerId.toLowerCase())) {
+      throw const FormatException('Invalid organizer venue');
+    }
+    return result;
+  }
+
+  Future<ResultPage<ManagedEvent>> organizerEvents(String organizerId,
+          {String? cursor}) async =>
+      _parsePage(
+        await account.authenticatedRequest(
+            '/organizers/${_id(organizerId)}/events',
+            query: _page(cursor)),
+        'managed events',
+        ManagedEvent.fromJson,
+      );
+
+  Future<ManagedEvent> organizerEvent(
+      String organizerId, String eventId) async {
+    final result = ManagedEvent.fromJson(await account.authenticatedRequest(
+        '/organizers/${_id(organizerId)}/events/${_id(eventId)}'));
+    if (result.id.toLowerCase() != eventId.toLowerCase()) {
+      throw const FormatException('Invalid managed event');
+    }
+    return result;
+  }
+
+  Future<ResultPage<TicketType>> organizerTicketTypes(
+          String organizerId, String eventId, {String? cursor}) async =>
+      _parsePage(
+        await account.authenticatedRequest(
+            '/organizers/${_id(organizerId)}/events/${_id(eventId)}/ticket-types',
+            query: _page(cursor)),
+        'organizer ticket types',
+        TicketType.fromJson,
+      );
+
+  Future<ResultPage<OrganizerOrder>> organizerOrders(
+          String organizerId, String eventId, {String? cursor}) async =>
+      _parsePage(
+        await account.authenticatedRequest(
+            '/organizers/${_id(organizerId)}/events/${_id(eventId)}/orders',
+            query: _page(cursor)),
+        'organizer orders',
+        OrganizerOrder.fromJson,
+      );
 }

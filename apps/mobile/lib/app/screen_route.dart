@@ -1,22 +1,29 @@
 import '../core/network/api_client.dart';
+import '../features/advertising/advertising_screens.dart';
 import '../features/business/business_screens.dart';
 import '../features/events/event_screens.dart';
 import '../features/notifications/notification_screens.dart';
 
 /// Typed arguments accepted by the application Navigator.
 class ScreenRoute {
-  const ScreenRoute(this.screen, {this.entityId, this.returnTo});
+  const ScreenRoute(this.screen,
+      {this.entityId, this.returnTo, this.returnEntityId});
   final int screen;
   final String? entityId;
   final int? returnTo;
+  final String? returnEntityId;
 
-  /// M-001 to M-108 are the designed creator-content screens, M-109 to M-144 the Business screens, M-145 onward the
-  /// Events screens, and M-420 to M-425 the Notifications screens.
+  /// M-001 to M-108 are the designed creator-content screens, M-109 to M-144 the Business screens, with additional
+  /// implemented Events, Advertising and Notifications routes named by their domain classes.
   bool get valid =>
-      screen >= 1 && screen <= EventScreens.last ||
+      screen >= 1 && screen <= 108 ||
+      BusinessScreens.contains(screen) ||
+      EventScreens.contains(screen) ||
+      AdvertisingScreens.contains(screen) ||
       NotificationScreens.contains(screen);
   bool get isBusiness => BusinessScreens.contains(screen);
   bool get isEvents => EventScreens.contains(screen);
+  bool get isAdvertising => AdvertisingScreens.contains(screen);
   bool get isNotifications => NotificationScreens.contains(screen);
   String get name => '/mobile/M-${screen.toString().padLeft(3, '0')}';
 

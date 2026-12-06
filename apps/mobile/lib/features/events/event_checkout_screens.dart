@@ -188,7 +188,9 @@ class _EventReserveScreenState extends State<EventReserveScreen> {
                   ),
                 if (_error != null)
                   EventSendError(
-                      error: _error!, returnTo: EventScreens.reserve),
+                      error: _error!,
+                      returnTo: EventScreens.reserve,
+                      entityId: widget.eventId),
               ],
             );
           },
@@ -308,7 +310,8 @@ class _EventReservationScreenState extends State<EventReservationScreen> {
         scroll: false,
         child: BusinessLoader<_Hold>(
           load: _load,
-          onSignIn: () => signInForEvents(context, EventScreens.reservation),
+          onSignIn: () => signInForEvents(context, EventScreens.reservation,
+              entityId: widget.reservationId),
           builder: (context, hold, reload) {
             final reservation = hold.reservation;
             final now = (widget.now ?? DateTime.now)();
@@ -362,7 +365,9 @@ class _EventReservationScreenState extends State<EventReservationScreen> {
                 ),
                 if (_error != null)
                   EventSendError(
-                      error: _error!, returnTo: EventScreens.reservation),
+                      error: _error!,
+                      returnTo: EventScreens.reservation,
+                      entityId: widget.reservationId),
               ],
             );
           },
@@ -437,7 +442,8 @@ class EventOrderScreen extends StatelessWidget {
         scroll: false,
         child: BusinessLoader<_OrderView>(
           load: _load,
-          onSignIn: () => signInForEvents(context, EventScreens.order),
+          onSignIn: () => signInForEvents(context, EventScreens.order,
+              entityId: orderId),
           builder: (context, view, reload) {
             final order = view.order;
             return ListView(

@@ -23,6 +23,7 @@ class LiveCreatorStudioScreen extends StatefulWidget {
       required this.profiles,
       this.access,
       this.analytics,
+      this.points = false,
       this.profile});
 
   final DesignCatalog catalog;
@@ -31,6 +32,7 @@ class LiveCreatorStudioScreen extends StatefulWidget {
 
   /// Reads the last seven days for the studio summary card (optional).
   final LiveAnalyticsRepository? analytics;
+  final bool points;
 
   /// Test seams for pre-built controllers.
   final CreatorAccessController? access;
@@ -134,7 +136,8 @@ class _LiveCreatorStudioScreenState extends State<LiveCreatorStudioScreen> {
                 context, 'Analytics', 'Qualified activity and watch time', 58),
             _tile(context, 'My video library', 'Your drafts and originals', 40),
             _tile(context, 'Creator profile', '@${own.handle}', 38),
-            _tile(context, 'Lone Stars', 'Non-cash recognition points', 61),
+            if (widget.points)
+              _tile(context, 'Lone Stars', 'Non-cash recognition points', 61),
           ]),
     );
   }

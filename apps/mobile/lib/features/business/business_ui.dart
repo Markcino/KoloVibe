@@ -24,7 +24,7 @@ class BusinessLoader<T> extends StatefulWidget {
   /// Lets a screen replace the standard failure view for a particular error; return null to keep the standard one.
   final Widget? Function(BuildContext context, Object error)? errorBuilder;
   final Widget Function(BuildContext context, T value, VoidCallback reload)
-      builder;
+  builder;
   final VoidCallback? onSignIn;
   final bool inline;
 
@@ -43,30 +43,33 @@ class _BusinessLoaderState<T> extends State<BusinessLoader<T>> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return widget.inline
-                ? const KoloSkeleton(height: 72)
-                : const LiveStateView.loading();
-          }
-          if (snapshot.hasError) {
-            if (widget.inline) {
-              return KoloInlineState(
-                title: 'Could not load this',
-                message: 'Check your connection, then try again.',
-                icon: Icons.error_outline,
-                actionLabel: 'Try again',
-                onAction: _reload,
-              );
-            }
-            return widget.errorBuilder?.call(context, snapshot.error!) ??
-                LiveStateView.failure(snapshot.error!,
-                    onRetry: _reload, onSignIn: widget.onSignIn);
-          }
-          return widget.builder(context, snapshot.data as T, _reload);
-        },
-      );
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return widget.inline
+            ? const KoloSkeleton(height: 72)
+            : const LiveStateView.loading();
+      }
+      if (snapshot.hasError) {
+        if (widget.inline) {
+          return KoloInlineState(
+            title: 'Could not load this',
+            message: 'Check your connection, then try again.',
+            icon: Icons.error_outline,
+            actionLabel: 'Try again',
+            onAction: _reload,
+          );
+        }
+        return widget.errorBuilder?.call(context, snapshot.error!) ??
+            LiveStateView.failure(
+              snapshot.error!,
+              onRetry: _reload,
+              onSignIn: widget.onSignIn,
+            );
+      }
+      return widget.builder(context, snapshot.data as T, _reload);
+    },
+  );
 }
 
 /// A list that loads page by page with an explicit "Show more" control. Give it a new [key] to start again.
@@ -136,8 +139,11 @@ class _BusinessPagedListState<T> extends State<BusinessPagedList<T>> {
   Widget build(BuildContext context) {
     if (_items.isEmpty && _loading) return const LiveStateView.loading();
     if (_items.isEmpty && _error != null) {
-      return LiveStateView.failure(_error!,
-          onRetry: _load, onSignIn: widget.onSignIn);
+      return LiveStateView.failure(
+        _error!,
+        onRetry: _load,
+        onSignIn: widget.onSignIn,
+      );
     }
     return ListView(
       padding: widget.padding,
@@ -158,10 +164,14 @@ class _BusinessPagedListState<T> extends State<BusinessPagedList<T>> {
             padding: const EdgeInsets.only(top: 12),
             child: Align(
               child: _loading
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                  ? Semantics(
+                      label: 'Loading more items',
+                      child: const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
                   : KoloPillButton(label: 'Show more', onPressed: _load),
             ),
           ),
@@ -175,10 +185,10 @@ class _BusinessPagedListState<T> extends State<BusinessPagedList<T>> {
 String countyLabel(String code) => labelFor(counties, code);
 
 String openLabel(bool? openNow) => switch (openNow) {
-      true => 'Open now',
-      false => 'Closed now',
-      null => 'Opening hours not published',
-    };
+  true => 'Open now',
+  false => 'Closed now',
+  null => 'Opening hours not published',
+};
 
 String ratingLabel(Rating rating) {
   if (rating.count == 0) return 'No reviews yet';
@@ -192,10 +202,10 @@ String ratingLabel(Rating rating) {
 String starsLabel(int rating) => '$rating out of 5';
 
 String reviewBasisLabel(ReviewBasis basis) => switch (basis) {
-      ReviewBasis.interactionConfirmed => 'Interaction confirmed',
-      ReviewBasis.invited => 'Invited by the business',
-      ReviewBasis.open => 'Open review',
-    };
+  ReviewBasis.interactionConfirmed => 'Interaction confirmed',
+  ReviewBasis.invited => 'Invited by the business',
+  ReviewBasis.open => 'Open review',
+};
 
 const _months = [
   'Jan',
@@ -227,9 +237,10 @@ class BusinessCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final place = [card.city, countyLabel(card.countyCode)]
-        .where((part) => part.isNotEmpty)
-        .join(', ');
+    final place = [
+      card.city,
+      countyLabel(card.countyCode),
+    ].where((part) => part.isNotEmpty).join(', ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
@@ -245,8 +256,9 @@ class BusinessCardTile extends StatelessWidget {
         child: Material(
           color: Colors.white,
           shape: RoundedRectangleBorder(
-              side: const BorderSide(color: KoloVibeColors.line),
-              borderRadius: BorderRadius.circular(KoloVibeRadii.tile)),
+            side: const BorderSide(color: KoloVibeColors.line),
+            borderRadius: BorderRadius.circular(KoloVibeRadii.tile),
+          ),
           child: InkWell(
             borderRadius: BorderRadius.circular(KoloVibeRadii.tile),
             onTap: onTap,
@@ -255,38 +267,53 @@ class BusinessCardTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    Expanded(
-                      child: Text(card.name,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          card.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: KoloVibeText.body(16,
-                              weight: FontWeight.w700,
-                              color: KoloVibeColors.navy)),
-                    ),
-                    if (card.verified) ...[
-                      const SizedBox(width: 8),
-                      const KoloBadge('Verified', filled: true),
+                          style: KoloVibeText.body(
+                            16,
+                            weight: FontWeight.w700,
+                            color: KoloVibeColors.navy,
+                          ),
+                        ),
+                      ),
+                      if (card.verified) ...[
+                        const SizedBox(width: 8),
+                        const KoloBadge('Verified', filled: true),
+                      ],
                     ],
-                  ]),
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                      [card.category.name, if (place.isNotEmpty) place]
-                          .join(' · '),
-                      style: KoloVibeText.body(13)),
+                    [
+                      card.category.name,
+                      if (place.isNotEmpty) place,
+                    ].join(' · '),
+                    style: KoloVibeText.body(13),
+                  ),
                   const SizedBox(height: 4),
-                  Text(openLabel(card.openNow),
-                      style: KoloVibeText.body(12,
-                          weight: FontWeight.w600,
-                          color: card.openNow == true
-                              ? KoloVibeColors.green
-                              : KoloVibeColors.muted)),
+                  Text(
+                    openLabel(card.openNow),
+                    style: KoloVibeText.body(
+                      12,
+                      weight: FontWeight.w600,
+                      color: card.openNow == true
+                          ? KoloVibeColors.green
+                          : KoloVibeColors.muted,
+                    ),
+                  ),
                   if (card.summary.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(card.summary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: KoloVibeText.body(13, height: 1.4)),
+                    Text(
+                      card.summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: KoloVibeText.body(13, height: 1.4),
+                    ),
                   ],
                 ],
               ),
@@ -301,12 +328,13 @@ class BusinessCardTile extends StatelessWidget {
 /// Search words and filters carried between the Business results (M-111) and filter (M-112) screens in the
 /// route's one string. Decoding re-validates everything, so a hand-made route cannot inject anything.
 class BusinessFilters {
-  const BusinessFilters(
-      {this.query,
-      this.category,
-      this.county,
-      this.openNow = false,
-      this.verifiedOnly = false});
+  const BusinessFilters({
+    this.query,
+    this.category,
+    this.county,
+    this.openNow = false,
+    this.verifiedOnly = false,
+  });
   final String? query;
   final String? category;
   final String? county;
@@ -345,10 +373,12 @@ class BusinessFilters {
       final category = data['category'];
       final county = data['county'];
       return BusinessFilters(
-        query:
-            query == null || query.isEmpty || query.length > 100 ? null : query,
-        category:
-            category != null && _slug.hasMatch(category) ? category : null,
+        query: query == null || query.isEmpty || query.length > 100
+            ? null
+            : query,
+        category: category != null && _slug.hasMatch(category)
+            ? category
+            : null,
         county: counties.any((c) => c.code == county) ? county : null,
         openNow: data['open'] == '1',
         verifiedOnly: data['verified'] == '1',
@@ -361,20 +391,19 @@ class BusinessFilters {
     }
   }
 
-  BusinessFilters copyWith(
-          {Object? query = _keep,
-          Object? category = _keep,
-          Object? county = _keep,
-          bool? openNow,
-          bool? verifiedOnly}) =>
-      BusinessFilters(
-        query: identical(query, _keep) ? this.query : query as String?,
-        category:
-            identical(category, _keep) ? this.category : category as String?,
-        county: identical(county, _keep) ? this.county : county as String?,
-        openNow: openNow ?? this.openNow,
-        verifiedOnly: verifiedOnly ?? this.verifiedOnly,
-      );
+  BusinessFilters copyWith({
+    Object? query = _keep,
+    Object? category = _keep,
+    Object? county = _keep,
+    bool? openNow,
+    bool? verifiedOnly,
+  }) => BusinessFilters(
+    query: identical(query, _keep) ? this.query : query as String?,
+    category: identical(category, _keep) ? this.category : category as String?,
+    county: identical(county, _keep) ? this.county : county as String?,
+    openNow: openNow ?? this.openNow,
+    verifiedOnly: verifiedOnly ?? this.verifiedOnly,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -531,8 +560,11 @@ class ReportTarget {
     if (raw == null) return null;
     final parts = raw.split(':');
     if (parts.length != 2 ||
-        !const {'review', 'review_response', 'inquiry_message'}
-            .contains(parts[0]) ||
+        !const {
+          'review',
+          'review_response',
+          'inquiry_message',
+        }.contains(parts[0]) ||
         !isApiId(parts[1])) {
       return null;
     }
@@ -541,41 +573,41 @@ class ReportTarget {
 }
 
 String inquiryStateLabel(InquiryState state) => switch (state) {
-      InquiryState.open => 'Open',
-      InquiryState.closedByCustomer => 'Closed by you',
-      InquiryState.closedByBusiness => 'Closed by the business',
-      InquiryState.blocked => 'Closed',
-    };
+  InquiryState.open => 'Open',
+  InquiryState.closedByCustomer => 'Closed by you',
+  InquiryState.closedByBusiness => 'Closed by the business',
+  InquiryState.blocked => 'Closed',
+};
 
 String reviewStateLabel(ReviewState state) => switch (state) {
-      ReviewState.published => 'Published',
-      ReviewState.held => 'Waiting for a check',
-      ReviewState.removed => 'Removed',
-      ReviewState.withdrawn => 'Withdrawn',
-    };
+  ReviewState.published => 'Published',
+  ReviewState.held => 'Waiting for a check',
+  ReviewState.removed => 'Removed',
+  ReviewState.withdrawn => 'Withdrawn',
+};
 
 String businessStateLabel(String state) => switch (state) {
-      'draft' => 'Draft',
-      'submitted' => 'Submitted for review',
-      'under_review' => 'Under review',
-      'needs_info' => 'More information needed',
-      'verified' => 'Verified',
-      'rejected' => 'Not approved',
-      'suspended' => 'Suspended',
-      'revoked' => 'Verification withdrawn',
-      'closed' => 'Closed',
-      _ => state.replaceAll('_', ' '),
-    };
+  'draft' => 'Draft',
+  'submitted' => 'Submitted for review',
+  'under_review' => 'Under review',
+  'needs_info' => 'More information needed',
+  'verified' => 'Verified',
+  'rejected' => 'Not approved',
+  'suspended' => 'Suspended',
+  'revoked' => 'Verification withdrawn',
+  'closed' => 'Closed',
+  _ => state.replaceAll('_', ' '),
+};
 
 String roleLabel(BusinessRole role) =>
     role == BusinessRole.owner ? 'Owner' : 'Staff';
 
 /// Why a business cannot be listed yet, from the service's reason codes.
 String listingReasonLabel(String code) => switch (code) {
-      'not_verified' => 'The business is not verified yet.',
-      'no_approved_profile' => 'The profile has not been approved yet.',
-      _ => code.replaceAll('_', ' '),
-    };
+  'not_verified' => 'The business is not verified yet.',
+  'no_approved_profile' => 'The profile has not been approved yet.',
+  _ => code.replaceAll('_', ' '),
+};
 
 /// A reviewer's reason code, shown as the service sent it. The wording of these reasons is not yet approved.
 String reasonText(String code) => code.replaceAll('_', ' ');
@@ -599,34 +631,42 @@ class OneTimeCodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-            color: KoloVibeColors.softBlue,
-            borderRadius: BorderRadius.circular(KoloVibeRadii.tile)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: KoloVibeColors.softBlue,
+      borderRadius: BorderRadius.circular(KoloVibeRadii.tile),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: KoloVibeText.body(15, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        SelectableText(
+          code,
+          key: const ValueKey('one-time-code'),
+          style: KoloVibeText.body(18, weight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Shown once. KoloVibe cannot show this code again and the app does not keep it. It expires on ${dateLabel(expiresAt)}.',
+          style: KoloVibeText.body(12, height: 1.4),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
           children: [
-            Text(title, style: KoloVibeText.body(15, weight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            SelectableText(code,
-                key: const ValueKey('one-time-code'),
-                style: KoloVibeText.body(18, weight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Text(
-                'Shown once. KoloVibe cannot show this code again and the app does not keep it. It expires on ${dateLabel(expiresAt)}.',
-                style: KoloVibeText.body(12, height: 1.4)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, children: [
-              OutlinedButton(onPressed: onCopy, child: const Text('Copy code')),
-              if (onRevoke != null)
-                TextButton(
-                    onPressed: onRevoke,
-                    child: const Text('Revoke invitation')),
-              TextButton(onPressed: onDone, child: const Text('Done')),
-            ]),
+            OutlinedButton(onPressed: onCopy, child: const Text('Copy code')),
+            if (onRevoke != null)
+              TextButton(
+                onPressed: onRevoke,
+                child: const Text('Revoke invitation'),
+              ),
+            TextButton(onPressed: onDone, child: const Text('Done')),
           ],
         ),
-      );
+      ],
+    ),
+  );
 }
 
 /// Whether a failure means the person no longer has access to a business (it was removed, closed or never theirs).
@@ -643,19 +683,23 @@ bool isNotFoundFailure(Object error) =>
 
 /// Decision G: asks for the account password before one sensitive owner action. The password goes only to Identity
 /// (POST /me/step-up) and is never stored; the dialog returns it, or null when the person cancels.
-Future<String?> askPasswordForStepUp(BuildContext context,
-        {required String title,
-        required String message,
-        required String confirmLabel}) =>
-    showDialog<String>(
-      context: context,
-      builder: (_) => _StepUpDialog(
-          title: title, message: message, confirmLabel: confirmLabel),
-    );
+Future<String?> askPasswordForStepUp(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) =>
+      _StepUpDialog(title: title, message: message, confirmLabel: confirmLabel),
+);
 
 class _StepUpDialog extends StatefulWidget {
-  const _StepUpDialog(
-      {required this.title, required this.message, required this.confirmLabel});
+  const _StepUpDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+  });
   final String title, message, confirmLabel;
   @override
   State<_StepUpDialog> createState() => _StepUpDialogState();
@@ -677,34 +721,36 @@ class _StepUpDialogState extends State<_StepUpDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        key: const ValueKey('step-up-dialog'),
-        title: Text(widget.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(widget.message),
-            const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('step-up-password'),
-              controller: _password,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              maxLength: 128,
-              onSubmitted: (_) => _confirm(),
-              decoration: const InputDecoration(labelText: 'Your password'),
-            ),
-          ],
+    key: const ValueKey('step-up-dialog'),
+    title: Text(widget.title),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(widget.message),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('step-up-password'),
+          controller: _password,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          maxLength: 128,
+          onSubmitted: (_) => _confirm(),
+          decoration: const InputDecoration(labelText: 'Your password'),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          FilledButton(
-              key: const ValueKey('step-up-confirm'),
-              onPressed: _confirm,
-              child: Text(widget.confirmLabel)),
-        ],
-      );
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const ValueKey('step-up-confirm'),
+        onPressed: _confirm,
+        child: Text(widget.confirmLabel),
+      ),
+    ],
+  );
 }

@@ -546,6 +546,7 @@ void main() {
       await events.bed.tap(tester, 'Sign in');
       expect(events.bed.pushed.last.screen, 4);
       expect(events.bed.pushed.last.returnTo, EventScreens.reserve);
+      expect(events.bed.pushed.last.returnEntityId, eventId);
     });
 
     testWidgets('fits a small phone at 200% text without overflow',
@@ -863,16 +864,20 @@ void main() {
             dependencies: deps,
             session: AppSession()));
 
-    test('Events own M-145 to M-154 and nothing else', () {
+    test('Events own only implemented attendee and organizer screens', () {
       expect(EventScreens.first, 145);
-      expect(EventScreens.last, 154);
-      for (var screen = 145; screen <= 154; screen++) {
+      expect(EventScreens.last, 171);
+      for (final screen in {
+        145, 146, 147, 148, 149, 150, 151, 152, 153, 154,
+        158, 159, 160, 161, 162, 163, 164, 165, 167, 170, 171,
+      }) {
         final route = ScreenRoute(screen);
         expect(route.valid && route.isEvents && !route.isBusiness, isTrue,
             reason: 'M-$screen');
       }
       expect(const ScreenRoute(144).isEvents, isFalse);
       expect(const ScreenRoute(155).valid, isFalse);
+      expect(const ScreenRoute(166).valid, isFalse);
     });
 
     test('the flag is closed by default: no repository and no Events screens',

@@ -7,6 +7,7 @@ import '../notifications/notification_screens.dart';
 import '../notifications/live_notifications_repository.dart';
 import '../../shared/widgets/kolo_components.dart';
 import '../../shared/widgets/kolo_media.dart';
+import '../advertising/advertising_screens.dart';
 import '../account/live_account_repository.dart';
 import '../creators/live_creator_repository.dart';
 import '../shell/main_shell.dart';
@@ -50,6 +51,8 @@ class HomeDashboard extends StatefulWidget {
     this.account,
     this.clock = DateTime.now,
     this.events = false,
+    this.advertising = false,
+    this.creatorOnboarding = false,
     this.notifications = false,
     this.notificationsRepository,
     this.openNotifications,
@@ -67,6 +70,12 @@ class HomeDashboard extends StatefulWidget {
 
   /// Shows the Events entry; true only while the closed-by-default Events flag is open.
   final bool events;
+
+  /// Shows the Advertising workspace entry; true only while its closed-by-default flag is open.
+  final bool advertising;
+
+  /// Shows Creator Studio only while creator onboarding is enabled.
+  final bool creatorOnboarding;
 
   /// Shows the Notifications entry for a signed-in person; true only while the closed-by-default Notifications flag
   /// is open.
@@ -481,13 +490,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                           'assets/images/8adb0dc5f78062f3b23e.svg',
                                       label: 'Explore',
                                       onTap: () => widget.navigate(19))),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                  child: KoloServiceTile(
-                                      asset:
-                                          'assets/images/c52a5c2dc75b4f67eb50.svg',
-                                      label: 'Creator Studio',
-                                      onTap: () => widget.navigate(37))),
+                              if (widget.creatorOnboarding) ...[
+                                const SizedBox(width: 8),
+                                Expanded(
+                                    child: KoloServiceTile(
+                                        asset:
+                                            'assets/images/c52a5c2dc75b4f67eb50.svg',
+                                        label: 'Creator Studio',
+                                        onTap: () => widget.navigate(37))),
+                              ],
                             ]),
                       ),
                       if (widget.events) ...[
@@ -498,6 +509,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             subtitle: 'Find events and reserve tickets',
                             onTap: () =>
                                 widget.navigate(EventScreens.discover)),
+                      ],
+                      if (widget.advertising) ...[
+                        const SizedBox(height: 10),
+                        KoloListRow(
+                            key: const ValueKey('home-advertising'),
+                            title: 'Advertising workspace',
+                            subtitle:
+                                'Advertiser teams and campaign preparation',
+                            onTap: () => widget.navigate(
+                                AdvertisingScreens.myAdvertisers)),
                       ],
                       const SizedBox(height: 18),
                       KoloSectionHeading(

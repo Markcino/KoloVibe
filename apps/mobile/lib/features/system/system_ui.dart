@@ -28,6 +28,38 @@ int failureScreen(Object error) {
   };
 }
 
+/// Explicit closed-capability state used by domain routes. It never makes an API
+/// request and prevents a direct route from falling through to prototype data.
+class CapabilityUnavailableScreen extends StatelessWidget {
+  const CapabilityUnavailableScreen({
+    super.key,
+    required this.title,
+    required this.message,
+  });
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            KoloInlineState(
+              title: '$title is not available',
+              message: message,
+              icon: Icons.lock_outline,
+            ),
+            const Text('This service is not connected yet.'),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class SystemFailureView extends StatelessWidget {
   const SystemFailureView({
     super.key,
@@ -129,39 +161,38 @@ class _SystemLoadingState extends State<SystemLoading> {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        key: ValueKey(_slow ? 'M-096' : 'M-097'),
-        liveRegion: true,
-        label: _slow
-            ? 'Slow Connection. Still waiting for the service.'
-            : 'Loading',
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_slow)
-                const Text(
-                    'Slow Connection — this is taking longer than usual.'),
-              for (var i = 0; i < 3; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: ExcludeSemantics(
-                    child: Container(
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
+    key: ValueKey(_slow ? 'M-096' : 'M-097'),
+    liveRegion: true,
+    label: _slow
+        ? 'Slow Connection. Still waiting for the service.'
+        : 'Loading',
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_slow)
+            const Text('Slow Connection — this is taking longer than usual.'),
+          for (var i = 0; i < 3; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: ExcludeSemantics(
+                child: Container(
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-            ],
-          ),
-        ),
-      );
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class SystemEmpty extends StatelessWidget {
@@ -174,24 +205,23 @@ class SystemEmpty extends StatelessWidget {
   final VoidCallback? onEdit;
   @override
   Widget build(BuildContext context) => Padding(
-        key: const ValueKey('M-098'),
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: KoloStatePanel(
-          icon: Icons.search_off,
-          label: 'No search results',
-          headline: 'No stories found. Yet.',
-          message: query.isEmpty
-              ? 'Try a different search.'
-              : category == null
-                  ? 'No results for “$query”.'
-                  : 'No results for “$query” in $category. Remove the category to search everything.',
-          actions: [
-            if (onEdit != null)
-              OutlinedButton(
-                  onPressed: onEdit, child: const Text('Edit search')),
-          ],
-        ),
-      );
+    key: const ValueKey('M-098'),
+    padding: const EdgeInsets.symmetric(vertical: 24),
+    child: KoloStatePanel(
+      icon: Icons.search_off,
+      label: 'No search results',
+      headline: 'No stories found. Yet.',
+      message: query.isEmpty
+          ? 'Try a different search.'
+          : category == null
+          ? 'No results for “$query”.'
+          : 'No results for “$query” in $category. Remove the category to search everything.',
+      actions: [
+        if (onEdit != null)
+          OutlinedButton(onPressed: onEdit, child: const Text('Edit search')),
+      ],
+    ),
+  );
 }
 
 /// The designed confirmation dialog layout: a left-aligned alert mark, a
@@ -205,31 +235,34 @@ Widget _confirmDialog(
   required String primary,
   required String secondary,
   required bool primaryResult,
-}) =>
-    AlertDialog(
-      key: key,
-      scrollable: true,
-      icon: Align(
-        alignment: Alignment.centerLeft,
-        child: SvgPicture.asset(KoloIcons.circleAlert,
-            width: 24, height: 24, excludeFromSemantics: true),
-      ),
-      iconPadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      title: Text(title),
-      content: Text(message),
-      actionsAlignment: MainAxisAlignment.center,
-      actionsOverflowDirection: VerticalDirection.down,
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(dialog, primaryResult),
-          child: Text(primary),
-        ),
-        OutlinedButton(
-          onPressed: () => Navigator.pop(dialog, !primaryResult),
-          child: Text(secondary),
-        ),
-      ],
-    );
+}) => AlertDialog(
+  key: key,
+  scrollable: true,
+  icon: Align(
+    alignment: Alignment.centerLeft,
+    child: SvgPicture.asset(
+      KoloIcons.circleAlert,
+      width: 24,
+      height: 24,
+      excludeFromSemantics: true,
+    ),
+  ),
+  iconPadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+  title: Text(title),
+  content: Text(message),
+  actionsAlignment: MainAxisAlignment.center,
+  actionsOverflowDirection: VerticalDirection.down,
+  actions: [
+    FilledButton(
+      onPressed: () => Navigator.pop(dialog, primaryResult),
+      child: Text(primary),
+    ),
+    OutlinedButton(
+      onPressed: () => Navigator.pop(dialog, !primaryResult),
+      child: Text(secondary),
+    ),
+  ],
+);
 
 Future<bool> confirmDiscard(BuildContext context) async =>
     await showDialog<bool>(
@@ -267,33 +300,33 @@ class _UnsavedChangesGuardState extends State<UnsavedChangesGuard> {
   bool _leaving = false, _dialog = false;
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
-        canPop: !widget.busy && (!widget.dirty || _leaving),
-        onPopInvokedWithResult: (didPop, result) async {
-          if (!didPop && widget.busy) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Please wait for this request to finish.'),
-              ),
-            );
-            return;
-          }
-          if (didPop || _dialog || !widget.dirty) return;
-          _dialog = true;
-          final discard = await confirmDiscard(context);
-          _dialog = false;
-          if (!mounted || !discard) return;
-          setState(() => _leaving = true);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop(result);
-            } else {
-              widget.onDiscardRoot?.call();
-            }
-          });
-        },
-        child: widget.child,
-      );
+    canPop: !widget.busy && (!widget.dirty || _leaving),
+    onPopInvokedWithResult: (didPop, result) async {
+      if (!didPop && widget.busy) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please wait for this request to finish.'),
+          ),
+        );
+        return;
+      }
+      if (didPop || _dialog || !widget.dirty) return;
+      _dialog = true;
+      final discard = await confirmDiscard(context);
+      _dialog = false;
+      if (!mounted || !discard) return;
+      setState(() => _leaving = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(result);
+        } else {
+          widget.onDiscardRoot?.call();
+        }
+      });
+    },
+    child: widget.child,
+  );
 }
 
 Future<bool> confirmDestructive(
@@ -326,38 +359,38 @@ class MediaPermissionScreen extends StatelessWidget {
   final DeviceBridge device;
   @override
   Widget build(BuildContext context) => Scaffold(
-        key: const ValueKey('M-104'),
-        appBar: AppBar(title: const Text('Media permission')),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: KoloStatePanel(
-                icon: Icons.photo_library_outlined,
-                label: 'Media permission',
-                headline: 'Allow access to your video',
-                message: 'Media access is managed in your device settings.',
-                actions: [
-                  FilledButton(
-                    onPressed: () async {
-                      final opened = await device.openAppSettings();
-                      if (!context.mounted || opened) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'App settings are not available on this device.',
-                          ),
-                        ),
-                      );
-                    },
-                    child: const Text('Open device settings'),
-                  ),
-                ],
+    key: const ValueKey('M-104'),
+    appBar: AppBar(title: const Text('Media permission')),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: KoloStatePanel(
+            icon: Icons.photo_library_outlined,
+            label: 'Media permission',
+            headline: 'Allow access to your video',
+            message: 'Media access is managed in your device settings.',
+            actions: [
+              FilledButton(
+                onPressed: () async {
+                  final opened = await device.openAppSettings();
+                  if (!context.mounted || opened) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'App settings are not available on this device.',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open device settings'),
               ),
-            ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Optional official web links. Invalid/unconfigured origins expose no links.
@@ -368,10 +401,9 @@ class MediaPermissionScreen extends StatelessWidget {
 class PublicLinks {
   static const allowedPaths = {'/terms', '/privacy', '/delete-account'};
 
-  PublicLinks(
-      [String value =
-          const String.fromEnvironment('KOLOVIBE_PUBLIC_WEB_ORIGIN')])
-      : origin = _origin(value);
+  PublicLinks([
+    String value = const String.fromEnvironment('KOLOVIBE_PUBLIC_WEB_ORIGIN'),
+  ]) : origin = _origin(value);
   final Uri? origin;
   static Uri? _origin(String value) {
     try {
