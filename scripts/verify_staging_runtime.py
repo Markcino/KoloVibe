@@ -541,7 +541,7 @@ def verify():
         assert api("gateway", "/health/ready") == (200, {"status": "ok"})
         stop(processes["content"])
         assert api("gateway", "/health/ready")[0] == 503
-        print("PASS: eight staging profiles, Gunicorn/TLS, readiness, route/secret gates, "
+        print("PASS: nine staging profiles, Gunicorn/TLS, readiness, route/secret gates, "
               "loopback SMTP STARTTLS, protected secret validation, concurrent privileged MFA, "
               "signed audit outage/retry and append-only SQL, account refresh/revocation, "
               "signing rotation and dependency outage", flush=True)

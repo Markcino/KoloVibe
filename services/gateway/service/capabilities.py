@@ -30,6 +30,14 @@ CAPABILITIES = frozenset({
     "notifications",
     "event_replay",
 })
+BUSINESS_STAGING_CAPABILITY = "business"
+BUSINESS_ROUTE_CAPABILITIES = frozenset({
+    "business_owner",
+    "business_discovery",
+    "business_inquiries",
+    "business_reviews",
+    "business_review_admin",
+})
 
 
 def _local(name):
@@ -71,4 +79,7 @@ def enabled(name):
         return False
     if name == "creator_onboarding" and getattr(settings, "STAGING_CREATOR_ONBOARDING", False):
         return True
-    return name in getattr(settings, "STAGING_CAPABILITIES", frozenset())
+    capabilities = getattr(settings, "STAGING_CAPABILITIES", frozenset())
+    if name in BUSINESS_ROUTE_CAPABILITIES:
+        return BUSINESS_STAGING_CAPABILITY in capabilities
+    return name in capabilities

@@ -107,9 +107,12 @@ class StagingManifestTests(unittest.TestCase):
     def test_reviewed_candidate_shape(self):
         validate(self.stack)
         self.assertEqual(set(self.stack["services"]), SERVICES | {"rabbitmq"})
+        self.assertIn("business", self.stack["services"])
         self.assertEqual(
             self.stack["services"]["gateway"]["deploy"]["placement"]["constraints"],
             ["node.labels.kolovibe.workloads == true"])
+        for service in SERVICES:
+            self.assertNotIn("KOLOVIBE_STAGING_CAPABILITIES", self.stack["services"][service]["environment"])
         self.assertFalse((ROOT / "infra/rabbitmq/stack.yml").exists())
         self.assertEqual(sorted(str(path.relative_to(ROOT / "infra")) for path in
                                 (ROOT / "infra").rglob("*.yml")),

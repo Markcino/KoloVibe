@@ -10,7 +10,7 @@
 #   docker build --target release --build-arg WITH_FFMPEG=1 --build-arg FFMPEG_SOURCE=ffmpeg-minimal .
 # The default build has no FFmpeg. Both images use the same Alpine 3.24 Python base, pinned by digest here and
 # repeated as MEDIA_PYTHON_BASE in CI (a test keeps the two equal). The two images are scanned, verified and
-# published together by CI; the eight API services and the queue consumers use only the shared one.
+# published together by CI; the nine staging API services and the queue consumers use only the shared one.
 # The shared image moved from Alpine 3.23 to 3.24 on 19 November 2026: the 3.23 OpenSSL package (3.5.9-r0) was matched by
 # four High findings with no fixed package, while the 3.24 image carries none. See
 # docs/operations/R1_Image_Base_Alpine_3_24_2026-11-19.md.

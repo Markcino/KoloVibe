@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points",
-            "moderation", "audit")
+            "moderation", "audit", "business")
 
 
 def verify(directory, revision):

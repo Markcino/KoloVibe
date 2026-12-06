@@ -26,24 +26,24 @@ there. `scripts/validate_staging_stack.py --profile aws-staging` refuses explici
 services (matrix packages D, E) have a hostname-pinned AWS stack file, [`staging-aws.yml`](staging-aws.yml)
 (owner decision of 14 November 2026: no Swarm node metadata is changed).
 
-**Worker-only scheduling:** All eight API services require
+**Worker-only scheduling:** All nine API services require
 `node.labels.kolovibe.workloads == true`. RabbitMQ requires both that label
 and `node.labels.kolovibe.rabbitmq == true` on the same worker, following
 durable-volume and capacity approval. The November 1 **Oracle** worker readback confirms
 only Oracle VM2 carries the workload label; neither node has the separate RabbitMQ
 label. Do not add the latter until the broker's storage/capacity review passes.
 These placement constraints do not establish memory sufficiency or authorize
-activation. All nine services continue to default to `replicas: 0`.
+activation. All nine APIs and RabbitMQ continue to default to `replicas: 0`.
 
-[staging.yml](staging.yml) is the **single Oracle deployment YAML** defining all eight API
+[staging.yml](staging.yml) is the **single Oracle deployment YAML** defining all nine API
 services and RabbitMQ, with Gunicorn for APIs,
 verified TLS, external owner-only secrets, a private overlay, read-only non-root
 filesystems, readiness checks, resource bounds and rollback-on-update-failure.
 There are no published ports, database containers or enabled account/points APIs.
-This is a candidate, not a deployed/accepted stack. All nine services default to
+This is a candidate, not a deployed/accepted stack. All nine APIs and RabbitMQ default to
 **zero replicas**: definition does not authorize activation. The two **Oracle** ~956 MiB VMs
 (1 and 3 November read-backs; the AWS instance size is unrecorded and must be read back)
-cannot be assumed to fit eight Django processes plus RabbitMQ and existing
+cannot be assumed to fit nine Django processes plus RabbitMQ and existing
 workloads. `API_MEMORY_LIMIT`, `API_MEMORY_RESERVATION` and `RABBITMQ_MEMORY_LIMIT`
 are required reviewed inputs, not invented defaults. The validator rejects
 nonzero candidate replicas; enabling a reviewed subset requires an explicit
@@ -57,6 +57,14 @@ digest and select their own application with `KOLOVIBE_SERVICE_NAME`.
 RabbitMQ uses its own independently reviewed `dhi.io/rabbitmq@sha256:...` image;
 the application image does not embed a broker. Database logins, secret mounts
 and capabilities remain service-specific. With approved inputs:
+
+Business is release-manifest wiring only: the service and every Gateway Business
+route stay closed unless the explicit `business` staging capability is configured.
+When enabled, the Gateway's trusted-peer map must include `business`; no other
+peer is added. Ownership transfer, closure/suspension and unknown external-link
+operations are absent from the allow-list. Existing member-removal and live
+contact-change rules still require their purpose/resource-bound step-up proof,
+and the service remains the authority for role, MFA, object and review checks.
 
 ```bash
 .venv/bin/python scripts/validate_staging_stack.py
@@ -351,7 +359,7 @@ missing `--profile` stops the tool, and worker evidence is bound to the profile 
 | Database host in the Gateway | `vm-swarm-worker` | an IPv4 address inside `172.31.0.0/16` |
 | Database guard in `worker-preflight` | `/usr/local/sbin/kolovibe_db_route_fix.py` | none needed: TCP reach plus a PostgreSQL TLS handshake from the worker, to the address the Gateway itself uses |
 | Extra secret names allowed | gateway `trusted_peers` | identity: `kolovibe_account_uat_approval_20261110_v1`, `kolovibe_identity_smtp_user_20261110_v1`, `kolovibe_identity_smtp_password_20261110_v1`; gateway: `kolovibe_gateway_trusted_peers_accounts_20261110_v1`, `kolovibe_account_uat_approval_20261110_v1` |
-| Staging flags per service (exact match) | all eight services `KOLOVIBE_STAGING_ACCOUNTS=0`, `KOLOVIBE_STAGING_PRIVILEGED=0` | Gateway and Identity `ACCOUNTS=1`, `PRIVILEGED=0`; the other six `0`/`0` |
+| Staging flags per service (exact match) | all nine services `KOLOVIBE_STAGING_ACCOUNTS=0`, `KOLOVIBE_STAGING_PRIVILEGED=0` | Gateway and Identity `ACCOUNTS=1`, `PRIVILEGED=0`; the other six live services `0`/`0` |
 
 The two staging flags are compared exactly against the profile's per-service table (no "either
 value"); the stop message names the service and only the variable that differs, never its value or any

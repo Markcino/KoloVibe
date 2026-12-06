@@ -43,16 +43,40 @@ def gateway():
     found = []
     for pattern in patterns:
         found.append({"path": template(pattern), "operations": dict(pattern.default_args["operations"])})
+    with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset({"business"})):
+        patterns = routes.patterns()
     flags = {}
     for flag in ("business_owner", "business_discovery", "business_inquiries", "business_reviews", "business_review_admin"):
-        with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset({flag})):
-            flags[flag] = sorted(f"{method} {template(pattern)}"
-                                 for pattern in routes.patterns() for method in pattern.default_args["operations"])
+        # Staging has one dependency-ready Business capability; the granular flags remain the contract labels.
+        flags[flag] = sorted(f"{method} {template(pattern)}"
+                             for pattern in patterns for method in pattern.default_args["operations"]
+                             if operation_flag(pattern, method) == flag)
     with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset()):
         closed = len(routes.patterns())
     return {"routes": found, "flags": flags, "routes_when_closed": closed,
             "operations": {name: {"methods": list(methods), "who": who, "verified_email": verified, "query": list(query)}
                            for name, (methods, who, verified, query) in module.OPERATIONS.items()}}
+
+
+def operation_flag(pattern, method):
+    path = template(pattern)
+    operation = pattern.default_args["operations"][method]
+    if operation in {"category_list", "public_search", "public_detail"}:
+        return "business_discovery"
+    if operation in {
+        "inquiry_create", "inquiry_list_mine", "inquiry_get_mine", "inquiry_message_customer",
+        "inquiry_close_customer", "inquiry_confirm_customer", "inquiry_inbox", "inquiry_inbox_get",
+        "inquiry_reply", "inquiry_close_business", "inquiry_confirm_business", "inquiry_block",
+    }:
+        return "business_inquiries"
+    if operation in {
+        "review_list_public", "review_create", "review_list_mine", "review_edit_mine", "review_withdraw_mine",
+        "review_respond", "review_response_delete", "review_invite_create", "review_invite_revoke", "report_create",
+    }:
+        return "business_reviews"
+    if path.startswith(("/admin/", "/moderation/")):
+        return "business_review_admin"
+    return "business_owner"
 
 
 def business():

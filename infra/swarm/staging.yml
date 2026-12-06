@@ -226,6 +226,22 @@ services:
       - {source: audit_probe, target: probe_token, uid: "10001", gid: "10001", mode: 0400}
       - {source: internal_ca, target: internal_ca, uid: "10001", gid: "10001", mode: 0400}
       - {source: db_ca, target: db_ca, uid: "10001", gid: "10001", mode: 0400}
+  business:
+    <<: *api
+    environment:
+      <<: *environment
+      KOLOVIBE_SERVICE_NAME: business
+      KOLOVIBE_ALLOWED_HOSTS: business
+      KOLOVIBE_DB_USER: ${BUSINESS_DB_USER:?runtime database login required}
+    secrets:
+      - {source: business_django, target: django_key, uid: "10001", gid: "10001", mode: 0400}
+      - {source: business_db, target: db_password, uid: "10001", gid: "10001", mode: 0400}
+      - {source: business_tls_cert, target: tls_cert, uid: "10001", gid: "10001", mode: 0400}
+      - {source: business_tls_key, target: tls_key, uid: "10001", gid: "10001", mode: 0400}
+      - {source: business_callers, target: caller_keys, uid: "10001", gid: "10001", mode: 0400}
+      - {source: business_probe, target: probe_token, uid: "10001", gid: "10001", mode: 0400}
+      - {source: internal_ca, target: internal_ca, uid: "10001", gid: "10001", mode: 0400}
+      - {source: db_ca, target: db_ca, uid: "10001", gid: "10001", mode: 0400}
   rabbitmq:
     image: ${RABBITMQ_DHI_IMAGE:?reviewed dhi.io/rabbitmq@sha256 digest required}
     hostname: kolovibe-rabbitmq-1
@@ -326,6 +342,12 @@ secrets:
   audit_tls_key: {external: true}
   audit_callers: {external: true}
   audit_probe: {external: true}
+  business_django: {external: true}
+  business_db: {external: true}
+  business_tls_cert: {external: true}
+  business_tls_key: {external: true}
+  business_callers: {external: true}
+  business_probe: {external: true}
   kolovibe_rmq_ca: {external: true}
   kolovibe_rmq_cert: {external: true}
   kolovibe_rmq_key: {external: true}

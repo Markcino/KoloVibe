@@ -65,17 +65,24 @@ class PolicyDefinitionTests(unittest.TestCase):
             for cap in policy.CAPABILITIES:
                 if cap in policy.APPLICABLE[service] and service != "gateway":
                     policy.check(service, frozenset({cap}), accounts=True, privileged=True)
+                elif cap in policy.APPLICABLE[service]:
+                    needed = {cap}
+                    before = set()
+                    while before != needed:
+                        before = set(needed)
+                        needed |= set().union(*(policy.REQUIRES.get(item, frozenset()) for item in before))
+                    policy.check(service, frozenset(needed), accounts=True, privileged=True)
                 elif cap not in policy.APPLICABLE[service]:
                     with self.subTest(service=service, cap=cap), self.assertRaises(RuntimeError):
                         policy.check(service, frozenset({cap}), accounts=True, privileged=True)
 
-    def test_business_is_a_known_service_that_carries_no_capability(self):
-        # Business is registered so its staging settings load, but nothing is switched on through it: every
-        # capability is refused for it, and its routes stay closed until an owner-approved release record.
+    def test_business_is_a_known_service_with_one_explicit_capability(self):
         policy.check("business", frozenset(), accounts=False, privileged=False)
+        policy.check("business", frozenset({"business"}), accounts=False, privileged=False)
         for capability in ALL:
-            with self.assertRaises(RuntimeError, msg=capability):
-                policy.check("business", frozenset({capability}), accounts=False, privileged=False)
+            if capability != "business":
+                with self.assertRaises(RuntimeError, msg=capability):
+                    policy.check("business", frozenset({capability}), accounts=False, privileged=False)
 
     def test_gateway_dependencies_are_enforced(self):
         policy.check("gateway", ALL, accounts=True, privileged=True)
@@ -97,7 +104,7 @@ class PolicyDefinitionTests(unittest.TestCase):
         self.assertEqual(policy.gateway_peers(frozenset(), False), {"content", "creators"})
         self.assertEqual(policy.gateway_peers(frozenset(), True), {"content", "creators", "identity"})
         self.assertEqual(policy.gateway_peers(ALL, True), {"content", "creators", "identity", "engagement", "points",
-                                                          "moderation", "audit"})
+                                                          "moderation", "audit", "business"})
         self.assertEqual(policy.receiver_peers("moderation", frozenset({"moderation"})), {"audit", "content"})
         self.assertEqual(policy.receiver_peers("points", frozenset({"points"})), {"audit"})
         self.assertEqual(policy.receiver_peers("content", ALL), set())
@@ -136,7 +143,49 @@ class PolicyDefinitionTests(unittest.TestCase):
                       r"/api/v1/admin/comments/configuration",
                       rf"/api/v1/moderation/reports/{policy.UUID}/comment-context",
                       r"/internal/auth/account-standing", r"/internal/creators/restrictions/standing",
-                      rf"/internal/moderation/comments/{policy.UUID}"})
+                      rf"/internal/moderation/comments/{policy.UUID}",
+                      rf"/api/v1/admin/business-registration-grants/{policy.UUID}",
+                      r"/api/v1/admin/business-reviewer-grants",
+                      r"/api/v1/admin/business-categories/[a-z0-9][a-z0-9-]{0,79}",
+                      r"/api/v1/moderation/business-(?:reports|profile-revisions|verifications)",
+                      rf"/api/v1/moderation/business-(?:reports|profile-revisions|verifications)/{policy.UUID}",
+                      rf"/api/v1/moderation/business-reports/{policy.UUID}/decision",
+                      rf"/api/v1/moderation/business-profile-revisions/{policy.UUID}/decision",
+                      rf"/api/v1/moderation/business-verifications/{policy.UUID}/(?:claim|decision)"})
+
+    def test_business_capability_opens_only_declared_safe_routes(self):
+        business = frozenset({"business"})
+        safe = (
+            ("gateway", "GET", "/api/v1/businesses"),
+            ("gateway", "GET", f"/api/v1/me/businesses/{SAMPLE_UUID}"),
+            ("gateway", "POST", f"/api/v1/businesses/{SAMPLE_UUID}/inquiries"),
+            ("gateway", "GET", f"/api/v1/businesses/{SAMPLE_UUID}/reviews"),
+            ("business", "POST", "/internal/business/list_mine"),
+        )
+        for service, method, path in safe:
+            self.assertFalse(route_allowed(service, method, path, capability_set=frozenset()), path)
+            self.assertTrue(route_allowed(service, method, path, capability_set=business), path)
+        unresolved = (
+            ("gateway", "POST", f"/api/v1/me/businesses/{SAMPLE_UUID}/ownership-transfer"),
+            ("gateway", "POST", f"/api/v1/me/businesses/{SAMPLE_UUID}/close"),
+            ("gateway", "POST", f"/api/v1/me/businesses/{SAMPLE_UUID}/suspend"),
+            ("business", "POST", "/internal/business/ownership_transfer"),
+            ("business", "POST", "/internal/business/close"),
+            ("business", "POST", "/internal/business/suspend"),
+        )
+        for service, method, path in unresolved:
+            self.assertFalse(route_allowed(service, method, path, privileged=True, capability_set=ALL), path)
+
+    def test_business_reviewer_routes_need_both_business_and_privileged(self):
+        business = frozenset({"business"})
+        path = f"/api/v1/moderation/business-verifications/{SAMPLE_UUID}"
+        self.assertFalse(route_allowed("gateway", "GET", path, capability_set=business))
+        self.assertTrue(route_allowed("gateway", "GET", path, privileged=True, capability_set=business))
+        self.assertFalse(route_allowed("gateway", "GET", path, privileged=True,
+                                       capability_set=frozenset()))
+        internal = "/internal/business/verification_case"
+        self.assertFalse(route_allowed("business", "POST", internal, capability_set=frozenset()))
+        self.assertTrue(route_allowed("business", "POST", internal, capability_set=business))
 
     def test_creator_restriction_admin_routes_need_the_privileged_switch(self):
         media = frozenset({"media"})

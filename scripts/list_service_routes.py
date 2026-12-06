@@ -24,7 +24,8 @@ def main(service):
     os.chdir(directory)
     os.environ.update(KOLOVIBE_ENV="local", DJANGO_SETTINGS_MODULE="service.settings",
                       DJANGO_SECRET_KEY="x" * 48, KOLOVIBE_LOCAL_MEDIA_ENABLED="1",
-                      KOLOVIBE_LOCAL_POINTS_ENABLED="1", KOLOVIBE_LOCAL_MODERATION_ENABLED="1")
+                      KOLOVIBE_LOCAL_POINTS_ENABLED="1", KOLOVIBE_LOCAL_MODERATION_ENABLED="1",
+                      KOLOVIBE_LOCAL_BUSINESS_ENABLED="1")
     import django
 
     django.setup()
@@ -34,10 +35,11 @@ def main(service):
     for text in flatten(get_resolver().url_patterns):
         text = text.replace("<uuid:", "<").replace("<slug:", "<")
         for name in ("video_id", "creator_id", "account_id", "session_id", "target_id", "entry_id", "invitation_id",
-                     "notification_id", "device_id", "comment_id", "report_id",
-                     "resource_id"):
+                     "notification_id", "device_id", "comment_id", "report_id", "business_id", "member_id",
+                     "thread_id", "review_id", "revision_id", "case_id", "resource_id"):
             text = text.replace(f"<{name}>", SAMPLE_UUID)
-        text = text.replace("<operation>", "status").replace("<str:key>", "push")
+        text = text.replace("<slug>", "food")
+        text = text.replace("<operation>", "list_mine" if service == "business" else "status").replace("<str:key>", "push")
         routes.append("/" + text)
     print(json.dumps(sorted(set(routes))))
 

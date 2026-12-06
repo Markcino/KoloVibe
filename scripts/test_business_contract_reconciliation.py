@@ -26,6 +26,9 @@ from jsonschema import Draft202012Validator, FormatChecker
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "services"))
+from staging_runtime import capabilities as staging_policy  # noqa: E402
+
 CONTRACT = ROOT / "docs" / "architecture" / "DOC-205_OpenAPI_3_1_DRAFT.yaml"
 PROPOSAL = ROOT / "docs" / "architecture" / "business" / "BIZ-OpenAPI_3_1_PROPOSAL.yaml"
 MATRIX = ROOT / "docs" / "security" / "phase6" / "BIZ-RBAC_and_Object_Authorization_Matrix_PROPOSED.md"
@@ -81,6 +84,19 @@ class BusinessContractReconciliationTests(unittest.TestCase):
     def test_the_gateway_table_and_the_service_registry_hold_the_same_operations(self):
         self.assertEqual(set(self.gateway["operations"]), set(self.service))
         self.assertEqual(set(self.by_name), set(self.service), "a service operation has no route, or a route has no operation")
+
+    def test_every_service_operation_is_explicitly_allowed_and_no_new_operation_gets_through(self):
+        declared = set(staging_policy.BUSINESS_OPERATIONS + staging_policy.BUSINESS_PRIVILEGED_OPERATIONS)
+        self.assertEqual(declared, set(self.service))
+        for operation in self.service:
+            path = "/internal/business/" + operation
+            with self.subTest(operation):
+                self.assertTrue(staging_policy.allowed(
+                    "business", frozenset({"business"}), "POST", path, privileged=True))
+        for unknown in ("ownership_transfer", "close", "suspend", "external_contact_change"):
+            self.assertFalse(staging_policy.allowed(
+                "business", frozenset({"business"}), "POST", "/internal/business/" + unknown,
+                privileged=True), unknown)
 
     def test_each_gateway_route_uses_the_method_its_table_entry_declares(self):
         for (method, _), name in self.routed.items():
