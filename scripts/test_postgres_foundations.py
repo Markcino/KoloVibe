@@ -181,6 +181,100 @@ def service_tests(service):
     from service.service_auth import CALLER_PATHS, ServiceAuthMiddleware
 
     class Foundations(unittest.TestCase):
+        def test_quiet_preference_update_cannot_miss_an_inflight_hold(self):
+            """NT-R-010: preference writer and dispatcher share one lock order, with no lost wakeup."""
+            from threading import Event, Thread, current_thread
+            from types import SimpleNamespace
+            from unittest.mock import Mock
+            from django.utils import timezone
+            from service import accounts, notifications
+            from service.models import (Account, LoginSession, NotificationDelivery, NotificationDevice,
+                                        NotificationPreferences)
+
+            account = Account.objects.create(email=f"quiet-race-{uuid.uuid4()}@example.test",
+                                             display_name="Quiet-hours fixture", password="!")
+            held, release, writer_waiting, writer_done = Event(), Event(), Event(), Event()
+            errors, responses = [], []
+            now = timezone.now().replace(hour=22, minute=30, second=0, microsecond=0)
+            original_lock, original_defer = notifications._lock_push_recipient, notifications._defer_quiet
+            providers = SimpleNamespace(push=Mock(), email=Mock())
+            providers.push.send.return_value = "ok"
+
+            def lock(ident):
+                if current_thread().name == "quiet-preferences":
+                    writer_waiting.set()
+                return original_lock(ident)
+
+            def defer(*args):
+                if current_thread().name == "quiet-dispatch" and not held.is_set():
+                    held.set()
+                    if not release.wait(timeout=10):
+                        raise AssertionError("Quiet-hours fixture did not release dispatcher")
+                return original_defer(*args)
+
+            def dispatch():
+                try:
+                    responses.append(notifications.dispatch_due(providers, now=now))
+                except Exception as error:
+                    errors.append(error)
+                finally:
+                    connection.close()
+
+            def preferences():
+                try:
+                    request = RequestFactory().post("/internal/auth/notification-preferences", json.dumps({
+                        "access_token": token, "operation": "put", "categories": [], "version": 1,
+                        "quiet_hours": {"enabled": False}, "idempotency_key": "quiet-race-change",
+                    }), content_type="application/json")
+                    response = notifications.preferences(request)
+                    if response.status_code != 200:
+                        raise AssertionError(f"Preference fixture refused: {response.status_code}")
+                except Exception as error:
+                    errors.append(error)
+                finally:
+                    writer_done.set()
+                    connection.close()
+
+            workers = [Thread(target=dispatch, name="quiet-dispatch"),
+                       Thread(target=preferences, name="quiet-preferences")]
+            try:
+                session = LoginSession.objects.create(account=account, refresh_digest=secrets.token_hex(32),
+                                                       authenticated_role=account.role,
+                                                       expires_at=now + timedelta(days=2))
+                token = accounts._issue(session)["access_token"]
+                NotificationDevice.objects.create(account=account, session=session, token="quiet-race-fixture",
+                                                    token_digest=notifications.token_digest("quiet-race-fixture"),
+                                                    platform="android", app_version="1", locale="en")
+                NotificationPreferences.objects.create(account=account, quiet_hours={
+                    "enabled": True, "timezone": "UTC", "start": "22:00", "end": "07:00"})
+                with transaction.atomic(), patch("django.utils.timezone.now", return_value=now):
+                    item = notifications.enqueue(account.id, "NT-CR-UPLOAD", uuid.uuid4())
+                with patch.object(notifications, "_lock_push_recipient", side_effect=lock), \
+                        patch.object(notifications, "_defer_quiet", side_effect=defer), \
+                        patch("django.utils.timezone.now", return_value=now):
+                    try:
+                        workers[0].start()
+                        self.assertTrue(held.wait(timeout=10))
+                        workers[1].start()
+                        self.assertTrue(writer_waiting.wait(timeout=10))
+                        self.assertFalse(writer_done.wait(timeout=0.1))
+                    finally:
+                        release.set()
+                        for worker in workers:
+                            if worker.ident is not None:
+                                worker.join(timeout=15)
+                    self.assertTrue(all(not worker.is_alive() for worker in workers))
+                    self.assertEqual(errors, [])
+                self.assertEqual(responses, [{"queued": 1}])
+                delivery = NotificationDelivery.objects.get(notification=item)
+                self.assertEqual((delivery.state, delivery.attempts, delivery.next_attempt_at), ("queued", 0, now))
+                providers.push.send.assert_not_called()
+                self.assertEqual(notifications.dispatch_due(providers, now=now), {"delivered": 1})
+                providers.push.send.assert_called_once()
+            finally:
+                release.set()
+                account.delete()
+
         def test_concurrent_notification_dispatch_cannot_exceed_the_recipient_cap(self):
             """#309 NT-R-011: two workers may own different rows for the same recipient."""
             from threading import Barrier, Lock
@@ -490,6 +584,7 @@ def service_tests(service):
     if service == "identity":
         suite.addTest(Foundations("test_notification_delivery_reauthorizes_with_persisted_context"))
         suite.addTest(Foundations("test_concurrent_notification_dispatch_cannot_exceed_the_recipient_cap"))
+        suite.addTest(Foundations("test_quiet_preference_update_cannot_miss_an_inflight_hold"))
     if service in {"content", "moderation"}:
         suite.addTests(unittest.defaultTestLoader.loadTestsFromName("tests.test_copyright"))
     if service == "content":
