@@ -5,15 +5,16 @@ import uuid
 from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from django.test import TestCase
 from django.utils import timezone
 
-from service import notification_intake as intake
+from service import notification_intake as intake, notifications
 from service.delivery_policy import TransientError
-from service.models import Account, Notification, NotificationDelivery
+from service.models import (Account, LoginSession, Notification, NotificationDelivery, NotificationDevice,
+                            NotificationPreferences)
 
 SERVICE = Path(__file__).resolve().parent.parent / "service"
 CREATED = "kolovibe.engagement.comment.created.v1"
@@ -85,6 +86,109 @@ class IntakeTests(TestCase):
         self.assertEqual((item.key, item.target_type, str(item.target_id), str(item.event_id)),
                          ("NT-CM", "comment", self.comment, self.event_id))
         self.assertTrue(NotificationDelivery.objects.filter(notification=item, channel="push").exists())
+
+    def test_source_provenance_and_target_context_survive_storage(self):
+        row = self.row(self.person)
+        self.receive(self.answer([row]))
+        item = Notification.objects.get()
+        self.assertEqual(item.target_context, row["target"]["context"])
+        self.assertEqual(notifications.item_view(item)["target"], row["target"])
+        self.assertEqual(item.source_context, {"producer": "engagement", "event_type": CREATED,
+                                              "aggregate_id": self.comment, "aggregate_version": 1})
+
+    def test_delivery_rechecks_current_owner_entitlement_and_rejects_changed_targets(self):
+        row = self.row(self.person)
+        self.receive(self.answer([row]))
+        item = Notification.objects.get()
+        for rows, allowed in (([row], True), ([], False), ([self.row(self.other)], False),
+                              ([{**row, "target": {**row["target"], "context": {}}}], False)):
+            with self.subTest(rows=rows):
+                self.answers = [self.answer(rows)]
+                with patch("service.internal_client.signed_internal_request", side_effect=self._request):
+                    self.assertIs(intake.delivery_allowed(item), allowed)
+
+    def test_missing_or_malformed_source_never_authorizes_a_source_owned_notice(self):
+        row = self.row(self.person)
+        self.receive(self.answer([row]))
+        item = Notification.objects.get()
+        for source in ({}, {"producer": "engagement"}, {"producer": "identity", "event_type": CREATED,
+                                                        "aggregate_id": self.comment, "aggregate_version": 1}):
+            item.source_context = source
+            with self.subTest(source=source), self.assertRaises(intake.ContractViolation):
+                intake.delivery_allowed(item)
+
+    def dispatch(self, answer, provider_outcome="ok", now=None):
+        providers = Mock()
+        providers.push.send.return_value = provider_outcome
+        self.answers = [answer]
+        with patch("service.internal_client.signed_internal_request", side_effect=self._request):
+            counts = notifications.dispatch_due(providers, now=now)
+        return counts, providers
+
+    def device(self):
+        session = LoginSession.objects.create(account=self.person, refresh_digest=uuid.uuid4().hex,
+                                               expires_at=timezone.now() + timedelta(days=1))
+        return NotificationDevice.objects.create(account=self.person, session=session, token="fixture-token",
+                                                  token_digest=notifications.token_digest("fixture-token"),
+                                                  platform="android", app_version="1", locale="en")
+
+    def test_dispatch_uses_fresh_signed_resolution_before_a_generic_push(self):
+        row = self.row(self.person)
+        self.receive(self.answer([row]))
+        self.device()
+        counts, providers = self.dispatch(self.answer([row]))
+        self.assertEqual(counts, {"delivered": 1})
+        item = Notification.objects.get()
+        providers.push.send.assert_called_once_with("fixture-token", "android", item.title,
+                                                    {"notification_id": str(item.id), "key": "NT-CM"})
+        providers.email.send.assert_not_called()
+        self.assertEqual(len(self.asked), 2)  # once at intake, once at dispatch
+
+    def test_owner_outage_delays_without_sending_then_a_revoked_recipient_is_suppressed(self):
+        self.receive(self.answer([self.row(self.person)]))
+        self.device()
+        counts, providers = self.dispatch(OSError("fixture owner unavailable"))
+        self.assertEqual(counts, {"queued": 1})
+        providers.push.send.assert_not_called()
+        delivery = NotificationDelivery.objects.get()
+        self.assertEqual((delivery.attempts, delivery.reason), (1, "source_unavailable"))
+        counts, providers = self.dispatch(self.answer([]), now=delivery.next_attempt_at)
+        self.assertEqual(counts, {"suppressed": 1})
+        providers.push.send.assert_not_called()
+        self.assertEqual(Notification.objects.count(), 1)
+
+    def test_provider_retry_rechecks_entitlement_instead_of_reusing_an_old_answer(self):
+        row = self.row(self.person)
+        self.receive(self.answer([row]))
+        self.device()
+        self.assertEqual(self.dispatch(self.answer([row]), "transient")[0], {"queued": 1})
+        delivery = NotificationDelivery.objects.get()
+        counts, providers = self.dispatch(self.answer([]), now=delivery.next_attempt_at)
+        self.assertEqual(counts, {"suppressed": 1})
+        providers.push.send.assert_not_called()
+        self.assertEqual(NotificationDelivery.objects.count(), 1)
+
+    def test_invalid_owner_answer_fails_without_contacting_a_provider(self):
+        self.receive(self.answer([self.row(self.person)]))
+        self.device()
+        counts, providers = self.dispatch(Answer({"unexpected": "fixture"}))
+        self.assertEqual(counts, {"failed": 1})
+        providers.push.send.assert_not_called()
+        self.assertEqual(NotificationDelivery.objects.get().reason, "source_context_invalid")
+
+    def test_opt_out_while_the_owner_lookup_is_in_flight_is_rechecked_before_send(self):
+        self.receive(self.answer([self.row(self.person)]))
+        self.device()
+        providers = Mock()
+
+        def owner_allows(*args, **kwargs):
+            NotificationPreferences.objects.create(account=self.person, categories={
+                "activity": {"inbox": True, "push": False, "email": False}})
+            return True
+
+        with patch.object(intake, "delivery_allowed", side_effect=owner_allows):
+            self.assertEqual(notifications.dispatch_due(providers), {"suppressed": 1})
+        providers.push.send.assert_not_called()
 
     def test_a_redelivered_fact_creates_nothing_twice(self):
         self.receive(self.answer([self.row(self.person)]))

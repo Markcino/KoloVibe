@@ -197,7 +197,7 @@ The first cross-service producer. Engagement's comment and follow facts now beco
 
 **Still open.**
 
-- **P3-OPEN-NT-1: recipients are resolved when the fact arrives, not again at delivery.** The catalogue asks for both. A notice queued for push or email is not re-resolved before it is sent. Identity's dispatcher already rechecks the account and the person's channel settings. The owner-side recheck is a later item.
+- **P3-OPEN-NT-1: implemented locally in the 6 December #309 delivery slice; staging acceptance remains NOT RUN.** Migration 0024 adds ids-only source provenance and typed target context to Notification. Engagement notices repeat the existing signed owner-resolution read before every provider attempt and compare recipient, template and complete typed target. Owner unavailability delays within the existing bounded dispatcher retry; malformed/refused context fails closed, and a removed recipient/changed target is suppressed. Older source-owned rows lacking provenance fail closed rather than guessing an event version. Current account, category preferences, template and channel switches are checked before and after the owner lookup; mandatory security defaults remain enforced. The prior statement that channel choices were already rechecked was inaccurate. This does not complete missing producers, the approved provider retry protocol, dispatcher isolation or device/provider/staging acceptance.
 - **Batch 5b:** the Moderation, Content and Creators facts and their reads.
 
 ## 7. Material engineering decisions
@@ -219,3 +219,20 @@ The first cross-service producer. Engagement's comment and follow facts now beco
 | P3-TD-16 | An owner asks Creators for a creator's account; Identity never resolves a creator itself | Owner decision of 2 December 2026 ("Owners ask Creators"). Engagement needs the account to drop self-notices and blocked pairs, so the read belongs where the fact is resolved |
 | P3-TD-17 | The `notification-context` reads are signed POSTs with a JSON body, not GETs with a query string | The internal request signature does not cover a query string, so event ids there could be altered in transit. The read changes nothing, so no idempotency key applies |
 | P3-TD-18 | Identity consumes the facts in a separate worker, on its own queue and capability, and accepts only signed messages | The erasure worker's queue and broker account stay untouched, and the notification path never accepts the legacy unsigned form |
+
+
+## 7. Notification delivery verification — 6 December 2026 (#309)
+
+The source-resolution patch is additive: Notification gains `source_context` and `target_context`, with no new public API, callback, provider or permission. The existing target response now preserves its validated context ids, so a comment target keeps its video id. Only the verified domain worker sets the source provenance in the intake transaction; the event payload, signature and recipient list are not retained. Identity-owned security/privacy notices continue through their own local checks.
+
+Regression coverage includes opt-out/template shutdown after enqueue, a switch changed during a batch, opt-out during an owner lookup, mandatory security defaults, unchanged or withdrawn entitlement, changed target context, malformed/missing provenance, unavailable owners and reauthorization on provider retry. The PostgreSQL foundation harness now verifies runtime-role JSON persistence and actual dispatch authorization with a disposable owner response. No external provider is contacted by these tests.
+
+Deployment remains separately gated. Apply migration 0024 through the migration owner before running the new dispatcher image; keep notification workers/capabilities closed until the approved broker/key/capacity/provider plan is executed. Rollback first stops dispatch and restores the prior image with the capability closed. Retain the additive columns and source records; do not drop them or enable the old unchecked delivery behavior. Issue #309 remains open for the catalogue's other producer/provider/isolation requirements and full acceptance.
+
+
+The same slice fixes verified retry drift from DEC-P2-24 O-E04-3: the former eight-attempt/fixed-delay sequence is replaced by the existing DEC-P2-21 ten-attempt/full-jitter helper. A failing-first outage test verifies the approved bounds, exactly ten failed sends and no eleventh send. This does not implement provider Retry-After, permanent-error classification or stable provider collapse ids; those catalogue items remain open.
+
+Local verification: 49 notification/intake tests passed with a test-only fast password hasher (production settings unchanged); the full Identity run before the final retry-bound correction ran 339 tests: 338 passed and one skipped. The twelve-service disposable TLS PostgreSQL foundation run passed 87 tests, including migration 0024 and the notification runtime-role persistence/authorization regression. Inventory/full-application-contract/shared-delivery-policy checks passed 53 tests. Migration drift check and focused Bandit checks passed. Exact-head CI and any later full-suite results are recorded on the PR/issue rather than inferred here. No staging, live provider, physical device or external assurance result is claimed.
+
+
+The final local Identity run on the initial delivery/retry patch ran 340 tests: **339 passed, 1 skipped** (test-only fast password hasher). A further failing-first PostgreSQL test reproduced NT-R-011's concurrent count-then-send race: two workers sent two pushes against a configured allowance of one. A recipient-scoped transaction advisory lock now covers owner resolution, the rate decision, provider send and recorded outcome; separate delivery-row locks alone were insufficient. The targeted real-TLS PostgreSQL Identity suite then passed **5/5**, including the concurrent-worker refusal. This is local runtime-role evidence, not deployed dispatcher-isolation or staging capacity evidence.
