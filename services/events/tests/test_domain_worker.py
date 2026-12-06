@@ -27,7 +27,8 @@ TIMEOUTS = {"KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "2",
 
 def worker():
     with patch.dict(os.environ, {"KOLOVIBE_ENV": "local", "KOLOVIBE_RABBITMQ_URL": BROKER_URL,
-                                 "KOLOVIBE_DEAD_LETTER_MODE": "publish", "KOLOVIBE_EVENT_TRUST": json.dumps(TRUST),
+                                 "KOLOVIBE_DEAD_LETTER_MODE": "publish",
+                                 "KOLOVIBE_EVENT_TRUST": json.dumps({**TRUST, "identity": TRUST["finance"]}),
                                  **TIMEOUTS}):
         from service import domain_worker
     return domain_worker

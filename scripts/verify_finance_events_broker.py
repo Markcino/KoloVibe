@@ -164,8 +164,13 @@ class FinanceEventsBrokerTests(unittest.TestCase):
             cls.broker.start()
             cls.finance_key, finance_public = keypair("finance-test-1")
             cls.points_key, points_public = keypair("points-test-1")
+            cls.identity_key, identity_public = keypair("identity-test-1")
             cls.rogue_key, _ = keypair("finance-test-1")  # same key id, a key Events does not trust
-            trust = {"finance": {"finance-test-1": finance_public}, "points": {"points-test-1": points_public}}
+            trust = {
+                "finance": {"finance-test-1": finance_public},
+                "points": {"points-test-1": points_public},
+                "identity": {"identity-test-1": identity_public},
+            }
             cls.env = child_environments(
                 cls.directory, cls.broker, cls.finance_key, trust,
                 {"finance": cls.finance_environment, "events": cls.events_environment},
