@@ -35,7 +35,7 @@ ADMIN_ONLY = CONSOLE_CHECKED | DELEGATED
 POSTING = {"profile-edit", "password-change", "revoke-session", "logout", "team", "creators",
            "moderation-videos-detail", "moderation-reports-detail", "moderation-appeals-detail",
            "moderation-videos-assign", "moderation-reports-assign", "moderation-appeals-assign",
-           "business-categories", "business-grants", "event-replay"} | BUSINESS_DETAILS
+           "business-categories", "business-grants", "event-replay", "comment-report", "comment-appeal"} | BUSINESS_DETAILS
 
 
 def route_table():

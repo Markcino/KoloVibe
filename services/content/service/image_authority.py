@@ -6,8 +6,7 @@ edit this exact subject now, and that domain answers with the subject's current 
 
 No owning domain exposes that interface yet, so AUTHORITIES is empty and every purpose fails closed with
 AuthorityUnavailable. Each domain's interface is a later reviewed slice: Events for `event_image`, Advertising for
-`ad_creative`, Business for `business_image`. `avatar_profile` has no assigned owner (DEC-P2-26, profile-photo
-decision D-3), so it stays closed whatever is registered.
+`ad_creative`, Business for `business_image`, and Identity for `avatar_profile` (DEC-P2-27 O7).
 
 An authority is a callable `(purpose, actor_id, subject_id) -> Decision`. Any exception it raises, and any answer
 that is not exactly a Decision, counts as unavailable, never as permission.

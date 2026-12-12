@@ -1,0 +1,14 @@
+{
+  "body": {
+    "transfer": {
+      "accepted_at": null,
+      "created_at": "2026-12-12T09:57:09.030954+00:00",
+      "direction": "outgoing",
+      "effective_at": null,
+      "id": "3314a9a2-9f23-45ea-a207-d25deb737380",
+      "offer_expires_at": "2026-12-19T09:57:09.029918+00:00",
+      "state": "offered"
+    }
+  },
+  "status": 201
+}

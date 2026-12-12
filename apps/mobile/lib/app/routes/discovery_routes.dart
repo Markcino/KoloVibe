@@ -65,6 +65,7 @@ Widget? discoveryRoute(RouteContext context) {
           device: deps.device,
           creators: deps.liveCreators,
           moderation: deps.moderationEnabled,
+          comments: deps.liveComments != null,
           repository: deps.liveVideos!,
           engagement: deps.liveAccount == null
               ? null

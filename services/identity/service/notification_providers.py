@@ -45,6 +45,9 @@ class NullEmail:
     def send(self, address, title):
         return "ok"
 
+    def send_message(self, address, subject, body):
+        return "ok"
+
 
 def _b64(raw):
     import base64
@@ -121,6 +124,15 @@ class SmtpEmail:
         try:
             send_mail(title, f"{title}.\n\n{EMAIL_FOOTER}\n", settings.DEFAULT_FROM_EMAIL, [address],
                       fail_silently=False)
+            return "ok"
+        except (smtplib.SMTPException, OSError) as error:
+            logger.warning("Notification email failed type=%s", type(error).__name__)
+            return "transient"
+
+    def send_message(self, address, subject, body):
+        """A complete, approved message (the #310 completion notice), sent as written."""
+        try:
+            send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [address], fail_silently=False)
             return "ok"
         except (smtplib.SMTPException, OSError) as error:
             logger.warning("Notification email failed type=%s", type(error).__name__)

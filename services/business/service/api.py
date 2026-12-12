@@ -176,4 +176,4 @@ def dispatch(request, operation):
         return _error(503, "Business service unavailable")
 
 
-from . import inquiries, listings, ownership, profiles, reviews, verification  # noqa: E402,F401  (registers the operations)
+from . import inquiries, lifecycle, listings, ownership, profiles, reviews, verification  # noqa: E402,F401  (registers the operations)

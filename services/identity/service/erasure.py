@@ -21,7 +21,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
-from . import events, notifications, retention_policy
+from . import completion_notice, events, notifications, retention_policy
 from .models import (AccessExport, Account, AccountHold, EmailVerification, ErasureJob, LoginSession, MfaChallenge,
                      NotificationPreferences, PasswordReset, PrivacyRequest, RecoveryCode, TotpFactor)
 from .security_audit import record
@@ -76,9 +76,10 @@ def deidentify(account):
     account.is_active = account.is_staff = False
     account.privacy_deactivation_request_id = None
     account.email_verified_at = None
+    account.age_confirmed_at = account.age_minimum_years = None
     account.role = Account.Role.VIEWER
     account.save(update_fields=["email", "display_name", "password", "is_active", "is_staff", "email_verified_at",
-                                "role", "privacy_deactivation_request_id"])
+                                "age_confirmed_at", "age_minimum_years", "role", "privacy_deactivation_request_id"])
     account.groups.clear()
     account.user_permissions.clear()
     for model in (TotpFactor, RecoveryCode, MfaChallenge, EmailVerification, PasswordReset, NotificationPreferences,
@@ -101,6 +102,7 @@ def _complete_if_ready(item):
     policy = retention_policy.current() if any(job.retained for job in jobs) else retention_policy.EMPTY
     if any(retention_policy.blocking(job.service, job.retained, policy) for job in jobs):
         return False
+    completion_notice.queue(item, account)  # #310: holds the address only until the notice is sent
     deidentify(account)
     PrivacyRequest.objects.filter(pk=item.pk).update(
         status=PrivacyRequest.Status.COMPLETED,

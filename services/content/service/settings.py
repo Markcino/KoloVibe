@@ -62,3 +62,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 if ENVIRONMENT == "staging":
     from staging_runtime import configure
     configure(globals())
+# DEC-P2-27 O7: ClamAV runs beside the sandboxed media worker and is reached only through this local socket file.
+# Empty means no scanner, and a policy that names clamav then rejects every image as scanner_unavailable.
+CONTENT_CLAMD_SOCKET = os.environ.get("KOLOVIBE_CLAMD_SOCKET", "")
+CONTENT_CLAMD_TIMEOUT_SECONDS = 30

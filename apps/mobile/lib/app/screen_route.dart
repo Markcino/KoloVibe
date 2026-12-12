@@ -1,6 +1,7 @@
 import '../core/network/api_client.dart';
 import '../features/advertising/advertising_screens.dart';
 import '../features/business/business_screens.dart';
+import '../features/comments/comment_screens.dart';
 import '../features/events/event_screens.dart';
 import '../features/notifications/notification_screens.dart';
 
@@ -14,17 +15,19 @@ class ScreenRoute {
   final String? returnEntityId;
 
   /// M-001 to M-108 are the designed creator-content screens, M-109 to M-144 the Business screens, with additional
-  /// implemented Events, Advertising and Notifications routes named by their domain classes.
+  /// implemented Events, Advertising, Notifications and Comments routes named by their domain classes.
   bool get valid =>
       screen >= 1 && screen <= 108 ||
       BusinessScreens.contains(screen) ||
       EventScreens.contains(screen) ||
       AdvertisingScreens.contains(screen) ||
-      NotificationScreens.contains(screen);
+      NotificationScreens.contains(screen) ||
+      CommentScreens.contains(screen);
   bool get isBusiness => BusinessScreens.contains(screen);
   bool get isEvents => EventScreens.contains(screen);
   bool get isAdvertising => AdvertisingScreens.contains(screen);
   bool get isNotifications => NotificationScreens.contains(screen);
+  bool get isComments => CommentScreens.contains(screen);
   String get name => '/mobile/M-${screen.toString().padLeft(3, '0')}';
 
   /// Owner decision SIM-02: a shared video link (`/open/videos/<id>`) that the

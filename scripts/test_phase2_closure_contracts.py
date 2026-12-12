@@ -992,16 +992,24 @@ class DecisionP2_24Tests(unittest.TestCase):
                         'business_event', 'still_to_select']:
             self.assertNotIn(retired, images)
             self.assertNotIn(retired, images['max_input_bytes'])
-        unmeasured = ['max_output_bytes', 'cpu_budget_seconds', 'memory_limit_bytes', 'scratch_limit_bytes',
-                      'upload_expiry_seconds', 'quarantine_retention_hours', 'derivative_variants', 'scanner_policy']
-        self.assertTrue(all(images[k] is None for k in unmeasured))
-        self.assertIsNone(images['additional_fail_closed_settings']['worker_concurrency'])
+        # DEC-P2-27 O7 set the formerly unmeasured keys; each live value equals the approved record.
+        approved = self.policy['dec_p2_27']['shared_images']
+        for key in ['max_output_bytes', 'cpu_budget_seconds', 'memory_limit_bytes', 'scratch_limit_bytes',
+                    'upload_expiry_seconds', 'quarantine_retention_hours']:
+            self.assertEqual(images[key], approved[key], key)
+        self.assertEqual(images['scanner_policy'], {'scanners': approved['scanners']})
+        self.assertEqual(images['additional_fail_closed_settings'],
+                         {'worker_concurrency': approved['worker_concurrency'],
+                          'idempotency_expiry_hours': approved['idempotency_expiry_hours']})
+        self.assertEqual([{k: v[k] for k in ('name', 'max_edge', 'format')} for v in images['derivative_variants']],
+                         approved['derivative_variants'])
         self.assertIn('not verified staging capacity', images['benchmark_candidates']['status'])
         self.assertEqual(images['max_frames'], 1)
         self.assertEqual(images['decoder_allowlist'], ['JPEG', 'PNG', 'WebP'])
         self.assertEqual(set(images['purposes']), set(purposes))
         self.assertFalse(any(v['capability_enabled'] for v in images['purposes'].values()))
         authority = self.api['x-shared-image-pipeline']['purpose_authority']
+        self.assertIn('Identity', authority['avatar_profile'])
         self.assertIn('fails closed', authority['avatar_profile'])
         self.assertEqual(set(authority), set(purposes))
 
@@ -1170,7 +1178,8 @@ class DecisionP2_27Tests(unittest.TestCase):
         self.assertEqual(block['audience']['minimum_age'], 18)
         # Live keys keep failing closed until an implementation PR moves a value with its code and tests.
         self.assertIsNone(policy['finance']['rounding_mode'])
-        self.assertIsNone(policy['shared_images']['scanner_policy'])
+        # O7 is the first block moved: its live keys now carry the approved values (issue 384).
+        self.assertEqual(policy['shared_images']['scanner_policy']['scanners'], block['shared_images']['scanners'])
 
 
 class ClosurePackageTests(unittest.TestCase):

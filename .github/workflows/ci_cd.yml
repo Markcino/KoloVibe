@@ -228,6 +228,100 @@ jobs:
           flutter test
       - name: Check generated package drift
         run: git diff --exit-code -- apps/mobile/pubspec.lock
+  android-release-build:
+    # C1: prove the Android release bundle builds on every PR and main. The bundle is signed with a throwaway key
+    # made inside this job and is never uploaded or distributed: the real upload key stays an owner secret
+    # (FP-DST DST-R-003), and store publication needs separate owner approval.
+    name: Android release build (verification only)
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'ci')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - name: Resolve exactly locked packages
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+      - name: Make a throwaway upload key for this run only
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          keystore="$RUNNER_TEMP/ci-throwaway-upload.jks"
+          alias_name=ci-throwaway
+          "$JAVA_HOME/bin/keytool" -genkeypair -noprompt -keystore "$keystore" -storetype PKCS12 \
+            -alias "$alias_name" -keyalg RSA -keysize 3072 -validity 1 \
+            -storepass "$password" -keypass "$password" -dname "CN=KoloVibe CI verification only"
+          {
+            echo "KOLOVIBE_ANDROID_UPLOAD_KEYSTORE=$keystore"
+            echo "KOLOVIBE_ANDROID_UPLOAD_KEYSTORE_PASSWORD=$password"
+            echo "KOLOVIBE_ANDROID_UPLOAD_KEY_ALIAS=$alias_name"
+            echo "KOLOVIBE_ANDROID_UPLOAD_KEY_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+      - name: Build the release app bundle
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          flutter build appbundle --release --dart-define=KOLOVIBE_API_URL=https://api.invalid/api/v1
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          # Write the report to a file: grep -q on a pipe can end jarsigner early (SIGPIPE) under pipefail, and
+          # the signer certificate is listed only with -verbose.
+          report="$RUNNER_TEMP/jarsigner-verify.txt"
+          "$JAVA_HOME/bin/jarsigner" -verify -verbose -certs "$bundle" > "$report"
+          grep -q "jar verified" "$report"
+          grep -q "CN=KoloVibe CI verification only" "$report"
+      - name: Discard the throwaway key and the bundle
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ci-throwaway-upload.jks" "$RUNNER_TEMP/jarsigner-verify.txt" apps/mobile/build/app/outputs/bundle/release/app-release.aab
+  ios-release-build:
+    # C1: prove the iOS release build compiles. No code signing, no archive, no upload: signing uses the owner's
+    # Apple Developer team, which is not configured here, and store publication needs separate owner approval.
+    name: iOS release build (no signing, verification only)
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'ci')
+    runs-on: macos-15
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - name: Resolve exactly locked packages
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+      - name: Select Xcode 26
+        # The locked video_player_avfoundation plugin uses Swift 6.2 concurrency syntax, which the image's default
+        # Xcode 16 compiler rejects. Pick the newest installed Xcode 26 and fail loudly if the image has none.
+        run: |
+          set -euo pipefail
+          xcode="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)"
+          test -n "$xcode" || { echo "::error::No Xcode 26 on this runner image"; exit 1; }
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+      - name: Build the release app without signing
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          flutter build ios --release --no-codesign --dart-define=KOLOVIBE_API_URL=https://api.invalid/api/v1
+          test -d build/ios/iphoneos/Runner.app
   osv:
     name: Python and Flutter dependency advisories / osv-scan
     if: github.event_name != 'workflow_dispatch' || inputs.operation == 'ci'

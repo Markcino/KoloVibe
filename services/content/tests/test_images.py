@@ -49,7 +49,7 @@ class PolicyTests(SimpleTestCase):
                 with self.assertRaises(image_policy.PolicyUnavailable):
                     image_policy.for_purpose(purpose)
 
-    def test_the_repository_provisional_policy_stays_closed_and_its_unmeasured_keys_fail_closed(self):
+    def test_the_repository_provisional_policy_stays_closed_and_a_null_key_fails_closed(self):
         import yaml
 
         block = yaml.safe_load((REPOSITORY / "docs/architecture/PHASE-02_Provisional_Policy.yaml").read_text())
@@ -60,15 +60,13 @@ class PolicyTests(SimpleTestCase):
                 with self.assertRaises(image_policy.PolicyUnavailable) as caught:
                     image_policy.for_purpose(purpose)
                 self.assertEqual(caught.exception.key, "purposes")
-        # Even with every flag forced open, the first null (unmeasured) key closes the pipeline: nothing is invented.
+        # DEC-P2-27 O7 moved the approved values into the live keys (O7PolicyTests checks each one). The capability
+        # flags are what keeps every purpose closed, and a later null still closes the pipeline by name.
         opened = dict(provisional, purposes={p: {"capability_enabled": True} for p in fx.PURPOSES})
-        with override_settings(CONTENT_IMAGE_POLICY=opened):
+        with override_settings(CONTENT_IMAGE_POLICY=dict(opened, max_output_bytes=None)):
             with self.assertRaises(image_policy.PolicyUnavailable) as caught:
                 image_policy.load()
         self.assertEqual(caught.exception.key, "max_output_bytes")
-        for key in ("max_output_bytes", "cpu_budget_seconds", "memory_limit_bytes", "scratch_limit_bytes",
-                    "upload_expiry_seconds", "quarantine_retention_hours", "derivative_variants", "scanner_policy"):
-            self.assertIsNone(provisional[key])
 
     def test_every_null_or_missing_key_closes_the_pipeline_and_is_named(self):
         for key in image_policy.KEYS:
@@ -418,7 +416,7 @@ class ImageSessionTests(SimpleTestCase):
 
 
 class ImageWriteGateTests(TestCase):
-    def test_writes_stay_closed_without_idempotency_and_retention(self):
+    def test_writes_stay_closed_without_an_approved_idempotency_expiry(self):
         actor, subject = uuid4(), uuid4()
         data = fx.png()
         asset = ImageAsset.objects.create(
@@ -436,7 +434,8 @@ class ImageWriteGateTests(TestCase):
             "complete": {"access_token": "fixture", "asset_id": str(asset.id)},
             "delete": {"access_token": "fixture", "asset_id": str(asset.id), "idempotency_key": "fixture-key-0002"},
         }
-        with override_settings(CONTENT_IMAGE_POLICY=fx.policy()), \
+        without_expiry = fx.policy(additional_fail_closed_settings={"worker_concurrency": 1})
+        with override_settings(CONTENT_IMAGE_POLICY=without_expiry), \
                 patch("service.images._session_actor", return_value=actor), \
                 patch.dict(image_authority.AUTHORITIES, {"events": Mock(return_value=Decision(True, 1))}, clear=True), \
                 patch("service.images.storage.sign_image_upload") as signer:
@@ -497,9 +496,6 @@ class ImageDeleteConcurrencyTests(SimpleTestCase):
 class ImageApiTests(TestCase):
     def setUp(self):
         # Exercise the recovered handlers independently of the closed write-readiness gate.
-        readiness = patch("service.images._require_write_readiness")
-        readiness.start()
-        self.addCleanup(readiness.stop)
         self.factory = RequestFactory()
         self.actor, self.subject = uuid4(), uuid4()
         self.revision = 7
@@ -545,6 +541,23 @@ class ImageApiTests(TestCase):
         response = self.call("intent", self.intent())
         self.assertEqual(response.status_code, 202, response.content)
         return ImageAsset.objects.get(pk=json.loads(response.content)["asset_id"])
+
+    # DEC-P2-27 O7: a key replays its first answer for 24 hours, then is refused rather than reused.
+    def test_an_intent_key_expires_after_the_approved_window(self):
+        first = self.created()
+        ImageAsset.objects.filter(pk=first.pk).update(created_at=timezone.now() - timedelta(hours=23, minutes=59))
+        self.assertEqual(self.call("intent", self.intent()).status_code, 202)
+        ImageAsset.objects.filter(pk=first.pk).update(created_at=timezone.now() - timedelta(hours=24))
+        response = self.call("intent", self.intent())
+        self.assertEqual((response.status_code, json.loads(response.content)["code"]), (409, "idempotency_expired"))
+        self.assertEqual(ImageAsset.objects.count(), 1)
+
+    def test_a_delete_receipt_expires_after_the_approved_window(self):
+        asset = self.created()
+        self.assertEqual(self.owned("delete", asset.id, idempotency_key="fixture-key-0002").status_code, 204)
+        ImageDeleteReceipt.objects.update(created_at=timezone.now() - timedelta(hours=25))
+        response = self.owned("delete", asset.id, idempotency_key="fixture-key-0002")
+        self.assertEqual((response.status_code, json.loads(response.content)["code"]), (409, "idempotency_expired"))
 
     def test_only_the_gateway_may_call(self):
         for caller in (None, "moderation", "events"):
@@ -1040,7 +1053,8 @@ class ImageProcessingTests(TestCase):
         waiting = self.asset(data)
         with self.assertRaises(image_processing.LeaseBusy):
             self.run_worker(waiting, data)
-        with override_settings(CONTENT_IMAGE_POLICY=fx.policy(additional_fail_closed_settings={"worker_concurrency": 2})):
+        with override_settings(CONTENT_IMAGE_POLICY=fx.policy(additional_fail_closed_settings={"worker_concurrency": 2,
+                                                                                         "idempotency_expiry_hours": 24})):
             self.assertEqual(self.run_worker(waiting, data)[0], "ready")
         busy.refresh_from_db()
         self.assertEqual(busy.state, "processing")
@@ -1203,3 +1217,128 @@ def zlib_rows(width, height):
     import zlib
 
     return zlib.compress(b"".join(b"\x00" + b"\x10" * (width * 3) for _ in range(height)))
+
+
+class FakeClamd:
+    """A clamd stand-in on a private Unix socket: records the INSTREAM bytes and answers one fixed verdict."""
+
+    def __init__(self, directory, answer):
+        import socket
+        import threading
+        self.path = str(Path(directory) / "clamd.sock")
+        self.answer, self.received = answer, b""
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(self.path)
+        self.server.listen(1)
+        self.thread = threading.Thread(target=self.serve, daemon=True)
+        self.thread.start()
+
+    def serve(self):
+        conn, _ = self.server.accept()
+        with conn:
+            buffer = b""
+            while not buffer.endswith(b"\0\0\0\0") or len(buffer) < 14:
+                part = conn.recv(65536)
+                if not part:
+                    break
+                buffer += part
+            assert buffer.startswith(b"zINSTREAM\0")
+            body, rest = b"", buffer[len(b"zINSTREAM\0"):]
+            while rest:
+                size = struct.unpack(">I", rest[:4])[0]
+                if size == 0:
+                    break
+                body, rest = body + rest[4:4 + size], rest[4 + size:]
+            self.received = body
+            conn.sendall(self.answer)
+        self.server.close()
+
+
+class ClamavScannerTests(SimpleTestCase):
+    """DEC-P2-27 O7: ClamAV in the worker, in addition to the structural screen; anything but clean fails closed."""
+
+    def scan_with(self, answer, data):
+        with TemporaryDirectory() as directory:
+            clamd = FakeClamd(directory, answer)
+            with override_settings(CONTENT_CLAMD_SOCKET=clamd.path, CONTENT_CLAMD_TIMEOUT_SECONDS=5):
+                try:
+                    image_inspection.scan(data, ("content_structural_v1", "clamav"))
+                    outcome = None
+                except Rejected as error:
+                    outcome = error.reason
+            clamd.thread.join(5)
+            return outcome, clamd.received
+
+    def test_a_clean_verdict_passes_and_the_exact_bytes_are_streamed(self):
+        data = fx.png(200, 150)
+        outcome, received = self.scan_with(b"stream: OK\0", data)
+        self.assertIsNone(outcome)
+        self.assertEqual(received, data)
+
+    def test_a_match_is_rejected_and_errors_are_unavailable(self):
+        data = fx.png()
+        self.assertEqual(self.scan_with(b"stream: Eicar-Signature FOUND\0", data)[0], "scanner_rejected")
+        for answer in (b"INSTREAM size limit exceeded. ERROR\0", b"stream: OK but odd\0", b"\0", b""):
+            self.assertEqual(self.scan_with(answer, data)[0], "scanner_unavailable", answer)
+
+    def test_no_socket_or_a_relative_path_is_unavailable_never_clean(self):
+        for path in ("", "relative.sock", "/nonexistent/clamd.sock"):
+            with override_settings(CONTENT_CLAMD_SOCKET=path), self.assertRaises(Rejected) as caught:
+                image_inspection.scan(fx.png(), ("content_structural_v1", "clamav"))
+            self.assertEqual(caught.exception.reason, "scanner_unavailable", path)
+
+    def test_the_structural_screen_runs_first_so_clamav_never_sees_active_content(self):
+        hostile = fx.png(extra=[(b"tEXt", b"Comment\x00<script>x</script>")])
+        with patch("service.clamav.scan_bytes") as clam, self.assertRaises(Rejected) as caught:
+            image_inspection.scan(hostile, ("content_structural_v1", "clamav"))
+        self.assertEqual(caught.exception.reason, "scanner_rejected")
+        clam.assert_not_called()
+
+
+class O7PolicyTests(SimpleTestCase):
+    def test_clamav_is_never_the_only_scanner_and_runs_after_the_structural_screen(self):
+        with override_settings(CONTENT_IMAGE_POLICY=fx.policy(scanner_policy={"scanners": ["clamav"]})):
+            with self.assertRaises(image_policy.PolicyUnavailable):
+                image_policy.load()
+        both = fx.policy(scanner_policy={"scanners": ["clamav", "content_structural_v1"]})
+        with override_settings(CONTENT_IMAGE_POLICY=both):
+            self.assertEqual(image_policy.load().scanners, ("content_structural_v1", "clamav"))
+
+    def test_an_absent_or_invalid_idempotency_expiry_closes_the_pipeline(self):
+        for extra in ({"worker_concurrency": 1}, {"worker_concurrency": 1, "idempotency_expiry_hours": 0},
+                      {"worker_concurrency": 1, "idempotency_expiry_hours": "24"}):
+            with override_settings(CONTENT_IMAGE_POLICY=fx.policy(additional_fail_closed_settings=extra)):
+                with self.assertRaises(image_policy.PolicyUnavailable):
+                    image_policy.load()
+
+    def test_the_avatar_belongs_to_identity_and_stays_closed_until_it_registers(self):
+        self.assertEqual(image_policy.PURPOSE_OWNERS["avatar_profile"], "identity")
+        actor, subject = uuid4(), uuid4()
+        with patch.dict(image_authority.AUTHORITIES, {}, clear=True):
+            with self.assertRaises(image_authority.AuthorityUnavailable):
+                image_authority.authorize("avatar_profile", actor, subject)
+        with patch.dict(image_authority.AUTHORITIES, {"identity": Mock(return_value=Decision(True, 3))}, clear=True):
+            self.assertEqual(image_authority.authorize("avatar_profile", actor, subject), Decision(True, 3))
+
+    def test_the_approved_values_are_the_live_keys(self):
+        import yaml
+        root = Path(__file__).resolve().parents[3]
+        policy = yaml.safe_load((root / "docs/architecture/PHASE-02_Provisional_Policy.yaml").read_text())
+        live = {key: value for key, value in policy["shared_images"].items()}
+        with override_settings(CONTENT_IMAGE_POLICY=dict(live, purposes={
+                p: {"capability_enabled": True} for p in image_policy.PURPOSES})):
+            loaded = image_policy.load()
+        approved = policy["dec_p2_27"]["shared_images"]
+        self.assertEqual((loaded.max_output_bytes, loaded.memory_limit_bytes, loaded.cpu_budget_seconds,
+                          loaded.scratch_limit_bytes, loaded.upload_expiry_seconds, loaded.quarantine_retention_hours,
+                          loaded.worker_concurrency, loaded.idempotency_expiry_hours),
+                         (approved["max_output_bytes"], approved["memory_limit_bytes"], approved["cpu_budget_seconds"],
+                          approved["scratch_limit_bytes"], approved["upload_expiry_seconds"],
+                          approved["quarantine_retention_hours"], approved["worker_concurrency"],
+                          approved["idempotency_expiry_hours"]))
+        self.assertEqual([(v.name, v.max_edge, v.format) for v in loaded.derivative_variants],
+                         [(v["name"], v["max_edge"], v["format"]) for v in approved["derivative_variants"]])
+        self.assertEqual(set(loaded.scanners), set(approved["scanners"]))
+        # Every purpose stays closed in the committed file.
+        self.assertFalse(any(p["capability_enabled"] for p in policy["shared_images"]["purposes"].values()))
+

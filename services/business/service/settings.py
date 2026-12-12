@@ -57,3 +57,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 if ENVIRONMENT == "staging":
     from staging_runtime import configure
     configure(globals())
+
+
+def _days(name, default):
+    """A whole number of days from the environment, never below one (DEC-P2-27 O9 windows)."""
+    return max(1, int(os.environ.get(name, str(default))))
+
+
+BUSINESS_TRANSFER_CANCEL_DAYS = _days("KOLOVIBE_BUSINESS_TRANSFER_CANCEL_DAYS", 7)
+BUSINESS_CLOSURE_REVERSIBLE_DAYS = _days("KOLOVIBE_BUSINESS_CLOSURE_REVERSIBLE_DAYS", 14)
+BUSINESS_CLOSED_INQUIRY_DAYS = _days("KOLOVIBE_BUSINESS_CLOSED_INQUIRY_DAYS", 90)

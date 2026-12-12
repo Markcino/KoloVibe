@@ -35,6 +35,7 @@ Widget? settingsRoute(RouteContext context) {
         repository: LiveSettingsRepository(account),
         account: account,
         device: deps.device,
+        comments: deps.liveComments != null,
       ),
     79 => LiveAccountScreen(
           repository: account,

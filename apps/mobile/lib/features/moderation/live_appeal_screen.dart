@@ -46,6 +46,11 @@ class _LiveAppealScreenState extends State<LiveAppealScreen> {
   ModerationReceipt? receipt;
   bool get sent => receipt != null;
 
+  /// #154: a copyright takedown is contested with a counter-notice, which also needs the accuracy confirmation.
+  bool accurate = false;
+  bool showAccuracyError = false;
+  String? _counterKey, _counterPayload;
+
   String? get videoId => widget.route.entityId;
 
   @override
@@ -80,13 +85,26 @@ class _LiveAppealScreenState extends State<LiveAppealScreen> {
         !(form.currentState?.validate() ?? false)) {
       return;
     }
+    final counter = isCopyrightTakedown(notice);
+    if (counter && !accurate) {
+      setState(() => showAccuracyError = true);
+      return;
+    }
     setState(() {
       sending = true;
       sendFailure = null;
     });
     try {
-      final result = await widget.moderation
-          .appeal(videoId: videoId!, reason: statement.text.trim());
+      final text = statement.text.trim();
+      if (counter && _counterPayload != text) {
+        // One key per statement: a lost answer replays, an edited statement is a new attempt.
+        _counterKey = LiveModerationRepository.newIdempotencyKey();
+        _counterPayload = text;
+      }
+      final result = counter
+          ? await widget.moderation
+              .counterNotice(videoId: videoId!, reason: text, key: _counterKey!)
+          : await widget.moderation.appeal(videoId: videoId!, reason: text);
       if (!mounted) return;
       statement.clear();
       setState(() => receipt = result);
@@ -139,7 +157,11 @@ class _LiveAppealScreenState extends State<LiveAppealScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const KoloMedallion(KoloIcons.circleCheck),
         const SizedBox(height: 20),
-        const KoloHeadline('Review request received.', size: 26),
+        KoloHeadline(
+            resource?.value != null && isCopyrightTakedown(resource!.value!)
+                ? 'Counter-notice received.'
+                : 'Review request received.',
+            size: 26),
         const SizedBox(height: 12),
         Text(
             'A reviewer who was not part of the first decision will read your statement.',
@@ -230,6 +252,7 @@ class _LiveAppealScreenState extends State<LiveAppealScreen> {
     final appeal = notice.appeal;
     final local = MaterialLocalizations.of(context);
     final eligible = notice.appealable && appeal == null;
+    final counter = isCopyrightTakedown(notice);
     if (receipt case final done?) return _receipt(context, done);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -239,7 +262,7 @@ class _LiveAppealScreenState extends State<LiveAppealScreen> {
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           KoloHeadline(
               eligible
-                  ? 'Ask for a review.'
+                  ? (counter ? 'Send a counter-notice.' : 'Ask for a review.')
                   : 'Review options depend on policy.',
               size: 26),
           const SizedBox(height: 16),
@@ -266,11 +289,19 @@ class _LiveAppealScreenState extends State<LiveAppealScreen> {
                     'This screen does not submit an appeal. Check the decision notice for permitted next steps.',
                 icon: Icons.lock_outline),
           ] else ...[
-            const KoloNote(
-                title: 'This decision can be reviewed',
-                message:
-                    'You can send one review request. A reviewer who was not part of the first decision will read your statement.',
-                icon: Icons.fact_check_outlined),
+            if (counter)
+              const KoloNote(
+                  key: ValueKey('counter-notice-intro'),
+                  title: 'This video was removed after a copyright claim',
+                  message:
+                      'If you believe it was removed by mistake, for example because you own the work or have permission to use it, explain why and give any evidence. A reviewer who did not make the removal decision will read it. Knowingly false counter-notices may lead to restrictions on your account.',
+                  icon: Icons.copyright_outlined)
+            else
+              const KoloNote(
+                  title: 'This decision can be reviewed',
+                  message:
+                      'You can send one review request. A reviewer who was not part of the first decision will read your statement.',
+                  icon: Icons.fact_check_outlined),
             if (sendFailure != null)
               KoloNote(
                   key: const ValueKey('appeal-failure'),
@@ -291,13 +322,35 @@ class _LiveAppealScreenState extends State<LiveAppealScreen> {
                 validator: (value) => (value ?? '').trim().length < 10
                     ? 'Write at least 10 characters.'
                     : null),
+            if (counter)
+              CheckboxListTile(
+                key: const ValueKey('counter-notice-accuracy'),
+                value: accurate,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: sending
+                    ? null
+                    : (v) => setState(() {
+                          accurate = v ?? false;
+                          showAccuracyError = false;
+                        }),
+                title: Text(
+                    'I confirm that the information in this counter-notice is accurate.',
+                    style: KoloVibeText.body(13, height: 1.4)),
+                subtitle: showAccuracyError
+                    ? Text('Confirm that your counter-notice is accurate to send it.',
+                        style: KoloVibeText.body(12, color: KoloVibeColors.red))
+                    : null,
+              ),
             FilledButton(
                 onPressed: sending ? null : _send,
                 child: Text(sending
                     ? 'Sending…'
-                    : sendFailure == null
-                        ? 'Send review request'
-                        : 'Try again')),
+                    : sendFailure != null
+                        ? 'Try again'
+                        : counter
+                            ? 'Send counter-notice'
+                            : 'Send review request')),
             const SizedBox(height: 12),
           ],
           OutlinedButton(
