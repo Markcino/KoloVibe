@@ -3633,6 +3633,198 @@ paths:
           description: Moderation temporarily unavailable
       x-capability: moderation
       x-service-owner: moderation
+  /moderation/photos:
+    get:
+      tags:
+      - Moderation
+      summary: List new profile photos awaiting review
+      operationId: get_profile_photo_review_queue
+      x-implementation: local
+      x-required-roles:
+      - moderator
+      - administrator
+      description: D-10 (DEC-P2-28, owner choice of 12 December 2026). Requires a live MFA-verified reviewer session
+        with a verified email. A moderator needs the photos queue grant; administrators always may. Items never
+        name the photo's owner. Closed on staging until a profile_photos capability is approved.
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: One page of pending photos, in id order
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: '#/components/schemas/ProfilePhotoReviewItem'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    format: uuid
+        '400':
+          description: Invalid moderation request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role, MFA, verified email or photos queue grant missing
+        '503':
+          description: Moderation temporarily unavailable
+      x-capability: profile_photos
+      x-mfa-required: true
+      x-service-owner: moderation
+  /moderation/photos/{photo_id}:
+    get:
+      tags:
+      - Moderation
+      summary: Read one profile photo with a short-lived preview
+      operationId: get_profile_photo_review_detail
+      x-implementation: local
+      x-required-roles:
+      - moderator
+      - administrator
+      description: D-10. The read is audited as moderation.reviewer_read on subject type profile_photo. While the
+        photo is pending, preview_url is a signed link that expires within expires_in seconds (at most 300); otherwise
+        both are null. The owner's identity is not returned.
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The photo and, while pending, its preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilePhotoReviewDetail'
+        '400':
+          description: Invalid moderation request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role, MFA, verified email or photos queue grant missing
+        '404':
+          description: Photo not found
+        '503':
+          description: Moderation or the preview temporarily unavailable
+      x-capability: profile_photos
+      x-mfa-required: true
+      x-service-owner: moderation
+  /moderation/photos/{photo_id}/decisions:
+    post:
+      tags:
+      - Moderation
+      summary: Approve or reject a new profile photo
+      operationId: post_profile_photo_decision
+      x-implementation: local
+      x-required-roles:
+      - moderator
+      - administrator
+      description: D-10. Approval makes the photo the account's profile photo and replaces an earlier approved one;
+        rejection needs a reason code. Moderation records the decision before Identity applies it, so a replay with
+        the same Idempotency-Key is applied once, and a replay with different content is 409 idempotency_conflict.
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{16,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - action
+              - reason_code
+              - policy_version
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - approve
+                  - reject
+                reason_code:
+                  type:
+                  - string
+                  - 'null'
+                  enum:
+                  - spam
+                  - harassment
+                  - copyright
+                  - harmful
+                  - other
+                  - null
+                  description: Null for approve; required for reject.
+                policy_version:
+                  type: string
+                  pattern: ^[a-z][a-z0-9_]{0,79}$
+      responses:
+        '200':
+          description: Decision applied
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - id
+                - photo_id
+                - action
+                - status
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  photo_id:
+                    type: string
+                    format: uuid
+                  action:
+                    type: string
+                    enum:
+                    - approve
+                    - reject
+                  status:
+                    type: string
+                    enum:
+                    - applied
+        '400':
+          description: Invalid moderation request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role, MFA, verified email or photos queue grant missing (code assignment_required)
+        '409':
+          description: photo_changed, decision_in_progress or idempotency_conflict
+        '503':
+          description: Moderation temporarily unavailable
+      x-capability: profile_photos
+      x-mfa-required: true
+      x-service-owner: moderation
   /moderation/appeals:
     get:
       tags:
@@ -40653,6 +40845,60 @@ components:
           oneOf:
           - $ref: '#/components/schemas/EditValues'
           - type: 'null'
+    ProfilePhotoReviewItem:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - state
+      - submitted_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - pending
+        submitted_at:
+          type: string
+          format: date-time
+    ProfilePhotoReviewDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - state
+      - submitted_at
+      - preview_url
+      - expires_in
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+          - withdrawn
+          - replaced
+          - removed
+        submitted_at:
+          type: string
+          format: date-time
+        preview_url:
+          type:
+          - string
+          - 'null'
+          format: uri
+        expires_in:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 300
     EditQueueItem:
       type: object
       additionalProperties: false

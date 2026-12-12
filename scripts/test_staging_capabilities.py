@@ -31,6 +31,9 @@ NO_ROUTES = {("engagement", "points"), ("creators", "account_management"), ("mod
 IMAGE_ROUTES = {("identity", "/internal/auth/image-session"), ("identity", "/internal/avatar/authority"),
                 ("identity", "/internal/auth/profile-photo"), ("content", "/internal/image-attachments"),
                 ("identity", "/internal/moderation/profile-photos"), ("content", "/internal/image-reads"),
+                # D-10: the Gateway profile photo review routes stay closed until a staging capability is approved.
+                ("gateway", "/api/v1/moderation/photos"), ("gateway", "/api/v1/moderation/photos/<photo_id>"),
+                ("gateway", "/api/v1/moderation/photos/<photo_id>/decisions"),
                 *(("content", f"/internal/images/{operation}") for operation in ("intent", "complete", "delete", "status"))}
 EVENT_REPLAY_ROUTES = {
     ("gateway", "/api/v1/admin/event-replay"),

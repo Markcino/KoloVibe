@@ -29,6 +29,7 @@ CAPABILITIES = frozenset({
     "advertising_admin",
     "notifications",
     "event_replay",
+    "profile_photos",
 })
 BUSINESS_STAGING_CAPABILITY = "business"
 BUSINESS_ROUTE_CAPABILITIES = frozenset({
@@ -66,6 +67,8 @@ def _local(name):
         "advertising_admin": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
         "notifications": True,
         "event_replay": getattr(settings, "LOCAL_EVENT_REPLAY_ENABLED", False),
+        # D-10: profile photo routes; staging opens them only through a reviewed capability.
+        "profile_photos": True,
     }[name]
 
 

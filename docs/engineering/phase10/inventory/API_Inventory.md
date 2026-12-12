@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **493 contract operations**, including planned operations. By `x-implementation` marker: local 331, local-only 3, planned 148, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **496 contract operations**, including planned operations. By `x-implementation` marker: local 334, local-only 3, planned 148, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,7 +9,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 437 |
+| bearerAuth | 440 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
 | serviceIdentity | 20 |
@@ -29,7 +29,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Finance | 78 |
 | Identity | 36 |
 | Internal Events | 10 |
-| Moderation | 24 |
+| Moderation | 27 |
 | Notifications | 15 |
 | Operations | 4 |
 | Points | 9 |
@@ -547,6 +547,9 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /moderation/edits/{revision_id} | Moderation | bearerAuth | moderator, administrator | local | get_video_edit_review_detail | moderation | moderation |
 | POST | /moderation/edits/{revision_id}/decisions | Moderation | bearerAuth | moderator, administrator | local | post_video_edit_decision | moderation | moderation |
 | POST | /videos/{video_id}/appeals | Moderation | bearerAuth | viewer, creator | local | post_pilot_video_appeal | moderation | moderation |
+| GET | /moderation/photos | Moderation | bearerAuth | moderator, administrator | local | get_profile_photo_review_queue | moderation | profile_photos |
+| GET | /moderation/photos/{photo_id} | Moderation | bearerAuth | moderator, administrator | local | get_profile_photo_review_detail | moderation | profile_photos |
+| POST | /moderation/photos/{photo_id}/decisions | Moderation | bearerAuth | moderator, administrator | local | post_profile_photo_decision | moderation | profile_photos |
 | GET | /moderation/appeals | Moderation | bearerAuth | moderator, administrator | local | get_pilot_appeal_queue | moderation | moderation |
 | POST | /moderation/appeals/{appeal_id}/decisions | Moderation | bearerAuth | moderator, administrator | local | post_pilot_appeal_decision | moderation | moderation |
 | GET | /creators/me/videos/{video_id}/notice | Moderation | bearerAuth | creator | local | getOwnVideoNotice | moderation | moderation |

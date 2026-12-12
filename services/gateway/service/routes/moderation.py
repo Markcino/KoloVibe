@@ -64,4 +64,13 @@ def patterns():
     for kind, operation in (("videos", "video_detail"), ("reports", "report_detail"), ("appeals", "appeal_detail")):
         routes.append(path(f"api/v1/moderation/{kind}/<uuid:target_id>", moderation_endpoint, {"operation": operation}))
     routes.append(path("api/v1/moderation/previews/<uuid:target_id>", moderation_endpoint, {"operation": "preview"}))
+    if enabled("profile_photos"):
+        # D-10: new profile photos are reviewed in the moderation queue, as comments are.
+        from .. import photo_review
+        routes += [
+            path("api/v1/moderation/photos", photo_review.photo_queue, name="review-photo-queue"),
+            path("api/v1/moderation/photos/<uuid:photo_id>", photo_review.photo_context, name="review-photo"),
+            path("api/v1/moderation/photos/<uuid:photo_id>/decisions", photo_review.photo_decision,
+                 name="decide-photo"),
+        ]
     return routes + audit_routes
