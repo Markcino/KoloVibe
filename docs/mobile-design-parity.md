@@ -15,18 +15,20 @@ Baseline: `main` at `c8df78b`. Branches: `claude/gracious-darwin-a9a0c3` (harnes
 
 ## Decisions and gaps
 
-| ID | Screen(s) | Finding | Decision needed |
+The owner decided D-1 to D-10 on 12 December 2026 ([DEC-P2-28](governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-28--owner-approval-of-the-figma-parity-recommendations-d-1-to-d-10)). The last column records the decision; the finding column is the state when the review was written.
+
+| ID | Screen(s) | Finding | Owner decision (DEC-P2-28) |
 | --- | --- | --- | --- |
-| D-1 | M-006, M-010 | The identity service emails `secrets.token_urlsafe(48)`: a 64-character token, not six digits. | Product/security: either issue a short numeric code with attempt limits (ADR-013 change) or redesign the entry. Until then the boxed single field is used. |
-| D-2 | M-045 | `PATCH /videos/{id}` accepts `cover_time_ms` only; no frame thumbnails and the duration is unknown before processing. | Approve a frame-sprite/thumbnail endpoint, or accept the cover-moment slider in Edit details as the design. |
-| D-3 | M-034 | The design shows a Data Saver sheet and “lower-data playback”. R1 has one FFmpeg rendition. | Design: replace with a slow-connection state; or add renditions (outside R1). |
-| D-4 | M-019 | Curated hero and “Curated collection” label have no endpoint. | Confirm the “Latest original” adaptation, or add curation. |
-| D-5 | M-021 | Recent searches are personal data. | Privacy review before device-local history with a Clear control. |
-| D-6 | M-027 | No per-creator popularity; the service has global trending only. | Accept “Trending” or add a per-creator popular sort. |
-| D-7 | M-078 | The server-eligible statement form has no export. | Design approval of the form; server gating is unchanged. |
-| D-8 | Brand | In-app emblem now follows the approved Figma node (red play mark). Launcher icons remain the owner-supplied logo (`docs/mobile-ui-implementation.md`). | Owner: confirm one mark for both. |
-| D-9 | Plays | Public video JSON carries no play count; analytics are creator-only. Duration **is** carried (`duration_ms`/`duration_seconds`) and is now shown. | Approve a public view count if plays should appear on cards. |
-| D-10 | Photos | No profile-photo endpoint; photo moderation pending. | Product/moderation policy. |
+| D-1 | M-006, M-010 | The identity service emails `secrets.token_urlsafe(48)`: a 64-character token, not six digits. | Build a six-digit numeric code with expiry, attempt and rate limits (ADR-013 amendment); the email link keeps the long token. Until it lands the boxed single field is used. |
+| D-2 | M-045 | `PATCH /videos/{id}` accepts `cover_time_ms` only; no frame thumbnails and the duration is unknown before processing. | Accepted as built: the cover-moment slider in Edit details is the go-live design. |
+| D-3 | M-034 | The design shows a Data Saver sheet and “lower-data playback”. R1 has one FFmpeg rendition. | Accepted as built: the slow-connection state replaces the Data Saver sheet. |
+| D-4 | M-019 | Curated hero and “Curated collection” label have no endpoint. | Accepted as built: “Latest original” stays for go-live. |
+| D-5 | M-021 | Recent searches are personal data. | Build device-local history, at most 10, with Clear and cleared on sign-out; off until the privacy notice describes it. |
+| D-6 | M-027 | No per-creator popularity; the service has global trending only. | Accepted as built: “Trending”. |
+| D-7 | M-078 | The server-eligible statement form has no export. | Accepted as built: the form is approved; server gating unchanged. |
+| D-8 | Brand | In-app emblem now follows the approved Figma node (red play mark). Launcher icons remain the owner-supplied logo (`docs/mobile-ui-implementation.md`). | Build one mark for emblem and launcher after the owner chooses it. |
+| D-9 | Plays | Public video JSON carries no play count; analytics are creator-only. Duration **is** carried (`duration_ms`/`duration_seconds`) and is now shown. | Accepted as built: no public play counts at go-live. |
+| D-10 | Photos | No profile-photo endpoint; photo moderation pending. | Build on the O7 image pipeline (Identity authority, ClamAV, moderator review before public), subject to moderation-policy confirmation. |
 
 Resolved by this work (the register previously listed them as gaps): creator **handle** on the player caption (`GET /creators/{id}`), public **duration**, and **analytics** (`GET /creators/me/analytics`, `/creators/me/videos/{id}/analytics`, now live as M-058–M-060 and the Studio card).
 
