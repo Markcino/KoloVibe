@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'route_context.dart';
 import '../../features/account/live_account_flow.dart';
+import '../../features/comments/comment_screens.dart';
 import '../../features/notifications/notification_screens.dart';
 import '../../features/events/event_screens.dart';
 import '../../features/advertising/advertising_screens.dart';
@@ -21,6 +22,8 @@ Widget? accountRoute(RouteContext context) {
                 context.dependencies.liveEvents != null ||
             AdvertisingScreens.contains(destination) &&
                 context.dependencies.liveAdvertising != null ||
+            CommentScreens.contains(destination) &&
+                context.dependencies.liveComments != null ||
             destination == 36 &&
                 context.dependencies.creatorOnboardingEnabled ||
             destination == 37 &&

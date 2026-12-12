@@ -63,7 +63,8 @@ Widget? creatorRoute(RouteContext context) {
           videoId: route.entityId!,
           repository: deps.liveContent!,
           catalog: context.catalog,
-          analytics: account == null ? null : LiveAnalyticsRepository(account)),
+          analytics: account == null ? null : LiveAnalyticsRepository(account),
+          comments: deps.liveComments != null),
     // M-041 is the entry; M-042–M-044 are its file, check and story steps.
     41 ||
     42 ||
