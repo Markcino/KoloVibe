@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **486 contract operations**, including planned operations. By `x-implementation` marker: local 324, local-only 3, planned 148, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **493 contract operations**, including planned operations. By `x-implementation` marker: local 331, local-only 3, planned 148, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,7 +9,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 430 |
+| bearerAuth | 437 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
 | serviceIdentity | 20 |
@@ -20,7 +20,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | --- | --- |
 | Administration | 25 |
 | Advertising | 77 |
-| Business | 57 |
+| Business | 64 |
 | Content | 18 |
 | Creators | 14 |
 | Discovery | 1 |
@@ -157,6 +157,13 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /me/businesses/{business_id}/members/invitations | Business | bearerAuth | viewer, creator | local | post_my_business_staff_invitation | business | business_owner |
 | DELETE | /me/businesses/{business_id}/members/invitations/{invitation_id} | Business | bearerAuth | viewer, creator | local | delete_my_business_staff_invitation | business | business_owner |
 | DELETE | /me/businesses/{business_id}/members/{member_id} | Business | bearerAuth | viewer, creator | local | delete_my_business_member | business | business_owner |
+| GET | /me/businesses/{business_id}/transfer | Business | bearerAuth | viewer, creator | local | get_my_business_transfer | business | business_owner |
+| POST | /me/businesses/{business_id}/transfer | Business | bearerAuth | viewer, creator | local | post_my_business_transfer | business | business_owner |
+| POST | /me/businesses/{business_id}/transfer/accept | Business | bearerAuth | viewer, creator | local | post_my_business_transfer_accept | business | business_owner |
+| POST | /me/businesses/{business_id}/transfer/cancel | Business | bearerAuth | viewer, creator | local | post_my_business_transfer_cancel | business | business_owner |
+| GET | /me/businesses/{business_id}/closure | Business | bearerAuth | viewer, creator | local | get_my_business_closure | business | business_owner |
+| POST | /me/businesses/{business_id}/closure | Business | bearerAuth | viewer, creator | local | post_my_business_closure | business | business_owner |
+| POST | /me/businesses/{business_id}/closure/reopen | Business | bearerAuth | viewer, creator | local | post_my_business_closure_reopen | business | business_owner |
 | POST | /me/businesses/{business_id}/leave | Business | bearerAuth | viewer, creator | local | post_my_business_leave | business | business_owner |
 | POST | /me/business-invitations/redeem | Business | bearerAuth | viewer, creator | local | post_business_invitation_redeem | business | business_owner |
 | PUT | /admin/business-registration-grants/{account_id} | Business | bearerAuth | administrator | local | put_business_registration_grant | business | business_review_admin |

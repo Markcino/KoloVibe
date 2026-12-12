@@ -29,6 +29,12 @@ def patterns():
             route("me/businesses/<uuid:business_id>/listing", GET="listing_status"),
             route("me/businesses/<uuid:business_id>/listing/publish", POST="listing_publish"),
             route("me/businesses/<uuid:business_id>/listing/unpublish", POST="listing_unpublish"),
+            # DEC-P2-27 O9: ownership transfer and closure, each with Identity step-up where the service requires it.
+            route("me/businesses/<uuid:business_id>/transfer", GET="transfer_get", POST="transfer_offer"),
+            route("me/businesses/<uuid:business_id>/transfer/accept", POST="transfer_accept"),
+            route("me/businesses/<uuid:business_id>/transfer/cancel", POST="transfer_cancel"),
+            route("me/businesses/<uuid:business_id>/closure", GET="closure_get", POST="business_close"),
+            route("me/businesses/<uuid:business_id>/closure/reopen", POST="business_reopen"),
         ]
     if enabled("business_discovery"):
         from ..business import business_endpoint

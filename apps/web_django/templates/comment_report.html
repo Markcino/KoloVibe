@@ -1,0 +1,28 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="detail-header"><p class="eyebrow">Review item</p><h1>{{ title }}</h1>
+<span class="status-chip" data-state="{{ comment.state }}">{{ comment.state|title }}</span>
+<span class="status-chip">Author standing: {{ context.author_standing|human_label }}</span></div>
+<a class="button button-outline" href="{% url 'comment-reports' %}"><span class="icon-flip">{% include 'icon.html' with name='arrow' %}</span>Back to queue</a></div>
+<section class="panel" aria-labelledby="comment-title"><div class="section-heading"><div><p class="eyebrow">Evidence</p><h2 id="comment-title">The comment</h2></div></div>
+<dl><dt>Comment</dt><dd>{{ comment.id }}</dd>
+<dt>Text</dt><dd class="comment-text">{% if comment.text %}{{ comment.text }}{% else %}<span class="supporting-text">No text: the comment is {{ comment.state }}.</span>{% endif %}</dd>
+<dt>Author</dt><dd>{% if comment.author %}{{ comment.author.display_name }}{% else %}Not shown{% endif %} · standing {{ context.author_standing|human_label }}</dd>
+<dt>Posted</dt><dd><time datetime="{{ comment.created_at }}">{{ comment.created_at|utc_stamp }}</time> · {{ comment.created_at|age }}</dd>
+<dt>Reply</dt><dd>{% if comment.parent_id %}Yes, to {{ comment.parent_id }}{% else %}No, a top-level comment{% endif %}</dd>
+<dt>Version</dt><dd>{{ comment.version }}</dd>
+<dt>Earlier text</dt><dd><span class="supporting-text">Withheld until the owner's retention policy authorises it.</span></dd></dl></section>
+<section class="panel" aria-labelledby="video-title"><div class="section-heading"><div><p class="eyebrow">Context</p><h2 id="video-title">The video</h2></div></div>
+<dl><dt>Title</dt><dd>{{ context.video.title }}</dd><dt>State</dt><dd>{{ context.video.state|human_label }}</dd><dt>Video</dt><dd>{{ context.video.id }}</dd></dl></section>
+<section class="panel" aria-labelledby="decision-title"><div class="section-heading"><div><p class="eyebrow">Action</p><h2 id="decision-title">Record a decision</h2></div><span class="status-chip">Audited</span></div>
+{% if policy %}
+<form method="post">{% csrf_token %}<input type="hidden" name="intent" value="{{ intent }}">
+  <label>Decision<select name="action" required><option value="">Select a decision</option>{% for value, label in actions.items %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Reason code<select name="reason_code" required><option value="">Select a reason code</option>{% for code in reason_codes %}<option value="{{ code }}">{{ code|human_label }}</option>{% endfor %}</select></label>
+  <p class="supporting-text">The decision cites comment policy version <code>{{ policy }}</code>. The author is told the reason code and may appeal a removal once.</p>
+  <p><button type="submit">Submit decision</button></p>
+</form>
+{% else %}<p class="notice error" role="alert">Decisions are switched off: the comment policy version is not configured.</p>{% endif %}
+</section>
+{% endblock %}

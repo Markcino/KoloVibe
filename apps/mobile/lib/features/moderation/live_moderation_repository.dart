@@ -116,6 +116,72 @@ class LiveModerationRepository {
     return receipt;
   }
 
+  /// A formal copyright claim (Decision E; docs/legal/copyright-and-repeat-infringer-procedure.md). The person states
+  /// they hold or act for the rights; Moderation records whether they are a verified rights holder. A trained,
+  /// MFA-verified reviewer decides every claim; filing one removes nothing.
+  Future<ModerationReceipt> copyrightReport(
+      {required String videoId,
+      required String workReference,
+      required String details,
+      required String key}) async {
+    final reference = workReference.trim();
+    if (!isApiId(videoId) ||
+        reference.isEmpty ||
+        workReference.length > 500 ||
+        details.length > 1400 ||
+        !RegExp(r'^[A-Za-z0-9_-]{16,128}$').hasMatch(key)) {
+      throw const FormatException('Invalid copyright report');
+    }
+    final data = await account.authenticatedRequest('/copyright/reports',
+        method: 'POST',
+        idempotencyKey: key,
+        body: {
+          'video_id': videoId,
+          'work_reference': reference,
+          'details': details,
+          'authority_attested': true,
+        });
+    final receipt = ModerationReceipt.fromJson(data);
+    if (receipt.videoId != videoId) {
+      throw const FormatException('Mismatched copyright report');
+    }
+    return receipt;
+  }
+
+  /// A creator's counter-notice against a copyright takedown of their own video. It attaches to an appeal that an
+  /// independent reviewer decides; the server refuses it for anything but an open copyright takedown.
+  Future<ModerationReceipt> counterNotice(
+      {required String videoId,
+      required String reason,
+      required String key}) async {
+    if (!isApiId(videoId) ||
+        reason.trim().length < 10 ||
+        reason.length > 2000 ||
+        !RegExp(r'^[A-Za-z0-9_-]{16,128}$').hasMatch(key)) {
+      throw const FormatException('Invalid counter-notice');
+    }
+    final data = await account.authenticatedRequest(
+        '/videos/$videoId/counter-notices',
+        method: 'POST',
+        idempotencyKey: key,
+        body: {'reason': reason.trim(), 'accuracy_attested': true});
+    final receipt = ModerationReceipt.fromJson(data);
+    if (receipt.videoId != videoId) {
+      throw const FormatException('Mismatched counter-notice');
+    }
+    return receipt;
+  }
+
+  /// The creator's own count of applied copyright takedowns that were not reversed.
+  Future<int> copyrightStrikes() async {
+    final data = await account.authenticatedRequest('/creators/me/copyright');
+    final count = data['strike_count'];
+    if (data.length != 1 || count is! int || count < 0) {
+      throw const FormatException('Invalid copyright status');
+    }
+    return count;
+  }
+
   Future<ModerationReceipt> appeal(
       {required String videoId, required String reason}) async {
     if (!isApiId(videoId) ||

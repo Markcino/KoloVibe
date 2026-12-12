@@ -3,7 +3,8 @@
 ///
 /// M-421 (empty and offline inbox) is a state of the inbox, so it opens the inbox. M-422 (notification preferences)
 /// is the redesign of M-086, so while the flag is open M-086 opens the same screen. M-423 and M-424 (enable push and
-/// permission denied) need device push registration, which waits for owner decision NT-D1; they show a notice only.
+/// permission denied) register the phone for push (DEC-P2-27 O10) in builds that carry the Firebase values
+/// ([PushConfig]); other builds show a notice only.
 class NotificationScreens {
   const NotificationScreens._();
   static const first = 420;

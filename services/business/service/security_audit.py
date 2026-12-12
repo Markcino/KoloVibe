@@ -15,7 +15,8 @@ KINDS = {"business.registered", "business.membership_granted", "business.members
          "business.inquiry_created", "business.inquiry_closed", "business.inquiry_blocked", "business.inquiry_confirmed",
          "business.review_created", "business.review_held", "business.review_edited", "business.review_withdrawn",
          "business.review_invitation_created", "business.review_invitation_revoked", "business.review_responded",
-         "business.report_created", "business.report_decided", "business.report_queue_read", "business.report_case_read"}
+         "business.report_created", "business.report_decided", "business.report_queue_read", "business.report_case_read",
+         "business.transfer_offered", "business.transfer_accepted", "business.transfer_cancelled", "business.transfer_completed", "business.transfer_lapsed", "business.closed", "business.reopened", "business.inquiries_purged"}
 
 
 def record(kind, actor_id, subject_type, subject_id):

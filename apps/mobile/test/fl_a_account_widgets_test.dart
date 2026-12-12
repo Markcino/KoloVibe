@@ -115,6 +115,7 @@ void main() {
       await enter(tester, 'Full name', 'Mark');
       await enter(tester, 'Password', 'typed value'.padRight(32, 'x'));
       await tester.pumpAndSettle();
+      await pickBirthDate(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('accept-legal')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('accept-legal')));

@@ -9,6 +9,7 @@ import '../../shared/widgets/kolo_components.dart';
 import '../system/system_ui.dart';
 import 'business_access.dart';
 import 'business_context.dart';
+import 'business_lifecycle_panel.dart';
 import 'business_lists.dart';
 import 'business_models.dart';
 import 'business_page.dart';
@@ -280,14 +281,20 @@ class BusinessManageScreen extends StatelessWidget {
           },
           errorBuilder: (context, error) =>
               accessLost(error) ? const AccessRemovedBody() : null,
-          builder: (context, data, reload) => BusinessHomeBody(data: data),
+          builder: (context, data, reload) => BusinessHomeBody(
+              data: data, repository: repository, onChanged: reload),
         ),
       );
 }
 
 class BusinessHomeBody extends StatelessWidget {
-  const BusinessHomeBody({super.key, required this.data});
+  const BusinessHomeBody(
+      {super.key, required this.data, this.repository, this.onChanged});
   final HomeData data;
+
+  /// With a repository the screen also shows ownership transfer and closure (DEC-P2-27 O9).
+  final LiveBusinessRepository? repository;
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -350,6 +357,12 @@ class BusinessHomeBody extends StatelessWidget {
               title: 'Leave this business',
               destructive: true,
               onTap: () => open(BusinessScreens.leave)),
+        if (repository != null)
+          BusinessLifecyclePanel(
+              key: ValueKey('lifecycle-$id-${business.state}'),
+              repository: repository!,
+              business: business,
+              onChanged: onChanged),
         KoloListRow(
             title: 'Switch business',
             onTap: () => openBusiness(context, BusinessScreens.switcher)),

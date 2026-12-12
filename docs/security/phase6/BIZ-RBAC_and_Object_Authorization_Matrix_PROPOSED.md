@@ -128,6 +128,8 @@ Columns: **Allowed actor** (who may call); **Object rule** (the predicate the se
 | BZ-AZ-34 | Invite staff | Owner | Owner; staff cap; invitee not privileged *(DR-BZ-08)* | Step-up; Idempotency-Key; audit | 404; 409; 429 |
 | BZ-AZ-35 | Remove member | Owner | Owner; target belongs to business; last-owner invariant; transaction-locked | Step-up; audit | 404; 409 |
 | BZ-AZ-36 | Transfer ownership | Owner | Owner; target is an active member; business verification policy *(DR-BZ-04)* | Step-up; Idempotency-Key; audit | 404; 409 |
+| BZ-AZ-37 | Read, accept or cancel a transfer | Owner, Staff | Active member; only the offering owner and the named recipient see or cancel it; only the recipient accepts, with a verified email *(DEC-P2-27 O9)* | Step-up to accept; Idempotency-Key; audit | 404 |
+| BZ-AZ-38 | Close, read closure or reopen | Owner | Owner; reopen only inside the reversible window and before inquiries are purged *(DEC-P2-27 O9)* | Step-up to close or reopen; Idempotency-Key; audit | 404; 409 |
 
 ### 4.4 Reviewers and administrators (MFA-verified session required)
 
