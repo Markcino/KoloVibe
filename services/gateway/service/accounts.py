@@ -77,6 +77,9 @@ def _invoke(path, data, success_statuses, *, max_response=MAX_RESPONSE):
         if (error.code == 409 and path in ("/internal/auth/register", "/internal/auth/legal")
                 and result.get("code") == "legal_version_outdated"):
             payload["code"] = "legal_version_outdated"
+        if (error.code == 403 and path == "/internal/auth/register"
+                and result.get("code") == "age_requirement_not_met"):
+            payload["code"] = "age_requirement_not_met"
         return _json(payload, error.code)
     except (URLError, TimeoutError, OSError, KeyError, ValueError, TypeError, UnicodeError):
         return _json({"detail": "Identity unavailable"}, 503)
@@ -125,8 +128,11 @@ def _with_origin(request, data):
 def register(request):
     try:
         # Decision B: `accepted` names the versions of the terms and privacy notice the person saw; Identity checks them.
-        data = _body(request, {"email", "password", "display_name", "accepted", "marketing_consent"})
+        data = _body(request, {"email", "password", "display_name", "accepted", "marketing_consent", "date_of_birth"})
         if not isinstance(data.get("accepted"), dict) or len(data["accepted"]) > 4:
+            raise ValueError
+        # O12: Identity decides the age gate; the Gateway only bounds the shape.
+        if not isinstance(data.get("date_of_birth"), str) or len(data["date_of_birth"]) != 10:
             raise ValueError
         if "marketing_consent" in data and type(data["marketing_consent"]) is not bool:
             raise ValueError

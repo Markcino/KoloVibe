@@ -91,7 +91,8 @@ class RegistrationAcceptanceTests(SimpleTestCase):
         return accounts.register(request)
 
     def test_registration_must_carry_an_acceptance_and_a_strict_marketing_flag(self):
-        base = {"email": "a@example.test", "password": secrets.token_urlsafe(16), "display_name": "A"}
+        base = {"email": "a@example.test", "password": secrets.token_urlsafe(16), "display_name": "A",
+                "date_of_birth": "1990-01-01"}
         with patch("service.accounts._invoke", return_value=JsonResponse({"id": "1"}, status=201)) as invoke:
             for body in (base, {**base, "accepted": "yes"}, {**base, "accepted": {"terms": "v"}, "marketing_consent": 1}):
                 with self.subTest(body):
@@ -100,6 +101,27 @@ class RegistrationAcceptanceTests(SimpleTestCase):
             accepted = {"terms": "2026-11-25", "privacy": "2026-11-25"}
             self.assertEqual(self.post({**base, "accepted": accepted, "marketing_consent": True}).status_code, 201)
             self.assertEqual(invoke.call_args.args[1]["accepted"], accepted)
+
+    def test_registration_needs_a_date_of_birth_shape_and_identity_decides_the_age(self):
+        """O12: the Gateway bounds the shape only; Identity checks the minimum age and never stores the date."""
+        from io import BytesIO
+        from urllib.error import HTTPError
+        from service import accounts
+        base = {"email": "a@example.test", "password": secrets.token_urlsafe(16), "display_name": "A",
+                "accepted": {"terms": "2026-11-25", "privacy": "2026-11-25"}}
+        with patch("service.accounts._invoke") as invoke:
+            for born in (None, 19900101, "1990-1-1", "1990-01-01T00:00"):
+                body = base if born is None else {**base, "date_of_birth": born}
+                with self.subTest(born):
+                    self.assertEqual(self.post(body).status_code, 400)
+            invoke.assert_not_called()
+        for code, kept in (("age_requirement_not_met", True), ("something_else", False)):
+            error = HTTPError("http://identity", 403, "Forbidden", {},
+                              BytesIO(json.dumps({"detail": "x", "code": code}).encode()))
+            with self.subTest(code), patch("service.accounts.signed_internal_request", side_effect=error):
+                response = accounts._invoke("/internal/auth/register", {}, {201})
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual("code" in json.loads(response.content), kept)
 
     def test_only_the_outdated_version_code_is_passed_through(self):
         from io import BytesIO

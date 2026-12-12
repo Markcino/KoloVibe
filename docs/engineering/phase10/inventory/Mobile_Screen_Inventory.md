@@ -1,6 +1,6 @@
 # Mobile screen inventory (generated)
 
-Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **179 distinct route identifiers recorded**; 137 Dart source files; 67 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
+Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **188 distinct route identifiers recorded**; 144 Dart source files; 68 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
 
 'Binding mode' and 'Endpoint' are copied from the coverage register's binding tables (latest wins); 'Visual class' from its 20 November review. They are historical records, not a fresh assessment. This generator does not run widgets, inspect Figma, or verify device, accessibility or staging acceptance.
 
@@ -174,6 +174,22 @@ Source: `apps/mobile/lib/features/business/business_screens.dart`.
 | M-142 | accessRemoved |
 | M-143 | leave |
 | M-144 | staffHome |
+
+## Comments route declarations
+
+Source: `apps/mobile/lib/features/comments/comment_screens.dart`.
+
+| Route | Registry name |
+| --- | --- |
+| M-400 | sheet |
+| M-401 | replies |
+| M-402 | posting |
+| M-403 | edit |
+| M-404 | report |
+| M-405 | empty |
+| M-406 | settings |
+| M-407 | held |
+| M-408 | blocked |
 
 ## Events route declarations
 
