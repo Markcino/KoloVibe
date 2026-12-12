@@ -26,6 +26,7 @@ from django.utils import timezone
 
 from service import image_authority, image_encoding, image_inspection, image_policy, image_processing, images
 from service import media_storage
+from service.service_auth import CALLER_PATHS as CONTENT_CALLER_PATHS
 from service.image_authority import Decision
 from service.image_inspection import Rejected
 from service.media_encoding import SAFE_ENV, EncoderUnavailable, InvalidMedia
@@ -370,10 +371,12 @@ class StorageTests(SimpleTestCase):
 
 
 class AuthorityRegistryTests(SimpleTestCase):
-    def test_no_owning_domain_authority_is_registered_so_every_purpose_fails_closed(self):
-        # Events, Advertising and Business expose no image-authority interface yet; avatar has no owner (D-3).
-        self.assertEqual(image_authority.AUTHORITIES, {})
+    def test_only_identity_is_registered_so_every_other_purpose_fails_closed(self):
+        # Events, Advertising and Business expose no image-authority interface yet; Identity owns avatars (D-10).
+        self.assertEqual(image_authority.AUTHORITIES, {"identity": image_authority.identity_avatar})
         for purpose in fx.PURPOSES:
+            if purpose == "avatar_profile":
+                continue
             with self.assertRaises(image_authority.AuthorityUnavailable):
                 image_authority.authorize(purpose, uuid4(), uuid4())
         with patch.dict(image_authority.AUTHORITIES, {"events": lambda *args: Decision(True, 1)}):
@@ -848,6 +851,48 @@ class ImageApiTests(TestCase):
         self.assertNotIn("quarantine", json.dumps(body))
 
 
+class AttachmentApiTests(TestCase):
+    """D-10: the owning domain alone asks whether one ready image may be attached."""
+
+    def setUp(self):
+        self.subject, self.derivative = uuid4(), uuid4()
+        self.asset = ImageAsset.objects.create(
+            id=uuid4(), author_id=self.subject, purpose="avatar_profile", subject_id=self.subject,
+            subject_revision=2, content_type="image/png", expected_bytes=10, source_sha256="0" * 64,
+            request_digest="0" * 64, intent_policy_digest="0" * 64, state="ready", derivative_id=self.derivative,
+            expires_at=timezone.now())
+
+    def ask(self, caller="identity", **changes):
+        body = {"purpose": "avatar_profile", "asset_id": str(self.asset.id), "subject_id": str(self.subject),
+                "subject_revision": 2, **changes}
+        request = RequestFactory().post("/internal/image-attachments", json.dumps(body),
+                                        content_type="application/json")
+        request.service_caller = caller
+        response = images.attachment_api(request)
+        return response.status_code, json.loads(response.content)
+
+    def test_identity_gets_the_binding_of_a_ready_avatar(self):
+        self.assertEqual(self.ask(), (200, {"asset_id": str(self.asset.id), "derivative_id": str(self.derivative),
+                                            "author_id": str(self.subject), "subject_revision": 2}))
+
+    def test_only_the_purposes_owner_may_ask(self):
+        for caller in ("gateway", "events", "business", None):
+            self.assertEqual(self.ask(caller=caller)[0], 403, caller)
+        self.assertEqual(self.ask(caller="identity", purpose="event_image")[0], 403)
+        self.assertIn("/internal/image-attachments", CONTENT_CALLER_PATHS["identity"])
+
+    def test_a_wrong_subject_revision_or_unready_asset_is_not_found(self):
+        self.assertEqual(self.ask(subject_id=str(uuid4()))[0], 404)
+        self.assertEqual(self.ask(subject_revision=3)[0], 404)
+        ImageAsset.objects.filter(pk=self.asset.pk).update(state="processing", derivative_id=None)
+        self.assertEqual(self.ask()[0], 404)
+
+    def test_malformed_requests_are_refused(self):
+        for changes in ({"subject_revision": -1}, {"subject_revision": "2"}, {"subject_revision": True},
+                        {"asset_id": "nope"}, {"purpose": "cover"}, {"extra": 1}):
+            self.assertEqual(self.ask(**changes)[0], 400, changes)
+
+
 class ImageProcessingTests(TestCase):
     """The media worker path. Storage and FFmpeg are replaced; inspection, stripping and state are real."""
 
@@ -1319,6 +1364,55 @@ class O7PolicyTests(SimpleTestCase):
                 image_authority.authorize("avatar_profile", actor, subject)
         with patch.dict(image_authority.AUTHORITIES, {"identity": Mock(return_value=Decision(True, 3))}, clear=True):
             self.assertEqual(image_authority.authorize("avatar_profile", actor, subject), Decision(True, 3))
+
+    def identity_answers(self, status=200, body=b'{"allowed":true,"subject_revision":2}', error=None):
+        calls = []
+
+        class Peer:
+            def __init__(self):
+                self.status = status
+
+            def read(self, limit):
+                return body[:limit]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake(audience, path, *, method="GET", payload=b"", timeout=5):
+            calls.append((audience, path, method, json.loads(payload)))
+            if error is not None:
+                raise error
+            return Peer()
+
+        return calls, patch.object(image_authority, "signed_internal_request", fake)
+
+    def test_identity_is_asked_over_the_signed_client_and_its_revision_is_bound(self):
+        actor = uuid4()
+        calls, client = self.identity_answers()
+        with client:
+            self.assertEqual(image_authority.authorize("avatar_profile", actor, actor), Decision(True, 2))
+        self.assertEqual(calls, [("identity", "/internal/avatar/authority", "POST",
+                                  {"purpose": "avatar_profile", "actor_id": str(actor), "subject_id": str(actor)})])
+        calls, client = self.identity_answers(body=b'{"allowed":false}')
+        with client:
+            self.assertEqual(image_authority.authorize("avatar_profile", actor, uuid4()), Decision(False))
+
+    def test_any_identity_failure_or_odd_answer_closes(self):
+        actor = uuid4()
+        for kwargs in (
+                {"error": OSError("down")}, {"status": 500}, {"body": b"not json"}, {"body": b"[]"},
+                {"body": b'{"allowed":"yes"}'}, {"body": b'{"allowed":true}'},
+                {"body": b'{"allowed":true,"subject_revision":-1}'},
+                {"body": b'{"allowed":true,"subject_revision":true}'},
+                {"body": b'{"allowed":false,"subject_revision":1}'},
+                {"body": b'{"allowed":true,"subject_revision":1,"role":"admin"}'},
+                {"body": b'{"allowed":true,"subject_revision":1}' + b" " * 300}):
+            calls, client = self.identity_answers(**kwargs)
+            with self.subTest(kwargs=kwargs), client, self.assertRaises(image_authority.AuthorityUnavailable):
+                image_authority.authorize("avatar_profile", actor, actor)
 
     def test_the_approved_values_are_the_live_keys(self):
         import yaml

@@ -1,6 +1,7 @@
 """Local first-party account and revocable session operations.
 
-The authenticated gateway calls the account views; Content may call only the image-session view.
+The authenticated gateway calls the account views; Content may call only the image-session view (and the
+avatar authority view in avatar_authority.py).
 Production use is gated on ADR-013, transport approval, and deployment review.
 """
 

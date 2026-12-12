@@ -28,7 +28,8 @@ NOT_CAPABILITY = ("/health/live", "/internal/probe")
 NO_ROUTES = {("engagement", "points"), ("creators", "account_management"), ("moderation", "account_management"),
              # Moderation's operations sit behind one `<slug:operation>` route; the comment ones are named in the rule.
              ("moderation", "comments")}
-IMAGE_ROUTES = {("identity", "/internal/auth/image-session"),
+IMAGE_ROUTES = {("identity", "/internal/auth/image-session"), ("identity", "/internal/avatar/authority"),
+                ("identity", "/internal/auth/profile-photo"), ("content", "/internal/image-attachments"),
                 *(("content", f"/internal/images/{operation}") for operation in ("intent", "complete", "delete", "status"))}
 EVENT_REPLAY_ROUTES = {
     ("gateway", "/api/v1/admin/event-replay"),

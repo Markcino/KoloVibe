@@ -23,7 +23,7 @@ from django.utils import timezone
 
 from . import completion_notice, events, notifications, retention_policy
 from .models import (AccessExport, Account, AccountHold, EmailVerification, ErasureJob, LoginSession, MfaChallenge,
-                     NotificationPreferences, PasswordReset, PrivacyRequest, RecoveryCode, TotpFactor)
+                     NotificationPreferences, PasswordReset, PrivacyRequest, ProfilePhoto, RecoveryCode, TotpFactor)
 from .security_audit import record
 
 CATEGORY = re.compile(r"[a-z][a-z0-9_]{0,39}")
@@ -83,7 +83,7 @@ def deidentify(account):
     account.groups.clear()
     account.user_permissions.clear()
     for model in (TotpFactor, RecoveryCode, MfaChallenge, EmailVerification, PasswordReset, NotificationPreferences,
-                  LoginSession):  # sessions last: re-authentication and step-up proofs cascade with them
+                  ProfilePhoto, LoginSession):  # sessions last: re-authentication and step-up proofs cascade with them
         model.objects.filter(account=account).delete()
     notifications.erase(account)  # FP-NT NT-R-015: inbox, deliveries, devices and replay records
     # An access export assembled before the deletion holds the same data: remove it, keep the dated record.

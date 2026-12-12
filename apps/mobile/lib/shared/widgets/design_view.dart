@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/presentation/design_node.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../../features/shell/screen_controller.dart';
+import 'kolo_components.dart';
 
 typedef DesignAction = void Function(String action);
 
@@ -51,16 +52,8 @@ class DesignView extends StatelessWidget {
     if (node.name == 'Primary navigation') return const SizedBox.shrink();
     if (node.name == 'Form field') return _field(context);
     if (node.name == 'Verification code') {
-      return TextFormField(
+      return KoloCodeField(
         key: const ValueKey('verificationCode'),
-        decoration: const InputDecoration(
-          labelText: 'Verification code',
-          counterText: '',
-        ),
-        keyboardType: TextInputType.number,
-        maxLength: 6,
-        autofillHints: const [AutofillHints.oneTimeCode],
-        style: const TextStyle(fontSize: 16),
         onChanged: (v) => controller.update('verificationCode', v),
         validator: (v) => v != null && RegExp(r'^[0-9]{6}$').hasMatch(v)
             ? null
