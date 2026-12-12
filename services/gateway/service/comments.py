@@ -53,7 +53,7 @@ def _time(value):
 
 def _comment(item):
     keys = {"id", "video_id", "parent_id", "text", "state", "version", "created_at", "author", "removal_source",
-            "decision_id", "appeal_allowed", "pinned", "visible_reply_count"}
+            "decision_id", "appeal_allowed", "pinned", "visible_reply_count", "own"}
     if not isinstance(item, dict) or set(item) != keys:
         raise Invalid
     _id(item["id"])
@@ -65,6 +65,7 @@ def _comment(item):
     if (item["state"] not in STATES or item["removal_source"] not in SOURCES
             or type(item["version"]) is not int or item["version"] < 1
             or type(item["appeal_allowed"]) is not bool or type(item["pinned"]) is not bool
+            or type(item["own"]) is not bool
             or type(item["visible_reply_count"]) is not int or item["visible_reply_count"] < 0):
         raise Invalid
     if gone:
@@ -78,7 +79,8 @@ def _comment(item):
             raise Invalid
         _id(author["public_account_id"])
         _id(author["avatar_asset_id"], nullable=True)
-    if item["appeal_allowed"] and (item["removal_source"] != "platform" or item["decision_id"] is None):
+    if item["appeal_allowed"] and (item["removal_source"] != "platform" or item["decision_id"] is None
+                                   or not item["own"]):
         raise Invalid
 
 

@@ -73,6 +73,9 @@ class CommentTests(CommentBase):
         status, page = self.call("list", self.other)
         self.assertEqual((status, [item["id"] for item in page["items"]]), (200, [body["id"]]))
         self.assertEqual(page["items"][0]["author"]["display_name"], "Ama")
+        self.assertFalse(page["items"][0]["own"])  # the reader did not write it
+        self.assertTrue(body["own"])
+        self.assertTrue(self.call("list", self.viewer)[1]["items"][0]["own"])
 
     def test_writes_are_idempotent_by_key(self):
         first = self.call("post", self.viewer, {"text": "once"}, key="k")

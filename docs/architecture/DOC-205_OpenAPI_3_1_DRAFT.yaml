@@ -42979,6 +42979,10 @@ components:
         visible_reply_count:
           type: integer
           minimum: 0
+        own:
+          type: boolean
+          description: True when the reader wrote this comment, so the app can offer edit, delete and appeal. The
+            service still checks ownership on every change.
       required:
       - id
       - video_id
@@ -42991,6 +42995,7 @@ components:
       - appeal_allowed
       - pinned
       - visible_reply_count
+      - own
       allOf:
       - if:
           properties:

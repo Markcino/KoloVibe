@@ -20,7 +20,7 @@ COMMENT = "00000000-0000-4000-8000-000000000004"
 PUBLIC = "00000000-0000-4000-8000-000000000005"
 ITEM = {"id": COMMENT, "video_id": VIDEO, "parent_id": None, "text": "Nice", "state": "published", "version": 1,
         "created_at": "2026-12-02T00:00:00+00:00", "removal_source": None, "decision_id": None,
-        "appeal_allowed": False, "pinned": False, "visible_reply_count": 0,
+        "appeal_allowed": False, "pinned": False, "visible_reply_count": 0, "own": False,
         "author": {"public_account_id": PUBLIC, "display_name": "Ada", "avatar_asset_id": None}}
 CONFIG = {"max_length": 500, "edit_window_minutes": 15, "anonymous_read": False, "auto_hide_reports": 3,
           "rate_per_minute": 5, "rate_per_day": 200, "per_video_flood_limit": None, "retention_policy_id": None,
@@ -77,7 +77,8 @@ class CommentGatewayTests(SimpleTestCase):
 
     def test_a_leaking_or_inconsistent_answer_never_leaves_the_gateway(self):
         for bad in ({**ITEM, "author_account_id": ACCOUNT}, {**ITEM, "state": "removed"},
-                    {**ITEM, "appeal_allowed": True}, {**ITEM, "text": "x" * 501}):
+                    {**ITEM, "appeal_allowed": True}, {**ITEM, "text": "x" * 501}, {**ITEM, "own": "yes"},
+                    {k: v for k, v in ITEM.items() if k != "own"}):
             self.answer(200, {"items": [bad], "next_cursor": None, "comments_off": False})
             self.assertEqual(self.client.get(reverse("api-video-comments", args=[VIDEO]), **self.auth).status_code,
                              503, bad)

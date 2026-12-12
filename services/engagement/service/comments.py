@@ -145,7 +145,7 @@ def view(item, actor_id, authors, reply_counts, pinned_id):
             "removal_source": item.removal_source or None,
             "decision_id": str(item.decision_id) if appeal else None,
             "appeal_allowed": appeal, "pinned": not gone and item.id == pinned_id,
-            "visible_reply_count": reply_counts.get(item.id, 0)}
+            "visible_reply_count": reply_counts.get(item.id, 0), "own": own}
 
 
 def _blocked_with(account_id):
