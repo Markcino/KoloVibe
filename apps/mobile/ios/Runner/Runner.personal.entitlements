@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <!-- Local device builds on a free Apple "Personal Team": same as Runner.entitlements minus
-     Associated Domains, which personal teams cannot sign. Universal Links will not work. -->
+     Associated Domains and Push Notifications, which personal teams cannot sign. Universal Links and push will
+     not work. -->
 <dict>
 </dict>
 </plist>

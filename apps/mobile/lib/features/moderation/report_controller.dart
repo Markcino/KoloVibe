@@ -60,6 +60,14 @@ class ReportController extends ChangeNotifier {
   String details = '';
   bool submitting = false;
 
+  /// #154: a rights holder (or someone acting for one) can file a formal copyright claim instead of a concern.
+  bool formalClaim = false;
+  String workReference = '';
+  bool authorityAttested = false;
+
+  /// Why a formal claim cannot be sent yet; null when it can.
+  String? claimProblem;
+
   /// The server's receipt for a report just sent.
   ModerationReceipt? receipt;
 
@@ -133,6 +141,24 @@ class ReportController extends ChangeNotifier {
     details = value;
   }
 
+  void setFormalClaim(bool value) {
+    if (submitting) return;
+    formalClaim = value;
+    claimProblem = null;
+    _emit();
+  }
+
+  void setWorkReference(String value) => workReference = value;
+
+  void setAuthorityAttested(bool value) {
+    if (submitting) return;
+    authorityAttested = value;
+    claimProblem = null;
+    _emit();
+  }
+
+  bool get claiming => formalClaim && reason?.code == 'copyright';
+
   /// "Return to report details" and "back" from details.
   void backToReason() {
     if (submitting) return;
@@ -155,7 +181,22 @@ class ReportController extends ChangeNotifier {
     final current = video;
     if (submitting || chosen == null || current == null) return;
     final text = details.trim();
-    final payload = '${chosen.code}\u0000$text';
+    final claim = claiming;
+    if (claim) {
+      claimProblem = workReference.trim().isEmpty
+          ? 'Name or link the work you hold the rights to.'
+          : text.length > 1400
+              ? 'Keep the details for a claim to 1,400 characters.'
+              : !authorityAttested
+                  ? 'Confirm that you hold the rights or act for the person who does.'
+                  : null;
+      if (claimProblem != null) {
+        _emit();
+        return;
+      }
+    }
+    final payload =
+        '${chosen.code}\u0000$text\u0000${claim ? workReference.trim() : ''}';
     if (_key == null || _keyPayload != payload) {
       _key = _newKey();
       _keyPayload = payload;
@@ -164,11 +205,21 @@ class ReportController extends ChangeNotifier {
     submitFailure = null;
     _emit();
     try {
-      final result = await _moderation.report(
-          videoId: current.id, reason: chosen.code, details: text, key: _key!);
+      final result = claim
+          ? await _moderation.copyrightReport(
+              videoId: current.id,
+              workReference: workReference.trim(),
+              details: text,
+              key: _key!)
+          : await _moderation.report(
+              videoId: current.id,
+              reason: chosen.code,
+              details: text,
+              key: _key!);
       if (_disposed) return;
       receipt = result;
       details = '';
+      workReference = '';
       _key = null;
       stage = ReportStage.submitted;
     } on ApiFailure catch (failure) {

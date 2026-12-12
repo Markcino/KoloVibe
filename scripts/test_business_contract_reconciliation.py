@@ -68,7 +68,7 @@ class BusinessContractReconciliationTests(unittest.TestCase):
 
     # ---- declared <-> implemented ---------------------------------------------------------------------------------
     def test_every_declared_operation_is_routed_and_every_route_is_declared(self):
-        self.assertEqual(len(self.contract), 57, "the Business operation count changed; update the app, the console and this count")
+        self.assertEqual(len(self.contract), 64, "the Business operation count changed; update the app, the console and this count")
         self.assertEqual(sorted(set(self.contract) - set(self.routed)), [], "declared but not served by the Gateway")
         self.assertEqual(sorted(set(self.routed) - set(self.contract)), [], "served by the Gateway but not declared")
 
@@ -78,7 +78,7 @@ class BusinessContractReconciliationTests(unittest.TestCase):
                 declared = sorted(f"{method} {path}" for (method, path), operation in self.contract.items()
                                   if operation["x-capability"] == flag)
                 self.assertEqual(routes, declared)
-        self.assertEqual(sum(len(routes) for routes in self.gateway["flags"].values()), 57)
+        self.assertEqual(sum(len(routes) for routes in self.gateway["flags"].values()), 64)
         self.assertEqual(self.gateway["routes_when_closed"], 0, "a Business route is served while every flag is closed")
 
     def test_the_gateway_table_and_the_service_registry_hold_the_same_operations(self):

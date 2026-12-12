@@ -14,6 +14,7 @@ from django.utils import timezone
 from service import accounts, legal, preferences_privacy, privacy_lifecycle_policy
 from service.models import Account, LoginSession, NotificationPreferences, PrivacyRequest, SecurityEvent
 
+ADULT = "1990-01-01"
 ACCEPTED = {kind: legal.DOCUMENTS[kind].version for kind in legal.REQUIRED}
 
 
@@ -31,6 +32,8 @@ class PreferencesPrivacyTests(TestCase):
     def _post(self, view, body):
         if view is accounts.register and "accepted" not in body:
             body = {**body, "accepted": ACCEPTED}  # Decision B: callers accept the current required versions
+        if view is accounts.register and "date_of_birth" not in body:
+            body = {**body, "date_of_birth": ADULT}  # O12: an adult date of birth unless a test says otherwise
         return view(self.factory.post("/internal/test", json.dumps(body),
                                       content_type="application/json"))
 

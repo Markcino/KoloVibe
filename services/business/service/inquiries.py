@@ -130,7 +130,8 @@ def inquiry_message_customer(ctx, data):
     fields = parse(data, {"thread_id": (uuid_text, True), "body": (_body, True)})
     with transaction.atomic():
         thread = _mine(ctx, fields["thread_id"], lock=True)
-        if thread.state != T.OPEN:
+        # DEC-P2-27 O9: a closed business's conversations are read-only for both sides.
+        if thread.state != T.OPEN or thread.business.state == Business.State.CLOSED:
             raise ApiError(409, "This conversation is closed", "thread_closed")
         _add_message(thread, "customer", ctx.actor_id, fields["body"])
     return Result(201, customer_view(thread))

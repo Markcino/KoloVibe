@@ -8,5 +8,9 @@
 	<array>
 		<string>applinks:$(KOLOVIBE_APP_LINK_HOST)</string>
 	</array>
+	<!-- DEC-P2-27 O10: push through FCM with iOS delivery through APNs. Distribution signing for TestFlight and the
+	     App Store re-signs this as "production". -->
+	<key>aps-environment</key>
+	<string>development</string>
 </dict>
 </plist>
