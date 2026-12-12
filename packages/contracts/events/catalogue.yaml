@@ -3785,6 +3785,10 @@ audit_http:
     - account.password_reset_throttled
     - account.preferences_updated
     - account.privacy_access_approved
+    - account.privacy_completion_notice_failed
+    - account.privacy_completion_notice_queued
+    - account.privacy_completion_notice_sent
+    - account.privacy_completion_notice_withheld
     - account.privacy_deletion_approved
     - account.privacy_erasure_completed
     - account.privacy_erasure_confirmed
