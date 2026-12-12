@@ -8,6 +8,7 @@ import '../../core/presentation/design_node.dart';
 import '../../core/presentation/feature_repository.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../../shared/widgets/design_view.dart';
+import '../../shared/widgets/kolo_components.dart';
 import 'main_shell.dart';
 import 'screen_controller.dart';
 
@@ -354,12 +355,10 @@ class _MobileScreenState extends State<MobileScreen> {
               if (id == 10 && widget.dependencies.liveAccount != null)
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: TextFormField(
+                  child: KoloCodeField(
+                    key: const ValueKey('Reset code'),
                     controller: resetCode,
-                    decoration: const InputDecoration(
-                        labelText: 'Reset code', counterText: ''),
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
+                    semanticLabel: 'Reset code',
                     onChanged: (value) =>
                         controller.update('Reset code', value),
                     validator: (value) =>
