@@ -30,6 +30,7 @@ CAPABILITIES = frozenset({
     "notifications",
     "event_replay",
     "profile_photos",
+    "images",
 })
 BUSINESS_STAGING_CAPABILITY = "business"
 BUSINESS_ROUTE_CAPABILITIES = frozenset({
@@ -69,6 +70,8 @@ def _local(name):
         "event_replay": getattr(settings, "LOCAL_EVENT_REPLAY_ENABLED", False),
         # D-10: profile photo routes; staging opens them only through a reviewed capability.
         "profile_photos": True,
+        # P2-E17: the person's own image uploads; Content keeps every purpose closed by its own flag.
+        "images": True,
     }[name]
 
 

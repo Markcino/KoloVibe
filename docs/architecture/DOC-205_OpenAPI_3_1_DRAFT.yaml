@@ -35180,7 +35180,7 @@ paths:
       - Content
       summary: POST /me/image-assets
       x-service-owner: content
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - GD-05; DR-EV-17; DR-AD-06
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -35188,8 +35188,8 @@ paths:
         declared; no additional verified-email prerequisite; Content verifies current owning-domain purpose/subject/revision
         authority, not role alone
       x-capability: images
-      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      x-approval-status: 'Routed locally behind a closed capability; contract/technical/security review #305/#141/#140 still open'
+      description: 'Routed behind the images Gateway capability (local only; closed on staging and production). Every purpose stays closed by Content''s provisional flag, so this answers 503 until a purpose is opened. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
@@ -35266,7 +35266,7 @@ paths:
       - Content
       summary: GET /me/image-assets/{id}
       x-service-owner: content
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - GD-05; DR-EV-17; DR-AD-06
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -35274,8 +35274,8 @@ paths:
         declared; no additional verified-email prerequisite; Content verifies current owning-domain purpose/subject/revision
         authority, not role alone
       x-capability: images
-      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      x-approval-status: 'Routed locally behind a closed capability; contract/technical/security review #305/#141/#140 still open'
+      description: 'Routed behind the images Gateway capability (local only; closed on staging and production). Every purpose stays closed by Content''s provisional flag, so this answers 503 until a purpose is opened. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -35350,7 +35350,7 @@ paths:
       - Content
       summary: DELETE /me/image-assets/{id}
       x-service-owner: content
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - GD-05; DR-EV-17; DR-AD-06
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -35358,8 +35358,8 @@ paths:
         declared; no additional verified-email prerequisite; Content verifies current owning-domain purpose/subject/revision
         authority, not role alone
       x-capability: images
-      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      x-approval-status: 'Routed locally behind a closed capability; contract/technical/security review #305/#141/#140 still open'
+      description: 'Routed behind the images Gateway capability (local only; closed on staging and production). Every purpose stays closed by Content''s provisional flag, so this answers 503 until a purpose is opened. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -35424,6 +35424,166 @@ paths:
         preconditions:
         - request schema, object check and version precondition; operation is not client state assignment
         invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
+  /me/image-assets/{id}/complete:
+    post:
+      operationId: p2_post_me_image_assets_id_complete
+      tags:
+      - Content
+      summary: Ask Content to check an uploaded image
+      x-service-owner: content
+      x-implementation: local
+      x-capability: images
+      x-required-roles:
+      - viewer
+      - creator
+      description: 'P2-E17 design step 2. The client calls this after its upload; a client''s own upload response is
+        never completion. Content reads the stored object, checks its length, type and digest against the intent, and
+        queues processing. Idempotent: it answers the asset''s current state (202 while processing). Every purpose
+        stays closed by Content''s provisional flag, so this answers 503 until a purpose is opened. Cache-Control:
+        no-store.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The asset's state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2ImageView'
+        '202':
+          description: Accepted; the asset is being processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2ImageView'
+        '400':
+          description: Invalid image request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role not allowed
+        '404':
+          description: Not the caller's asset, or not authorized by the owning domain
+        '409':
+          description: The intent closed or the stored object does not match (coded)
+        '503':
+          description: Images temporarily unavailable, or the purpose is closed
+      security:
+      - bearerAuth: []
+  /me/profile-photo:
+    get:
+      operationId: get_own_profile_photo
+      tags:
+      - Identity
+      summary: Read one's own profile photo and the one awaiting review
+      x-service-owner: identity
+      x-implementation: local
+      x-capability: profile_photos
+      x-required-roles:
+      - viewer
+      - creator
+      description: D-10 (DEC-P2-28). Identity derives the account from the live session. `photo` is the approved photo;
+        `review` is the newest one pending review or last rejected (with its reason code). Cache-Control no-store.
+      responses:
+        '200':
+          description: The person's photo state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfilePhotoState'
+        '400':
+          description: Invalid profile photo request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role not allowed
+        '503':
+          description: Profile photos temporarily unavailable
+      security:
+      - bearerAuth: []
+    put:
+      operationId: put_own_profile_photo
+      tags:
+      - Identity
+      summary: Submit a ready image as one's profile photo, for review
+      x-service-owner: identity
+      x-implementation: local
+      x-capability: profile_photos
+      x-required-roles:
+      - viewer
+      - creator
+      description: D-10. The image must be a ready avatar_profile asset made for the account's current revision. The
+        photo is pending and private until a moderator approves it. Requires an active account with a verified email
+        and no deletion in progress (Identity's avatar authority).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - asset_id
+              properties:
+                asset_id:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Submitted for review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfilePhotoState'
+        '400':
+          description: Invalid profile photo request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role not allowed
+        '404':
+          description: Not authorized for this image
+        '409':
+          description: image_not_ready or image_used
+        '503':
+          description: Profile photos temporarily unavailable
+      security:
+      - bearerAuth: []
+    delete:
+      operationId: delete_own_profile_photo
+      tags:
+      - Identity
+      summary: Remove one's profile photo
+      x-service-owner: identity
+      x-implementation: local
+      x-capability: profile_photos
+      x-required-roles:
+      - viewer
+      - creator
+      description: D-10. Removal takes effect at once for the approved and the pending photo, and bumps the account's
+        avatar revision so an earlier image can no longer be attached.
+      responses:
+        '200':
+          description: The person's photo state after removal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfilePhotoState'
+        '400':
+          description: Invalid profile photo request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role not allowed
+        '503':
+          description: Profile photos temporarily unavailable
+      security:
+      - bearerAuth: []
   /internal/finance/payment-intents:
     post:
       operationId: p2_post_internal_finance_payment_intents
@@ -40899,6 +41059,49 @@ components:
           - 'null'
           minimum: 1
           maximum: 300
+    OwnProfilePhotoView:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - state
+      - derivative_id
+      - submitted_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+        derivative_id:
+          type: string
+          format: uuid
+        submitted_at:
+          type: string
+          format: date-time
+        reason_code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,63}$
+          description: Only on a rejected photo.
+    OwnProfilePhotoState:
+      type: object
+      additionalProperties: false
+      required:
+      - photo
+      - review
+      properties:
+        photo:
+          oneOf:
+          - $ref: '#/components/schemas/OwnProfilePhotoView'
+          - type: 'null'
+        review:
+          oneOf:
+          - $ref: '#/components/schemas/OwnProfilePhotoView'
+          - type: 'null'
     EditQueueItem:
       type: object
       additionalProperties: false
@@ -45289,10 +45492,30 @@ components:
           pattern: ^https://
           maxLength: 4096
         expires_at: *id024
+        upload_headers:
+          type: object
+          additionalProperties: false
+          description: The exact headers the upload URL is signed for; the client sends them unchanged.
+          required:
+          - Content-Type
+          - Content-Length
+          - If-None-Match
+          properties:
+            Content-Type:
+              enum:
+              - image/jpeg
+              - image/png
+              - image/webp
+            Content-Length:
+              type: string
+              pattern: ^[1-9][0-9]{0,11}$
+            If-None-Match:
+              const: '*'
       required:
       - asset_id
       - upload_url
       - expires_at
+      - upload_headers
     P2FinanceIntentRequest:
       type: object
       additionalProperties: false

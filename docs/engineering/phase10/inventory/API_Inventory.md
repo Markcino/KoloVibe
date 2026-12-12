@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **496 contract operations**, including planned operations. By `x-implementation` marker: local 334, local-only 3, planned 148, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **500 contract operations**, including planned operations. By `x-implementation` marker: local 341, local-only 3, planned 145, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,7 +9,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 440 |
+| bearerAuth | 444 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
 | serviceIdentity | 20 |
@@ -21,13 +21,13 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Administration | 25 |
 | Advertising | 77 |
 | Business | 64 |
-| Content | 18 |
+| Content | 19 |
 | Creators | 14 |
 | Discovery | 1 |
 | Engagement | 33 |
 | Events | 85 |
 | Finance | 78 |
-| Identity | 36 |
+| Identity | 39 |
 | Internal Events | 10 |
 | Moderation | 27 |
 | Notifications | 15 |
@@ -234,9 +234,10 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /videos/{video_id}/publish | Content | bearerAuth | viewer, creator | local | post__videos_video_id_publish | content | media |
 | POST | /videos/{video_id}/unpublish | Content | bearerAuth | viewer, creator | local | post__videos_video_id_unpublish | content | media |
 | GET | /videos/{video_id}/playback | Content | bearerAuth |  | local-only | get__videos_video_id_playback | content |  |
-| POST | /me/image-assets | Content | bearerAuth |  | planned | p2_post_me_image_assets | content | images |
-| GET | /me/image-assets/{id} | Content | bearerAuth |  | planned | p2_get_me_image_assets_id | content | images |
-| DELETE | /me/image-assets/{id} | Content | bearerAuth |  | planned | p2_delete_me_image_assets_id | content | images |
+| POST | /me/image-assets | Content | bearerAuth |  | local | p2_post_me_image_assets | content | images |
+| GET | /me/image-assets/{id} | Content | bearerAuth |  | local | p2_get_me_image_assets_id | content | images |
+| DELETE | /me/image-assets/{id} | Content | bearerAuth |  | local | p2_delete_me_image_assets_id | content | images |
+| POST | /me/image-assets/{id}/complete | Content | bearerAuth | viewer, creator | local | p2_post_me_image_assets_id_complete | content | images |
 
 ## Creators
 
@@ -514,6 +515,9 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /internal/auth/moderator-invitations | Identity | internalCaller + internalTimestamp + internalNonce + internalSignature |  | local | post_internal_auth_moderator_invitations | identity |  |
 | POST | /internal/auth/moderator-invitations/setup | Identity | internalCaller + internalTimestamp + internalNonce + internalSignature |  | local | post_internal_auth_moderator_invitations_setup | identity |  |
 | POST | /internal/auth/moderator-invitations/complete | Identity | internalCaller + internalTimestamp + internalNonce + internalSignature |  | local | post_internal_auth_moderator_invitations_complete | identity |  |
+| GET | /me/profile-photo | Identity | bearerAuth | viewer, creator | local | get_own_profile_photo | identity | profile_photos |
+| PUT | /me/profile-photo | Identity | bearerAuth | viewer, creator | local | put_own_profile_photo | identity | profile_photos |
+| DELETE | /me/profile-photo | Identity | bearerAuth | viewer, creator | local | delete_own_profile_photo | identity | profile_photos |
 
 ## Internal Events
 
