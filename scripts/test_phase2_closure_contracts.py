@@ -1144,6 +1144,34 @@ class DecisionP2_26Tests(unittest.TestCase):
             self.assertEqual(rows[criterion], 'BLOCKED')
 
 
+class DecisionP2_27Tests(unittest.TestCase):
+    """DEC-P2-27 records the owner's O1 to O13 choices without changing a verdict or live policy key."""
+
+    def test_register_records_the_card_choice_and_its_limits(self):
+        text = (ROOT / 'docs/governance/Owner_Decisions_Phase2_2026-11-30.md').read_text()
+        self.assertEqual(text.count('## DEC-P2-27 —'), 1)
+        entry = text.split('## DEC-P2-27 —')[1]
+        self.assertIn('"Approve all as written"', entry)
+        for row in range(1, 14):
+            self.assertIn(f'\n| O{row} |', entry)
+        self.assertIn('It changes no Phase 2 verdict', entry)
+        self.assertIn('**BLOCKED: 13 PASS / 10 BLOCKED / 0 FAIL / 0 NOT RUN**', entry)
+        self.assertIn('authorizes no production deployment', entry)
+
+    def test_values_are_recorded_apart_from_live_keys(self):
+        policy = yaml.load((ROOT / 'docs/architecture/PHASE-02_Provisional_Policy.yaml').read_text(),
+                           Loader=yaml.CSafeLoader)
+        self.assertFalse(policy['production_enforcement'])
+        block = policy['dec_p2_27']
+        self.assertFalse(block['production_enforcement'])
+        self.assertEqual(block['events_tickets']['checkin_opens_minutes_before_start'], 180)
+        self.assertEqual(block['broker']['producer_writable_dead_letter_exchange'], False)
+        self.assertEqual(block['audience']['minimum_age'], 18)
+        # Live keys keep failing closed until an implementation PR moves a value with its code and tests.
+        self.assertIsNone(policy['finance']['rounding_mode'])
+        self.assertIsNone(policy['shared_images']['scanner_policy'])
+
+
 class ClosurePackageTests(unittest.TestCase):
     PACKAGE = ROOT / 'docs/governance/phases/PHASE-02_Closure_and_Phase3_Entry_Package.md'
 
