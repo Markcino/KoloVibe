@@ -427,6 +427,21 @@ docker() {
             self.assertIn(f"python scripts/{name}\n", commands)
         self.assertNotIn("secrets.", json.dumps(job))
 
+    def test_mobile_release_builds_verify_only_and_never_publish(self):
+        """C1: Android and iOS release builds run on PRs and main, use no secret and keep nothing."""
+        for key in ("android-release-build", "ios-release-build"):
+            job = self.jobs[key]
+            text = json.dumps(job)
+            self.assertEqual(job["if"], self.jobs["flutter"]["if"], key)
+            self.assertEqual(job["permissions"], {"contents": "read"}, key)
+            self.assertNotIn("secrets.", text, key)
+            self.assertNotIn("upload-artifact", text, key)
+            self.assertNotIn(key, self.jobs["publish"]["needs"])
+        self.assertIn("--no-codesign", json.dumps(self.jobs["ios-release-build"]))
+        android = json.dumps(self.jobs["android-release-build"])
+        self.assertIn("-validity 1", android)
+        self.assertIn("rm -f", android)
+
     def test_existing_required_check_names_are_preserved(self):
         policy = json.loads((ROOT / ".github/branch-protection/main.json").read_text())
         required_rule = next(rule for rule in policy["rules"]

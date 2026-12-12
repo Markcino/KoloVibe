@@ -57,6 +57,14 @@ class OwnAppeal {
   }
 }
 
+/// The reason code Moderation records for an applied copyright takedown (services/moderation/service/workflow.py).
+const copyrightTakedownCode = 'COPYRIGHT_TAKEDOWN';
+
+/// Whether the notice is a copyright takedown, contested with a counter-notice rather than a plain review request.
+/// Only a hint for the form: the server refuses a counter-notice for anything else.
+bool isCopyrightTakedown(VideoNotice notice) =>
+    notice.decision == 'removed' && notice.reasonCode == copyrightTakedownCode;
+
 /// The latest applied decision about one of the caller's videos.
 class VideoNotice {
   const VideoNotice(this.videoId, this.decision, this.reasonCode,

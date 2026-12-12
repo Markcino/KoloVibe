@@ -288,6 +288,7 @@ class LiveVideoDetailScreen extends StatefulWidget {
     this.engagement,
     this.creators,
     this.moderation = false,
+    this.comments = false,
     this.fullScreen = false,
     this.playerFactory,
     this.device = const PlatformDeviceBridge(),
@@ -297,6 +298,9 @@ class LiveVideoDetailScreen extends StatefulWidget {
   final LiveVideoEngagementRepository? engagement;
   final LiveCreatorRepository? creators;
   final bool moderation;
+
+  /// Whether the comment screens are open, so the video offers its comments (M-400).
+  final bool comments;
   final DeviceBridge device;
   final bool fullScreen;
   final VideoPlayerController Function(Uri)? playerFactory;
@@ -1419,6 +1423,15 @@ class _LiveVideoDetailScreenState extends State<LiveVideoDetailScreen>
                           : controller.loadLike(),
                       child: const Text('Like'),
                     ),
+                ],
+                if (widget.comments) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    key: const ValueKey('open-comments'),
+                    onPressed: () => navigate(400, video.id),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Comments'),
+                  ),
                 ],
                 const SizedBox(height: 16),
                 OutlinedButton(

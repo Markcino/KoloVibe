@@ -25,6 +25,9 @@ ROLES = ("anonymous", "viewer", "creator", "moderator", "administrator")
 PRIVILEGED = ("moderator", "administrator")
 CUSTOMER_LABELS = ("owner", "staff", "stranger", "other_owner", "customer", "author")
 REVIEWER_LABELS = ("granted", "wrong_target", "no_grant")
+STEP_UP_PURPOSES = {"member_remove": "business.member_remove", "transfer_offer": "business.ownership_transfer",
+                    "transfer_accept": "business.ownership_transfer", "business_close": "business.close",
+                    "business_reopen": "business.close"}
 
 
 def _snapshot():
@@ -87,8 +90,8 @@ class Matrix(ReviewBase):
         role, mfa = ("moderator", True) if label in REVIEWER_LABELS else ("viewer", False)
         # Exercise the operation behind the exact proof Identity/Gateway allow for it.
         # The Business handler still enforces the actor's owner membership independently.
-        step_up = ({"purpose": "business.member_remove", "resource_id": str(data["business_id"])}
-                   if operation == "member_remove" else None)
+        purpose = STEP_UP_PURPOSES.get(operation)
+        step_up = {"purpose": purpose, "resource_id": str(data["business_id"])} if purpose else None
         return self.call(operation, data, actor=self.actors[label], role=role, mfa=mfa, step_up=step_up)
 
     # ---- the object matrix: (operation, payload, labels entitled to the object) ---------------------------------
@@ -102,7 +105,13 @@ class Matrix(ReviewBase):
             "staff_invite": ({"business_id": b, "label": "Another"}, owner_only, set()),
             "staff_invitation_revoke": ({"business_id": b, "invitation_id": self.invite_id}, owner_only, set()),
             "member_remove": ({"business_id": b, "member_id": self.member_id}, owner_only, set()),
-            "member_leave": ({"business_id": b}, {"staff"}, {"owner"}),   # an owner gets 409, a different refusal
+            "member_leave": ({"business_id": b}, {"staff"}, {"owner"}),
+            # DEC-P2-27 O9 lifecycle. Reopen answers an entitled owner 409 (not closed), which the control allows.
+            "transfer_get": ({"business_id": b}, owner_staff, set()),
+            "transfer_offer": ({"business_id": b, "member_id": self.member_id}, owner_only, set()),
+            "closure_get": ({"business_id": b}, owner_only, set()),
+            "business_close": ({"business_id": b}, owner_only, set()),
+            "business_reopen": ({"business_id": b}, owner_only, set()),   # an owner gets 409, a different refusal
             "profile_get": ({"business_id": b}, owner_staff, set()),
             "profile_edit": ({"business_id": b, "description": "Changed by someone else."}, owner_only, set()),
             "profile_submit": ({"business_id": b}, owner_only, set()),
@@ -164,6 +173,9 @@ class Matrix(ReviewBase):
         "verification_queue": "test_queues_show_only_what_the_reviewers_grant_covers",
         "profile_queue": "test_queues_show_only_what_the_reviewers_grant_covers",
         "report_queue": "test_queues_show_only_what_the_reviewers_grant_covers",
+        # Their object is an open offer, which the shared world does not hold; the test creates one.
+        "transfer_accept": "test_only_the_parties_reach_an_open_transfer",
+        "transfer_cancel": "test_only_the_parties_reach_an_open_transfer",
     }
 
     # ---- layer 3: coverage guard -------------------------------------------------------------------------------
@@ -264,6 +276,23 @@ class Matrix(ReviewBase):
         self.assertEqual(set(reached), set(self.cases()))
 
     # ---- covering tests for operations without an object id ---------------------------------------------------
+    def test_only_the_parties_reach_an_open_transfer(self):
+        b = self.bid
+        status, _ = self.as_actor("owner", "transfer_offer", {"business_id": b, "member_id": self.member_id})
+        self.assertEqual(status, 201)
+        unknown = {"business_id": str(uuid4())}
+        for operation in ("transfer_accept", "transfer_cancel"):
+            for label in ("stranger", "other_owner", "customer", "author", "ver_owner", "ver_staff"):
+                before = _snapshot()
+                result = self.as_actor(label, operation, {"business_id": b})
+                self.assertEqual(result, self.as_actor(label, operation, unknown), f"{operation} as {label} reveals it")
+                self.assertEqual(result[0], 404, f"{operation} as {label}")
+                self.assertEqual(_snapshot(), before, f"{operation} as {label} changed data")
+        # The owner cannot accept their own offer; the named recipient can, and either party can still cancel.
+        self.assertEqual(self.as_actor("owner", "transfer_accept", {"business_id": b})[0], 404)
+        self.assertEqual(self.as_actor("staff", "transfer_accept", {"business_id": b})[0], 200)
+        self.assertEqual(self.as_actor("owner", "transfer_cancel", {"business_id": b})[0], 200)
+
     def test_register_needs_an_invitation_and_a_customer_role(self):
         data = {"display_name": "Uninvited Co", "legal_name": "Uninvited Co Ltd"}
         before = _snapshot()

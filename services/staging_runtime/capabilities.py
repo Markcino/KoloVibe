@@ -101,7 +101,8 @@ BUSINESS_MEMBER_OPERATIONS = (
     "profile_submit", "register", "report_create", "review_create", "review_edit_mine", "review_invite_create",
     "review_invite_revoke", "review_list_mine", "review_respond", "review_response_delete", "review_withdraw_mine",
     "staff_invitation_revoke", "staff_invite", "staff_redeem", "verification_respond", "verification_status",
-    "verification_submit",
+    "verification_submit", "transfer_get", "transfer_offer", "transfer_accept", "transfer_cancel", "closure_get",
+    "business_close", "business_reopen",
 )
 BUSINESS_OPERATIONS = BUSINESS_MEMBER_OPERATIONS + BUSINESS_PUBLIC_OPERATIONS
 BUSINESS_OPERATION_PATTERN = r"(?:%s)" % "|".join(BUSINESS_OPERATIONS)
@@ -218,13 +219,16 @@ def _rules():
         rf"/api/v1/me/reviews")
     add("gateway", "business", "GET", rf"/api/v1/me/businesses/{UUID}/members",
         rf"/api/v1/me/businesses/{UUID}/verification",
-        rf"/api/v1/me/businesses/{UUID}/profile", rf"/api/v1/me/businesses/{UUID}/listing")
+        rf"/api/v1/me/businesses/{UUID}/profile", rf"/api/v1/me/businesses/{UUID}/listing",
+        rf"/api/v1/me/businesses/{UUID}/(?:transfer|closure)")
     add("gateway", "business", "POST", r"/api/v1/me/business-invitations/redeem",
         rf"/api/v1/me/businesses/{UUID}/members/invitations",
         rf"/api/v1/me/businesses/{UUID}/leave", rf"/api/v1/me/businesses/{UUID}/verification",
         rf"/api/v1/me/businesses/{UUID}/verification/evidence",
         rf"/api/v1/me/businesses/{UUID}/profile/submit",
-        rf"/api/v1/me/businesses/{UUID}/listing/(?:publish|unpublish)")
+        rf"/api/v1/me/businesses/{UUID}/listing/(?:publish|unpublish)",
+        rf"/api/v1/me/businesses/{UUID}/transfer(?:/accept|/cancel)?",
+        rf"/api/v1/me/businesses/{UUID}/closure(?:/reopen)?")
     add("gateway", "business", "DELETE", rf"/api/v1/me/businesses/{UUID}/members/invitations/{UUID}",
         rf"/api/v1/me/businesses/{UUID}/members/{UUID}")
     add("gateway", "business", "PATCH", rf"/api/v1/me/businesses/{UUID}/profile")

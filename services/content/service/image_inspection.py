@@ -13,6 +13,8 @@ from dataclasses import dataclass
 import struct
 import zlib
 
+from . import clamav
+
 JPEG, PNG, WEBP = "JPEG", "PNG", "WebP"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_PNG_CHUNKS = 100000
@@ -286,8 +288,17 @@ def check_limits(info, policy):
 
 
 def scan(data, scanners):
-    """Run every configured scanner; an unknown scanner name fails closed."""
+    """Run every configured scanner; an unknown scanner name or a scanner without a verdict fails closed."""
     for name in scanners:
+        if name == "clamav":
+            # DEC-P2-27 O7: ClamAV in the sandboxed worker, in addition to the structural screen and re-encoding.
+            try:
+                clamav.scan_bytes(data)
+            except clamav.Infected:
+                raise Rejected("scanner_rejected") from None
+            except clamav.Unavailable:
+                raise Rejected("scanner_unavailable") from None
+            continue
         if name != "content_structural_v1":
             raise Rejected("scanner_unavailable")
         # The structural walk in inspect() already refuses trailing data, second images and unknown structures.

@@ -67,6 +67,12 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
   final current = TextEditingController(), code = TextEditingController();
   bool busy = false, loading = false, dirty = false, agreed = false;
   bool marketing = false;
+
+  /// DEC-P2-27 O12: asked neutrally, sent once for the server's 18+ check and
+  /// never stored on the device. After a refusal the form stays locked for
+  /// this visit so the date cannot simply be changed and resubmitted.
+  DateTime? birthDate;
+  bool ageRefused = false;
   LegalSummary? termsText, privacyText, marketingText;
   Object? legalError;
   bool resendAcknowledged = false, resendUnavailable = false;
@@ -190,6 +196,11 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
           'The terms could not be loaded. Check your connection and try again.');
       return;
     }
+    if (id == 5 && ageRefused) return;
+    if (id == 5 && birthDate == null) {
+      setState(() => fieldError = 'Enter your date of birth to continue.');
+      return;
+    }
     if (id == 5 && !agreed) {
       setState(() => fieldError =
           'Accept the Terms of Service and the Privacy Notice to continue.');
@@ -224,6 +235,7 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
                 'acceptedTerms': termsText!.version,
                 'acceptedPrivacy': privacyText!.version,
                 'marketingConsent': marketing ? 'true' : 'false',
+                'dateOfBirth': isoDate(birthDate!),
               },
             },
           ),
@@ -249,7 +261,10 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
       }
       dirty = false;
     } on ApiFailure catch (failure) {
-      if (id == 5 && isOutdatedLegalVersion(failure)) {
+      if (id == 5 && isAgeRequirementNotMet(failure)) {
+        ageRefused = true;
+        birthDate = null;
+      } else if (id == 5 && isOutdatedLegalVersion(failure)) {
         // A newer version was published while the form was open: show it and ask again.
         agreed = false;
         fieldError =
@@ -515,6 +530,37 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
         ),
       );
 
+  /// A neutral date question: no default age, and no hint of the minimum.
+  Widget get dateOfBirthField => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: OutlinedButton(
+          key: const ValueKey('date-of-birth'),
+          onPressed: busy || ageRefused ? null : pickBirthDate,
+          child: Text(birthDate == null
+              ? 'Date of birth'
+              : 'Date of birth: ${isoDate(birthDate!)}'),
+        ),
+      );
+
+  Future<void> pickBirthDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: birthDate,
+      firstDate: DateTime(today.year - 120, today.month, today.day),
+      lastDate: today,
+      initialEntryMode: DatePickerEntryMode.input,
+      helpText: 'Date of birth',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        birthDate = picked;
+        dirty = true;
+        fieldError = null;
+      });
+    }
+  }
+
   List<Widget> content() => switch (id) {
         4 || 15 => [
             if (id == 4 || id == 15) wordmark,
@@ -560,6 +606,7 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
                 hint: 'Password',
                 helper:
                     'Use a unique password. Requirements are checked by the account service.'),
+            dateOfBirthField,
             if (legalError != null)
               TextButton(
                   key: const ValueKey('legal-retry'),
@@ -617,7 +664,16 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
                   style: KoloVibeText.body(12, height: 1.4)),
             ),
             const SizedBox(height: 8),
-            button('Create account', UiOperation.register),
+            if (ageRefused)
+              const KoloNote(
+                  key: ValueKey('age-refused'),
+                  title: 'You can’t create an account',
+                  message:
+                      'KoloVibe is only for people who meet the minimum age. Nothing was saved.',
+                  asset: KoloIcons.circleAlert,
+                  tone: KoloNoteTone.alert)
+            else
+              button('Create account', UiOperation.register),
             link('Already registered? Sign in', 4),
             footnote('We’ll send a verification code to your email.'),
           ],
