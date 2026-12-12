@@ -56,7 +56,8 @@ def identity_part(account):
     preferences = NotificationPreferences.objects.filter(account=account).first()
     return {
         "account": [{"email": account.email, "display_name": account.display_name, "role": account.role,
-                     "created_at": _iso(account.created_at), "email_verified_at": _iso(account.email_verified_at)}],
+                     "created_at": _iso(account.created_at), "email_verified_at": _iso(account.email_verified_at),
+                     "age_confirmed_at": _iso(account.age_confirmed_at)}],
         "notification_preferences": [
             {"category": category, **channels}
             for category, channels in notifications.effective(preferences).items()] if preferences else [],

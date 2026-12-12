@@ -19,6 +19,7 @@ from service import accounts, legal
 from service.models import (Account, AuditDelivery, EmailVerification, LoginSession, PasswordReset,
                             ReauthenticationToken, SecurityEvent, UsedRefreshToken)
 
+ADULT = "1990-01-01"
 ACCEPTED = {kind: legal.DOCUMENTS[kind].version for kind in legal.REQUIRED}
 
 
@@ -254,6 +255,8 @@ class AccountApiTests(TestCase):
     def post(self, view, body, origin="127.0.0.1"):
         if view is accounts.register and "accepted" not in body:
             body = {**body, "accepted": ACCEPTED}  # Decision B: callers accept the current required versions
+        if view is accounts.register and "date_of_birth" not in body:
+            body = {**body, "date_of_birth": ADULT}  # O12: an adult date of birth unless a test says otherwise
         request = self.factory.post("/internal/auth/test", json.dumps(body),
                                     content_type="application/json", REMOTE_ADDR=origin)
         return view(request)

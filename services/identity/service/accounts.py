@@ -13,7 +13,7 @@ import re
 import secrets
 import smtplib
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth import authenticate
@@ -349,16 +349,39 @@ def resend_verification(request):
     return HttpResponse(status=204)
 
 
+# The earliest calendar date anywhere on Earth is the date at UTC-12. Measuring age there means nobody is accepted
+# before their birthday has begun everywhere.
+_EARLIEST_ZONE = dt_timezone(timedelta(hours=-12))
+_ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def meets_minimum_age(value, now=None):
+    """O12: True when the date of birth (YYYY-MM-DD) is at least MINIMUM_ACCOUNT_AGE_YEARS before today. A malformed,
+    future or implausible date raises ValueError. The date is used for this check only and is never stored."""
+    if not isinstance(value, str) or not _ISO_DATE.fullmatch(value):
+        raise ValueError("Invalid date of birth")
+    born = date.fromisoformat(value)
+    today = (now or timezone.now()).astimezone(_EARLIEST_ZONE).date()
+    if born > today or today.year - born.year > 120:
+        raise ValueError("Invalid date of birth")
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    return age >= settings.MINIMUM_ACCOUNT_AGE_YEARS
+
+
 @require_POST
 def register(request):
     try:
-        data = _body(request, {"email", "password", "display_name", "origin", "accepted", "marketing_consent"})
+        data = _body(request, {"email", "password", "display_name", "origin", "accepted", "marketing_consent",
+                               "date_of_birth"})
         email, password, display_name = (data[key] for key in ("email", "password", "display_name"))
         if not all(isinstance(value, str) for value in (email, password, display_name)):
             raise ValueError("Invalid account fields")
         marketing = data.get("marketing_consent", False)
         if type(marketing) is not bool:
             raise ValueError("Invalid marketing consent")
+        # O12: the age gate comes first, so nothing is created, counted or sent for a person under the minimum age.
+        if not meets_minimum_age(data["date_of_birth"]):
+            return JsonResponse({"detail": "Minimum age not met", "code": "age_requirement_not_met"}, status=403)
         # Decision B: the terms and the privacy notice must be accepted, by their current versions, before anything is
         # created or sent. A stale version is refused with a code so the app can fetch the current text.
         stale = legal.check_required(data["accepted"])
@@ -378,7 +401,9 @@ def register(request):
             with transaction.atomic():
                 account = Account.objects.create_user(email, password, display_name)
                 account.is_active = False
-                account.save(update_fields=["is_active"])
+                account.age_confirmed_at = timezone.now()
+                account.age_minimum_years = settings.MINIMUM_ACCOUNT_AGE_YEARS
+                account.save(update_fields=["is_active", "age_confirmed_at", "age_minimum_years"])
                 legal.record_acceptance(account, legal.REQUIRED, LegalAcceptance.Context.REGISTRATION)
                 record("account.legal_accepted", account.id)
                 if marketing:
