@@ -157,7 +157,7 @@ class CommentContextGatewayTests(CommentModerationGatewayTests):
                    "state": "published", "version": 1, "created_at": "2026-12-02T00:00:00+00:00",
                    "author": {"public_account_id": str(uuid4()), "display_name": "Ama", "avatar_asset_id": None},
                    "removal_source": None, "decision_id": None, "appeal_allowed": False, "pinned": False,
-                   "visible_reply_count": 0}
+                   "visible_reply_count": 0, "own": False}
         return {"report_id": self.report, "comment": comment,
                 "video": {"id": self.video, "title": "Morning run", "state": "published"},
                 "author_account_id": author, "retained_text": None, "retention_authorized": False,

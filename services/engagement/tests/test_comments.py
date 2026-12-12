@@ -46,6 +46,24 @@ class CommentBase(TestCase):
 
 
 class CommentTests(CommentBase):
+    def test_the_owner_reads_video_settings_and_defaults_with_their_versions(self):
+        status, read = self.call("settings_read", self.owner)
+        self.assertEqual((status, read), (200, {"enabled": True, "pinned_comment_id": None, "word_list": [],
+                                                 "version": 1}))
+        self.assertEqual(self.call("settings_read", self.viewer)[0], 404)  # not the video's owner
+        self.assertEqual(self.call("settings_read", self.owner, {"x": 1})[0], 400)
+        changed = self.call("settings", self.owner, {"enabled": False, "word_list": ["spam"], "version": 1})[1]
+        self.assertEqual(changed, {"enabled": False, "pinned_comment_id": None, "word_list": ["spam"], "version": 2})
+        self.assertEqual(self.call("settings_read", self.owner)[1], changed)
+        self.assertEqual(self.call("settings", self.owner, {"enabled": True, "version": 1})[1]["code"],
+                         "version_conflict")
+        self.assertEqual(self.call("defaults_read", self.owner)[1], {"default_mode": "open", "word_list": [],
+                                                                     "version": 1})
+        self.assertEqual(self.call("defaults_read", self.viewer)[1]["code"], "creator_required")
+        saved = self.call("defaults", self.owner, {"default_mode": "disabled", "word_list": ["x"], "version": 1})[1]
+        self.assertEqual(self.call("defaults_read", self.owner)[1], saved)
+        self.assertEqual(saved["version"], 2)
+
     def test_post_and_list_with_a_public_author_and_no_account_id(self):
         body = self.post(text="  Hello\u0000 <b>world</b>  ")
         self.assertEqual(body["text"], "Hello <b>world</b>")  # plain text, stored literally, never rendered
@@ -55,6 +73,9 @@ class CommentTests(CommentBase):
         status, page = self.call("list", self.other)
         self.assertEqual((status, [item["id"] for item in page["items"]]), (200, [body["id"]]))
         self.assertEqual(page["items"][0]["author"]["display_name"], "Ama")
+        self.assertFalse(page["items"][0]["own"])  # the reader did not write it
+        self.assertTrue(body["own"])
+        self.assertTrue(self.call("list", self.viewer)[1]["items"][0]["own"])
 
     def test_writes_are_idempotent_by_key(self):
         first = self.call("post", self.viewer, {"text": "once"}, key="k")
@@ -120,9 +141,10 @@ class CommentTests(CommentBase):
 
     def test_creator_controls_off_remove_pin_word_list_and_release(self):
         body = self.post(text="nice")
+        self.assertFalse(self.call("list", self.other)[1]["comments_off"])
         status, settings = self.call("settings", self.owner, {"enabled": False})
         self.assertEqual((status, settings["enabled"]), (200, False))
-        self.assertEqual(self.call("list", self.other)[1]["items"], [])
+        self.assertEqual(self.call("list", self.other)[1], {"items": [], "next_cursor": None, "comments_off": True})
         self.assertEqual(self.call("post", self.other, {"text": "x"})[1]["code"], "comments_off")
         self.assertEqual(self.call("settings", self.viewer, {"enabled": True})[0], 404)  # not the video's owner
         self.call("settings", self.owner, {"enabled": True, "word_list": ["Spam"]})

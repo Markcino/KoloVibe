@@ -168,7 +168,8 @@ class ClosureContractTests(unittest.TestCase):
                    'video_id': '123e4567-e89b-42d3-a456-426614174001',
                    'text': None, 'author': None, 'state': 'deleted', 'version': 1,
                    'created_at': '2026-11-28T10:00:00Z', 'removal_source': 'author',
-                   'decision_id': None, 'appeal_allowed': False, 'pinned': False, 'visible_reply_count': 0}
+                   'decision_id': None, 'appeal_allowed': False, 'pinned': False, 'visible_reply_count': 0,
+                   'own': True}
         self.assertTrue(validator.is_valid(comment))
         self.assertFalse(validator.is_valid({**comment, 'text': 'deleted private text'}))
         self.assertFalse(validator.is_valid({**comment, 'author': {

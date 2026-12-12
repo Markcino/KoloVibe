@@ -11725,6 +11725,62 @@ paths:
         verified_email: false
         grants_any: []
   /creators/me/videos/{video_id}/comment-settings:
+    get:
+      operationId: p2_get_creators_me_videos_video_id_comment_settings
+      tags:
+      - Engagement
+      summary: GET /creators/me/videos/{video_id}/comment-settings
+      x-service-owner: engagement
+      x-implementation: local
+      x-requirements:
+      - CM-R-009
+      - CM-R-010
+      - CM-R-011
+      x-authorization: roles=creator; authenticated creator owns the video; resolve every nested id within parent; session/service identity as
+        declared
+      x-capability: comments
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Read before a change, so the change can name the version it replaces. All private responses use
+        Cache-Control: no-store. Object denial 404; invalid request 400; missing policy 503. '
+      parameters:
+      - name: video_id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2CommentSettings'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - creator
+        object: authenticated creator owns the video
+        mfa: false
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
     put:
       operationId: p2_put_creators_me_videos_video_id_comment_settings
       tags:
@@ -36422,6 +36478,55 @@ paths:
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
   /creators/me/comment-settings:
+    get:
+      operationId: p2_get_creators_me_comment_settings
+      tags:
+      - Engagement
+      summary: GET /creators/me/comment-settings
+      x-service-owner: engagement
+      x-implementation: local
+      x-requirements:
+      - CM-R-009
+      - CM-R-011
+      x-authorization: roles=creator; creator owns defaults; session/service identity as declared
+      x-capability: comments
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Read before a change, so the change can name the version it replaces. All private responses use
+        Cache-Control: no-store. Object denial 404; invalid request 400; missing policy 503. '
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2CommentDefaults'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - creator
+        object: creator owns defaults
+        mfa: false
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
     put:
       operationId: p2_put_creators_me_comment_settings
       tags:
@@ -42874,6 +42979,10 @@ components:
         visible_reply_count:
           type: integer
           minimum: 0
+        own:
+          type: boolean
+          description: True when the reader wrote this comment, so the app can offer edit, delete and appeal. The
+            service still checks ownership on every change.
       required:
       - id
       - video_id
@@ -42886,6 +42995,7 @@ components:
       - appeal_allowed
       - pinned
       - visible_reply_count
+      - own
       allOf:
       - if:
           properties:
@@ -42973,6 +43083,11 @@ components:
           items:
             type: string
             maxLength: 80
+        version:
+          type: integer
+          minimum: 1
+          description: Always present in a response. Optional in a change; when sent, a stale version is refused with
+            409 version_conflict.
       required:
       - enabled
     P2Block:
@@ -43422,6 +43537,10 @@ components:
       type: object
       additionalProperties: false
       properties:
+        comments_off:
+          type: boolean
+          description: Present on the top-level video list only (CM-R-009). True when the creator turned comments off;
+            items is then empty.
         items:
           type: array
           maxItems: 50

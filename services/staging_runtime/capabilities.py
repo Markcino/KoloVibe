@@ -162,6 +162,8 @@ def _rules():
     add("gateway", "comments", "POST", rf"/api/v1/comments/{UUID}/(?:reports|appeals)")
     add("gateway", "comments", "PUT", rf"/api/v1/creators/me/videos/{UUID}/(?:comment-settings|pinned-comment)",
         r"/api/v1/creators/me/comment-settings")
+    add("gateway", "comments", "GET", rf"/api/v1/creators/me/videos/{UUID}/comment-settings",
+        r"/api/v1/creators/me/comment-settings")
     add("gateway", "comments", "GET", rf"/api/v1/creators/me/videos/{UUID}/held-comments")
     add("gateway", "comments", "POST", rf"/api/v1/creators/me/videos/{UUID}/held-comments/{UUID}/release")
     add("gateway", "comments", "DELETE", rf"/api/v1/creators/me/videos/{UUID}/comments/{UUID}", rf"/api/v1/me/blocks/{UUID}")
