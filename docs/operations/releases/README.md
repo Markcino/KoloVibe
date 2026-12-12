@@ -38,9 +38,9 @@ Flavours separating staging and production bundle ids (DST-R-036) and the server
 
 ## CI release builds (C1, 12 December 2026)
 
-Every pull request and every push to `main` now runs two verification jobs in `ci_cd.yml`:
+`ci_cd.yml` has two verification jobs. The Android job runs on every pull request and every push to `main`. The iOS job runs on pushes to `main` and on a manual `ci` run only, because macOS runner minutes cost several times Linux minutes:
 
 - **Android release build (verification only).** The job makes a throwaway PKCS12 upload key inside the run, valid for one day, with a random masked password. It builds `flutter build appbundle --release` and checks with `jarsigner` that the bundle carries that throwaway certificate. It then deletes the key and the bundle. Nothing is uploaded. The real upload key is still an owner secret that has not been created yet, and the fail-closed Gradle check is unchanged.
-- **iOS release build (no signing, verification only).** The job runs `flutter build ios --release --no-codesign` on `macos-15` and checks that `Runner.app` exists. There is no archive, no signing and no upload.
+- **iOS release build (no signing, verification only).** The job runs `flutter build ios --release --no-codesign` on `macos-15` and checks that `Runner.app` exists. It selects the newest installed Xcode 26, which the locked video player plugin needs. There is no archive, no signing and no upload.
 
 Both jobs use the placeholder API URL `https://api.invalid/api/v1`. They are not publish gates or required checks yet; making them required is a branch-protection change for the owner. Store submission still needs separate written owner authorization.

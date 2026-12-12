@@ -288,9 +288,9 @@ jobs:
   ios-release-build:
     # C1: prove the iOS release build compiles. No code signing, no archive, no upload: signing uses the owner's
     # Apple Developer team, which is not configured here, and store publication needs separate owner approval.
+    # macOS runner minutes cost several times Linux minutes, so this runs on main and on request, not on every PR.
     name: iOS release build (no signing, verification only)
     if: >-
-      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && inputs.operation == 'ci')
     runs-on: macos-15
