@@ -23,7 +23,7 @@ The owner decided D-1 to D-10 on 12 December 2026 ([DEC-P2-28](governance/Owner_
 | D-2 | M-045 | `PATCH /videos/{id}` accepts `cover_time_ms` only; no frame thumbnails and the duration is unknown before processing. | Accepted as built: the cover-moment slider in Edit details is the go-live design. |
 | D-3 | M-034 | The design shows a Data Saver sheet and “lower-data playback”. R1 has one FFmpeg rendition. | Accepted as built: the slow-connection state replaces the Data Saver sheet. |
 | D-4 | M-019 | Curated hero and “Curated collection” label have no endpoint. | Accepted as built: “Latest original” stays for go-live. |
-| D-5 | M-021 | Recent searches are personal data. | Build device-local history, at most 10, with Clear and cleared on sign-out; off until the privacy notice describes it. |
+| D-5 | M-021 | Recent searches are personal data. | Already built after this review: device-local history, at most 8 entries for 14 days, with Clear, cleared on sign-out ([specification](privacy/recent-searches.md)). The published privacy notice must carry its wording before a public build. |
 | D-6 | M-027 | No per-creator popularity; the service has global trending only. | Accepted as built: “Trending”. |
 | D-7 | M-078 | The server-eligible statement form has no export. | Accepted as built: the form is approved; server gating unchanged. |
 | D-8 | Brand | In-app emblem now follows the approved Figma node (red play mark). Launcher icons remain the owner-supplied logo (`docs/mobile-ui-implementation.md`). | Build one mark for emblem and launcher after the owner chooses it. |
