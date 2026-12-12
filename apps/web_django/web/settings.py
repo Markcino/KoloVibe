@@ -52,6 +52,9 @@ else:
 if len(SECRET_KEY) < 32:
     raise RuntimeError("A private web DJANGO_SECRET_KEY is required")
 GATEWAY_URL = os.environ.get("KOLOVIBE_GATEWAY_URL", "")
+# FP-CM: the comment policy version each comment decision cites. An owner value with no default; comment decisions
+# are refused until it is set.
+COMMENT_POLICY_VERSION = os.environ.get("KOLOVIBE_COMMENT_POLICY_VERSION", "")
 origin = urlsplit(GATEWAY_URL)
 if (origin.path not in ("", "/") or origin.username is not None
         or origin.password is not None or origin.query or origin.fragment

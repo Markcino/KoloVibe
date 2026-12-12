@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("service", "0024_notification_delivery_context"),
+        ("service", "0025_account_age_gate"),
     ]
 
     operations = [

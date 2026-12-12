@@ -1,6 +1,7 @@
 """Real gateway journeys in task-owned TLS PostgreSQL and loopback HTTP fixtures."""
 
 from contextlib import ExitStack
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
@@ -24,6 +25,9 @@ import yaml
 import business_journey
 from smtp_fixture import mailed_code
 from test_postgres_foundations import ROOT, postgres_fixture, secret_file
+
+
+ADULT_BIRTH_DATE = "1990-01-01"  # DEC-P2-27 O12: every fixture account is an adult
 
 
 def fixture_directory():
@@ -229,6 +233,8 @@ def verify():
         def api(path, *, data=None, token=None, key=None, method=None, headers=None):
             if path == "/auth/register" and isinstance(data, dict) and "accepted" not in data:
                 data = {**data, "accepted": accepted_versions()}  # every fixture account accepts the current texts
+            if path == "/auth/register" and isinstance(data, dict) and "date_of_birth" not in data:
+                data = {**data, "date_of_birth": ADULT_BIRTH_DATE}  # DEC-P2-27 O12: fixture accounts are adults
             status, raw = request(ports["gateway"], "/api/v1" + path,
                                   method=method or ("POST" if data is not None else "GET"), data=data,
                                   headers=({"Authorization": "Bearer " + token} if token else {}) | ({"Idempotency-Key": key} if key else {})
@@ -392,11 +398,13 @@ def verify():
                     contract(f"/legal/{kind}", "get", status, document)
                     self.assertEqual(document["status"], "pending_legal_review")
                 body = {"email": "journey@example.test", "display_name": "Fixture Viewer",
-                        "password": password, "accepted": accepted_versions()}
+                        "password": password, "accepted": accepted_versions(), "date_of_birth": ADULT_BIRTH_DATE}
                 schema = spec["components"]["schemas"]["RegisterRequest"]
                 Draft202012Validator(schema, format_checker=FormatChecker()).validate(body)
                 missing = {key: value for key, value in body.items() if key != "accepted"}
                 self.assertEqual(request(ports["gateway"], "/api/v1/auth/register", method="POST", data=missing)[0], 400)
+                status, minor = api("/auth/register", data={**body, "date_of_birth": f"{datetime.now(timezone.utc).year - 10}-01-01"})
+                self.assertEqual((status, minor.get("code")), (403, "age_requirement_not_met"))
                 status, stale = api("/auth/register", data={**body, "accepted": {**body["accepted"], "terms": "2000-01-01"}})
                 self.assertEqual((status, stale.get("code")), (409, "legal_version_outdated"))
                 status, payload = api("/auth/register", data=body)
