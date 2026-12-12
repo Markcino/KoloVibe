@@ -77,6 +77,8 @@ Widget? trustRoute(RouteContext context) {
         catalog: context.catalog,
         repository: LiveStandingRepository(deps.liveAccount!),
         restrictions: LiveRestrictionRepository(deps.liveAccount!),
+        copyrightStrikes:
+            LiveModerationRepository(deps.liveAccount!).copyrightStrikes,
         titleLookup: deps.liveContent == null
             ? null
             : (ids) => ownVideoTitles(deps.liveContent!, ids)),
