@@ -173,8 +173,9 @@ void main() {
       ]) {
         expect(find.text(hidden), findsNothing, reason: hidden);
       }
-      expect(harness.requests.length, 1,
-          reason: 'one read, and nothing owner-only is asked for');
+      // The business, and the transfer a staff member may be named in (DEC-P2-27 O9); nothing owner-only.
+      expect(harness.requests.map((r) => '${r.method} ${r.path}').toList(),
+          ['GET /me/businesses/$biz', 'GET /me/businesses/$biz/transfer']);
       await bed.tap(tester, 'Switch business');
       expect(bed.last, 'M-141:');
     });
