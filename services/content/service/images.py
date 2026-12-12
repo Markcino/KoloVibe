@@ -5,7 +5,8 @@ P2ImageView. Only the Gateway may call `image_api`; Content checks the forwarded
 the actor from the live session. A malformed request is 400; an invalid session is 401; an unavailable Identity
 service, a closed purpose or missing policy, or an unavailable owning domain fails closed with 503;
 an actor the owning domain does not authorize, or an asset the actor does not own, is 404. Every purpose is closed
-today (DEC-P2-24) and no owning domain has an authorization interface yet, so every operation answers 503.
+today by its capability flag (DEC-P2-24), so every operation answers 503. Only Identity has registered an authority
+(avatar_profile, D-10); the other purposes would still answer 503 with their flags open.
 
 Gateway routes are a later slice. DOC-205 has no completion route: `complete` is how Content checks the stored
 object itself, because a client's return from its upload is not completion (design step 2).

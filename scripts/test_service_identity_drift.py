@@ -42,7 +42,8 @@ class ServiceIdentityDriftTests(unittest.TestCase):
         for service in ("points", "moderation"):
             self.assertEqual(set(policies[service]), {"gateway"}, service)
         self.assertEqual(policies["identity"], {"gateway": ("/internal/",),
-                                                "content": ("/internal/auth/image-session",)})
+                                                "content": ("/internal/auth/image-session",
+                                                            "/internal/avatar/authority")})
         # FP-NT: Engagement and Content read one creator's account for their notification-context answers.
         self.assertEqual(set(policies["creators"]), {"gateway", "engagement", "content"})
         for caller in ("engagement", "content"):

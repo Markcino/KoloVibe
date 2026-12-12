@@ -370,10 +370,12 @@ class StorageTests(SimpleTestCase):
 
 
 class AuthorityRegistryTests(SimpleTestCase):
-    def test_no_owning_domain_authority_is_registered_so_every_purpose_fails_closed(self):
-        # Events, Advertising and Business expose no image-authority interface yet; avatar has no owner (D-3).
-        self.assertEqual(image_authority.AUTHORITIES, {})
+    def test_only_identity_is_registered_so_every_other_purpose_fails_closed(self):
+        # Events, Advertising and Business expose no image-authority interface yet; Identity owns avatars (D-10).
+        self.assertEqual(image_authority.AUTHORITIES, {"identity": image_authority.identity_avatar})
         for purpose in fx.PURPOSES:
+            if purpose == "avatar_profile":
+                continue
             with self.assertRaises(image_authority.AuthorityUnavailable):
                 image_authority.authorize(purpose, uuid4(), uuid4())
         with patch.dict(image_authority.AUTHORITIES, {"events": lambda *args: Decision(True, 1)}):
@@ -1319,6 +1321,55 @@ class O7PolicyTests(SimpleTestCase):
                 image_authority.authorize("avatar_profile", actor, subject)
         with patch.dict(image_authority.AUTHORITIES, {"identity": Mock(return_value=Decision(True, 3))}, clear=True):
             self.assertEqual(image_authority.authorize("avatar_profile", actor, subject), Decision(True, 3))
+
+    def identity_answers(self, status=200, body=b'{"allowed":true,"subject_revision":2}', error=None):
+        calls = []
+
+        class Peer:
+            def __init__(self):
+                self.status = status
+
+            def read(self, limit):
+                return body[:limit]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake(audience, path, *, method="GET", payload=b"", timeout=5):
+            calls.append((audience, path, method, json.loads(payload)))
+            if error is not None:
+                raise error
+            return Peer()
+
+        return calls, patch.object(image_authority, "signed_internal_request", fake)
+
+    def test_identity_is_asked_over_the_signed_client_and_its_revision_is_bound(self):
+        actor = uuid4()
+        calls, client = self.identity_answers()
+        with client:
+            self.assertEqual(image_authority.authorize("avatar_profile", actor, actor), Decision(True, 2))
+        self.assertEqual(calls, [("identity", "/internal/avatar/authority", "POST",
+                                  {"purpose": "avatar_profile", "actor_id": str(actor), "subject_id": str(actor)})])
+        calls, client = self.identity_answers(body=b'{"allowed":false}')
+        with client:
+            self.assertEqual(image_authority.authorize("avatar_profile", actor, uuid4()), Decision(False))
+
+    def test_any_identity_failure_or_odd_answer_closes(self):
+        actor = uuid4()
+        for kwargs in (
+                {"error": OSError("down")}, {"status": 500}, {"body": b"not json"}, {"body": b"[]"},
+                {"body": b'{"allowed":"yes"}'}, {"body": b'{"allowed":true}'},
+                {"body": b'{"allowed":true,"subject_revision":-1}'},
+                {"body": b'{"allowed":true,"subject_revision":true}'},
+                {"body": b'{"allowed":false,"subject_revision":1}'},
+                {"body": b'{"allowed":true,"subject_revision":1,"role":"admin"}'},
+                {"body": b'{"allowed":true,"subject_revision":1}' + b" " * 300}):
+            calls, client = self.identity_answers(**kwargs)
+            with self.subTest(kwargs=kwargs), client, self.assertRaises(image_authority.AuthorityUnavailable):
+                image_authority.authorize("avatar_profile", actor, actor)
 
     def test_the_approved_values_are_the_live_keys(self):
         import yaml

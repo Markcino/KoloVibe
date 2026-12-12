@@ -51,6 +51,9 @@ class Account(AbstractBaseUser, PermissionsMixin):
     # The date of birth itself is never stored (data minimization). Null for accounts created before the gate.
     age_confirmed_at = models.DateTimeField(null=True, blank=True)
     age_minimum_years = models.PositiveSmallIntegerField(null=True, blank=True)
+    # D-10 profile photo: the revision an avatar image is bound to. Content asks Identity for it (avatar_authority);
+    # attaching or removing a photo bumps it, so an image made for an older revision can never be attached.
+    avatar_revision = models.PositiveIntegerField(default=0)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
