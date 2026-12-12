@@ -17,6 +17,8 @@ import '../features/business/business_context.dart';
 import '../features/business/live_business_repository.dart';
 import '../features/events/event_screens.dart';
 import '../features/events/live_events_repository.dart';
+import '../features/comments/comment_screens.dart';
+import '../features/comments/live_comments_repository.dart';
 import '../features/notifications/live_notifications_repository.dart';
 import '../features/notifications/notification_screens.dart';
 
@@ -32,6 +34,7 @@ class AppDependencies {
       liveEvents = null,
       liveAdvertising = null,
       liveNotifications = null,
+      liveComments = null,
       creatorOnboardingEnabled = false,
       pointsEnabled = false,
       moderationEnabled = false,
@@ -51,6 +54,7 @@ class AppDependencies {
     this.liveEvents,
     this.liveAdvertising,
     this.liveNotifications,
+    this.liveComments,
     this.creatorOnboardingEnabled,
     this.pointsEnabled,
     this.moderationEnabled,
@@ -70,6 +74,7 @@ class AppDependencies {
     bool eventsEnabled = EventsFeature.enabled,
     bool advertisingEnabled = AdvertisingFeature.enabled,
     bool notificationsEnabled = NotificationsFeature.enabled,
+    bool commentsEnabled = CommentsFeature.enabled,
     bool creatorOnboardingEnabled = const bool.fromEnvironment(
       'KOLOVIBE_CREATOR_ONBOARDING_ENABLED',
       defaultValue: true,
@@ -119,6 +124,7 @@ class AppDependencies {
       eventsEnabled ? LiveEventsRepository(account) : null,
       advertisingEnabled ? LiveAdvertisingRepository(account) : null,
       notificationsEnabled ? LiveNotificationsRepository(account) : null,
+      commentsEnabled ? LiveCommentsRepository(account) : null,
       creatorOnboardingEnabled,
       pointsEnabled,
       moderationEnabled,
@@ -146,6 +152,10 @@ class AppDependencies {
   /// The account's notification inbox and preferences; null while the Notifications flag is closed
   /// ([NotificationsFeature]) or no gateway is configured.
   final LiveNotificationsRepository? liveNotifications;
+
+  /// Video comments, creator comment controls and the block list; null while the comments flag is closed
+  /// ([CommentsFeature]) or no gateway is configured.
+  final LiveCommentsRepository? liveComments;
 
   /// Client mirrors of the Gateway's closed-by-default core capabilities.
   final bool creatorOnboardingEnabled;
