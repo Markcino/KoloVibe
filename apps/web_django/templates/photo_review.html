@@ -1,0 +1,26 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="detail-header"><p class="eyebrow">Review item</p><h1>{{ title }}</h1>
+<span class="status-chip" data-state="{{ photo.state }}">{{ photo.state|title }}</span></div>
+<a class="button button-outline" href="{% url 'photo-queue' %}"><span class="icon-flip">{% include 'icon.html' with name='arrow' %}</span>Back to queue</a></div>
+<section class="panel" aria-labelledby="photo-title"><div class="section-heading"><div><p class="eyebrow">Evidence</p><h2 id="photo-title">The photo</h2></div><span class="status-chip">Read audited</span></div>
+{% if preview %}<p><img class="photo-preview" src="{{ preview }}" alt="Submitted profile photo {{ photo.id|slice:':8' }}" width="320" height="320" referrerpolicy="no-referrer" loading="eager"></p>
+<p class="supporting-text">This preview link expires in {{ photo.expires_in }} seconds. Reload the page to see the photo again.</p>
+{% elif preview_withheld %}<p class="notice error" role="alert">The preview is withheld: the approved image preview origin is not configured or does not match.</p>
+{% else %}<p class="supporting-text">No preview: the photo is {{ photo.state }}.</p>{% endif %}
+<dl><dt>Photo</dt><dd>{{ photo.id }}</dd>
+<dt>Submitted</dt><dd><time datetime="{{ photo.submitted_at }}">{{ photo.submitted_at|utc_stamp }}</time> · {{ photo.submitted_at|age }}</dd>
+<dt>Owner</dt><dd><span class="supporting-text">Not shown to reviewers.</span></dd></dl></section>
+<section class="panel" aria-labelledby="decision-title"><div class="section-heading"><div><p class="eyebrow">Action</p><h2 id="decision-title">Record a decision</h2></div><span class="status-chip">Audited</span></div>
+{% if not intent %}<p class="supporting-text">This photo is no longer waiting for review.</p>
+{% elif policy %}
+<form method="post">{% csrf_token %}<input type="hidden" name="intent" value="{{ intent }}">
+  <label>Decision<select name="action" required><option value="">Select a decision</option>{% for value, label in actions.items %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Reason code (for a rejection only)<select name="reason_code"><option value="">No reason (approve)</option>{% for code in reason_codes %}<option value="{{ code }}">{{ code|human_label }}</option>{% endfor %}</select></label>
+  <p class="supporting-text">The decision cites profile photo policy version <code>{{ policy }}</code>. Approving makes this the account's profile photo and replaces any earlier one.</p>
+  <p><button type="submit">Submit decision</button></p>
+</form>
+{% else %}<p class="notice error" role="alert">Decisions are switched off: the profile photo policy version is not configured.</p>{% endif %}
+</section>
+{% endblock %}
