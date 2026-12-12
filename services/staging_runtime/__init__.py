@@ -117,6 +117,20 @@ def json_file(name, *, private=False):
     return value
 
 
+SES_HOST = re.compile(r"email-smtp\.[a-z]{2}(?:-[a-z]+)+-[0-9]\.amazonaws\.com")
+SES_PORTS = (587, 2587)
+
+
+def ses_transport(host, port, ca_file, configuration_set):
+    """DEC-P2-27 O10: Amazon SES through its SMTP endpoint, STARTTLS on a submission port, public trust only."""
+    if not SES_HOST.fullmatch(host) or port not in SES_PORTS:
+        raise RuntimeError("SES needs its regional SMTP endpoint on port 587 or 2587")
+    if ca_file:
+        raise RuntimeError("SES uses public certificate trust; a private CA file is refused")
+    if configuration_set and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", configuration_set):
+        raise RuntimeError("Invalid SES configuration set name")
+
+
 def configure(settings):
     from urllib.parse import urlsplit
 
@@ -207,6 +221,13 @@ def configure(settings):
                     raise ValueError("Invalid SMTP host")
             except (ValueError, ValidationError):
                 raise RuntimeError("Invalid approved SMTP port/from address") from None
+            backend = "service.mail.VerifiedSMTPBackend"
+            if os.environ.get("KOLOVIBE_EMAIL_PROVIDER", "smtp") == "ses":
+                ses_transport(host, port, os.environ.get("KOLOVIBE_SMTP_CA_FILE", ""),
+                              os.environ.get("KOLOVIBE_SES_CONFIGURATION_SET", ""))
+                backend = "service.mail.SesSMTPBackend"
+            elif os.environ.get("KOLOVIBE_EMAIL_PROVIDER", "smtp") != "smtp":
+                raise RuntimeError("Unknown email provider")
             settings.update(
                 EMAIL_HOST=host,
                 EMAIL_PORT=port,
@@ -214,7 +235,7 @@ def configure(settings):
                 EMAIL_HOST_PASSWORD=file_value("KOLOVIBE_SMTP_PASSWORD_FILE", private=True),
                 DEFAULT_FROM_EMAIL=required("KOLOVIBE_FROM_EMAIL"),
                 EMAIL_TIMEOUT=5,
-                EMAIL_BACKEND="service.mail.VerifiedSMTPBackend",
+                EMAIL_BACKEND=backend,
                 EMAIL_USE_TLS=True, EMAIL_USE_SSL=False,
             )
             if os.environ.get("KOLOVIBE_SMTP_CA_FILE"):
@@ -297,7 +318,12 @@ def configure(settings):
     # Cookie-free APIs use bearer/HMAC auth; web CSRF stays in the web app.
     # A restricted pilot must not claim domain-wide HSTS/preload approval.
     settings["SILENCED_SYSTEM_CHECKS"] = ["security.W003", "security.W005", "security.W021"]
+    # #145: redacted JSON logs on stdout with request correlation (platform and retention are OD-08).
+    from . import telemetry
+    settings["LOGGING"] = telemetry.logging_config(service)
+    settings["KOLOVIBE_CORRELATION_HEADERS"] = telemetry.outbound_headers
     settings["MIDDLEWARE"] = [
+        "staging_runtime.telemetry.RequestTelemetryMiddleware",
         "staging_runtime.middleware.ApiSecurityHeadersMiddleware",
         "staging_runtime.middleware.RestrictedStagingMiddleware",
         *settings["MIDDLEWARE"],

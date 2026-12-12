@@ -330,6 +330,54 @@ final cases = <Case>[
       (r) => r.removeMember(businessId, otherId,
           proof: proofFor('business.member_remove'), key: key),
       mutating: true),
+  // DEC-P2-27 O9 ownership transfer and closure
+  Case('transfer (none)', 'GET', '$base/transfer', 'transfer_get_none',
+      (r) => r.transfer(businessId)),
+  Case('transfer (offered)', 'GET', '$base/transfer', 'transfer_get_offered',
+      (r) => r.transfer(businessId)),
+  Case(
+      'offer transfer',
+      'POST',
+      '$base/transfer',
+      'transfer_offer',
+      (r) => r.offerTransfer(businessId, otherId,
+          proof: proofFor('business.ownership_transfer'), key: key),
+      body: {'member_id': otherId},
+      mutating: true),
+  Case(
+      'accept transfer',
+      'POST',
+      '$base/transfer/accept',
+      'transfer_accept',
+      (r) => r.acceptTransfer(businessId,
+          proof: proofFor('business.ownership_transfer'), key: key),
+      body: <String, Object?>{},
+      mutating: true),
+  Case('cancel transfer', 'POST', '$base/transfer/cancel', 'transfer_cancel',
+      (r) => r.cancelTransfer(businessId, key: key),
+      body: <String, Object?>{}, mutating: true),
+  Case('closure (open)', 'GET', '$base/closure', 'closure_get_open',
+      (r) => r.closure(businessId)),
+  Case('closure (closed)', 'GET', '$base/closure', 'closure_get_closed',
+      (r) => r.closure(businessId)),
+  Case(
+      'close business',
+      'POST',
+      '$base/closure',
+      'business_close',
+      (r) => r.closeBusiness(businessId,
+          proof: proofFor('business.close'), key: key),
+      body: <String, Object?>{},
+      mutating: true),
+  Case(
+      'reopen business',
+      'POST',
+      '$base/closure/reopen',
+      'business_reopen',
+      (r) => r.reopenBusiness(businessId,
+          proof: proofFor('business.close'), key: key),
+      body: <String, Object?>{},
+      mutating: true),
   Case('leave', 'POST', '$base/leave', 'member_leave',
       (r) => r.leave(businessId, key: key),
       body: <String, Object?>{}, mutating: true),
@@ -394,7 +442,25 @@ void main() {
             'an operation of the contract has no repository method or no test');
     expect(covered.difference(contract), isEmpty,
         reason: 'the app calls something the contract does not have');
-    expect(covered.length, 44);
+    expect(covered.length, 51);
+  });
+
+  test(
+      'transfer and closure refuse a proof made for another purpose, before sending anything',
+      () async {
+    final harness = BusinessHarness(answer: always('business_close'));
+    final wrong = proofFor('business.member_remove');
+    final r = harness.repository;
+    for (final call in <Future<Object?> Function()>[
+      () => r.offerTransfer(businessId, otherId, proof: wrong, key: key),
+      () => r.acceptTransfer(businessId, proof: wrong, key: key),
+      () => r.closeBusiness(businessId,
+          proof: proofFor('business.ownership_transfer'), key: key),
+      () => r.reopenBusiness(businessId, proof: wrong, key: key),
+    ]) {
+      await expectLater(call(), throwsArgumentError);
+    }
+    expect(harness.requests, isEmpty);
   });
 
   group('Decision G step-up', () {
@@ -413,8 +479,8 @@ void main() {
                       .toIso8601String()
                 }
               ));
-      final proof = await harness.repository.confirmForBusiness(
-          businessId, 'business.member_remove', typed);
+      final proof = await harness.repository
+          .confirmForBusiness(businessId, 'business.member_remove', typed);
       expect([harness.last.method, harness.last.path], ['POST', '/me/step-up']);
       expect(harness.last.body, {
         'current_password': typed,

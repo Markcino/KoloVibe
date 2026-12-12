@@ -156,14 +156,21 @@ shared_images:
   max_height: 8192
   max_decoded_pixels: 25000000
   max_frames: 1
-  max_output_bytes: null
-  cpu_budget_seconds: null
+  # DEC-P2-27 O7 (12 December 2026): approved values moved into the live keys with the code that uses them.
+  # Resource limits are starting values, confirmed or corrected against staging measurements before production.
+  max_output_bytes: 2097152
+  cpu_budget_seconds: 10
   wall_timeout_seconds: 15
-  memory_limit_bytes: null
-  scratch_limit_bytes: null
-  upload_expiry_seconds: null
-  quarantine_retention_hours: null
-  derivative_variants: null
+  memory_limit_bytes: 536870912
+  scratch_limit_bytes: 268435456
+  upload_expiry_seconds: 900
+  quarantine_retention_hours: 24
+  # quality is the FFmpeg mjpeg -q:v scale (2 best, 31 worst). O7 does not name it: 3 is an engineering setting
+  # recorded for owner confirmation, kept inside the approved 2 MB output cap.
+  derivative_variants:
+  - {name: small, max_edge: 160, format: jpeg, quality: 3}
+  - {name: medium, max_edge: 640, format: jpeg, quality: 3}
+  - {name: large, max_edge: 1280, format: jpeg, quality: 3}
   metadata_strip_policy:
   - EXIF
   - GPS
@@ -173,9 +180,13 @@ shared_images:
   - JPEG
   - PNG
   - WebP
-  scanner_policy: null
+  scanner_policy:
+    scanners:
+    - content_structural_v1
+    - clamav
   additional_fail_closed_settings:
-    worker_concurrency: null
+    worker_concurrency: 1
+    idempotency_expiry_hours: 24
   benchmark_candidates:
     status: Candidates from the development-container benchmark only; not verified staging capacity (DEC-P2-24,
       O-E17-3). Measured on staging in Phase 3 (issue 308) before any value is set above.
@@ -206,9 +217,9 @@ remaining_approval_gates:
 - explicit live activation and production authorization
 dec_p2_27:
   decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-27, 12 December 2026)
-  status: Owner-approved values, not yet in live keys; each implementation PR moves the values it uses into the
-    live keys above, with tests. Values marked starting are confirmed against staging measurements before
-    production.
+  status: Owner-approved values, not yet in live keys unless noted; each implementation PR moves the values it uses
+    into the live keys above, with tests. Moved so far - shared_images (O7, issue 384). Values marked starting are
+    confirmed against staging measurements before production.
   production_enforcement: false
   release_scope:
     first_release: core

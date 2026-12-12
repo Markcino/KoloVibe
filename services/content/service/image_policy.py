@@ -16,12 +16,13 @@ import re
 from django.conf import settings
 
 # Purpose -> the domain whose authorization interface decides who may edit the subject (DOC-205
-# x-shared-image-pipeline.purpose_authority). Avatar authorization has no assigned owner (DEC-P2-26, D-3): None.
+# x-shared-image-pipeline.purpose_authority). DEC-P2-27 O7 assigns the avatar to Identity; like the others it stays
+# closed until that domain registers its interface.
 PURPOSE_OWNERS = {
     "event_image": "events",
     "ad_creative": "advertising",
     "business_image": "business",
-    "avatar_profile": None,
+    "avatar_profile": "identity",
 }
 PURPOSES = tuple(PURPOSE_OWNERS)
 CONTENT_TYPES = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP"}
@@ -29,8 +30,11 @@ DECODERS = frozenset(CONTENT_TYPES.values())
 REQUIRED_STRIP_TOKENS = frozenset({"EXIF", "GPS", "XMP", "comments"})
 STRIP_TOKENS = REQUIRED_STRIP_TOKENS | {"ICC"}
 # The scanners this code implements. `content_structural_v1` is the strict structural screen in
-# image_inspection.scan(); it is not an antivirus engine, and none is part of the approved stack.
-SCANNERS = frozenset({"content_structural_v1"})
+# image_inspection.scan(); it is not an antivirus engine. `clamav` is ClamAV reached through the worker's local clamd
+# socket (DEC-P2-27 O7), in addition to the structural screen and re-encoding.
+SCANNERS = frozenset({"content_structural_v1", "clamav"})
+# DEC-P2-27 O7: the approved policy needs both; ClamAV is never the only screen.
+REQUIRED_SCANNERS = frozenset({"content_structural_v1"})
 DERIVATIVE_FORMATS = frozenset({"jpeg"})  # the media image carries the mjpeg encoder only
 KEYS = ("max_input_bytes", "max_width", "max_height", "max_decoded_pixels", "max_frames", "max_output_bytes",
         "cpu_budget_seconds", "wall_timeout_seconds", "memory_limit_bytes", "scratch_limit_bytes",
@@ -80,6 +84,7 @@ class Policy:
     decoder_allowlist: frozenset
     scanners: tuple
     worker_concurrency: int
+    idempotency_expiry_hours: int
     enabled_purposes: frozenset
     digest: str
 
@@ -112,6 +117,14 @@ def _variants(raw, edge_limit):
     if len({variant.name for variant in variants}) != len(variants):
         raise PolicyUnavailable("derivative_variants")
     return tuple(variants)
+
+
+def _scanners(raw):
+    """Every named scanner runs, in a fixed order: the structural screen first, then ClamAV."""
+    names = _tokens(raw, "scanner_policy", SCANNERS)
+    if not REQUIRED_SCANNERS <= names:
+        raise PolicyUnavailable("scanner_policy")
+    return tuple(sorted(names, key=("content_structural_v1", "clamav").index))
 
 
 def _purposes(raw):
@@ -164,6 +177,9 @@ def load():
     concurrency = extra.get("worker_concurrency") if isinstance(extra, dict) else None
     if concurrency is None:
         raise PolicyUnavailable("worker_concurrency")
+    idempotency = extra.get("idempotency_expiry_hours")
+    if idempotency is None:
+        raise PolicyUnavailable("idempotency_expiry_hours")
     strip_policy = _tokens(raw["metadata_strip_policy"], "metadata_strip_policy", STRIP_TOKENS)
     if not REQUIRED_STRIP_TOKENS <= strip_policy:
         raise PolicyUnavailable("metadata_strip_policy")
@@ -184,8 +200,9 @@ def load():
         "derivative_variants": _variants(raw["derivative_variants"], min(width, height)),
         "metadata_strip_policy": strip_policy,
         "decoder_allowlist": _tokens(raw["decoder_allowlist"], "decoder_allowlist", DECODERS),
-        "scanners": tuple(sorted(_tokens(scanner["scanners"], "scanner_policy", SCANNERS))),
+        "scanners": _scanners(scanner["scanners"]),
         "worker_concurrency": _int(concurrency, "worker_concurrency", MAX_CONCURRENCY),
+        "idempotency_expiry_hours": _int(idempotency, "idempotency_expiry_hours", 24 * 30),
         "enabled_purposes": _purposes(raw.get("purposes")),
     }
     canonical = {key: sorted(value) if isinstance(value, frozenset) else value for key, value in policy.items()}

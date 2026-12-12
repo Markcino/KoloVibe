@@ -120,9 +120,13 @@ class NotificationPreferencesScreen extends StatefulWidget {
     required this.repository,
     required this.catalog,
     this.screen = NotificationScreens.preferences,
+    this.pushAvailable = false,
   });
   final LiveNotificationsRepository repository;
   final DesignCatalog catalog;
+
+  /// Whether this build can register the phone for push (M-423).
+  final bool pushAvailable;
 
   /// M-422, or M-086 when opened from the Profile settings.
   final int screen;
@@ -215,11 +219,24 @@ class _NotificationPreferencesScreenState
                   'Your inbox stays available. Required security and account notices cannot be turned off.',
                   style: KoloVibeText.body(14, height: 1.4)),
               const SizedBox(height: 12),
-              const KoloNote(
-                title: 'Push on this phone',
-                message:
-                    'This version of the app does not register this phone for push notifications, so push notices do not reach it yet. Your push choices are still saved to your account.',
-              ),
+              if (widget.pushAvailable)
+                KoloListRow(
+                  key: const ValueKey('open-push-setup'),
+                  title: 'Push on this phone',
+                  subtitle: 'Turn on or check push notifications here',
+                  divider: false,
+                  onTap: () {
+                    const route = ScreenRoute(NotificationScreens.enablePush);
+                    Navigator.of(context)
+                        .pushNamed(route.name, arguments: route);
+                  },
+                )
+              else
+                const KoloNote(
+                  title: 'Push on this phone',
+                  message:
+                      'This version of the app does not register this phone for push notifications, so push notices do not reach it yet. Your push choices are still saved to your account.',
+                ),
               if (sendError != null)
                 NotificationSendError(
                     error: sendError!, returnTo: widget.screen),

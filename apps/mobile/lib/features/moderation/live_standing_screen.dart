@@ -23,6 +23,7 @@ class LiveStandingScreen extends StatefulWidget {
       required this.repository,
       this.restrictions,
       this.titleLookup,
+      this.copyrightStrikes,
       this.controller});
   final DesignCatalog catalog;
   final LiveStandingRepository repository;
@@ -31,6 +32,9 @@ class LiveStandingScreen extends StatefulWidget {
   final LiveRestrictionRepository? restrictions;
   final Future<Map<String, String>> Function(Set<String> ids)? titleLookup;
   final StandingController? controller;
+
+  /// #154: the creator's own count of applied copyright takedowns; omitted, the line is not shown.
+  final Future<int> Function()? copyrightStrikes;
 
   @override
   State<LiveStandingScreen> createState() => _LiveStandingScreenState();
@@ -134,6 +138,8 @@ class _LiveStandingScreenState extends State<LiveStandingScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(76, entityId: notice.videoId),
                 )),
+              if (widget.copyrightStrikes != null)
+                _CopyrightStrikes(read: widget.copyrightStrikes!),
               if (widget.restrictions != null)
                 MeasuresSection(repository: widget.restrictions!),
             ],
@@ -148,4 +154,41 @@ class _LiveStandingScreenState extends State<LiveStandingScreen> {
           ]),
     );
   }
+}
+
+class _CopyrightStrikes extends StatefulWidget {
+  const _CopyrightStrikes({required this.read});
+  final Future<int> Function() read;
+
+  @override
+  State<_CopyrightStrikes> createState() => _CopyrightStrikesState();
+}
+
+class _CopyrightStrikesState extends State<_CopyrightStrikes> {
+  late Future<int> count = widget.read();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<int>(
+        future: count,
+        builder: (context, snapshot) {
+          final value = snapshot.data;
+          final message = snapshot.hasError
+              ? 'Your copyright record could not be loaded.'
+              : value == null
+                  ? 'Loading your copyright record…'
+                  : value == 0
+                      ? 'No copyright takedowns are counted against your videos.'
+                      : '$value copyright takedown${value == 1 ? ' is' : 's are'} counted against your videos. A video restored after a counter-notice no longer counts.';
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: KoloNote(
+                key: const ValueKey('copyright-strikes'),
+                title: 'Copyright record',
+                message: message,
+                tone: value != null && value > 0
+                    ? KoloNoteTone.alert
+                    : KoloNoteTone.info),
+          );
+        },
+      );
 }

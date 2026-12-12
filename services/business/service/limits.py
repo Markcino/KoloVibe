@@ -5,6 +5,8 @@ value is read from here so a change is one reviewed edit.
 """
 from datetime import timedelta
 
+from django.conf import settings
+
 REGISTRATION_INVITE_ONLY = True          # DR-BZ-03: pilot cohort is invitation-only first
 MAX_BUSINESSES_PER_ACCOUNT = 3           # open (not closed) businesses an account may have created
 MAX_ACTIVE_STAFF_PER_BUSINESS = 10
@@ -51,3 +53,10 @@ MAX_CONTACTS = 10
 MAX_HOURS_RULES = 28
 MAX_HOURS_EXCEPTIONS = 60
 REVIEWER_DECISIONS = ("verify", "reject", "request_info", "revoke")
+
+# DEC-P2-27 O9 (DR-BZ-08, DR-BZ-25, DR-BZ-28): ownership transfer and closure. Approved starting values, read from
+# settings (environment) so a change is a reviewed configuration change; never below one day.
+TRANSFER_CANCELLATION_WINDOW = timedelta(days=settings.BUSINESS_TRANSFER_CANCEL_DAYS)
+CLOSURE_REVERSIBLE_WINDOW = timedelta(days=settings.BUSINESS_CLOSURE_REVERSIBLE_DAYS)
+CLOSED_INQUIRY_RETENTION = timedelta(days=settings.BUSINESS_CLOSED_INQUIRY_DAYS)
+TRANSFER_OFFER_TTL = timedelta(days=7)  # an offer nobody accepts lapses rather than waiting forever

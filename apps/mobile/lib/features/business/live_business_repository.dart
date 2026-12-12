@@ -641,6 +641,78 @@ class LiveBusinessRepository {
         proof: proof));
   }
 
+  // ---- DEC-P2-27 O9: ownership transfer and closure ------------------------------------------------------
+
+  static void _needs(StepUpProof proof, String purpose) {
+    if (proof.purpose != purpose) throw ArgumentError('Wrong security check');
+  }
+
+  /// The open transfer the caller is part of, or null.
+  Future<OwnershipTransfer?> transfer(String businessId) async =>
+      OwnershipTransfer.fromStatus(
+          await _send('/me/businesses/${_id(businessId)}/transfer'));
+
+  /// The owner offers ownership to an active staff member. Needs step-up for `business.ownership_transfer`.
+  Future<OwnershipTransfer?> offerTransfer(String businessId, String memberId,
+      {required StepUpProof proof, required String key}) async {
+    _needs(proof, 'business.ownership_transfer');
+    return OwnershipTransfer.fromStatus(await _send(
+        '/me/businesses/${_id(businessId)}/transfer',
+        method: 'POST',
+        key: key,
+        body: {'member_id': _id(memberId)},
+        proof: proof));
+  }
+
+  /// The named recipient accepts. Needs a verified email and step-up for `business.ownership_transfer`.
+  Future<OwnershipTransfer?> acceptTransfer(String businessId,
+      {required StepUpProof proof, required String key}) async {
+    _needs(proof, 'business.ownership_transfer');
+    return OwnershipTransfer.fromStatus(await _send(
+        '/me/businesses/${_id(businessId)}/transfer/accept',
+        method: 'POST',
+        key: key,
+        body: const {},
+        proof: proof));
+  }
+
+  /// Either party stops the transfer before it takes effect.
+  Future<OwnershipTransfer?> cancelTransfer(String businessId,
+          {required String key}) async =>
+      OwnershipTransfer.fromStatus(await _send(
+          '/me/businesses/${_id(businessId)}/transfer/cancel',
+          method: 'POST',
+          key: key,
+          body: const {}));
+
+  Future<ClosureStatus> closure(String businessId) async =>
+      ClosureStatus.fromJson(
+          await _send('/me/businesses/${_id(businessId)}/closure'));
+
+  /// The owner closes the business. Needs step-up for `business.close`.
+  Future<ClosureStatus> closeBusiness(String businessId,
+      {required StepUpProof proof, required String key}) async {
+    _needs(proof, 'business.close');
+    return ClosureStatus.fromJson(await _send(
+        '/me/businesses/${_id(businessId)}/closure',
+        method: 'POST',
+        key: key,
+        body: const {},
+        proof: proof));
+  }
+
+  /// The owner reopens inside the reversible window. Needs step-up for `business.close`.
+  Future<ClosureStatus> reopenBusiness(String businessId,
+      {required StepUpProof proof, required String key}) async {
+    _needs(proof, 'business.close');
+    return ClosureStatus.fromJson(await _send(
+        '/me/businesses/${_id(businessId)}/closure/reopen',
+        method: 'POST',
+        key: key,
+        body: const {},
+        proof: proof));
+  }
+
   Future<void> leave(String businessId, {required String key}) async {
     _status(await _send('/me/businesses/${_id(businessId)}/leave',
         method: 'POST', key: key, body: const {}));

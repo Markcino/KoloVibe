@@ -581,7 +581,7 @@ class FileAccessTests(Scenario):
                     for response in op["responses"].values():
                         for content in response.get("content", {}):
                             self.assertEqual(content, "application/json")
-        self.assertEqual(count, 57)
+        self.assertEqual(count, 64)
         for name, schema in spec["components"]["schemas"].items():
             if name.startswith(("Business", "Verification", "Inquiry", "Review", "Profile", "Staff", "Member", "Listing", "Category")):
                 text = json.dumps(schema)

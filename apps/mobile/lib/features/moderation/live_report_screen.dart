@@ -241,6 +241,49 @@ class _LiveReportScreenState extends State<LiveReportScreen> {
             style: TextStyle(color: KoloVibeColors.muted)),
       ];
 
+  /// #154: the optional formal claim for a rights holder. Filing it removes nothing: a trained reviewer decides.
+  List<Widget> _claim() => [
+        SwitchListTile(
+          key: const ValueKey('formal-claim'),
+          contentPadding: EdgeInsets.zero,
+          value: controller.formalClaim,
+          onChanged: controller.submitting ? null : controller.setFormalClaim,
+          title: const Text('I hold the rights to this work'),
+          subtitle: const Text(
+              'File a formal copyright claim instead of a general concern.'),
+        ),
+        if (controller.formalClaim) ...[
+          TextField(
+            key: const ValueKey('work-reference'),
+            maxLength: 500,
+            enabled: !controller.submitting,
+            onChanged: controller.setWorkReference,
+            decoration: const InputDecoration(
+                labelText: 'The original work',
+                helperText: 'Its title, registration number or a link'),
+          ),
+          CheckboxListTile(
+            key: const ValueKey('authority-attested'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: controller.authorityAttested,
+            onChanged: controller.submitting
+                ? null
+                : (v) => controller.setAuthorityAttested(v ?? false),
+            title: const Text(
+                'I confirm that I hold the rights to this work, or am authorised to act for the person who does, and that this claim is accurate.'),
+          ),
+          if (controller.claimProblem case final problem?)
+            Text(problem,
+                key: const ValueKey('claim-problem'),
+                style: const TextStyle(color: KoloVibeColors.red)),
+          const KoloNote(
+              title: 'How claims are handled',
+              message:
+                  'A trained reviewer decides every claim. The creator can send a counter-notice. Knowingly false claims may lead to restrictions on your account.'),
+        ],
+      ];
+
   List<Widget> _details(BuildContext context) {
     return [
       const SizedBox(height: 16),
@@ -256,6 +299,7 @@ class _LiveReportScreenState extends State<LiveReportScreen> {
           onChanged: controller.setDetails,
           decoration: const InputDecoration(
               labelText: 'Additional details · Optional')),
+      if (controller.reason!.code == 'copyright') ..._claim(),
       const KoloNote(
           title: 'Your report is private',
           message:

@@ -52,6 +52,9 @@ else:
 KOLOVIBE_SERVICE_NAME = "identity"
 # ADR-013 amendment A-1: long emailed tokens issued before migration 0010 stay valid only until they
 # expire (24 h at most). Set to "0" once that window has passed; the branch is then deleted.
+# DEC-P2-27 O12 (DST-D3, #388): the pilot audience is 18 and over, with an age gate at sign-up. A lower age needs
+# qualified child-safety and privacy advice and a new owner decision, so the value cannot go below 18 here.
+MINIMUM_ACCOUNT_AGE_YEARS = max(18, int(os.environ.get("KOLOVIBE_MINIMUM_ACCOUNT_AGE_YEARS", "18")))
 KOLOVIBE_ACCEPT_LEGACY_LONG_CODES = os.environ.get("KOLOVIBE_ACCEPT_LEGACY_LONG_CODES", "1") == "1"
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

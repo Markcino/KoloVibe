@@ -102,9 +102,14 @@ def _policy(purpose):
         raise ImageError(503, "policy_unavailable") from None
 
 
-def _require_write_readiness():
-    # DOC-205 requires atomic idempotency records and an approved per-capability expiry before writes can be enabled.
-    raise ImageError(503, "policy_unavailable")
+def _replay_window_open(created_at, policy, now):
+    """DEC-P2-27 O7: an idempotency key answers its first result for the approved expiry, then is refused.
+
+    The key is never reused for new work after the window: the asset id is derived from it, so a late repeat is
+    told the key expired instead of silently starting a second upload.
+    """
+    if now - created_at >= timedelta(hours=policy.idempotency_expiry_hours):
+        raise ImageError(409, "idempotency_expired")
 
 
 def _authorize(purpose, actor_id, subject_id, *, asset=None):
@@ -157,6 +162,7 @@ def create_intent(actor_id, data):
         if asset is not None:
             if asset.author_id != actor_id or asset.request_digest != request_digest:
                 raise ImageError(409, "idempotency_conflict")
+            _replay_window_open(asset.created_at, policy, now)
             if asset.state != ImageAsset.State.QUARANTINED or asset.source_etag or asset.expires_at <= now:
                 raise ImageError(409, "intent_closed")
         else:
@@ -256,6 +262,7 @@ def delete(actor_id, asset_id, idempotency_key):
         if receipt is not None:
             if receipt.request_digest != request_digest:
                 raise ImageError(409, "idempotency_conflict")
+            _replay_window_open(receipt.created_at, policy, timezone.now())
             return _response(receipt.body, receipt.status)
         if current.state != ImageAsset.State.DELETED:
             now = timezone.now()
@@ -294,8 +301,6 @@ def image_api(request, operation):
         if operation not in FIELDS or not isinstance(data, dict) or set(data) != FIELDS[operation]:
             raise ValueError("Invalid image request")
         actor_id = _session_actor(data["access_token"])
-        if operation in {"intent", "complete", "delete"}:
-            _require_write_readiness()
         if operation == "intent":
             return create_intent(actor_id, data)
         asset_id = UUID(data["asset_id"])

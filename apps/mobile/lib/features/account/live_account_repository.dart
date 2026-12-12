@@ -7,6 +7,18 @@ import 'account_repository.dart';
 
 /// Ephemeral account/session-bound proof. Never persist in route arguments or storage.
 /// Taking the proof clears this object's token even if delivery subsequently fails.
+/// DEC-P2-27 O12: Identity refuses an applicant below the minimum age.
+const ageRequirementNotMet = 'age_requirement_not_met';
+
+bool isAgeRequirementNotMet(Object error) =>
+    error is ApiFailure &&
+    error.status == 403 &&
+    error.code == ageRequirementNotMet;
+
+/// A calendar date as the API expects it (YYYY-MM-DD), with no time or zone.
+String isoDate(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
 class Reauthentication {
   Reauthentication(String token, this.expiresAt) : _token = token;
   String? _token;
@@ -136,6 +148,10 @@ class LiveAccountRepository implements AccountRepository {
   /// Called whenever this device's session ends, even when the server could not confirm it, so
   /// device-local personal data (recent searches) never outlives the signed-in person.
   Future<void> Function()? onSessionEnded;
+
+  /// Runs after a sign-in or a refreshed session, outside the session queue, so it may make requests itself.
+  /// Used to keep this phone's push registration current; its failures never affect the session.
+  Future<void> Function()? onSessionStarted;
   String? _accountId;
 
   /// Id of the account holding the current session, from the last token response; null when
@@ -165,6 +181,11 @@ class LiveAccountRepository implements AccountRepository {
     final user = response['user'];
     final id = user is Map ? user['id'] : null;
     _accountId = id is String && isApiId(id) ? id : null;
+    final started = onSessionStarted;
+    if (started != null) {
+      // Not awaited: the hook's own requests queue behind the operation that is accepting this session.
+      Future<void>(() => started()).catchError((Object _) {});
+    }
   }
 
   Future<void> _sessionEnded() async {
@@ -435,6 +456,8 @@ class LiveAccountRepository implements AccountRepository {
               'privacy': fields['acceptedPrivacy'] ?? '',
             },
             'marketing_consent': fields['marketingConsent'] == 'true',
+            // DEC-P2-27 O12: checked by Identity, which keeps only the result.
+            'date_of_birth': fields['dateOfBirth'] ?? '',
           },
         );
         return const UiResult.success(

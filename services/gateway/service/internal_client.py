@@ -13,6 +13,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPHandler, HTTPSHandler, HTTPRedirectHandler, Request, build_opener
 
+from django.conf import settings
+
+
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, request, fp, code, msg, headers, newurl):
         return None
@@ -84,6 +87,10 @@ def signed_internal_request(audience, path, *, method="GET", payload=b"", timeou
         "X-KoloVibe-Nonce": nonce,
         "X-KoloVibe-Signature": signature,
     }
+    # #145: carry the request's correlation id to the peer (staging only). It is a label, never authority.
+    correlation = getattr(settings, "KOLOVIBE_CORRELATION_HEADERS", None)
+    if callable(correlation):
+        headers.update(correlation())
     request = Request(base.rstrip("/") + path, headers=headers,
                       data=payload if method != "GET" else None, method=method)
     ca = os.environ.get("KOLOVIBE_INTERNAL_CA_FILE")

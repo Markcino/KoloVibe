@@ -122,9 +122,12 @@ void main() {
     }
 
     Future<void> fill(WidgetTester tester,
-        {bool accept = true, bool marketing = false}) async {
+        {bool accept = true,
+        bool marketing = false,
+        String? born = '01/01/1990'}) async {
       await tester.enterText(find.byKey(const ValueKey('Full name')), 'Mark');
       await tester.enterText(find.byKey(const ValueKey('Password')), 'q' * 24);
+      if (born != null) await pickBirthDate(tester, born);
       for (final (key, on) in [
         ('accept-legal', accept),
         ('marketing-consent', marketing)
@@ -175,7 +178,39 @@ void main() {
         'display_name': 'Mark',
         'accepted': {'terms': '2026-11-25', 'privacy': '2026-11-25'},
         'marketing_consent': false,
+        'date_of_birth': '1990-01-01',
       });
+    });
+
+    testWidgets('nothing is sent until a date of birth is given',
+        (tester) async {
+      final fixture = await open(tester);
+      await fill(tester, born: null);
+      await create(tester);
+      expect(registrations(fixture), isEmpty);
+      expect(
+          find.text('Enter your date of birth to continue.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'an age refusal locks the form for this visit and keeps nothing',
+        (tester) async {
+      final fixture = await open(tester,
+          register: (_) => jsonResponse({
+                'detail': 'Minimum age not met',
+                'code': 'age_requirement_not_met'
+              }, 403));
+      await fill(tester);
+      await create(tester);
+      expect(registrations(fixture), hasLength(1));
+      expect(find.byKey(const ValueKey('age-refused')), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Create account'), findsNothing);
+      final picker = tester
+          .widget<OutlinedButton>(find.byKey(const ValueKey('date-of-birth')));
+      expect(picker.onPressed, isNull,
+          reason: 'the date cannot be changed and resubmitted');
+      expect(find.textContaining('1990'), findsNothing,
+          reason: 'the refused date is cleared');
     });
 
     testWidgets('a chosen marketing consent is sent as true', (tester) async {

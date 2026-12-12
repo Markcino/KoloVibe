@@ -89,16 +89,17 @@ def validate(policy):
         raise InvalidPolicy("configured recovery window requires a policy_id")
 
     # These are intentionally non-enableable in this implementation. A caller-supplied JSON boolean or constructed
-    # Policy object is not evidence of legal/owner approval, and no completion-copy registry/decision exists yet.
+    # Policy object is not evidence of legal/owner approval.
     closed_controls = (
         "permanent_erasure_enabled",
         "scheduled_purge_enabled",
         "backup_expiry_enabled",
         "production_enforcement",
-        "completion_notice_delivery_enabled",
     )
     if any(getattr(policy, field) for field in closed_controls):
-        raise InvalidPolicy("destructive, production, and completion-delivery controls are not enableable here")
+        raise InvalidPolicy("destructive and production controls are not enableable here")
+    if policy.completion_notice_delivery_enabled and not policy.lifecycle_enabled:
+        raise InvalidPolicy("completion-notice delivery requires the enabled lifecycle")
     return policy
 
 
@@ -190,5 +191,12 @@ def require_backup_expiry(policy: Policy | None = None) -> Policy:
     raise PolicyRefused("backup expiry is not enableable in this implementation")
 
 
-def require_completion_notice_delivery(policy: Policy | None = None) -> Policy:
-    raise PolicyRefused("completion delivery is not enableable without an approved copy registry and decision")
+def require_completion_notice_delivery(policy: Policy | None = None, *, copy_configured: bool = False) -> Policy:
+    """#310: the policy flag alone is not enough. The caller must also hold owner-approved completion copy
+    (service/completion_notice.py), which names its approving decision; the flag is never evidence of approval."""
+    if not copy_configured:
+        raise PolicyRefused("completion delivery needs approved completion copy")
+    policy = require_lifecycle(policy)
+    if not policy.completion_notice_delivery_enabled:
+        raise PolicyRefused("completion-notice delivery is not enabled")
+    return policy
