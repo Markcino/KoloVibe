@@ -47,6 +47,10 @@ class Account(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     privacy_deactivation_request_id = models.UUIDField(null=True, blank=True, editable=False)
     email_verified_at = models.DateTimeField(null=True, blank=True)
+    # O12 age gate: when the person confirmed at sign-up that they meet the minimum age, and the minimum then in force.
+    # The date of birth itself is never stored (data minimization). Null for accounts created before the gate.
+    age_confirmed_at = models.DateTimeField(null=True, blank=True)
+    age_minimum_years = models.PositiveSmallIntegerField(null=True, blank=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

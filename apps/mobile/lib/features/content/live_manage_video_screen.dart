@@ -22,13 +22,17 @@ class LiveManageVideoScreen extends StatefulWidget {
       required this.repository,
       this.analytics,
       this.catalog,
-      this.controller});
+      this.controller,
+      this.comments = false});
 
   final String videoId;
   final LiveContentRepository repository;
 
   /// Reads this video's qualified plays and likes for the hero (optional).
   final LiveAnalyticsRepository? analytics;
+
+  /// Whether the comment screens are open, so a published video offers its comment settings (M-406).
+  final bool comments;
 
   /// Supplies the designed bottom navigation.
   final DesignCatalog? catalog;
@@ -286,6 +290,14 @@ class _LiveManageVideoScreenState extends State<LiveManageVideoScreen> {
                 onTap: () => Navigator.of(context).pushNamed(
                     const ScreenRoute(59).name,
                     arguments: ScreenRoute(59, entityId: video.id))),
+          if (widget.comments && video.state == 'published')
+            KoloListRow(
+                key: const ValueKey('comment-settings'),
+                title: 'Comment settings',
+                subtitle: 'Turn comments on or off, held words and held comments',
+                onTap: () => Navigator.of(context).pushNamed(
+                    const ScreenRoute(406).name,
+                    arguments: ScreenRoute(406, entityId: video.id))),
           if (video.canEditDetails)
             KoloListRow(
                 title: 'Edit details',

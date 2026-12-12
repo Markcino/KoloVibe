@@ -7,6 +7,18 @@ import 'account_repository.dart';
 
 /// Ephemeral account/session-bound proof. Never persist in route arguments or storage.
 /// Taking the proof clears this object's token even if delivery subsequently fails.
+/// DEC-P2-27 O12: Identity refuses an applicant below the minimum age.
+const ageRequirementNotMet = 'age_requirement_not_met';
+
+bool isAgeRequirementNotMet(Object error) =>
+    error is ApiFailure &&
+    error.status == 403 &&
+    error.code == ageRequirementNotMet;
+
+/// A calendar date as the API expects it (YYYY-MM-DD), with no time or zone.
+String isoDate(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
 class Reauthentication {
   Reauthentication(String token, this.expiresAt) : _token = token;
   String? _token;
@@ -444,6 +456,8 @@ class LiveAccountRepository implements AccountRepository {
               'privacy': fields['acceptedPrivacy'] ?? '',
             },
             'marketing_consent': fields['marketingConsent'] == 'true',
+            // DEC-P2-27 O12: checked by Identity, which keeps only the result.
+            'date_of_birth': fields['dateOfBirth'] ?? '',
           },
         );
         return const UiResult.success(
