@@ -1,5 +1,5 @@
 # Application development dependencies; lock generated using pip-compile.
-Django==5.2.18
+Django==5.2.20
 PyYAML==6.0.3
 gunicorn==26.2.0
 cryptography==50.0.2
