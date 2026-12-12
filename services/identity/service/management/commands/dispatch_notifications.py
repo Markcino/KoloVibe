@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 
-from service import notification_providers, notifications
+from service import completion_notice, notification_providers, notifications
 
 
 class Command(BaseCommand):
@@ -17,6 +17,8 @@ class Command(BaseCommand):
         try:
             providers = notification_providers.configured()
             counts = notifications.dispatch_due(providers, options["limit"])
+            for state, count in completion_notice.dispatch_due(providers, options["limit"]).items():
+                counts[f"completion_{state}"] = counts.get(f"completion_{state}", 0) + count
             removed = notifications.purge_expired() if options["purge"] else 0
         except DatabaseError:
             raise CommandError("Notification database unavailable") from None

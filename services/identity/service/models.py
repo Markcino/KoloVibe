@@ -447,6 +447,38 @@ class AccessExport(models.Model):
     retrievals = models.PositiveIntegerField(default=0)
 
 
+class ErasureCompletionNotice(models.Model):
+    """#310 / FP-PV-04: the one email that tells a person their deletion is complete (service/completion_notice.py).
+
+    Queued in the completing transaction, before the account is de-identified, so the address survives the erasure
+    only as long as delivery needs it: it is cleared as soon as the notice is sent, fails for good or is withheld. The
+    copy id and version name the owner-approved wording it was queued under; a different copy is never sent instead.
+    """
+
+    class State(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+        WITHHELD = "withheld", "Withheld"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    request = models.OneToOneField(PrivacyRequest, on_delete=models.PROTECT, related_name="completion_notice")
+    address = models.CharField(max_length=254, blank=True)
+    copy_id = models.CharField(max_length=64)
+    copy_version = models.PositiveIntegerField()
+    state = models.CharField(max_length=8, choices=State.choices, default=State.QUEUED)
+    reason = models.CharField(max_length=32, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["state", "next_attempt_at"], name="completion_notice_due")]
+        constraints = [models.CheckConstraint(
+            condition=models.Q(state="queued") | models.Q(address=""), name="completion_notice_address_only_queued")]
+
+
 class AccessExportPart(models.Model):
     """One service's part of an access export: its own records of the person, or the names of withheld categories."""
 

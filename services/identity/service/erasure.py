@@ -21,7 +21,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
-from . import events, notifications, retention_policy
+from . import completion_notice, events, notifications, retention_policy
 from .models import (AccessExport, Account, AccountHold, EmailVerification, ErasureJob, LoginSession, MfaChallenge,
                      NotificationPreferences, PasswordReset, PrivacyRequest, RecoveryCode, TotpFactor)
 from .security_audit import record
@@ -101,6 +101,7 @@ def _complete_if_ready(item):
     policy = retention_policy.current() if any(job.retained for job in jobs) else retention_policy.EMPTY
     if any(retention_policy.blocking(job.service, job.retained, policy) for job in jobs):
         return False
+    completion_notice.queue(item, account)  # #310: holds the address only until the notice is sent
     deidentify(account)
     PrivacyRequest.objects.filter(pk=item.pk).update(
         status=PrivacyRequest.Status.COMPLETED,
