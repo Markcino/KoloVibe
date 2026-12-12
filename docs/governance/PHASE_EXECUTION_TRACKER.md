@@ -123,6 +123,10 @@ The [generated inventories](../engineering/phase10/inventory/) list current cont
 
 The owner approved the go-live approval pack rows O1 to O13 ([DEC-P2-27](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-27--owner-approval-of-the-go-live-approval-pack-o1-to-o13)). The values unblock development of event refunds, disputes and QR check-in (#319, #320), ad delivery and Google test ads (#322, #323), image-pipeline values (#384), the broker plan (#383, #146), Business sensitive actions (#312), notification providers (#309), Finance sandbox values (#314, #316) and the age gate (#388). They sit in the `dec_p2_27` block of the provisional policy until each implementation PR moves them into live keys with tests. No Phase 2 verdict changes; external assurance, production and live-money gates are unchanged.
 
+### Owner decisions DEC-P2-28 (12 December 2026)
+
+The owner approved the Figma parity recommendations D-1 to D-10 ([DEC-P2-28](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-28--owner-approval-of-the-figma-parity-recommendations-d-1-to-d-10)). D-2, D-3, D-4, D-6, D-7 and D-9 are accepted as built. D-1 (six-box code entry; the six-digit code is already live under ADR-013 A-1), D-8 (one brand mark) and D-10 (profile photos) are approved for development under #100. D-5 (on-device recent searches) is already built to `docs/privacy/recent-searches.md`. The iPhone parity gate stays NO-GO until they land.
+
 ### Phase register
 
 | Phase | Started at | Ended at | Verdict | Completion report | Next phase authorized |

@@ -797,14 +797,16 @@ class KoloCard extends StatelessWidget {
 class KoloCodeField extends StatefulWidget {
   const KoloCodeField({
     super.key,
-    required this.controller,
+    this.controller,
     this.semanticLabel = 'Verification code',
     this.onChanged,
     this.validator,
     this.enabled = true,
   });
   static const length = 6;
-  final TextEditingController controller;
+
+  /// The field owns a controller when none is given (design previews).
+  final TextEditingController? controller;
   final String semanticLabel;
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
@@ -816,16 +818,21 @@ class KoloCodeField extends StatefulWidget {
 
 class _KoloCodeFieldState extends State<KoloCodeField> {
   final focus = FocusNode();
+  TextEditingController? _owned;
+
+  TextEditingController get _controller =>
+      widget.controller ?? (_owned ??= TextEditingController());
 
   @override
   void dispose() {
     focus.dispose();
+    _owned?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => FormField<String>(
-        validator: (_) => widget.validator?.call(widget.controller.text),
+        validator: (_) => widget.validator?.call(_controller.text),
         builder: (state) => Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Column(
@@ -842,8 +849,7 @@ class _KoloCodeFieldState extends State<KoloCodeField> {
                     child: Stack(children: [
                       ExcludeSemantics(
                         child: ListenableBuilder(
-                          listenable:
-                              Listenable.merge([widget.controller, focus]),
+                          listenable: Listenable.merge([_controller, focus]),
                           builder: (context, _) => Row(children: [
                             for (var i = 0; i < KoloCodeField.length; i++) ...[
                               if (i > 0) const SizedBox(width: 8),
@@ -857,7 +863,7 @@ class _KoloCodeFieldState extends State<KoloCodeField> {
                           opacity: 0.011,
                           child: TextField(
                             focusNode: focus,
-                            controller: widget.controller,
+                            controller: _controller,
                             enabled: widget.enabled,
                             autocorrect: false,
                             enableSuggestions: false,
@@ -897,7 +903,8 @@ class _KoloCodeFieldState extends State<KoloCodeField> {
                   child: Semantics(
                     liveRegion: true,
                     child: Text(state.errorText!,
-                        style: KoloVibeText.body(12, color: KoloVibeColors.red)),
+                        style:
+                            KoloVibeText.body(12, color: KoloVibeColors.red)),
                   ),
                 ),
             ],
@@ -906,7 +913,7 @@ class _KoloCodeFieldState extends State<KoloCodeField> {
       );
 
   Widget _box(int index, bool error) {
-    final text = widget.controller.text;
+    final text = _controller.text;
     final digit = index < text.length ? text[index] : '';
     final active = focus.hasFocus &&
         (index == text.length ||

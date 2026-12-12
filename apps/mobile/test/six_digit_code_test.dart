@@ -36,8 +36,8 @@ void main() {
         'path': request.url.path,
         ...(jsonDecode(request.body) as Map<String, dynamic>),
       });
-      return jsonResponse(status == 200 ? {} : {'detail': 'Not accepted.'},
-          status);
+      return jsonResponse(
+          status == 200 ? {} : {'detail': 'Not accepted.'}, status);
     });
     await tester.pumpWidget(MaterialApp(
         home: LiveAccountFlowScreen(
@@ -67,8 +67,10 @@ void main() {
     final controller = TextEditingController();
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: KoloCodeField(controller: controller))));
-    expect(find.descendant(
-            of: find.byType(KoloCodeField), matching: find.byType(DecoratedBox)),
+    expect(
+        find.descendant(
+            of: find.byType(KoloCodeField),
+            matching: find.byType(DecoratedBox)),
         findsNWidgets(6));
     await tester.enterText(find.byType(TextField), '48a2 6-1 9 77');
     await tester.pump();
@@ -102,18 +104,22 @@ void main() {
     final bodies = await open(tester, 6);
     await press(tester, 'Verify email');
     expect(bodies, isEmpty, reason: 'an empty code is not submitted');
-    expect(find.text('Enter the six-digit code from your email.'),
-        findsOneWidget);
+    expect(
+        find.text('Enter the six-digit code from your email.'), findsOneWidget);
     await type(tester, 'Verification code', '12345');
     await press(tester, 'Verify email');
     expect(bodies, isEmpty, reason: 'five digits are not submitted');
     await type(tester, 'Verification code', '482619');
     await press(tester, 'Verify email');
-    expect(bodies.single,
-        {'path': '/api/v1/auth/verify', 'email': 'ama@example.com', 'code': '482619'});
+    expect(bodies.single, {
+      'path': '/api/v1/auth/verify',
+      'email': 'ama@example.com',
+      'code': '482619'
+    });
   });
 
-  testWidgets('a mistyped code stays on M-006; repeated misses offer a new code',
+  testWidgets(
+      'a mistyped code stays on M-006; repeated misses offer a new code',
       (tester) async {
     final bodies = await open(tester, 6, status: 400);
     for (var attempt = 1; attempt <= 3; attempt++) {
@@ -187,5 +193,42 @@ void main() {
     expect(text.contains('multifactor'), isFalse);
     expect(text.contains('mfa'), isFalse);
     expect(text.contains('2fa'), isFalse);
+  });
+
+  testWidgets(
+      'a code field without a controller owns one and validates six digits',
+      (tester) async {
+    final values = <String>[];
+    final form = GlobalKey<FormState>();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Form(
+                key: form,
+                child: KoloCodeField(
+                  key: const ValueKey('preview code'),
+                  onChanged: values.add,
+                  validator: (v) => RegExp(r'^[0-9]{6}$').hasMatch(v ?? '')
+                      ? null
+                      : 'Enter the six-digit code from your email.',
+                )))));
+    await tester.enterText(
+        find.descendant(
+            of: find.byKey(const ValueKey('preview code')),
+            matching: find.byType(TextField)),
+        '12a4');
+    await tester.pump();
+    expect(values.last, '124');
+    expect(form.currentState!.validate(), isFalse);
+    await tester.pump();
+    expect(
+        find.text('Enter the six-digit code from your email.'), findsOneWidget);
+    await tester.enterText(
+        find.descendant(
+            of: find.byKey(const ValueKey('preview code')),
+            matching: find.byType(TextField)),
+        '123456');
+    await tester.pump();
+    expect(form.currentState!.validate(), isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 }
