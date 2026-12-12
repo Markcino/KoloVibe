@@ -24,6 +24,7 @@ class LiveSettingsScreen extends StatefulWidget {
     this.device = const PlatformDeviceBridge(),
     this.proof,
     this.receipt,
+    this.comments = false,
   });
   final ScreenRoute route;
   final DesignCatalog catalog;
@@ -32,6 +33,9 @@ class LiveSettingsScreen extends StatefulWidget {
   final DeviceBridge device;
   final Reauthentication? proof;
   final PrivacyReceipt? receipt;
+
+  /// Whether the comment screens are open, so Privacy shows Blocked accounts (M-408).
+  final bool comments;
   @override
   State<LiveSettingsScreen> createState() => _LiveSettingsScreenState();
 }
@@ -330,6 +334,7 @@ class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
             row('Account information', 85),
             row('Privacy policy', 88),
             row('Delete account request', 91),
+            if (widget.comments) row('Blocked accounts', 408),
             if (legalState case final legal?)
               SwitchListTile(
                 key: const ValueKey('marketing-switch'),
