@@ -318,7 +318,12 @@ def configure(settings):
     # Cookie-free APIs use bearer/HMAC auth; web CSRF stays in the web app.
     # A restricted pilot must not claim domain-wide HSTS/preload approval.
     settings["SILENCED_SYSTEM_CHECKS"] = ["security.W003", "security.W005", "security.W021"]
+    # #145: redacted JSON logs on stdout with request correlation (platform and retention are OD-08).
+    from . import telemetry
+    settings["LOGGING"] = telemetry.logging_config(service)
+    settings["KOLOVIBE_CORRELATION_HEADERS"] = telemetry.outbound_headers
     settings["MIDDLEWARE"] = [
+        "staging_runtime.telemetry.RequestTelemetryMiddleware",
         "staging_runtime.middleware.ApiSecurityHeadersMiddleware",
         "staging_runtime.middleware.RestrictedStagingMiddleware",
         *settings["MIDDLEWARE"],
