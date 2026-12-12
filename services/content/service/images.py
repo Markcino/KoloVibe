@@ -5,7 +5,8 @@ P2ImageView. Only the Gateway may call `image_api`; Content checks the forwarded
 the actor from the live session. A malformed request is 400; an invalid session is 401; an unavailable Identity
 service, a closed purpose or missing policy, or an unavailable owning domain fails closed with 503;
 an actor the owning domain does not authorize, or an asset the actor does not own, is 404. Every purpose is closed
-today (DEC-P2-24) and no owning domain has an authorization interface yet, so every operation answers 503.
+today by its capability flag (DEC-P2-24), so every operation answers 503. Only Identity has registered an authority
+(avatar_profile, D-10); the other purposes would still answer 503 with their flags open.
 
 Gateway routes are a later slice. DOC-205 has no completion route: `complete` is how Content checks the stored
 object itself, because a client's return from its upload is not completion (design step 2).
@@ -280,7 +281,7 @@ def attachable(asset_id, purpose, subject_id, subject_revision):
     """What an owning domain may attach: a ready asset of exactly this purpose, subject and revision, or None.
 
     The owning domain still checks the actor's current authority and owns attachment approval (design step 6).
-    It is not reachable over HTTP yet; each domain's attachment slice exposes it.
+    `attachment_api` exposes it to the purpose's owning service only.
     """
     asset = ImageAsset.objects.filter(pk=asset_id, purpose=purpose, subject_id=subject_id,
                                       state=ImageAsset.State.READY, deleted_at__isnull=True).first()
@@ -315,3 +316,37 @@ def image_api(request, operation):
         return _response({"detail": "Images temporarily unavailable", "code": "unavailable"}, 503)
     except (ValueError, TypeError, AttributeError, KeyError):
         return _response({"detail": "Invalid image request", "code": "invalid_request"}, 400)
+
+
+ATTACHMENT_FIELDS = {"purpose", "asset_id", "subject_id", "subject_revision"}
+
+
+@require_POST
+def attachment_api(request):
+    """The owning domain asks whether one asset may be attached (design step 6). Only that purpose's owner may ask.
+
+    The answer is the `attachable` binding, or 404 when the asset is not ready for exactly this purpose, subject and
+    revision. No URL, key or image byte is ever returned.
+    """
+    try:
+        if len(request.body) > MAX_BODY:
+            raise ValueError("Request too large")
+        data = json.loads(request.body)
+        if not isinstance(data, dict) or set(data) != ATTACHMENT_FIELDS:
+            raise ValueError("Invalid attachment request")
+        purpose, revision = data["purpose"], data["subject_revision"]
+        if purpose not in image_policy.PURPOSE_OWNERS or type(revision) is not int or revision < 0:
+            raise ValueError("Invalid attachment request")
+        asset_id, subject_id = UUID(data["asset_id"]), UUID(data["subject_id"])
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return _response({"detail": "Invalid attachment request", "code": "invalid_request"}, 400)
+    owner = image_policy.PURPOSE_OWNERS[purpose]
+    if owner is None or getattr(request, "service_caller", None) != owner:
+        return _response({"detail": "Forbidden"}, 403)
+    try:
+        binding = attachable(asset_id, purpose, subject_id, revision)
+    except DatabaseError:
+        return _response({"detail": "Images temporarily unavailable", "code": "unavailable"}, 503)
+    if binding is None:
+        return _response({"detail": "not_found", "code": "not_found"}, 404)
+    return _response(binding, 200)
