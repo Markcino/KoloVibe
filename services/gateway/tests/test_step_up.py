@@ -110,3 +110,31 @@ class BusinessStepUpTests(SimpleTestCase):
         self.assertEqual(self.call({"DELETE": "member_remove"}, "DELETE", {"HTTP_X_STEP_UP_TOKEN": PROOF},
                                    business_id=BUSINESS, member_id=MEMBER).status_code, 503)
         peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.business._invoke", side_effect=identity_ok)
+    @patch("service.business.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_ownership_transfer_and_closure_consume_their_own_purpose(self, actor, identity, peer):
+        """DEC-P2-27 O9: offer uses business.ownership_transfer; close and reopen use business.close."""
+        for operation, purpose in (("transfer_offer", "business.ownership_transfer"), ("business_close", "business.close"),
+                                   ("business_reopen", "business.close")):
+            identity.reset_mock()
+            peer.reset_mock()
+            peer.return_value = Response(b'{"ok": true}')
+            response = self.call({"POST": operation}, "POST", {"HTTP_X_STEP_UP_TOKEN": PROOF,
+                                                               "HTTP_IDEMPOTENCY_KEY": "k" * 20}, business_id=BUSINESS)
+            self.assertEqual(response.status_code, 200, operation)
+            self.assertEqual(identity.call_args.args[1]["purpose"], purpose, operation)
+            self.assertEqual(identity.call_args.args[1]["resource_id"], BUSINESS, operation)
+            self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["step_up"],
+                             {"purpose": purpose, "resource_id": BUSINESS}, operation)
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.business._invoke")
+    @patch("service.business.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_cancelling_a_transfer_takes_no_proof(self, actor, identity, peer):
+        self.assertEqual(self.call({"POST": "transfer_cancel"}, "POST", {"HTTP_X_STEP_UP_TOKEN": PROOF,
+                                                                         "HTTP_IDEMPOTENCY_KEY": "k" * 20},
+                                   business_id=BUSINESS).status_code, 400)
+        identity.assert_not_called()
+        peer.assert_not_called()

@@ -7245,6 +7245,359 @@ paths:
         '503':
           description: Business service unavailable
       x-service-owner: business
+  /me/businesses/{business_id}/transfer:
+    get:
+      tags:
+      - Business
+      summary: Read the open ownership transfer the caller is part of (owner or staff)
+      operationId: get_my_business_transfer
+      x-implementation: local
+      x-capability: business_owner
+      x-required-roles:
+      - viewer
+      - creator
+      x-authz-ref: BZ-AZ-37
+      description: Staff who are not the named recipient see transfer null. DEC-P2-27 O9.
+      parameters:
+      - name: business_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTransferStatus'
+        '400':
+          description: Invalid request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Not found or not entitled (indistinguishable)
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Business service unavailable
+      x-service-owner: business
+    post:
+      tags:
+      - Business
+      summary: Offer ownership to an active staff member (owner only; requires step-up)
+      operationId: post_my_business_transfer
+      x-implementation: local
+      x-capability: business_owner
+      x-required-roles:
+      - viewer
+      - creator
+      x-authz-ref: BZ-AZ-36
+      description: Needs an Identity step-up proof for business.ownership_transfer and this business. One open transfer per business; a closed business cannot be transferred. The offer lapses if the recipient does not accept in time. DEC-P2-27 O9.
+      parameters:
+      - name: business_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Step-Up-Token
+        in: header
+        required: false
+        description: Identity step-up proof (POST /me/step-up) for purpose business.ownership_transfer and this business.
+          The Gateway consumes it at Identity with the same session; a refused proof answers 403 and the request
+          is not forwarded.
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 128
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{16,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessTransferOffer'
+      responses:
+        '201':
+          description: Offer created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTransferStatus'
+        '400':
+          description: Invalid request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Not found or not entitled (indistinguishable)
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Business service unavailable
+      x-service-owner: business
+  /me/businesses/{business_id}/transfer/accept:
+    post:
+      tags:
+      - Business
+      summary: Accept an ownership offer (named recipient only; verified email and step-up)
+      operationId: post_my_business_transfer_accept
+      x-implementation: local
+      x-capability: business_owner
+      x-required-roles:
+      - viewer
+      - creator
+      x-authz-ref: BZ-AZ-37
+      description: Starts the cancellation window; ownership changes when it ends, unless either party cancels or the people or the business change. DEC-P2-27 O9.
+      parameters:
+      - name: business_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Step-Up-Token
+        in: header
+        required: false
+        description: Identity step-up proof (POST /me/step-up) for purpose business.ownership_transfer and this business.
+          The Gateway consumes it at Identity with the same session; a refused proof answers 403 and the request
+          is not forwarded.
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 128
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{16,128}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTransferStatus'
+        '400':
+          description: Invalid request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Not found or not entitled (indistinguishable)
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Business service unavailable
+      x-service-owner: business
+  /me/businesses/{business_id}/transfer/cancel:
+    post:
+      tags:
+      - Business
+      summary: Cancel an open ownership transfer (either party)
+      operationId: post_my_business_transfer_cancel
+      x-implementation: local
+      x-capability: business_owner
+      x-required-roles:
+      - viewer
+      - creator
+      x-authz-ref: BZ-AZ-37
+      description: Stopping a transfer is always safe, so no step-up is needed. DEC-P2-27 O9.
+      parameters:
+      - name: business_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{16,128}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTransferStatus'
+        '400':
+          description: Invalid request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Not found or not entitled (indistinguishable)
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Business service unavailable
+      x-service-owner: business
+  /me/businesses/{business_id}/closure:
+    get:
+      tags:
+      - Business
+      summary: Read the closure state of a business (owner only)
+      operationId: get_my_business_closure
+      x-implementation: local
+      x-capability: business_owner
+      x-required-roles:
+      - viewer
+      - creator
+      x-authz-ref: BZ-AZ-38
+      parameters:
+      - name: business_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessClosureStatus'
+        '400':
+          description: Invalid request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Not found or not entitled (indistinguishable)
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Business service unavailable
+      x-service-owner: business
+    post:
+      tags:
+      - Business
+      summary: Close a business (owner only; requires step-up)
+      operationId: post_my_business_closure
+      x-implementation: local
+      x-capability: business_owner
+      x-required-roles:
+      - viewer
+      - creator
+      x-authz-ref: BZ-AZ-38
+      description: Hides the listing in the same transaction, makes conversations read-only and cancels any open transfer. Reversible within the configured window. DEC-P2-27 O9.
+      parameters:
+      - name: business_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Step-Up-Token
+        in: header
+        required: false
+        description: Identity step-up proof (POST /me/step-up) for purpose business.close and this business.
+          The Gateway consumes it at Identity with the same session; a refused proof answers 403 and the request
+          is not forwarded.
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 128
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{16,128}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessClosureStatus'
+        '400':
+          description: Invalid request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Not found or not entitled (indistinguishable)
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Business service unavailable
+      x-service-owner: business
+  /me/businesses/{business_id}/closure/reopen:
+    post:
+      tags:
+      - Business
+      summary: Reopen a closed business inside the reversible window (owner only; requires step-up)
+      operationId: post_my_business_closure_reopen
+      x-implementation: local
+      x-capability: business_owner
+      x-required-roles:
+      - viewer
+      - creator
+      x-authz-ref: BZ-AZ-38
+      description: Restores the state before closure; the listing returns only if it is still eligible. DEC-P2-27 O9.
+      parameters:
+      - name: business_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Step-Up-Token
+        in: header
+        required: false
+        description: Identity step-up proof (POST /me/step-up) for purpose business.close and this business.
+          The Gateway consumes it at Identity with the same session; a refused proof answers 403 and the request
+          is not forwarded.
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 128
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{16,128}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessClosureStatus'
+        '400':
+          description: Invalid request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Not found or not entitled (indistinguishable)
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Business service unavailable
+      x-service-owner: business
   /me/businesses/{business_id}/leave:
     post:
       tags:
@@ -41209,6 +41562,106 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffInvitationView'
+    BusinessTransferOffer:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      properties:
+        member_id:
+          type: string
+          format: uuid
+    BusinessOwnershipTransfer:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - state
+      - direction
+      - created_at
+      - offer_expires_at
+      - accepted_at
+      - effective_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - offered
+          - accepted
+          - completed
+          - cancelled
+          - lapsed
+        direction:
+          type: string
+          enum:
+          - outgoing
+          - incoming
+        created_at:
+          type: string
+          format: date-time
+        offer_expires_at:
+          type: string
+          format: date-time
+        accepted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        effective_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    BusinessTransferStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - transfer
+      properties:
+        transfer:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/BusinessOwnershipTransfer'
+    BusinessClosureStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - business_id
+      - state
+      - closed_at
+      - reopen_until
+      - reopen_allowed
+      properties:
+        business_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - under_review
+          - needs_info
+          - verified
+          - rejected
+          - suspended
+          - revoked
+          - closed
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reopen_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reopen_allowed:
+          type: boolean
     StatusOk:
       type: object
       additionalProperties: false

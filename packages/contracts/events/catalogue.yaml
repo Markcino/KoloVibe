@@ -3887,7 +3887,9 @@ audit_http:
     - video.upload_intent_created
     business:
     - business.category_changed
+    - business.closed
     - business.hours_replaced
+    - business.inquiries_purged
     - business.inquiry_blocked
     - business.inquiry_closed
     - business.inquiry_confirmed
@@ -3907,6 +3909,7 @@ audit_http:
     - business.profile_submitted
     - business.registered
     - business.registration_grant_changed
+    - business.reopened
     - business.report_case_read
     - business.report_created
     - business.report_decided
@@ -3919,6 +3922,11 @@ audit_http:
     - business.review_responded
     - business.review_withdrawn
     - business.reviewer_grant_changed
+    - business.transfer_accepted
+    - business.transfer_cancelled
+    - business.transfer_completed
+    - business.transfer_lapsed
+    - business.transfer_offered
     - business.verification_case_read
     - business.verification_claimed
     - business.verification_decided
