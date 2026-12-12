@@ -63,6 +63,58 @@ class BusinessMembership(models.Model):
         indexes = [models.Index(fields=["account_id", "status"], name="biz_member_by_account_idx")]
 
 
+class OwnershipTransfer(models.Model):
+    """DEC-P2-27 O9 / DR-BZ-08: the owner offers the business to one of its staff; both use step-up. After the
+    recipient accepts, either can cancel until `effective_at`; then the roles swap (service/lifecycle.py)."""
+
+    class State(models.TextChoices):
+        OFFERED = "offered", "Offered"
+        ACCEPTED = "accepted", "Accepted"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+        LAPSED = "lapsed", "Lapsed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    business = models.ForeignKey(Business, on_delete=models.PROTECT, related_name="transfers")
+    from_account_id = models.UUIDField()
+    to_account_id = models.UUIDField()
+    state = models.CharField(max_length=10, choices=State.choices, default=State.OFFERED)
+    created_at = models.DateTimeField(default=timezone.now)
+    offer_expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    effective_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by_account_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["business"], condition=Q(state__in=["offered", "accepted"]),
+                                    name="biz_one_open_transfer"),
+            models.CheckConstraint(condition=~Q(from_account_id=models.F("to_account_id")), name="biz_transfer_not_self"),
+            models.CheckConstraint(condition=Q(state__in=["offered", "accepted", "completed", "cancelled", "lapsed"]),
+                                   name="biz_transfer_state"),
+        ]
+        indexes = [models.Index(fields=["state", "effective_at"], name="biz_transfer_due_idx")]
+
+
+class BusinessClosure(models.Model):
+    """DEC-P2-27 O9 / DR-BZ-25, DR-BZ-28: one row per closure. The owner can reopen until `reopen_until`; inquiries
+    are deleted once `closed_at` is older than the retention window (purge_closed_business_inquiries)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    business = models.ForeignKey(Business, on_delete=models.PROTECT, related_name="closures")
+    closed_by_account_id = models.UUIDField()
+    previous_state = models.CharField(max_length=16)
+    closed_at = models.DateTimeField(default=timezone.now)
+    reopen_until = models.DateTimeField()
+    reopened_at = models.DateTimeField(null=True, blank=True)
+    inquiries_purged_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["business"], condition=Q(reopened_at__isnull=True),
+                                               name="biz_one_open_closure")]
+
+
 class StaffInvitation(models.Model):
     """Single-use, expiring code shared by the owner out of band (DR-BZ-08 option A). Only a keyed digest is stored."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

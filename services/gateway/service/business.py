@@ -34,6 +34,13 @@ OPERATIONS = {
     "member_list": (("GET",), "customer", False, ()),
     "member_remove": (("DELETE",), "customer", False, ()),
     "member_leave": (("POST",), "customer", False, ()),
+    "transfer_get": (("GET",), "customer", False, ()),
+    "transfer_offer": (("POST",), "customer", False, ()),
+    "transfer_accept": (("POST",), "customer", True, ()),
+    "transfer_cancel": (("POST",), "customer", False, ()),
+    "closure_get": (("GET",), "customer", False, ()),
+    "business_close": (("POST",), "customer", False, ()),
+    "business_reopen": (("POST",), "customer", False, ()),
     "registration_grant": (("PUT",), "privileged", False, ()),
     "verification_submit": (("POST",), "customer", False, ()),
     "verification_respond": (("POST",), "customer", False, ()),
@@ -111,6 +118,10 @@ NIL_ACTOR = "00000000-0000-0000-0000-000000000000"
 STEP_UP = {
     "member_remove": ("business.member_remove", "business_id"),
     "profile_edit": ("business.contact_change", "business_id"),
+    "transfer_offer": ("business.ownership_transfer", "business_id"),
+    "transfer_accept": ("business.ownership_transfer", "business_id"),
+    "business_close": ("business.close", "business_id"),
+    "business_reopen": ("business.close", "business_id"),
 }
 STEP_UP_HEADER = "X-Step-Up-Token"
 

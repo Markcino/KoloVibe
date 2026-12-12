@@ -1,0 +1,10 @@
+{
+  "body": {
+    "business_id": "647ee983-1d51-43d9-8865-d9064ec10453",
+    "closed_at": "2026-12-12T09:57:09.123934+00:00",
+    "reopen_allowed": true,
+    "reopen_until": "2026-12-26T09:57:09.123934+00:00",
+    "state": "closed"
+  },
+  "status": 200
+}

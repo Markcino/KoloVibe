@@ -112,6 +112,15 @@ class MobileFixtureTests(ReviewBase):
         out["staff_invite"]["body"] = {**out["staff_invite"]["body"], "code": "REDACTED-ONE-TIME-CODE"}
         take("get_mine_staff", self.call("get_mine", {"business_id": bid}, actor=staff))
         take("member_list", self.call("member_list", {"business_id": bid}, actor=owner))
+        # DEC-P2-27 O9 ownership transfer: offer to the staff member, accept, then cancel inside the window.
+        transfer_proof = {"purpose": "business.ownership_transfer", "resource_id": str(bid)}
+        staff_member = next(m["id"] for m in out["member_list"]["body"]["members"] if m["role"] == "staff")
+        take("transfer_get_none", self.call("transfer_get", {"business_id": bid}, actor=owner))
+        take("transfer_offer", self.call("transfer_offer", {"business_id": bid, "member_id": staff_member}, actor=owner,
+                                         step_up=transfer_proof))
+        take("transfer_get_offered", self.call("transfer_get", {"business_id": bid}, actor=staff))
+        take("transfer_accept", self.call("transfer_accept", {"business_id": bid}, actor=staff, step_up=transfer_proof))
+        take("transfer_cancel", self.call("transfer_cancel", {"business_id": bid}, actor=owner))
         temporary = uuid4()
         temp_code = self.call("staff_invite", {"business_id": bid, "label": "Temporary"}, actor=owner)[1]["code"]
         self.call("staff_redeem", {"code": temp_code}, actor=temporary)
@@ -152,6 +161,12 @@ class MobileFixtureTests(ReviewBase):
         self.rv("verification_decide", {"case_id": case, "decision": "request_info", "reason_code": "need_more_detail"})
         take("verification_respond", self.call("verification_respond", {"business_id": nid, "evidence": [{"kind": "note", "value": "More detail."}]},
                                                actor=newcomer))
+        # DEC-P2-27 O9 closure: close the new business, read it, and reopen inside the window.
+        close_proof = {"purpose": "business.close", "resource_id": str(nid)}
+        take("closure_get_open", self.call("closure_get", {"business_id": nid}, actor=newcomer))
+        take("business_close", self.call("business_close", {"business_id": nid}, actor=newcomer, step_up=close_proof))
+        take("closure_get_closed", self.call("closure_get", {"business_id": nid}, actor=newcomer))
+        take("business_reopen", self.call("business_reopen", {"business_id": nid}, actor=newcomer, step_up=close_proof))
         take("register_no_invitation", self.call("register", {"display_name": "No Invite", "legal_name": "No Invite Ltd"}, actor=uuid4()))
         return out
 
@@ -173,7 +188,7 @@ class MobileFixtureTests(ReviewBase):
     def test_the_list_of_app_operations_matches_the_contract(self):
         path = FIXTURES / "_operations.json"
         current = app_operations()
-        self.assertEqual(len(current), 44, "the app-facing Business operations changed; update the app and this count")
+        self.assertEqual(len(current), 51, "the app-facing Business operations changed; update the app and this count")
         if os.environ.get("KOLOVIBE_WRITE_FIXTURES") == "1":
             path.write_text(json.dumps(current, indent=2) + "\n")
             return

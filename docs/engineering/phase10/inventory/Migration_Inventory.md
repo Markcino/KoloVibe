@@ -1,6 +1,6 @@
 # Database migration inventory (generated)
 
-120 migration files across all 12 application services and the console. File presence is not evidence of migration application, database isolation, drift checks or acceptance. The PostgreSQL checks include `scripts/test_postgres_foundations.py`, `scripts/test_business_postgres.py`, `scripts/test_finance_postgres.py` and `scripts/test_events_postgres.py`; consult exact-revision CI and runtime records for results.
+121 migration files across all 12 application services and the console. File presence is not evidence of migration application, database isolation, drift checks or acceptance. The PostgreSQL checks include `scripts/test_postgres_foundations.py`, `scripts/test_business_postgres.py`, `scripts/test_finance_postgres.py` and `scripts/test_events_postgres.py`; consult exact-revision CI and runtime records for results.
 
 | Service | Count | Migrations in order |
 | --- | --- | --- |
@@ -12,7 +12,7 @@
 | points | 7 | 0001 initial, 0002 append_only_guard, 0003 dailyawardcount, 0004 pointsentry_video_id_qualificationreceipt, 0005 audit_evidence, 0006 review_actor, 0007 privacy_message_ledgers |
 | moderation | 10 | 0001 pilot_moderation, 0002 internal_nonce, 0003 auditevent_moderationaction_creator_id_and_more, 0004 moderator_assignments, 0005 reviewer_preview, 0006 copyright_notices, 0007 edit_decisions, 0008 rights_holders, 0009 message_ledgers, 0010 comment_reports |
 | audit | 7 | 0001 initial, 0002 security_event_guard, 0003 internal_nonce, 0004 securityevent_producer_securityevent_subject_id_and_more, 0005 audit_read_grants, 0006 business_producer, 0007 domain_producers |
-| business | 8 | 0001 initial, 0002 internal_nonce, 0003 verification, 0004 profiles, 0005 listings, 0006 inquiries, 0007 reviews, 0008 message_ledgers |
+| business | 9 | 0001 initial, 0002 internal_nonce, 0003 verification, 0004 profiles, 0005 listings, 0006 inquiries, 0007 reviews, 0008 message_ledgers, 0009 ownership_transfer_and_closure |
 | finance | 10 | 0001 initial, 0002 internal_nonce, 0003 append_only_ledger, 0004 business_event_inbox, 0005 sandbox_payments, 0006 revenue_records_and_allocation, 0007 payment_fact_outbox_index, 0008 provider_contract_reconciliation, 0010 reconciliation_day_lock, 0011 privacy_message_ledgers |
 | events | 12 | 0001 initial, 0002 internal_nonce, 0003 organizer_verification, 0004 venues_and_event_drafts, 0005 event_review_decisions, 0006 event_enforcement, 0007 event_listings, 0008 ticket_types_and_reservations, 0009 orders, 0010 tickets_and_checkin, 0011 dead_letter_replay_evidence, 0012 privacy_message_ledgers |
 | advertising | 6 | 0001 initial, 0002 internal_nonce, 0003 advertiser_verification, 0004 campaigns_creatives, 0005 creativeappeal_creativeappealdecision_and_more, 0006 privacy_message_ledgers |

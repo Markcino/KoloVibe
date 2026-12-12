@@ -708,6 +708,75 @@ class ListingStatus {
   }
 }
 
+/// DEC-P2-27 O9: an open ownership transfer the caller is part of.
+enum TransferState { offered, accepted, completed, cancelled, lapsed }
+
+class OwnershipTransfer {
+  const OwnershipTransfer(this.id, this.state, this.outgoing, this.createdAt,
+      this.offerExpiresAt, this.acceptedAt, this.effectiveAt);
+  final String id;
+  final TransferState state;
+
+  /// True for the offering owner, false for the named recipient.
+  final bool outgoing;
+  final DateTime createdAt;
+  final DateTime offerExpiresAt;
+  final DateTime? acceptedAt;
+  final DateTime? effectiveAt;
+
+  /// The answer to every transfer operation: `{"transfer": null | {...}}`.
+  static OwnershipTransfer? fromStatus(Object? value) {
+    final data = exact(value, 'transfer', {'transfer'});
+    final t = data['transfer'];
+    if (t == null) return null;
+    final row = exact(t, 'transfer', {
+      'id',
+      'state',
+      'direction',
+      'created_at',
+      'offer_expires_at',
+      'accepted_at',
+      'effective_at'
+    });
+    return OwnershipTransfer(
+        ident(row['id'], 'transfer'),
+        choice(row['state'], 'transfer',
+            {for (final s in TransferState.values) s.name: s}),
+        choice(row['direction'], 'transfer',
+            const {'outgoing': true, 'incoming': false}),
+        moment(row['created_at'], 'transfer'),
+        moment(row['offer_expires_at'], 'transfer'),
+        momentOrNull(row['accepted_at'], 'transfer'),
+        momentOrNull(row['effective_at'], 'transfer'));
+  }
+}
+
+/// DEC-P2-27 O9: whether a business is closed, and until when the owner may reopen it.
+class ClosureStatus {
+  const ClosureStatus(this.businessId, this.closed, this.closedAt,
+      this.reopenUntil, this.reopenAllowed);
+  final String businessId;
+  final bool closed;
+  final DateTime? closedAt;
+  final DateTime? reopenUntil;
+  final bool reopenAllowed;
+  factory ClosureStatus.fromJson(Object? value) {
+    final data = exact(value, 'closure', {
+      'business_id',
+      'state',
+      'closed_at',
+      'reopen_until',
+      'reopen_allowed'
+    });
+    return ClosureStatus(
+        ident(data['business_id'], 'closure'),
+        text(data['state'], 'closure', min: 1, max: 16) == 'closed',
+        momentOrNull(data['closed_at'], 'closure'),
+        momentOrNull(data['reopen_until'], 'closure'),
+        flag(data['reopen_allowed'], 'closure'));
+  }
+}
+
 class Member {
   const Member(this.id, this.role, this.label, this.since, this.isYou);
   final String id;

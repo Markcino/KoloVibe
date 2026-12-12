@@ -45,6 +45,6 @@ class OneDefinitionTests(SimpleTestCase):
                     imported.update({a.asname or a.name: node.lineno for a in node.names})
             used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.value.id for n in ast.walk(tree)
                                                                                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)}
-            reexported = {"inquiries", "listings", "ownership", "profiles", "reviews", "verification"} if name == "api.py" else set()
+            reexported = {"inquiries", "lifecycle", "listings", "ownership", "profiles", "reviews", "verification"} if name == "api.py" else set()
             unused = sorted(set(imported) - used - reexported - ({"models"} if name == "models.py" else set()))
             self.assertEqual(unused, [], f"{name} imports names it never uses")
