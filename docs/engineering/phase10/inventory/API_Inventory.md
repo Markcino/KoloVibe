@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **484 contract operations**, including planned operations. By `x-implementation` marker: local 322, local-only 3, planned 148, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **486 contract operations**, including planned operations. By `x-implementation` marker: local 324, local-only 3, planned 148, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,7 +9,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 428 |
+| bearerAuth | 430 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
 | serviceIdentity | 20 |
@@ -24,7 +24,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Content | 18 |
 | Creators | 14 |
 | Discovery | 1 |
-| Engagement | 31 |
+| Engagement | 33 |
 | Events | 85 |
 | Finance | 78 |
 | Identity | 36 |
@@ -277,12 +277,14 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | DELETE | /comments/{comment_id} | Engagement | bearerAuth |  | local | p2_delete_comments_comment_id | engagement | comments |
 | POST | /comments/{comment_id}/reports | Engagement | bearerAuth |  | local | p2_post_comments_comment_id_reports | moderation | comments |
 | POST | /comments/{comment_id}/appeals | Engagement | bearerAuth |  | local | p2_post_comments_comment_id_appeals | moderation | comments |
+| GET | /creators/me/videos/{video_id}/comment-settings | Engagement | bearerAuth |  | local | p2_get_creators_me_videos_video_id_comment_settings | engagement | comments |
 | PUT | /creators/me/videos/{video_id}/comment-settings | Engagement | bearerAuth |  | local | p2_put_creators_me_videos_video_id_comment_settings | engagement | comments |
 | GET | /me/blocks | Engagement | bearerAuth |  | local | p2_get_me_blocks | engagement | comments |
 | POST | /me/blocks | Engagement | bearerAuth |  | local | p2_post_me_blocks | engagement | comments |
 | DELETE | /me/blocks/{account_id} | Engagement | bearerAuth |  | local | p2_delete_me_blocks_account_id | engagement | comments |
 | GET | /creators/me/videos/{video_id}/held-comments | Engagement | bearerAuth |  | local | p2_get_creators_me_videos_video_id_held_comments | engagement | comments |
 | GET | /internal/moderation/comments/{id} | Engagement | serviceIdentity |  | planned | p2_get_internal_moderation_comments_id | engagement | comments |
+| GET | /creators/me/comment-settings | Engagement | bearerAuth |  | local | p2_get_creators_me_comment_settings | engagement | comments |
 | PUT | /creators/me/comment-settings | Engagement | bearerAuth |  | local | p2_put_creators_me_comment_settings | engagement | comments |
 | DELETE | /creators/me/videos/{video_id}/comments/{comment_id} | Engagement | bearerAuth |  | local | p2_delete_creators_me_videos_video_id_comments_comment_id | engagement | comments |
 | PUT | /creators/me/videos/{video_id}/pinned-comment | Engagement | bearerAuth |  | local | p2_put_creators_me_videos_video_id_pinned_comment | engagement | comments |
