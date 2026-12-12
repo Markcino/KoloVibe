@@ -4,7 +4,7 @@ from .health import liveness
 from . import accounts
 from .mfa import verify_mfa
 from . import (account_lookup, account_standing, avatar_authority, event_replay, legal, moderator_invitations,
-               notifications, privacy_review, profile_photos, step_up)
+               notifications, privacy_review, profile_photo_review, profile_photos, step_up)
 from .preferences_privacy import preferences, privacy_recovery, privacy_requests
 
 urlpatterns = [
@@ -47,6 +47,7 @@ urlpatterns = [
     path("internal/auth/image-session", accounts.image_session, name="internal-image-session"),
     path("internal/avatar/authority", avatar_authority.authority, name="internal-avatar-authority"),
     path("internal/auth/profile-photo", profile_photos.manage, name="internal-profile-photo"),
+    path("internal/moderation/profile-photos", profile_photo_review.review, name="internal-profile-photo-review"),
     path("internal/auth/validate", accounts.validate_access, name="internal-validate"),
     path("internal/auth/sessions", accounts.manage_sessions, name="internal-sessions"),
     path("internal/auth/revoke", accounts.revoke, name="internal-revoke"),

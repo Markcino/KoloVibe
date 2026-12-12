@@ -19,7 +19,7 @@ CALLER_PATHS = {
     "gateway": ('/internal/',),
     "moderation": ('/internal/videos/moderation/',),
     # D-10: Identity, as the avatar_profile owner, asks whether one ready image may be attached.
-    "identity": ('/internal/image-attachments',),
+    "identity": ('/internal/image-attachments', '/internal/image-reads'),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)

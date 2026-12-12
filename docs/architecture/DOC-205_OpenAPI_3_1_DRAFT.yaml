@@ -41311,6 +41311,7 @@ components:
           - appeal
           - moderation_action
           - points_entry
+          - profile_photo
           - null
         subject_id:
           type:

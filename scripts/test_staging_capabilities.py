@@ -30,6 +30,7 @@ NO_ROUTES = {("engagement", "points"), ("creators", "account_management"), ("mod
              ("moderation", "comments")}
 IMAGE_ROUTES = {("identity", "/internal/auth/image-session"), ("identity", "/internal/avatar/authority"),
                 ("identity", "/internal/auth/profile-photo"), ("content", "/internal/image-attachments"),
+                ("identity", "/internal/moderation/profile-photos"), ("content", "/internal/image-reads"),
                 *(("content", f"/internal/images/{operation}") for operation in ("intent", "complete", "delete", "status"))}
 EVENT_REPLAY_ROUTES = {
     ("gateway", "/api/v1/admin/event-replay"),

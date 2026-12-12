@@ -52,7 +52,11 @@ FIELDS = {
     "comment_decision": {"target_id", "action", "reason_code", "policy_version", "version", "key"},
     "comment_appeal": {"comment_id", "decision_id", "reason"},
     "comment_appeal_decision": {"target_id", "action", "reason", "key"},
+    "photo_queue": {"cursor"}, "photo_context": {"target_id"},
+    "photo_decision": {"target_id", "action", "reason_code", "policy_version", "key"},
 }
+# D-10 profile photo review (service/photo_review.py): Identity owns the photos; Moderation owns the decisions.
+PHOTO_OPERATIONS = {"photo_queue", "photo_context", "photo_decision"}
 COMMENT_OPERATIONS = {"comment_report", "comment_reports", "comment_appeals", "comment_context", "comment_decision",
                       "comment_appeal", "comment_appeal_decision"}
 COMMENT_REVIEW = {"comment_reports", "comment_appeals", "comment_context", "comment_decision",
@@ -485,6 +489,22 @@ def _comments(operation, actor, role, data, envelope):
         return _error("Moderation temporarily unavailable", 503)
 
 
+def _photos(operation, actor, role, data, envelope):
+    from django.conf import settings
+    from . import photo_review
+    # Staging stays closed until a reviewed profile-photo capability and operations plan exist.
+    if settings.ENVIRONMENT != "local":
+        return _error("Not found", 404)
+    if envelope.get("mfa_verified") is not True:
+        return _error("MFA-verified reviewer session required", 403)
+    try:
+        handler = {"photo_queue": photo_review.queue, "photo_context": photo_review.context,
+                   "photo_decision": photo_review.decide}[operation]
+        return handler(actor, role, data)
+    except photo_review.IdentityUnavailable:
+        return _error("Moderation temporarily unavailable", 503)
+
+
 @require_POST
 def moderation_workflow(request, operation):
     if getattr(request, "service_caller", None) != "gateway":
@@ -511,6 +531,8 @@ def moderation_workflow(request, operation):
             return _error("Forbidden", 403)
         if operation in COMMENT_OPERATIONS:
             return _comments(operation, actor, role, data, envelope)
+        if operation in PHOTO_OPERATIONS:
+            return _photos(operation, actor, role, data, envelope)
         if operation == "appeal_decision" and _comment_appeal(data):
             # One appeal decision route for every target: a comment appeal id goes to the comment workflow.
             return _comments("comment_appeal_decision", actor, role, data, envelope)

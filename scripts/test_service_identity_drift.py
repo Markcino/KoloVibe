@@ -43,7 +43,9 @@ class ServiceIdentityDriftTests(unittest.TestCase):
             self.assertEqual(set(policies[service]), {"gateway"}, service)
         self.assertEqual(policies["identity"], {"gateway": ("/internal/",),
                                                 "content": ("/internal/auth/image-session",
-                                                            "/internal/avatar/authority")})
+                                                            "/internal/avatar/authority"),
+                                                # D-10: Moderation reviews profile photos through one door only.
+                                                "moderation": ("/internal/moderation/profile-photos",)})
         # FP-NT: Engagement and Content read one creator's account for their notification-context answers.
         self.assertEqual(set(policies["creators"]), {"gateway", "engagement", "content"})
         for caller in ("engagement", "content"):
@@ -55,7 +57,8 @@ class ServiceIdentityDriftTests(unittest.TestCase):
         self.assertEqual(set(policies["content"]), {"gateway", "moderation", "identity"})
         self.assertEqual(policies["content"]["moderation"], ("/internal/videos/moderation/",))
         # D-10: Identity, as the avatar_profile owner, asks only whether one ready image may be attached.
-        self.assertEqual(policies["content"]["identity"], ("/internal/image-attachments",))
+        # It also signs one short-lived preview of a pending photo for the moderator review.
+        self.assertEqual(policies["content"]["identity"], ("/internal/image-attachments", "/internal/image-reads"))
         self.assertEqual(policies["business"], {"gateway": ("/internal/probe", "/internal/business/")})
         # E5b (DEC-P2-24): Finance reads an order's frozen pricing snapshot, and Events asks Finance for a payment.
         self.assertEqual(policies["events"], {"gateway": ("/internal/probe", "/internal/events/"),

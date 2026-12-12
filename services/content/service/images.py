@@ -30,7 +30,7 @@ from kombu.exceptions import KombuError
 from . import image_authority, image_policy
 from . import media_storage as storage
 from .internal_client import signed_internal_request
-from .models import ImageAsset, ImageDeleteReceipt, ImageEvidence
+from .models import ImageAsset, ImageDeleteReceipt, ImageDerivative, ImageEvidence
 
 logger = logging.getLogger(__name__)
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -350,3 +350,42 @@ def attachment_api(request):
     if binding is None:
         return _response({"detail": "not_found", "code": "not_found"}, 404)
     return _response(binding, 200)
+
+
+READ_FIELDS = {"purpose", "asset_id", "derivative_id", "variant"}
+READ_SECONDS = 120  # long enough to load one preview; a signed URL never grants later access (design step 7)
+
+
+@require_POST
+def read_api(request):
+    """The owning domain, having authorized this reader, asks for one short signed read of one derivative variant.
+
+    Only the purpose's owner may ask, only for a ready, undeleted asset whose current derivative is the one named.
+    """
+    try:
+        if len(request.body) > MAX_BODY:
+            raise ValueError("Request too large")
+        data = json.loads(request.body)
+        if not isinstance(data, dict) or set(data) != READ_FIELDS:
+            raise ValueError("Invalid read request")
+        purpose, variant = data["purpose"], data["variant"]
+        if purpose not in image_policy.PURPOSE_OWNERS or not isinstance(variant, str) or not re.fullmatch(
+                r"[a-z][a-z0-9_]{0,31}", variant):
+            raise ValueError("Invalid read request")
+        asset_id, derivative_id = UUID(data["asset_id"]), UUID(data["derivative_id"])
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return _response({"detail": "Invalid read request", "code": "invalid_request"}, 400)
+    owner = image_policy.PURPOSE_OWNERS[purpose]
+    if owner is None or getattr(request, "service_caller", None) != owner:
+        return _response({"detail": "Forbidden"}, 403)
+    try:
+        asset = ImageAsset.objects.filter(pk=asset_id, purpose=purpose, derivative_id=derivative_id,
+                                          state=ImageAsset.State.READY, deleted_at__isnull=True).first()
+        stored = (ImageDerivative.objects.filter(asset_id=asset_id, variant=variant).first()
+                  if asset is not None else None)
+        if stored is None:
+            return _response({"detail": "not_found", "code": "not_found"}, 404)
+        url = storage.sign_image_read(stored.storage_key, READ_SECONDS)
+    except (DatabaseError, storage.StorageUnavailable, RuntimeError, OSError):
+        return _response({"detail": "Images temporarily unavailable", "code": "unavailable"}, 503)
+    return _response({"url": url, "expires_in": READ_SECONDS}, 200)

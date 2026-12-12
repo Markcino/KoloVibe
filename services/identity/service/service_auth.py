@@ -18,6 +18,8 @@ from django.http import JsonResponse
 CALLER_PATHS = {
     "gateway": ('/internal/',),
     "content": ('/internal/auth/image-session', '/internal/avatar/authority'),
+    # D-10: Moderation reviews profile photos through one door; Identity applies each recorded decision once.
+    "moderation": ('/internal/moderation/profile-photos',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)

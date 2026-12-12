@@ -37,7 +37,8 @@ KINDS = {
     "account.privacy_erasure_recovered",
     "account.notification_admin_denied", "account.notification_metrics_read", "account.notification_control_changed",
     "account.standing_read", "account.standing_read_denied",
-    "account.profile_photo_submitted", "account.profile_photo_removed",
+    "account.profile_photo_submitted", "account.profile_photo_removed", "account.profile_photo_approved",
+    "account.profile_photo_rejected",
     "login.failed", "login.throttled",
     "login.succeeded", "mfa.challenge", "mfa.failed", "mfa.enrolled",
     "mfa.succeeded", "mfa.recovery_used", "session.rotated", "session.replay",
@@ -112,7 +113,7 @@ PRODUCER_KINDS = {
                     "advertising.verification_responded", "advertising.verification_submitted"},
 }
 SUBJECT_TYPES = {"account", "creator", "video", "report", "appeal", "moderation_action", "points_entry", "business",
-                 "organizer", "advertiser"}
+                 "organizer", "advertiser", "profile_photo"}
 
 
 

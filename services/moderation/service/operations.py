@@ -42,7 +42,10 @@ def operational_read(operation, actor, role, content):
         for state in ("open", "denied", "restored")}})
 
 
-SCOPES = {"videos", "reports", "appeals"}
+SCOPES = {"videos", "reports", "appeals", "photos"}
+# The workload summary counts per-item grants only. A photos grant covers the whole queue, so it is
+# not workload, and leaving it out keeps the Gateway summary contract unchanged.
+SUMMARY_SCOPES = ("videos", "reports", "appeals")
 MAX_ASSIGNEES = 100
 
 
@@ -74,7 +77,9 @@ def assignments(operation, actor, data, content):
                 raise ValueError
     except (ValueError, TypeError, KeyError):
         return JsonResponse({"detail": "Invalid assignment request"}, status=400)
-    if scope == "reports":
+    if scope == "photos":
+        exists = target == UUID(int=0)  # D-10: one grant covers the whole profile photo queue
+    elif scope == "reports":
         exists = Report.objects.filter(pk=target).exists()
     elif scope == "appeals":
         exists = Appeal.objects.filter(pk=target).exists()
@@ -114,8 +119,8 @@ def _summary(value):
             raise ValueError
     except (ValueError, TypeError):
         return JsonResponse({"detail": "Invalid assignment request"}, status=400)
-    counts = {moderator: dict.fromkeys(SCOPES, 0) for moderator in ids}
-    for row in (ModeratorAssignment.objects.filter(moderator_id__in=ids, active=True)
+    counts = {moderator: dict.fromkeys(SUMMARY_SCOPES, 0) for moderator in ids}
+    for row in (ModeratorAssignment.objects.filter(moderator_id__in=ids, active=True, queue_scope__in=SUMMARY_SCOPES)
                 .values("moderator_id", "queue_scope").annotate(total=Count("id"))):
         counts[row["moderator_id"]][row["queue_scope"]] = row["total"]
     return JsonResponse({"items": [{"moderator_id": str(moderator), **counts[moderator]} for moderator in sorted(ids, key=str)]})

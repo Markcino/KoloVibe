@@ -258,6 +258,16 @@ def sign_image_upload(key, content_type, size, seconds):
     return _signed_url("PUT", key, seconds, image_upload_headers(content_type, size))
 
 
+def sign_image_read(key, seconds):
+    """A short GET for one sanitized derivative, only after the owning domain authorized this read (design step 7).
+
+    The quarantined original is never signed, and the video playback signer refuses every image key.
+    """
+    if not key.startswith("images/derivatives/") or type(seconds) is not int or not 1 <= seconds <= 300:
+        raise StorageUnavailable
+    return _signed_url("GET", key, seconds, {})
+
+
 def download_image(key, etag, expected_bytes, path):
     """Stream one quarantined original to a local file; the stored object must still be the verified one."""
     if not key.startswith("images/quarantine/"):
