@@ -3668,7 +3668,7 @@ paths:
                     type: array
                     maxItems: 20
                     items:
-                      $ref: '#/components/schemas/ProfilePhotoReviewItem'
+                      $ref: '#/components/schemas/PhotoReviewQueueItem'
                   next_cursor:
                     type:
                     - string
@@ -3711,7 +3711,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProfilePhotoReviewDetail'
+                $ref: '#/components/schemas/PhotoReviewDetail'
         '400':
           description: Invalid moderation request
         '401':
@@ -40845,7 +40845,7 @@ components:
           oneOf:
           - $ref: '#/components/schemas/EditValues'
           - type: 'null'
-    ProfilePhotoReviewItem:
+    PhotoReviewQueueItem:
       type: object
       additionalProperties: false
       required:
@@ -40863,7 +40863,7 @@ components:
         submitted_at:
           type: string
           format: date-time
-    ProfilePhotoReviewDetail:
+    PhotoReviewDetail:
       type: object
       additionalProperties: false
       required:
