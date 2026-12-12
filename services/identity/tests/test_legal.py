@@ -28,7 +28,8 @@ class LegalTests(TestCase):
         return view(self.factory.post("/internal/auth/test", json.dumps(body), content_type="application/json"))
 
     def register(self, email="new@example.test", **extra):
-        body = {"email": email, "password": self.password, "display_name": "New", "accepted": CURRENT, **extra}
+        body = {"email": email, "password": self.password, "display_name": "New", "accepted": CURRENT,
+                "date_of_birth": "1990-01-01", **extra}
         return self.post(accounts.register, body)
 
     def signed_in(self, account=None):
