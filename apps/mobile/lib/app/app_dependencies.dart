@@ -19,6 +19,7 @@ import '../features/events/event_screens.dart';
 import '../features/events/live_events_repository.dart';
 import '../features/notifications/live_notifications_repository.dart';
 import '../features/notifications/notification_screens.dart';
+import '../features/notifications/push_registration.dart';
 
 class AppDependencies {
   const AppDependencies.unavailable()
@@ -32,6 +33,7 @@ class AppDependencies {
       liveEvents = null,
       liveAdvertising = null,
       liveNotifications = null,
+      push = null,
       creatorOnboardingEnabled = false,
       pointsEnabled = false,
       moderationEnabled = false,
@@ -51,6 +53,7 @@ class AppDependencies {
     this.liveEvents,
     this.liveAdvertising,
     this.liveNotifications,
+    this.push,
     this.creatorOnboardingEnabled,
     this.pointsEnabled,
     this.moderationEnabled,
@@ -70,6 +73,7 @@ class AppDependencies {
     bool eventsEnabled = EventsFeature.enabled,
     bool advertisingEnabled = AdvertisingFeature.enabled,
     bool notificationsEnabled = NotificationsFeature.enabled,
+    PushTokenSource? pushSource,
     bool creatorOnboardingEnabled = const bool.fromEnvironment(
       'KOLOVIBE_CREATOR_ONBOARDING_ENABLED',
       defaultValue: true,
@@ -94,11 +98,23 @@ class AppDependencies {
     final context = BusinessContext(
       businessContextStore ?? const SecureBusinessContextStore(),
     );
-    // Signing out forgets the recent searches and the remembered business on this device.
+    final bridge = device ?? const PlatformDeviceBridge();
+    // Push (O10) needs the Notifications flag and the Firebase values in the build; otherwise no Firebase code runs.
+    final source = pushSource ??
+        (notificationsEnabled && PushConfig.configured
+            ? FirebasePushTokenSource()
+            : null);
+    final push = notificationsEnabled && source != null
+        ? PushRegistration(account, source, bridge)
+        : null;
+    // Signing out forgets the recent searches, the remembered business and this phone's push token.
     account.onSessionEnded = () async {
       await history.clearAll();
       await context.clear();
+      await push?.forget();
     };
+    // Signing in registers this phone again, but only when push was already allowed (M-423 asks first).
+    if (push != null) account.onSessionStarted = push.sync;
     return AppDependencies._(
       ServiceRepositories(
         account: account,
@@ -119,13 +135,14 @@ class AppDependencies {
       eventsEnabled ? LiveEventsRepository(account) : null,
       advertisingEnabled ? LiveAdvertisingRepository(account) : null,
       notificationsEnabled ? LiveNotificationsRepository(account) : null,
+      push,
       creatorOnboardingEnabled,
       pointsEnabled,
       moderationEnabled,
       context,
       history,
       api,
-      device ?? const PlatformDeviceBridge(),
+      bridge,
     );
   }
 
@@ -146,6 +163,10 @@ class AppDependencies {
   /// The account's notification inbox and preferences; null while the Notifications flag is closed
   /// ([NotificationsFeature]) or no gateway is configured.
   final LiveNotificationsRepository? liveNotifications;
+
+  /// This phone's push registration (M-423, M-424); null unless the Notifications flag is open and the build carries
+  /// the Firebase values ([PushConfig]).
+  final PushRegistration? push;
 
   /// Client mirrors of the Gateway's closed-by-default core capabilities.
   final bool creatorOnboardingEnabled;

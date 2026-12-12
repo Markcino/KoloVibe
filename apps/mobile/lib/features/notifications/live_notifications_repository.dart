@@ -8,7 +8,7 @@ import 'notification_models.dart';
 ///
 /// Every call needs a session ([LiveAccountRepository.authenticatedRequest]). Every write sends an idempotency key;
 /// the screens keep one key per attempt and reuse it on retry. Request bodies are built from named parameters only.
-/// Push device registration is not here: it waits for owner decision NT-D1.
+/// Push device registration is in [PushRegistration] (push_registration.dart).
 class LiveNotificationsRepository {
   LiveNotificationsRepository(this.account);
   final LiveAccountRepository account;

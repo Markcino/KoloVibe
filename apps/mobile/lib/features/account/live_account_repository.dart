@@ -136,6 +136,10 @@ class LiveAccountRepository implements AccountRepository {
   /// Called whenever this device's session ends, even when the server could not confirm it, so
   /// device-local personal data (recent searches) never outlives the signed-in person.
   Future<void> Function()? onSessionEnded;
+
+  /// Runs after a sign-in or a refreshed session, outside the session queue, so it may make requests itself.
+  /// Used to keep this phone's push registration current; its failures never affect the session.
+  Future<void> Function()? onSessionStarted;
   String? _accountId;
 
   /// Id of the account holding the current session, from the last token response; null when
@@ -165,6 +169,11 @@ class LiveAccountRepository implements AccountRepository {
     final user = response['user'];
     final id = user is Map ? user['id'] : null;
     _accountId = id is String && isApiId(id) ? id : null;
+    final started = onSessionStarted;
+    if (started != null) {
+      // Not awaited: the hook's own requests queue behind the operation that is accepting this session.
+      Future<void>(() => started()).catchError((Object _) {});
+    }
   }
 
   Future<void> _sessionEnded() async {
