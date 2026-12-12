@@ -125,7 +125,7 @@ The owner approved the go-live approval pack rows O1 to O13 ([DEC-P2-27](Owner_D
 
 ### Owner decisions DEC-P2-28 (12 December 2026)
 
-The owner approved the Figma parity recommendations D-1 to D-10 ([DEC-P2-28](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-28--owner-approval-of-the-figma-parity-recommendations-d-1-to-d-10)). D-2, D-3, D-4, D-6, D-7 and D-9 are accepted as built. D-1 (numeric email code), D-5 (on-device recent searches), D-8 (one brand mark) and D-10 (profile photos) are approved for development under #100. The iPhone parity gate stays NO-GO until they land.
+The owner approved the Figma parity recommendations D-1 to D-10 ([DEC-P2-28](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-28--owner-approval-of-the-figma-parity-recommendations-d-1-to-d-10)). D-2, D-3, D-4, D-6, D-7 and D-9 are accepted as built. D-1 (six-box code entry; the six-digit code is already live under ADR-013 A-1), D-5 (on-device recent searches), D-8 (one brand mark) and D-10 (profile photos) are approved for development under #100. The iPhone parity gate stays NO-GO until they land.
 
 ### Phase register
 

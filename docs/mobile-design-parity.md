@@ -19,7 +19,7 @@ The owner decided D-1 to D-10 on 12 December 2026 ([DEC-P2-28](governance/Owner_
 
 | ID | Screen(s) | Finding | Owner decision (DEC-P2-28) |
 | --- | --- | --- | --- |
-| D-1 | M-006, M-010 | The identity service emails `secrets.token_urlsafe(48)`: a 64-character token, not six digits. | Build a six-digit numeric code with expiry, attempt and rate limits (ADR-013 amendment); the email link keeps the long token. Until it lands the boxed single field is used. |
+| D-1 | M-006, M-010 | The identity service emails `secrets.token_urlsafe(48)`: a 64-character token, not six digits. | The six-digit code is already live (ADR-013 A-1, after this review); the app takes it in one six-digit field. Build the six-box entry from the design. |
 | D-2 | M-045 | `PATCH /videos/{id}` accepts `cover_time_ms` only; no frame thumbnails and the duration is unknown before processing. | Accepted as built: the cover-moment slider in Edit details is the go-live design. |
 | D-3 | M-034 | The design shows a Data Saver sheet and “lower-data playback”. R1 has one FFmpeg rendition. | Accepted as built: the slow-connection state replaces the Data Saver sheet. |
 | D-4 | M-019 | Curated hero and “Curated collection” label have no endpoint. | Accepted as built: “Latest original” stays for go-live. |

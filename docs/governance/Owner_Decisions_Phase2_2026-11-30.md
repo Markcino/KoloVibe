@@ -321,7 +321,7 @@ On 12 December 2026 at 13:34 UTC the owner, Mark Allen Gbalazeh, answered the de
 
 | ID | Screens | Approved decision | Disposition |
 | --- | --- | --- | --- |
-| D-1 | M-006, M-010 | Identity issues a six-digit numeric email code with a short expiry, a per-code attempt limit and per-account rate limits, as an ADR-013 amendment. The long token stays for the email link. Expiry and limits are configurable; the implementing PR lists its starting values for confirmation. | Build |
+| D-1 | M-006, M-010 | Identity issues a six-digit numeric email code with a short expiry, a per-code attempt limit and per-account rate limits. This is already implemented as [ADR-013 amendment A-1](../architecture/ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md#19a-amendment-a-1--six-digit-email-codes-2026-11-20) (six digits, 30-minute verification and 15-minute reset lifetimes, 5 attempts per code, send and origin limits); the parity review predates it. What remains is the six-box entry from the design. | Server done; build the six-box entry |
 | D-2 | M-045 | The cover-moment slider in Edit details is the approved design for go-live. A frame-sprite endpoint is a later media-pipeline enhancement. | Accepted as built |
 | D-3 | M-034 | The slow-connection state replaces the Data Saver sheet for go-live. Adaptive renditions are a later cost decision. | Accepted as built |
 | D-4 | M-019 | The "Latest original" adaptation stays for go-live. Editorial curation needs a moderator console tool and is a later feature. | Accepted as built |
