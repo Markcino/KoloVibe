@@ -314,3 +314,22 @@ On 12 December 2026 at 07:55 UTC the owner, Mark Allen Gbalazeh, answered the de
 - It does not replace qualified legal advice (EA-03 to EA-05), independent accounting review (EA-01), independent security assessment and penetration testing (EA-02, #161), payment-provider evidence (EA-06), store and AdMob responses (EA-05, EA-09) or infrastructure quotes (EA-08).
 - It authorizes no production deployment, store publication, live payment, payout, live advertising, purchase or destructive data change. Each needs its own explicit owner approval. Staging plans under O13 still run one at a time with read-back.
 - `production_enforcement` stays `false`.
+
+## DEC-P2-28 — Owner approval of the Figma parity recommendations, D-1 to D-10
+
+On 12 December 2026 at 13:34 UTC the owner, Mark Allen Gbalazeh, answered the decision card "Approve the Figma parity recommendations D-1 to D-10?" by choosing "Approve all as written". The recommendations are those of the Claude Doc "Figma parity decisions D-1 to D-10" of 12 December 2026, for the open decisions in the [mobile design parity review](../mobile-design-parity.md) (#100). This records his choices as product owner under DEC-P2-01. It is not legal, privacy, security or store assurance.
+
+| ID | Screens | Approved decision | Disposition |
+| --- | --- | --- | --- |
+| D-1 | M-006, M-010 | Identity issues a six-digit numeric email code with a short expiry, a per-code attempt limit and per-account rate limits. This is already implemented as [ADR-013 amendment A-1](../architecture/ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md#19a-amendment-a-1--six-digit-email-codes-2026-11-20) (six digits, 30-minute verification and 15-minute reset lifetimes, 5 attempts per code, send and origin limits); the parity review predates it. What remains is the six-box entry from the design. | Server done; build the six-box entry |
+| D-2 | M-045 | The cover-moment slider in Edit details is the approved design for go-live. A frame-sprite endpoint is a later media-pipeline enhancement. | Accepted as built |
+| D-3 | M-034 | The slow-connection state replaces the Data Saver sheet for go-live. Adaptive renditions are a later cost decision. | Accepted as built |
+| D-4 | M-019 | The "Latest original" adaptation stays for go-live. Editorial curation needs a moderator console tool and is a later feature. | Accepted as built |
+| D-5 | M-021 | Recent searches are stored on the device only, never on the server, with a Clear control, and cleared on sign-out. This is already implemented to the [recent-searches specification](../privacy/recent-searches.md), which keeps at most 8 entries for 14 days; the parity review predates it. The approved recommendation said "capped at 10"; the stricter specified values of 8 entries and 14 days are kept unless the owner asks for 10. The published privacy notice must carry the specified wording before a public build. | Built; privacy-notice wording outstanding |
+| D-6 | M-027 | The second tab is "Trending" (global trending filtered to the creator). A per-creator popular sort is a later enhancement. | Accepted as built |
+| D-7 | M-078 | The appeal form as built (statement and Send review request) is approved. Server-side eligibility stays the authority. | Accepted as built |
+| D-8 | Brand | One mark is used for both the in-app emblem and the launcher and store assets. The owner chooses which mark. | Build after the owner's choice |
+| D-9 | Plays | No public play counts at go-live. Counts stay creator-only analytics until fraud controls on views exist. | Accepted as built |
+| D-10 | Photos | Profile photos use the O7 image pipeline with Identity as the `avatar_profile` authority (DEC-P2-27 O7), with ClamAV scanning and moderator review before a photo is public. | Build, subject to the moderation-policy confirmation |
+
+**What this record does not do.** It changes no Phase 2 verdict. It does not replace the privacy review of the recent-searches notice, the moderation-policy confirmation for profile photos, or physical-device parity acceptance. The iPhone parity gate stays NO-GO until the build items land and the gate is re-run. It authorizes no deployment or store publication.
