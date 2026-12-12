@@ -18,6 +18,7 @@ import 'screen_route.dart';
 import 'routes/account_routes.dart';
 import 'routes/advertising_routes.dart';
 import 'routes/business_routes.dart';
+import 'routes/comments_routes.dart';
 import 'routes/creator_routes.dart';
 import 'routes/discovery_routes.dart';
 import 'routes/events_routes.dart';
@@ -225,6 +226,7 @@ class _KoloVibeAppState extends State<KoloVibeApp> {
     trustRoute,
     // Before settings: with the Notifications flag open, M-086 opens the redesigned preferences (M-422).
     notificationsRoute,
+    commentsRoute,
     settingsRoute,
     businessRoute,
     eventsRoute,

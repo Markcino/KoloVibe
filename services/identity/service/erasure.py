@@ -76,9 +76,10 @@ def deidentify(account):
     account.is_active = account.is_staff = False
     account.privacy_deactivation_request_id = None
     account.email_verified_at = None
+    account.age_confirmed_at = account.age_minimum_years = None
     account.role = Account.Role.VIEWER
     account.save(update_fields=["email", "display_name", "password", "is_active", "is_staff", "email_verified_at",
-                                "role", "privacy_deactivation_request_id"])
+                                "age_confirmed_at", "age_minimum_years", "role", "privacy_deactivation_request_id"])
     account.groups.clear()
     account.user_permissions.clear()
     for model in (TotpFactor, RecoveryCode, MfaChallenge, EmailVerification, PasswordReset, NotificationPreferences,

@@ -66,6 +66,8 @@ class Stack:
     def post(self, path, data=None, **kw):
         if path == "/auth/register" and isinstance(data, dict) and "accepted" not in data:
             data = {**data, "accepted": self.accepted_versions()}  # Decision B: fixture accounts accept the current texts
+        if path == "/auth/register" and isinstance(data, dict) and "date_of_birth" not in data:
+            data = {**data, "date_of_birth": "1990-01-01"}  # DEC-P2-27 O12: fixture accounts are adults
         return self.call("POST", path, {} if data is None else data, **kw)
 
     def accepted_versions(self):
