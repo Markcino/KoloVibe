@@ -50099,8 +50099,8 @@ x-shared-image-pipeline:
     ad_creative: Advertising verifies current advertiser membership, campaign/creative revision and edit permission
     business_image: 'DEC-P2-24 (O-E17-1), planned and closed: Business verifies current business membership, the business
       record revision and edit permission'
-    avatar_profile: 'DEC-P2-24 (O-E17-1), planned and closed: the owning authorization interface (Identity account profile
-      or Creators profile) is not yet assigned by an approved requirement; until it is, every intent fails closed'
+    avatar_profile: 'DEC-P2-24 (O-E17-1), planned and closed. DEC-P2-27 O7 assigns authorization to Identity (account
+      profile); until Identity registers its interface, every intent fails closed'
   rule: Content authenticates the live actor and obtains a signed owner-service authorization for exact purpose/subject/revision
     at intent and attachment. Generic viewer/creator role alone is insufficient. Recheck changed membership/current
     state; no client actor/owner/state assertion. Missing owner/policy fails closed.

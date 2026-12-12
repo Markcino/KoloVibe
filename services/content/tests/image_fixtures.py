@@ -28,7 +28,7 @@ POLICY = {
     "metadata_strip_policy": ["EXIF", "GPS", "XMP", "comments"],
     "decoder_allowlist": ["JPEG", "PNG", "WebP"],
     "scanner_policy": {"scanners": ["content_structural_v1"]},
-    "additional_fail_closed_settings": {"worker_concurrency": 1},
+    "additional_fail_closed_settings": {"worker_concurrency": 1, "idempotency_expiry_hours": 24},
     "purposes": {purpose: {"status": "planned", "capability_enabled": True} for purpose in PURPOSES},
     "svg_enabled": False,
     "animated_enabled": False,
