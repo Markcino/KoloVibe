@@ -119,6 +119,10 @@ Read-only SSH attempts to both `swarm-manager` and `swarm-worker` on 6 December 
 
 The [generated inventories](../engineering/phase10/inventory/) list current contract operations (including planned ones), all twelve services' migration files and declared mobile/console surfaces. Declarations, files and contract markers are not runtime or acceptance results. Outstanding owner/external gates remain in the [owner review supplement](Owner_Review_Supplement_2026-12-05.md) and [external assurance tracker](phases/PHASE-02_External_Assurance_Tracker.md). Do not repeat resolved owner rulings or substitute CI for required assurance.
 
+### Owner decisions DEC-P2-27 (12 December 2026)
+
+The owner approved the go-live approval pack rows O1 to O13 ([DEC-P2-27](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-27--owner-approval-of-the-go-live-approval-pack-o1-to-o13)). The values unblock development of event refunds, disputes and QR check-in (#319, #320), ad delivery and Google test ads (#322, #323), image-pipeline values (#384), the broker plan (#383, #146), Business sensitive actions (#312), notification providers (#309), Finance sandbox values (#314, #316) and the age gate (#388). They sit in the `dec_p2_27` block of the provisional policy until each implementation PR moves them into live keys with tests. No Phase 2 verdict changes; external assurance, production and live-money gates are unchanged.
+
 ### Phase register
 
 | Phase | Started at | Ended at | Verdict | Completion report | Next phase authorized |

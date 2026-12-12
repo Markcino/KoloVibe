@@ -204,3 +204,92 @@ remaining_approval_gates:
 - provider protocols and agreements
 - store purchase confirmation
 - explicit live activation and production authorization
+dec_p2_27:
+  decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-27, 12 December 2026)
+  status: Owner-approved values, not yet in live keys; each implementation PR moves the values it uses into the
+    live keys above, with tests. Values marked starting are confirmed against staging measurements before
+    production.
+  production_enforcement: false
+  release_scope:
+    first_release: core
+    money_features_flagged_off_until_external_gates: [ticket_sales, payouts, ad_billing, live_ads]
+  events_refunds:
+    buyer_policies: [no_refund, refund_until]
+    refund_until_minimum_hours_before_start: 24
+    platform_fee_refunded_on_buyer_request: false
+    organizer_cancellation_refund: full_including_fee
+    second_approver_above_minor_units: {USD: 10000, LRD: 2000000}
+    second_approver_threshold_status: starting
+    dispute_outcomes: [dismiss, refund, reinstate]
+    dispute_target_days: 14
+  events_tickets:
+    key_custody: generated offline by the owner; Docker Swarm secrets
+    key_rotation_days: 90
+    retired_key_verifies_days_after_last_signed_event: 7
+    checkin_opens_minutes_before_start: 180
+    checkin_closes_minutes_after_end: 120
+  advertising_delivery:
+    placements: [feed_native, explore_native]
+    first_ad_after_organic_items: 4
+    max_one_ad_per_items: 6
+    per_campaign_per_account_daily_cap: 3
+    per_campaign_per_account_weekly_cap: 10
+    targeting: contextual_only
+    advertising_id: false
+    impression_visible_percent: 50
+    impression_visible_ms: 1000
+    click_min_dwell_ms: 500
+    billable_hold_hours: 24
+    invalid_traffic_outcomes: [valid, invalid, held]
+    automatic_account_penalty: false
+    unavailable_slot: collapse
+    consent: opt_in_per_purpose_no_ads_without_consent
+    google_mobile_ads: official_test_ids_only
+  shared_images:
+    idempotency_expiry_hours: 24
+    avatar_profile_authority: identity
+    scanners: [content_structural_v1, clamav]
+    upload_expiry_seconds: 900
+    quarantine_retention_hours: 24
+    max_output_bytes: 2097152
+    memory_limit_bytes: 536870912
+    worker_concurrency: 1
+    cpu_budget_seconds: 10
+    scratch_limit_bytes: 268435456
+    resource_limits_status: starting
+    derivative_variants:
+    - {name: small, max_edge: 160, format: jpeg}
+    - {name: medium, max_edge: 640, format: jpeg}
+    - {name: large, max_edge: 1280, format: jpeg}
+  broker:
+    per_service_accounts: true
+    producer_writable_dead_letter_exchange: false
+    connect_timeout_seconds: 10
+    publish_timeout_seconds: 5
+    confirm_timeout_seconds: 10
+    signing_key_rotation_days: 90
+    signing_key_verify_overlap_days: 30
+    legacy_broker_account: retire
+  business:
+    ownership_transfer: verified_manager_only; step-up by both parties
+    ownership_transfer_cancel_window_days: 7
+    closure_reversible_days: 14
+    inquiries_read_only_days_after_closure: 90
+    reviews_after_closure: kept_reviewer_anonymized
+    outward_links: false
+  notifications:
+    push_provider: firebase_cloud_messaging
+    ios_push_via: apns
+    email_provider: amazon_ses
+    sms: false
+  finance_sandbox:
+    rounding_mode: half_even
+    allocation_basis: finalized_qualified_views_per_creator
+    shareable_sources: [network_ads, direct_ads, sponsorship]
+    allocation_hold_days: 30
+    statements: in_app_only
+    production_values_require: independent accounting review (EA-01)
+  audience:
+    minimum_age: 18
+    age_gate_at_sign_up: true
+    child_directed_features: false
