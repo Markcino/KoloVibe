@@ -161,9 +161,14 @@ void main() {
       expect(find.widgetWithText(KoloBadge, 'Rights or ownership concern'),
           findsOneWidget);
       expect(find.text('Additional details · Optional'), findsOneWidget);
+      // The rights reason adds the optional formal-claim switch (#154), so the footer is further down.
+      await tester.scrollUntilVisible(
+          find.textContaining('does not automatically remove content'), 200,
+          scrollable: find.byType(Scrollable).first);
       expect(find.textContaining('Your report is private'), findsOneWidget);
       expect(find.textContaining('does not automatically remove content'),
           findsOneWidget);
+      expect(find.byKey(const ValueKey('formal-claim')), findsOneWidget);
     });
 
     testWidgets('submits the code, trimmed text and one key', (tester) async {
