@@ -31,6 +31,7 @@ KINDS = {
     "account.privacy_deletion_approved", "account.privacy_hold_placed", "account.privacy_hold_released",
     "account.privacy_review_denied", "account.deactivated", "account.privacy_erasure_confirmed",
     "account.privacy_erasure_completed", "account.privacy_erasure_reapplied",
+    "account.privacy_completion_notice_failed", "account.privacy_completion_notice_queued", "account.privacy_completion_notice_sent", "account.privacy_completion_notice_withheld",
     "account.privacy_access_approved", "account.privacy_export_part_received", "account.privacy_export_ready",
     "account.privacy_export_retrieved", "account.privacy_export_denied", "account.privacy_export_purged",
     "account.privacy_erasure_recovered",
