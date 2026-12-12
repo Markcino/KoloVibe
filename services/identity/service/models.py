@@ -599,3 +599,37 @@ class IdempotencyRecord(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["account", "operation", "key"], name="idempotency_once")]
         indexes = [models.Index(fields=["created_at"], name="idempotency_age")]
+
+
+class ProfilePhoto(models.Model):
+    """D-10: a profile photo is a ready Content image bound to the account and its avatar revision.
+
+    Identity holds only ids, never image bytes or URLs. A submitted photo is `pending` and is not public until a
+    moderator approves it. At most one photo per account is pending and at most one is approved.
+    """
+
+    class State(models.TextChoices):
+        PENDING = "pending", "Waiting for review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Replaced before review"
+        REPLACED = "replaced", "Replaced by a newer approved photo"
+        REMOVED = "removed", "Removed by the person"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+    asset_id = models.UUIDField(unique=True)
+    derivative_id = models.UUIDField()
+    subject_revision = models.PositiveIntegerField()
+    state = models.CharField(max_length=10, choices=State.choices, default=State.PENDING)
+    reason_code = models.CharField(max_length=16, null=True, blank=True)
+    submitted_at = models.DateTimeField(default=timezone.now)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["account"], condition=models.Q(state="pending"),
+                                    name="one_pending_profile_photo"),
+            models.UniqueConstraint(fields=["account"], condition=models.Q(state="approved"),
+                                    name="one_approved_profile_photo"),
+        ]

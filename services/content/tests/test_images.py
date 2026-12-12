@@ -26,6 +26,7 @@ from django.utils import timezone
 
 from service import image_authority, image_encoding, image_inspection, image_policy, image_processing, images
 from service import media_storage
+from service.service_auth import CALLER_PATHS as CONTENT_CALLER_PATHS
 from service.image_authority import Decision
 from service.image_inspection import Rejected
 from service.media_encoding import SAFE_ENV, EncoderUnavailable, InvalidMedia
@@ -848,6 +849,48 @@ class ImageApiTests(TestCase):
         body = json.loads(self.owned("detail", asset.id).content)
         self.assertEqual(set(body), {"id", "state", "purpose", "subject_id", "derivative_id"})
         self.assertNotIn("quarantine", json.dumps(body))
+
+
+class AttachmentApiTests(TestCase):
+    """D-10: the owning domain alone asks whether one ready image may be attached."""
+
+    def setUp(self):
+        self.subject, self.derivative = uuid4(), uuid4()
+        self.asset = ImageAsset.objects.create(
+            id=uuid4(), author_id=self.subject, purpose="avatar_profile", subject_id=self.subject,
+            subject_revision=2, content_type="image/png", expected_bytes=10, source_sha256="0" * 64,
+            request_digest="0" * 64, intent_policy_digest="0" * 64, state="ready", derivative_id=self.derivative,
+            expires_at=timezone.now())
+
+    def ask(self, caller="identity", **changes):
+        body = {"purpose": "avatar_profile", "asset_id": str(self.asset.id), "subject_id": str(self.subject),
+                "subject_revision": 2, **changes}
+        request = RequestFactory().post("/internal/image-attachments", json.dumps(body),
+                                        content_type="application/json")
+        request.service_caller = caller
+        response = images.attachment_api(request)
+        return response.status_code, json.loads(response.content)
+
+    def test_identity_gets_the_binding_of_a_ready_avatar(self):
+        self.assertEqual(self.ask(), (200, {"asset_id": str(self.asset.id), "derivative_id": str(self.derivative),
+                                            "author_id": str(self.subject), "subject_revision": 2}))
+
+    def test_only_the_purposes_owner_may_ask(self):
+        for caller in ("gateway", "events", "business", None):
+            self.assertEqual(self.ask(caller=caller)[0], 403, caller)
+        self.assertEqual(self.ask(caller="identity", purpose="event_image")[0], 403)
+        self.assertIn("/internal/image-attachments", CONTENT_CALLER_PATHS["identity"])
+
+    def test_a_wrong_subject_revision_or_unready_asset_is_not_found(self):
+        self.assertEqual(self.ask(subject_id=str(uuid4()))[0], 404)
+        self.assertEqual(self.ask(subject_revision=3)[0], 404)
+        ImageAsset.objects.filter(pk=self.asset.pk).update(state="processing", derivative_id=None)
+        self.assertEqual(self.ask()[0], 404)
+
+    def test_malformed_requests_are_refused(self):
+        for changes in ({"subject_revision": -1}, {"subject_revision": "2"}, {"subject_revision": True},
+                        {"asset_id": "nope"}, {"purpose": "cover"}, {"extra": 1}):
+            self.assertEqual(self.ask(**changes)[0], 400, changes)
 
 
 class ImageProcessingTests(TestCase):

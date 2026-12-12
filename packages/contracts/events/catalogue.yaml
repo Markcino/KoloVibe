@@ -3810,6 +3810,8 @@ audit_http:
     - account.privacy_requests_listed
     - account.privacy_review_denied
     - account.privacy_review_started
+    - account.profile_photo_removed
+    - account.profile_photo_submitted
     - account.profile_updated
     - account.reauthenticated
     - account.reauthentication_failed

@@ -52,8 +52,10 @@ class ServiceIdentityDriftTests(unittest.TestCase):
         self.assertEqual(set(policies["engagement"]), {"gateway", "moderation", "identity"})
         self.assertEqual(policies["engagement"]["moderation"], ("/internal/moderation/comments/",))
         self.assertEqual(policies["engagement"]["identity"], ("/internal/engagement/notification-context/",))
-        self.assertEqual(set(policies["content"]), {"gateway", "moderation"})
+        self.assertEqual(set(policies["content"]), {"gateway", "moderation", "identity"})
         self.assertEqual(policies["content"]["moderation"], ("/internal/videos/moderation/",))
+        # D-10: Identity, as the avatar_profile owner, asks only whether one ready image may be attached.
+        self.assertEqual(policies["content"]["identity"], ("/internal/image-attachments",))
         self.assertEqual(policies["business"], {"gateway": ("/internal/probe", "/internal/business/")})
         # E5b (DEC-P2-24): Finance reads an order's frozen pricing snapshot, and Events asks Finance for a payment.
         self.assertEqual(policies["events"], {"gateway": ("/internal/probe", "/internal/events/"),
