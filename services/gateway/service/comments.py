@@ -93,16 +93,29 @@ def _list(value):
         raise Invalid
 
 
+def _video_list(value):
+    """The top-level list also says whether the creator turned comments off (CM-R-009), so the app can say why."""
+    if not isinstance(value, dict) or set(value) != {"items", "next_cursor", "comments_off"} \
+            or type(value["comments_off"]) is not bool or (value["comments_off"] and value["items"]):
+        raise Invalid
+    _list({"items": value["items"], "next_cursor": value["next_cursor"]})
+
+
 def _settings(value):
-    if not isinstance(value, dict) or set(value) != {"enabled", "pinned_comment_id", "word_list"} \
-            or type(value["enabled"]) is not bool or not isinstance(value["word_list"], list):
+    if not isinstance(value, dict) or set(value) != {"enabled", "pinned_comment_id", "word_list", "version"} \
+            or type(value["enabled"]) is not bool or not isinstance(value["word_list"], list) \
+            or len(value["word_list"]) > 100 or not all(isinstance(word, str) and 1 <= len(word) <= 80
+                                                       for word in value["word_list"]) \
+            or type(value["version"]) is not int or value["version"] < 1:
         raise Invalid
     _id(value["pinned_comment_id"], nullable=True)
 
 
 def _defaults(value):
     if not isinstance(value, dict) or set(value) != {"default_mode", "word_list", "version"} \
-            or value["default_mode"] not in ("open", "disabled") or type(value["version"]) is not int:
+            or value["default_mode"] not in ("open", "disabled") or type(value["version"]) is not int \
+            or value["version"] < 1 or not isinstance(value["word_list"], list) or len(value["word_list"]) > 100 \
+            or not all(isinstance(word, str) and 1 <= len(word) <= 80 for word in value["word_list"]):
         raise Invalid
 
 
@@ -147,8 +160,8 @@ def _context(value):
     _id(value["video_id"])
 
 
-SHAPES = {"list": _list, "post": _comment, "replies": _list, "reply": _comment, "edit": _comment, "context": _context,
-          "settings": _settings, "pin": _pin, "held": _list, "release": _comment, "defaults": _defaults,
+SHAPES = {"list": _video_list, "post": _comment, "replies": _list, "reply": _comment, "edit": _comment, "context": _context,
+          "settings": _settings, "settings_read": _settings, "defaults_read": _defaults, "pin": _pin, "held": _list, "release": _comment, "defaults": _defaults,
           "blocks": _blocks, "block": _block, "configuration": _configuration, "configure": _configuration}
 
 
@@ -346,9 +359,11 @@ def comment(request, comment_id):
 
 
 @never_cache
-@require_http_methods(["PUT"])
+@require_http_methods(["GET", "PUT"])
 @_guard
 def video_settings(request, video_id):
+    if request.method == "GET":
+        return _run(request, "settings_read", lambda: {} if not request.GET else _raise(), video_id=video_id)
     return _run(request, "settings",
                 lambda: _body(request, {"enabled", "pinned_comment_id", "word_list", "version"}, {"enabled"}),
                 video_id=video_id, write=True)
@@ -388,9 +403,11 @@ def pinned(request, video_id):
 
 
 @never_cache
-@require_http_methods(["PUT"])
+@require_http_methods(["GET", "PUT"])
 @_guard
 def defaults(request):
+    if request.method == "GET":
+        return _run(request, "defaults_read", lambda: {} if not request.GET else _raise())
     return _run(request, "defaults",
                 lambda: _body(request, {"default_mode", "word_list", "version"}, {"default_mode", "word_list", "version"}),
                 write=True)

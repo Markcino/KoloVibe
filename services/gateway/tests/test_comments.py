@@ -64,7 +64,7 @@ class CommentGatewayTests(SimpleTestCase):
         self.video.assert_not_called()
 
     def test_listing_builds_the_actor_and_video_from_services_and_checks_the_page(self):
-        self.answer(200, {"items": [ITEM], "next_cursor": None})
+        self.answer(200, {"items": [ITEM], "next_cursor": None, "comments_off": False})
         response = self.client.get(reverse("api-video-comments", args=[VIDEO]) + "?limit=5&sort=top", **self.auth)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.sent(), {
@@ -78,11 +78,19 @@ class CommentGatewayTests(SimpleTestCase):
     def test_a_leaking_or_inconsistent_answer_never_leaves_the_gateway(self):
         for bad in ({**ITEM, "author_account_id": ACCOUNT}, {**ITEM, "state": "removed"},
                     {**ITEM, "appeal_allowed": True}, {**ITEM, "text": "x" * 501}):
-            self.answer(200, {"items": [bad], "next_cursor": None})
+            self.answer(200, {"items": [bad], "next_cursor": None, "comments_off": False})
             self.assertEqual(self.client.get(reverse("api-video-comments", args=[VIDEO]), **self.auth).status_code,
                              503, bad)
-        self.answer(200, {"items": [ITEM] * 51, "next_cursor": None})
-        self.assertEqual(self.client.get(reverse("api-video-comments", args=[VIDEO]), **self.auth).status_code, 503)
+        for page in ({"items": [ITEM] * 51, "next_cursor": None, "comments_off": False},
+                     {"items": [ITEM], "next_cursor": None},  # the list must say whether comments are off
+                     {"items": [ITEM], "next_cursor": None, "comments_off": True},  # off never carries items
+                     {"items": [], "next_cursor": None, "comments_off": "no"}):
+            self.answer(200, page)
+            self.assertEqual(self.client.get(reverse("api-video-comments", args=[VIDEO]), **self.auth).status_code,
+                             503, page)
+        self.answer(200, {"items": [], "next_cursor": None, "comments_off": True})
+        response = self.client.get(reverse("api-video-comments", args=[VIDEO]), **self.auth)
+        self.assertEqual((response.status_code, response.json()["comments_off"]), (200, True))
 
     def test_a_video_that_is_not_public_is_not_found(self):
         self.video.return_value = JsonResponse({"detail": "Not found"}, status=404)
@@ -142,7 +150,7 @@ class CommentGatewayTests(SimpleTestCase):
         self.answer(204)
         self.assertEqual(self.client.delete(reverse("api-creator-comment-remove", args=[VIDEO, COMMENT]),
                                             HTTP_IDEMPOTENCY_KEY="k", **self.auth).status_code, 204)
-        self.answer(200, {"enabled": False, "pinned_comment_id": None, "word_list": ["spam"]})
+        self.answer(200, {"enabled": False, "pinned_comment_id": None, "word_list": ["spam"], "version": 2})
         response = self.client.put(reverse("api-video-comment-settings", args=[VIDEO]), data=json.dumps(
             {"enabled": False, "word_list": ["spam"]}), content_type="application/json", HTTP_IDEMPOTENCY_KEY="k",
             **self.auth)
@@ -152,6 +160,33 @@ class CommentGatewayTests(SimpleTestCase):
             {"default_mode": "open", "version": 1}), content_type="application/json", HTTP_IDEMPOTENCY_KEY="k",
             **self.auth)
         self.assertEqual(response.status_code, 400)
+
+    def test_the_owner_reads_settings_and_defaults_and_each_answer_is_checked(self):
+        settings = {"enabled": True, "pinned_comment_id": None, "word_list": ["spam"], "version": 3}
+        self.answer(200, settings)
+        url = reverse("api-video-comment-settings", args=[VIDEO])
+        response = self.client.get(url, **self.auth)
+        self.assertEqual((response.status_code, response.json()), (200, settings))
+        self.assertEqual(self.sent()["operation"], "settings_read")
+        self.assertEqual(self.sent()["video"], {"video_id": VIDEO, "creator_id": CREATOR})
+        self.assertNotIn("idempotency_key", self.sent())
+        self.assertEqual(self.client.get(url + "?x=1", **self.auth).status_code, 400)
+        for bad in ({**settings, "version": 0}, {**settings, "word_list": [""]}, {**settings, "extra": 1},
+                    {k: v for k, v in settings.items() if k != "version"}):
+            self.answer(200, bad)
+            self.assertEqual(self.client.get(url, **self.auth).status_code, 503, bad)
+        defaults = {"default_mode": "open", "word_list": [], "version": 1}
+        self.answer(200, defaults)
+        response = self.client.get(reverse("api-comment-defaults"), **self.auth)
+        self.assertEqual((response.status_code, self.sent()["operation"]), (200, "defaults_read"))
+        self.assertNotIn("video", self.sent())
+        self.engagement.side_effect = HTTPError("https://engagement.invalid", 403, "", {}, BytesIO(
+            b'{"detail":"x","code":"creator_required"}'))
+        response = self.client.get(reverse("api-comment-defaults"), **self.auth)
+        self.assertEqual((response.status_code, response.json()["code"]), (403, "creator_required"))
+        self.engagement.reset_mock(side_effect=True)
+        self.assertEqual(self.client.get(url).status_code, 401)  # no session, nothing forwarded
+        self.engagement.assert_not_called()
 
     def test_block_list_is_paged_and_checked(self):
         block = {"account_id": PUBLIC, "display_name": "Ada", "created_at": "2026-12-02T00:00:00+00:00"}

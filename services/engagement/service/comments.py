@@ -264,7 +264,8 @@ def list_comments(actor, video, data):
         _refuse(400, "invalid_request")
     config = _settings(video)
     if not config.enabled:
-        return 200, {"items": [], "next_cursor": None}  # CM-R-009: kept, hidden from everyone while off
+        # CM-R-009: kept, hidden from everyone while off; the reader is told why the list is empty.
+        return 200, {"items": [], "next_cursor": None, "comments_off": True}
     blocked = _blocked_with(actor["account_id"])
     rule = _visible(actor, video["creator_id"])
     rows = (Comment.objects.filter(video_id=video["video_id"], parent__isnull=True)
@@ -278,7 +279,8 @@ def list_comments(actor, video, data):
     lead = pinned if cursor is None else None
     # The pinned comment counts toward the first page, so no page is longer than the contract's 50 items.
     page, following = _page(rows, order, cursor, max(limit - 1, 1) if lead is not None else limit, salt)
-    return 200, _listing(page, following, actor, blocked, pinned.pk if pinned else None, lead=lead)
+    return 200, {**_listing(page, following, actor, blocked, pinned.pk if pinned else None, lead=lead),
+                 "comments_off": False}
 
 
 def _comment(comment_id, lock=False):
@@ -469,6 +471,14 @@ def creator_remove(actor, video, data):
     return 204, None
 
 
+def read_settings(actor, video, data):
+    """The owner reads the video's settings and their version, so a later change or pin can name it."""
+    _owned_video(actor, video)
+    if data:
+        _refuse(400, "invalid_request")
+    return 200, _settings_view(_settings(video))
+
+
 def video_settings(actor, video, data):
     _owned_video(actor, video)
     if type(data.get("enabled")) is not bool:
@@ -491,7 +501,7 @@ def video_settings(actor, video, data):
 
 def _settings_view(row):
     return {"enabled": row.enabled, "pinned_comment_id": str(row.pinned_id) if row.pinned_id else None,
-            "word_list": list(row.word_list)}
+            "word_list": list(row.word_list), "version": row.version}
 
 
 def _pin(row, video, comment_id):
@@ -538,6 +548,18 @@ def release(actor, video, data):
     item.save()
     _notify_created(item)  # a released hold is the first moment the comment is visible
     return 200, _created(item, actor)
+
+
+def read_defaults(actor, data):
+    """The creator's defaults for new videos; before the first save, the built-in default at version 1."""
+    if not actor.get("creator_id"):
+        _refuse(403, "creator_required")
+    if data:
+        _refuse(400, "invalid_request")
+    row = CreatorCommentDefaults.objects.filter(creator_id=actor["creator_id"]).first()
+    if row is None:
+        return 200, {"default_mode": "open", "word_list": [], "version": 1}
+    return 200, {"default_mode": row.default_mode, "word_list": list(row.word_list), "version": row.version}
 
 
 def defaults(actor, data):
@@ -740,10 +762,12 @@ OPERATIONS = {
     "delete": (lambda actor, data: delete(actor, data), False, True),
     "creator_remove": (creator_remove, True, True),
     "settings": (video_settings, True, True),
+    "settings_read": (read_settings, True, False),
     "pin": (pin, True, True),
     "held": (held, True, False),
     "release": (release, True, True),
     "defaults": (lambda actor, data: defaults(actor, data), False, True),
+    "defaults_read": (lambda actor, data: read_defaults(actor, data), False, False),
     "blocks": (lambda actor, data: blocks(actor, data), False, False),
     "block": (lambda actor, data: block(actor, data), False, True),
     "unblock": (lambda actor, data: unblock(actor, data), False, True),
