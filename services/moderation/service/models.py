@@ -94,15 +94,18 @@ class AuditDelivery(models.Model):
 class ModeratorAssignment(models.Model):
     """Explicit resource grant; routing policy and SLAs remain an owner decision."""
     moderator_id = models.UUIDField()
-    queue_scope = models.CharField(max_length=8, choices=[(kind, kind) for kind in ("videos", "reports", "appeals")])
+    # "photos" (D-10) is a grant to the whole profile photo queue: its target is always the nil UUID.
+    queue_scope = models.CharField(max_length=8, choices=[(kind, kind) for kind in (
+        "videos", "reports", "appeals", "photos")])
     target_id = models.UUIDField()
     active = models.BooleanField(default=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["moderator_id", "queue_scope", "target_id"],
                                                name="mod_unique_assignment"),
-                       models.CheckConstraint(condition=Q(queue_scope__in=["videos", "reports", "appeals"]),
-                                              name="mod_assignment_scope")]
+                       models.CheckConstraint(
+                           condition=Q(queue_scope__in=["videos", "reports", "appeals", "photos"]),
+                           name="mod_assignment_scope")]
         indexes = [models.Index(fields=["moderator_id", "queue_scope", "active"], name="mod_assignment_lookup")]
 
 
@@ -230,3 +233,28 @@ class CommentAppeal(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["status", "id"], name="mod_comment_appeal_queue_idx")]
+
+
+class ProfilePhotoDecision(models.Model):
+    """D-10: a reviewer's approve or reject of one pending profile photo, recorded before Identity applies it, so a
+    lost answer is replayed with the same id and applied once (the comment decision pattern)."""
+    id = models.UUIDField(primary_key=True, editable=False)
+    photo_id = models.UUIDField(db_index=True)
+    reviewer_id = models.UUIDField()
+    action = models.CharField(max_length=8)
+    reason_code = models.CharField(max_length=16, null=True)
+    policy_version = models.CharField(max_length=80)
+    status = models.CharField(max_length=10, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(action__in=["approve", "reject"]), name="mod_photo_decision_action"),
+            models.CheckConstraint(condition=Q(status__in=["pending", "applied", "conflict"]),
+                                   name="mod_photo_decision_status"),
+            models.CheckConstraint(condition=Q(action="approve", reason_code__isnull=True) |
+                                   Q(action="reject", reason_code__isnull=False), name="mod_photo_decision_reason"),
+            models.UniqueConstraint(fields=["photo_id"], condition=Q(status="pending"),
+                                    name="mod_one_pending_photo_decision"),
+        ]

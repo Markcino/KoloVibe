@@ -893,6 +893,56 @@ class AttachmentApiTests(TestCase):
             self.assertEqual(self.ask(**changes)[0], 400, changes)
 
 
+class ImageReadApiTests(TestCase):
+    """D-10: the owning domain alone gets one short signed read of a ready derivative; never the original."""
+
+    def setUp(self):
+        self.subject, self.derivative = uuid4(), uuid4()
+        self.asset = ImageAsset.objects.create(
+            id=uuid4(), author_id=self.subject, purpose="avatar_profile", subject_id=self.subject,
+            subject_revision=0, content_type="image/png", expected_bytes=10, source_sha256="0" * 64,
+            request_digest="0" * 64, intent_policy_digest="0" * 64, state="ready", derivative_id=self.derivative,
+            expires_at=timezone.now())
+        self.key = f"images/derivatives/{self.asset.id}/{uuid4()}/medium.jpg"
+        ImageDerivative.objects.create(asset=self.asset, variant="medium", storage_key=self.key, sha256="1" * 64,
+                                       width=640, height=640, size_bytes=1000)
+
+    def ask(self, caller="identity", **changes):
+        body = {"purpose": "avatar_profile", "asset_id": str(self.asset.id), "derivative_id": str(self.derivative),
+                "variant": "medium", **changes}
+        request = RequestFactory().post("/internal/image-reads", json.dumps(body), content_type="application/json")
+        request.service_caller = caller
+        signer = patch.object(media_storage, "_signed_url",
+                              lambda method, key, seconds, headers: f"{method} {key} {seconds}")
+        with signer:
+            response = images.read_api(request)
+        return response.status_code, json.loads(response.content)
+
+    def test_the_owner_gets_a_short_signed_get_of_the_named_variant(self):
+        self.assertEqual(self.ask(), (200, {"url": f"GET {self.key} 120", "expires_in": 120}))
+
+    def test_only_the_owner_and_only_a_ready_current_derivative(self):
+        self.assertEqual(self.ask(caller="gateway")[0], 403)
+        self.assertEqual(self.ask(purpose="event_image")[0], 403)
+        self.assertEqual(self.ask(derivative_id=str(uuid4()))[0], 404)
+        self.assertEqual(self.ask(variant="large")[0], 404)
+        ImageAsset.objects.filter(pk=self.asset.pk).update(state="deleted", deleted_at=timezone.now(),
+                                                           derivative_id=None)
+        self.assertEqual(self.ask()[0], 404)
+        self.assertIn("/internal/image-reads", CONTENT_CALLER_PATHS["identity"])
+
+    def test_malformed_reads_are_refused(self):
+        for changes in ({"variant": "../x"}, {"variant": ""}, {"asset_id": "x"}, {"extra": 1}):
+            self.assertEqual(self.ask(**changes)[0], 400, changes)
+
+    def test_the_signer_refuses_anything_but_a_derivative_and_long_lives(self):
+        with self.assertRaises(media_storage.StorageUnavailable):
+            media_storage.sign_image_read("images/quarantine/" + str(uuid4()), 60)
+        for seconds in (0, 301, True, 60.0):
+            with self.assertRaises(media_storage.StorageUnavailable):
+                media_storage.sign_image_read(self.key, seconds)
+
+
 class ImageProcessingTests(TestCase):
     """The media worker path. Storage and FFmpeg are replaced; inspection, stripping and state are real."""
 

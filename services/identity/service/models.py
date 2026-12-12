@@ -625,6 +625,8 @@ class ProfilePhoto(models.Model):
     reason_code = models.CharField(max_length=16, null=True, blank=True)
     submitted_at = models.DateTimeField(default=timezone.now)
     decided_at = models.DateTimeField(null=True, blank=True)
+    # The Moderation decision that approved or rejected this photo; a replay with the same id answers the same.
+    decision_id = models.UUIDField(null=True, blank=True, unique=True)
 
     class Meta:
         constraints = [
