@@ -276,10 +276,15 @@ jobs:
           flutter build appbundle --release --dart-define=KOLOVIBE_API_URL=https://api.invalid/api/v1
           bundle=build/app/outputs/bundle/release/app-release.aab
           test -s "$bundle"
-          "$JAVA_HOME/bin/jarsigner" -verify -certs "$bundle" | grep -q "CN=KoloVibe CI verification only"
+          # Write the report to a file: grep -q on a pipe can end jarsigner early (SIGPIPE) under pipefail, and
+          # the signer certificate is listed only with -verbose.
+          report="$RUNNER_TEMP/jarsigner-verify.txt"
+          "$JAVA_HOME/bin/jarsigner" -verify -verbose -certs "$bundle" > "$report"
+          grep -q "jar verified" "$report"
+          grep -q "CN=KoloVibe CI verification only" "$report"
       - name: Discard the throwaway key and the bundle
         if: always()
-        run: rm -f "$RUNNER_TEMP/ci-throwaway-upload.jks" apps/mobile/build/app/outputs/bundle/release/app-release.aab
+        run: rm -f "$RUNNER_TEMP/ci-throwaway-upload.jks" "$RUNNER_TEMP/jarsigner-verify.txt" apps/mobile/build/app/outputs/bundle/release/app-release.aab
   ios-release-build:
     # C1: prove the iOS release build compiles. No code signing, no archive, no upload: signing uses the owner's
     # Apple Developer team, which is not configured here, and store publication needs separate owner approval.
