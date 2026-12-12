@@ -10,7 +10,7 @@ from . import business_views
 from . import creator_views
 from . import edit_views
 from . import restriction_views
-from . import privacy_views, rights_holder_views, event_replay_views
+from . import privacy_views, rights_holder_views, event_replay_views, comment_views
 
 handler400 = views.error_400
 handler403 = views.error_403
@@ -33,6 +33,12 @@ urlpatterns = [
     path("admin/rights-holders/", rights_holder_views.rights_holders, name="rights-holders"),
     path("admin/privacy-requests/", privacy_views.privacy_requests, name="privacy-requests"),
     path("admin/event-replay/", event_replay_views.event_replay, name="event-replay"),
+    # FP-CM comment moderation (CM-R-020); the Gateway's comments capability gates every call behind it.
+    path("admin/moderation/comments/", comment_views.queue, {"kind": "reports"}, name="comment-reports"),
+    path("admin/moderation/comments/appeals/", comment_views.queue, {"kind": "appeals"}, name="comment-appeals"),
+    path("admin/moderation/comments/reports/<uuid:target_id>/", comment_views.report, name="comment-report"),
+    path("admin/moderation/comments/appeals/<uuid:target_id>/decision/", comment_views.appeal,
+         name="comment-appeal"),
     path("admin/accounts/<uuid:target_id>/holds/", privacy_views.account_holds, name="account-holds"),
     path("admin/creators/measures/", restriction_views.find, name="creator-measures-find"),
     path("admin/creators/measures/appeals/", restriction_views.appeals, name="creator-measure-appeals"),

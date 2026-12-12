@@ -1,0 +1,9 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}Confirm your decision · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Review item</p><h1>Confirm your decision</h1><p class="supporting-text">This outcome affects the comment's author and is recorded in the audit log. Check it before you continue.</p></div></div>
+<section class="panel" aria-labelledby="confirm-title"><div class="section-heading"><div><p class="eyebrow">Decision</p><h2 id="confirm-title">{{ action_label }}</h2></div><span class="status-chip" data-state="removed">Needs confirmation</span></div>
+<dl><dt>Item</dt><dd>{{ target_id }}</dd>{% if reason_code %}<dt>Reason code</dt><dd>{{ reason_code|human_label }}</dd>{% endif %}{% if reason %}<dt>Your reason</dt><dd>{{ reason }}</dd>{% endif %}</dl>
+<form method="post">{% csrf_token %}<input type="hidden" name="intent" value="{{ intent }}"><input type="hidden" name="action" value="{{ action }}">{% if reason_code %}<input type="hidden" name="reason_code" value="{{ reason_code }}">{% endif %}{% if reason %}<input type="hidden" name="reason" value="{{ reason }}">{% endif %}<input type="hidden" name="confirmed" value="1">
+<div class="status-actions"><button class="button-danger" type="submit">Confirm</button><a class="button button-outline" href="{{ back }}">Cancel</a></div></form></section>
+{% endblock %}
