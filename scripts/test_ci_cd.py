@@ -428,11 +428,15 @@ docker() {
         self.assertNotIn("secrets.", json.dumps(job))
 
     def test_mobile_release_builds_verify_only_and_never_publish(self):
-        """C1: Android and iOS release builds run on PRs and main, use no secret and keep nothing."""
+        """C1: Android builds on PRs and main, iOS on main and on request; neither uses a secret or keeps a file."""
+        self.assertEqual(self.jobs["android-release-build"]["if"], self.jobs["flutter"]["if"])
+        ios_when = self.jobs["ios-release-build"]["if"]
+        self.assertNotIn("pull_request", ios_when)  # macOS minutes are expensive
+        self.assertIn("refs/heads/main", ios_when)
+        self.assertIn("workflow_dispatch", ios_when)
         for key in ("android-release-build", "ios-release-build"):
             job = self.jobs[key]
             text = json.dumps(job)
-            self.assertEqual(job["if"], self.jobs["flutter"]["if"], key)
             self.assertEqual(job["permissions"], {"contents": "read"}, key)
             self.assertNotIn("secrets.", text, key)
             self.assertNotIn("upload-artifact", text, key)
