@@ -440,6 +440,35 @@ class CreativeAppealDecision(models.Model):
                                               name="ad_creative_appeal_outcome")]
 
 
+PLACEMENT_KEYS = ("feed_native", "explore_native")  # DEC-P2-27 O4 (DR-AD-30)
+
+
+class AdDecision(models.Model):
+    """One server-issued sponsored item for one account and one slot (A4; AD-Policies 3.1). Server-created only.
+
+    The id is random and the client must also present the MAC the server returned, so a client cannot invent or
+    guess a decision. `account_id` is the only per-person value Advertising keeps (contextual targeting, DR-AD-32);
+    an erasure unlinks it (null). Decisions are also the frequency-cap record: caps count them, per campaign and
+    account, so a decision that is never shown still counts (fail safe).
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account_id = models.UUIDField(null=True, blank=True)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="decisions_issued")
+    creative_version = models.ForeignKey(CreativeVersion, on_delete=models.PROTECT, related_name="decisions_issued")
+    placement_id = models.UUIDField()
+    placement_key = models.CharField(max_length=16)
+    issued_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(placement_key__in=PLACEMENT_KEYS), name="ad_decision_placement_key"),
+            models.CheckConstraint(condition=Q(expires_at__gt=models.F("issued_at")), name="ad_decision_expiry"),
+        ]
+        indexes = [models.Index(fields=["account_id", "campaign", "issued_at"], name="ad_decision_cap_idx"),
+                   models.Index(fields=["campaign", "issued_at"], name="ad_decision_pacing_idx")]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)

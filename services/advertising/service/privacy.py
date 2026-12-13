@@ -10,7 +10,7 @@ from .events import (
     accept_once, record_reply,
 )
 from .models import (
-    Advertiser, AdvertiserInvitation, AdvertiserMembership, AdvertisingGrant, AuditEvent, Campaign,
+    AdDecision, Advertiser, AdvertiserInvitation, AdvertiserMembership, AdvertisingGrant, AuditEvent, Campaign,
     CampaignBudgetChange, CampaignReviewDecision, CampaignStateEvent, Creative, CreativeAppeal,
     CreativeAppealDecision, CreativeReviewDecision, CreativeVersion, VerificationDecision,
     VerificationCase, VerificationEvidence,
@@ -43,6 +43,8 @@ def erase(event_id, payload):
         invitations = AdvertiserInvitation.objects.filter(
             created_by_account_id=account_id, redeemed_at__isnull=True, revoked_at__isnull=True)
         grants = AdvertisingGrant.objects.filter(account_id=account_id, state="active")
+        # Delivery keeps no other personal value: each decision stays as a non-personal delivery fact.
+        unlinked = AdDecision.objects.filter(account_id=account_id).update(account_id=None)
         counts = {
             "memberships_deactivated": memberships.update(
                 state="removed", removed_at=now, version=F("version") + 1),
@@ -50,6 +52,7 @@ def erase(event_id, payload):
             "grants_revoked": grants.update(
                 state="revoked", revoked_at=now, revoked_by_account_id=account_id,
                 revoked_reason_code="privacy_erasure", version=F("version") + 1),
+            "ad_decisions_unlinked": unlinked,
         }
         retained_checks = {
             "advertiser_ownership": Advertiser.objects.filter(created_by_account_id=account_id),
@@ -127,6 +130,10 @@ def export(event_id, payload):
             "campaign_budget_changes": (
                 CampaignBudgetChange.objects.filter(changed_by_account_id=account_id),
                 ("id", "campaign_id", "from_currency", "to_currency"),
+            ),
+            "ad_decisions": (
+                AdDecision.objects.filter(account_id=account_id),
+                ("id", "placement_key", "issued_at"),
             ),
             "creative_versions": (
                 CreativeVersion.objects.filter(created_by_account_id=account_id),

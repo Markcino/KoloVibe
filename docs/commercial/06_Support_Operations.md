@@ -1,6 +1,6 @@
 # Customer support operations: taxonomy, macros, escalation and privacy-safe handling
 
-**Status: DRAFT for owner review (#385), written from the `customer-support-specialist` perspective.**
+**Status: DRAFT for owner review (#385), written from the `customer-support-specialist` perspective. Updated 13 December 2026 for the Liberian pilot (section 8) and DEC-P2-27. Pending owner approval ([launch approval checklist](LAUNCH_APPROVAL_CHECKLIST.md)).**
 
 **[OWNER INPUT REQUIRED]** before this can operate:
 
@@ -105,11 +105,21 @@ Placeholders are in `{braces}`. Each macro is reviewed against the claims regist
 
 **M-FIN-01 Payments and payouts.**
 
-> Hi {first name}, KoloVibe doesn't pay creators or viewers, take payments or sell tickets in this version. Points, where shown, are non-cash recognition and can't be exchanged for money. If that changes, we'll explain exactly how it works before it starts.
+> Hi {first name}, KoloVibe doesn't pay creators or viewers, take payments or sell tickets in this version. Points, where shown, are non-cash recognition and are never money. If that changes, we'll explain exactly how it works before it starts.
 
 **M-AD-01 Advertising enquiry.**
 
 > Hi {first name}, thank you for your interest in advertising with KoloVibe. Advertising isn't available yet, and we can't share prices or dates. If you'd like us to contact you when it is, reply "yes" and we'll keep only your name and this contact for that purpose. {Retention statement — OWNER/PRIVACY INPUT}
+
+**M-AGE-01 Someone under 18 (internal: also escalate to trust and safety).**
+
+> Hi {first name}, thanks for letting us know. KoloVibe is only for people aged 18 and over, so we'll review the account. We won't share what you told us with the account holder.
+
+*Do not ask the reporter for the young person's age documents or photos.*
+
+**M-SRCH-01 Recent searches.**
+
+> Hi {first name}, recent searches stay on your phone, are kept for 14 days, and can be cleared. Open Search and tap Clear. They're never sent to KoloVibe, so we can't see or delete them for you. *(Use only once C-44 is enabled.)*
 
 **M-FDB-01 Feature request.**
 
@@ -153,3 +163,20 @@ Every week, the support lead sends the product manager a count of cases by taxon
 - [ ] Keep support records only for the approved period (**[OWNER INPUT REQUIRED]**, #136), with access limited to support staff.
 - [ ] A privacy request must go through the in-app Decision C flow, or the documented email route. Never handle it ad hoc.
 - [ ] Use separate staff accounts with MFA for any console access. Never share logins.
+
+## 8. Liberia pilot operations (draft)
+
+These points adapt the model above to a Liberian launch. Each **[OWNER INPUT REQUIRED]** item is listed in the [launch approval checklist](LAUNCH_APPROVAL_CHECKLIST.md).
+
+| Topic | Draft |
+| --- | --- |
+| Channels | In-app Help first. A support email address **[OWNER INPUT REQUIRED]**. A WhatsApp support number only if the owner approves it, because messages then pass through Meta's service; it needs a privacy-notice line and counsel's view on the transfer **[OWNER INPUT REQUIRED]**. No support by personal phone or personal social-media accounts |
+| Hours and time zone | Africa/Monrovia (GMT). Hours **[OWNER INPUT REQUIRED]**. Out-of-hours replies say when someone will answer, without promising a time until #167 sets targets |
+| Language | English, with plain Liberian English where it helps. Translations or Koloqua phrasing need the owner's reviewer panel |
+| Cost of contact | At least one free way to contact support (in-app Help). Avoid asking people to call or send large files over mobile data |
+| Case references | Give every case a reference number, and keep a record of complaints and outcomes. This follows the practice in the LTA Telecommunications Consumer Protection Regulations 2024 ([S-LR-8](../legal/sources.md)), which bind telecom licensees; whether any rule binds KoloVibe is a counsel question |
+| Age | KoloVibe is 18+. A report that a user is under 18 is handled with macro M-AGE-01 and escalated to trust and safety |
+| Emergencies | Point people to the Liberia National Police and local emergency services. Exact numbers and any duty to report child abuse (Children's Law 2011, Article V section 4.4, [S-LR-3](../legal/sources.md)) are **[OWNER/LEGAL INPUT REQUIRED]**. Do not invent numbers |
+| Court orders and police requests | Acknowledge receipt only and escalate to the owner and counsel (PRV-04). Orders under the Cybercrime Act ([S-LR-9](../legal/sources.md)) are handled by counsel |
+| Mobile-money questions | "KoloVibe doesn't take payments yet." Never ask for or accept mobile-money numbers or PINs. Never name MTN MoMo or Orange Money as a payment option (C-26) |
+| Notifications | Push and email are opt-in for marketing; KoloVibe sends no SMS (O10). Any SMS claiming to be KoloVibe is treated as a scam report (SEC-01 or MOD-03) |
