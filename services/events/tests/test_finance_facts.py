@@ -310,5 +310,8 @@ class SharedSigningCodeTests(SimpleTestCase):
 
     def test_only_finance_may_send_payment_facts_to_events(self):
         from service import finance_facts
-        self.assertEqual(finance_facts.PRODUCERS, {SUCCEEDED: frozenset({"finance"}), FAILED: frozenset({"finance"})})
+        self.assertEqual(finance_facts.PRODUCERS, {
+            SUCCEEDED: frozenset({"finance"}), FAILED: frozenset({"finance"}),
+            "kolovibe.finance.refund.settled.v1": frozenset({"finance"}),
+            "kolovibe.finance.refund.failed.v1": frozenset({"finance"})})
         self.assertEqual(finance_facts.AUDIENCE, "events")

@@ -80,6 +80,14 @@ MATRIX = {
     "ticket_revoke": (("moderator", "administrator"), True, None, "p2_post_admin_tickets_id_revoke"),
     "checkin_staff_assign": (("viewer", "creator"), False, ("owner", "manager"), None),
     "checkin_staff_remove": (("viewer", "creator"), False, ("owner", "manager"), None),
+    # Issue 319 (DEC-P2-27 O2): refund terms, buyer refunds and refund review.
+    "event_refund_terms_set": (("viewer", "creator"), False, ("owner",), None),
+    "refund_request": (("viewer", "creator"), False, None, None),
+    "refund_get": (("viewer", "creator"), False, None, None),
+    "refund_review_queue": (("moderator", "administrator"), True, None, None),
+    "refund_review_case": (("moderator", "administrator"), True, None, None),
+    "refund_review_claim": (("moderator", "administrator"), True, None, "p2_post_admin_refunds_id_claim"),
+    "refund_review_decide": (("moderator", "administrator"), True, None, "p2_post_admin_refunds_id_decision"),
     # Scanning resolves the organizer from the event: owner, manager, or an assigned checkin member (tickets.py).
     "checkin": (("viewer", "creator"), False, None, None),
     "checkin_summary": (("viewer", "creator"), False, None, None),

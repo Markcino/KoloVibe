@@ -66,13 +66,18 @@ def _ed25519():
 
 
 def _test_policy():
-    """The Events test-suite policy (test data) plus the DEC-P2-27 O3 check-in window and ticket key lifecycle."""
+    """The Events test-suite policy (test data) plus the DEC-P2-27 O3 check-in window and ticket key lifecycle and the
+    O2 refund values."""
     import ast
     tree = ast.parse((SERVICE / "tests" / "support.py").read_text())
     policy = next(ast.literal_eval(node.value) for node in tree.body
                   if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "POLICY")
     return {**policy, "checkin_opens_minutes_before_start": 180, "checkin_closes_minutes_after_end": 120,
-            "ticket_key_rotation_days": 90, "ticket_retired_key_verifies_days_after_last_signed_event": 7}
+            "ticket_key_rotation_days": 90, "ticket_retired_key_verifies_days_after_last_signed_event": 7,
+            # DEC-P2-27 O2 (issue 319); the reason codes are test data, not owner values.
+            "refund_until_minimum_hours_before_start": 24,
+            "refund_second_approver_above_minor": {"USD": 10000, "LRD": 2000000},
+            "refund_request_reason_codes": ["cannot_attend"]}
 
 
 def _credential(credentials, ticket):
@@ -413,6 +418,47 @@ class EventsPostgresTests(unittest.TestCase):
                 self.assertFalse(CheckinAttempt.objects.filter(ticket=ticket).exists())
                 outcomes.add("refused")
         print(f"\n  assignment removal race outcomes over {ROUNDS} rounds: {sorted(outcomes)}", file=sys.stderr)
+
+    def test_concurrent_refund_requests_for_one_ticket_open_exactly_one(self):
+        """Issue 319: one open refund per ticket (EV-R-060), under the order row lock and a partial unique index."""
+        from service.models import RefundRequest
+        for _ in range(ROUNDS):
+            ticket = self.paid_ticket()
+            data = {"order_id": str(ticket.order_id), "ticket_ids": [str(ticket.id)], "reason_code": "cannot_attend"}
+            results = _parallel([lambda: _call("refund_request", data, ticket.account_id)[0] for _ in range(4)])
+            self.assertEqual(sorted(results), [202, 409, 409, 409], results)
+            self.assertEqual(RefundRequest.objects.filter(order_id=ticket.order_id).count(), 1)
+
+    def test_settled_and_failed_for_one_refund_never_both_apply(self):
+        """Issue 319: the first terminal Finance refund fact wins; the other is contradictory and applies nothing."""
+        from service import event_signing
+        from service.models import Order, RefundRequest, Ticket
+        outcomes = set()
+        for _ in range(ROUNDS):
+            ticket = self.paid_ticket()
+            status, body = _call("refund_request", {"order_id": str(ticket.order_id), "ticket_ids": [str(ticket.id)],
+                                                    "reason_code": "cannot_attend"}, ticket.account_id)
+            self.assertEqual(status, 202, body)
+            RefundRequest.objects.filter(pk=body["id"]).update(state="approved")  # as a reviewer would
+            refund = RefundRequest.objects.get(pk=body["id"])
+
+            def fact(kind, extra):
+                data = {"order_id": str(refund.order_id), "refund_id": str(refund.id), **extra}
+                envelope = event_signing.domain_envelope(uuid4(), kind, producer="finance", aggregate_id=str(refund.id),
+                                                         aggregate_version=2, data=data)
+                return event_signing.domain_wire_args(envelope, audience="events")
+            settled = fact("kolovibe.finance.refund.settled.v1",
+                           {"journal_id": str(uuid4()), "money": {"amount": "10.00", "currency": "USD"}})
+            failed = fact("kolovibe.finance.refund.failed.v1", {"failure_class": "sandbox_declined"})
+            results = _parallel([lambda: _receive(settled), lambda: _receive(failed)])
+            self.assertEqual(sorted(results), ["applied", "contradictory"], results)
+            refund.refresh_from_db()
+            outcomes.add(refund.state)
+            self.assertIn(refund.state, ("refunded", "failed"))
+            self.assertEqual(Ticket.objects.get(pk=ticket.pk).state, "refunded" if refund.state == "refunded"
+                             else "issued")
+            self.assertEqual(Order.objects.get(pk=refund.order_id).state, "exception")  # the loser is reconciled
+        print(f"\n  refund settle/fail race outcomes over {ROUNDS} rounds: {sorted(outcomes)}", file=sys.stderr)
 
     def test_concurrent_scans_of_one_credential_admit_exactly_once(self):
         from service import credentials
