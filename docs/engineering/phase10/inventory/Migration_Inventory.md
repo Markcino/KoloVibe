@@ -15,5 +15,5 @@
 | business | 9 | 0001 initial, 0002 internal_nonce, 0003 verification, 0004 profiles, 0005 listings, 0006 inquiries, 0007 reviews, 0008 message_ledgers, 0009 ownership_transfer_and_closure |
 | finance | 10 | 0001 initial, 0002 internal_nonce, 0003 append_only_ledger, 0004 business_event_inbox, 0005 sandbox_payments, 0006 revenue_records_and_allocation, 0007 payment_fact_outbox_index, 0008 provider_contract_reconciliation, 0010 reconciliation_day_lock, 0011 privacy_message_ledgers |
 | events | 13 | 0001 initial, 0002 internal_nonce, 0003 organizer_verification, 0004 venues_and_event_drafts, 0005 event_review_decisions, 0006 event_enforcement, 0007 event_listings, 0008 ticket_types_and_reservations, 0009 orders, 0010 tickets_and_checkin, 0011 dead_letter_replay_evidence, 0012 privacy_message_ledgers, 0013 ticket_revocation_and_key_use |
-| advertising | 6 | 0001 initial, 0002 internal_nonce, 0003 advertiser_verification, 0004 campaigns_creatives, 0005 creativeappeal_creativeappealdecision_and_more, 0006 privacy_message_ledgers |
+| advertising | 7 | 0001 initial, 0002 internal_nonce, 0003 advertiser_verification, 0004 campaigns_creatives, 0005 creativeappeal_creativeappealdecision_and_more, 0006 privacy_message_ledgers, 0007 ad_decisions |
 | web (console) | 1 | 0001 initial |

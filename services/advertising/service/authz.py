@@ -61,6 +61,12 @@ def memberships_of(actor_id):
     return AdvertiserMembership.objects.select_related("advertiser").filter(account_id=actor_id, state=ACTIVE)
 
 
+def advertisers_of(account_id):
+    """Ids of the advertisers the account currently belongs to: delivery never serves an advertiser to its own team."""
+    return AdvertiserMembership.objects.filter(account_id=account_id, state=ACTIVE).values_list("advertiser_id",
+                                                                                                 flat=True)
+
+
 def members_of(advertiser):
     return AdvertiserMembership.objects.filter(advertiser=advertiser, state=ACTIVE)
 
