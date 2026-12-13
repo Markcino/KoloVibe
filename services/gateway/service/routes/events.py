@@ -71,6 +71,7 @@ def patterns():
             route("tickets", GET="ticket_list"),
             route("tickets/<uuid:ticket_id>", GET="ticket_get"),
             route("tickets/<uuid:ticket_id>/credential", GET="ticket_credential"),
+            route("tickets/<uuid:ticket_id>/credential/reissue", POST="ticket_credential_reissue"),
         ]
     if enabled("event_admin"):
         routes += [
@@ -90,5 +91,6 @@ def patterns():
             route("admin/events/<uuid:event_id>/suspend", POST="event_suspend"),
             route("admin/events/<uuid:event_id>/restore", POST="event_restore"),
             route("admin/events/<uuid:event_id>/cancel", POST="event_staff_cancel"),
+            route("admin/tickets/<uuid:ticket_id>/revoke", POST="ticket_revoke"),
         ]
     return routes
