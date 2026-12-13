@@ -21,8 +21,14 @@ hold and ticket state, and only on a verified, signed domain-v1 fact from Financ
    any hold still active at once (its stock goes back) and never reacquires inventory. A verified fact older than one already recorded for its payment is ignored. A failure
    fact is recorded; the hold stays until it is cancelled or expires.
 
+5. A refund fact (issue 319) names the Events refund request as its refund id and aggregate, so it correlates to
+   exactly one request and the tickets it names (service/refunds.py). `refund.settled` for an approved request whose
+   order and amount match marks it refunded and its tickets refunded; `refund.failed` marks it failed, frees its
+   tickets and moves the order to exception (catalogue effect). A cross-order, mismatched, unknown or contradictory
+   refund fact applies nothing to the refund; a contradiction or mismatch moves the order to exception.
+
 The RabbitMQ worker that calls this function is service/domain_worker.py (issue 383). The refund that a late success
-needs and the ticket.issued notification fact are not built here (issue 319 and the Events outbox).
+needs and the ticket.issued notification fact are not built here (the Events outbox).
 """
 import logging
 import re
@@ -35,16 +41,22 @@ from django.utils import timezone
 
 from .errors import ApiError
 from .event_signing import UnverifiedEvent, body_digest, verify_domain
-from .models import Event, FinanceFact, Order, Reservation, ReservationItem, Ticket, TicketType
+from .models import Event, FinanceFact, Order, RefundRequest, Reservation, ReservationItem, Ticket, TicketType
 from .ticketing import _end, _lock_types, _money
 
 logger = logging.getLogger(__name__)
 AUDIENCE = "events"
 SUCCEEDED = "kolovibe.finance.payment.succeeded.v1"
 FAILED = "kolovibe.finance.payment.failed.v1"
-PRODUCERS = {SUCCEEDED: frozenset({"finance"}), FAILED: frozenset({"finance"})}
+REFUND_SETTLED = "kolovibe.finance.refund.settled.v1"
+REFUND_FAILED = "kolovibe.finance.refund.failed.v1"
+PRODUCERS = {SUCCEEDED: frozenset({"finance"}), FAILED: frozenset({"finance"}),
+             REFUND_SETTLED: frozenset({"finance"}), REFUND_FAILED: frozenset({"finance"})}
 DATA_FIELDS = {SUCCEEDED: {"order_id", "payment_id", "journal_id", "money"},
-               FAILED: {"order_id", "payment_id", "reason_code"}}
+               FAILED: {"order_id", "payment_id", "reason_code"},
+               REFUND_SETTLED: {"order_id", "refund_id", "journal_id", "money"},
+               REFUND_FAILED: {"order_id", "refund_id", "failure_class"}}
+AGGREGATE = {SUCCEEDED: "payment_id", FAILED: "payment_id", REFUND_SETTLED: "refund_id", REFUND_FAILED: "refund_id"}
 REASON = re.compile(r"[a-z][a-z0-9_]{0,79}")
 AMOUNT = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]+)?")
 CURRENCY = re.compile(r"[A-Z]{3}")
@@ -58,7 +70,11 @@ class Fact:
     def __init__(self, producer, event_id, event_type, envelope):
         data = envelope["data"]
         self.producer, self.event_id, self.event_type = producer, UUID(event_id), event_type
-        self.payment_id, self.order_id = _uuid(data["payment_id"]), _uuid(data["order_id"])
+        self.aggregate_id, self.order_id = _uuid(data[AGGREGATE[event_type]]), _uuid(data["order_id"])
+        self.payment_id = self.aggregate_id if AGGREGATE[event_type] == "payment_id" else None
+        self.refund_id = self.aggregate_id if AGGREGATE[event_type] == "refund_id" else None
+        self.journal_id = _uuid(data["journal_id"]) if "journal_id" in data else None
+        self.failure_class = data.get("failure_class")
         self.version = envelope["aggregate_version"]
         self.occurred_at = datetime.fromisoformat(envelope["occurred_at"])
         self.money = data.get("money")
@@ -81,19 +97,22 @@ def _strict(event_type, envelope):
     data = envelope["data"]
     if set(data) != DATA_FIELDS[event_type]:
         raise UnverifiedEvent("Unexpected fact fields")
-    for name in ("order_id", "payment_id") + (("journal_id",) if event_type == SUCCEEDED else ()):
+    aggregate = AGGREGATE[event_type]
+    for name in ("order_id", aggregate) + (("journal_id",) if "journal_id" in data else ()):
         _uuid(data[name])
-    if envelope["aggregate_id"] != data["payment_id"]:
-        raise UnverifiedEvent("The aggregate is not the payment")
-    if event_type == SUCCEEDED:
+    if envelope["aggregate_id"] != data[aggregate]:
+        raise UnverifiedEvent("The aggregate is not the payment or refund")
+    if event_type in (SUCCEEDED, REFUND_SETTLED):
         money = data["money"]
         if (not isinstance(money, dict) or set(money) != {"amount", "currency"}
                 or not isinstance(money["amount"], str) or len(money["amount"]) > 40
                 or not AMOUNT.fullmatch(money["amount"])
                 or not isinstance(money["currency"], str) or not CURRENCY.fullmatch(money["currency"])):
             raise UnverifiedEvent("Invalid money")
-    elif not isinstance(data["reason_code"], str) or not REASON.fullmatch(data["reason_code"]):
-        raise UnverifiedEvent("Invalid reason code")
+    else:
+        code = data["reason_code"] if event_type == FAILED else data["failure_class"]
+        if not isinstance(code, str) or not REASON.fullmatch(code):
+            raise UnverifiedEvent("Invalid reason code")
 
 
 def receive(event_id, event_type, envelope, signature=None, *, now=None):
@@ -106,10 +125,10 @@ def receive(event_id, event_type, envelope, signature=None, *, now=None):
         with transaction.atomic():
             # Claim the event id first: a concurrent delivery of the same fact waits here and then fails, unapplied.
             row = FinanceFact.objects.create(
-                producer=producer, event_id=fact.event_id, event_type=event_type, aggregate_id=fact.payment_id,
+                producer=producer, event_id=fact.event_id, event_type=event_type, aggregate_id=fact.aggregate_id,
                 aggregate_version=fact.version, body_digest=fact.digest, order_id=fact.order_id,
                 outcome=OUT.RECORDED, received_at=now)
-            outcome = (_succeeded if event_type == SUCCEEDED else _failed)(fact, row, now)
+            outcome = HANDLERS[event_type](fact, row, now)
             if outcome != row.outcome:
                 row.outcome = outcome
                 row.save(update_fields=["outcome"])
@@ -127,8 +146,8 @@ def receive(event_id, event_type, envelope, signature=None, *, now=None):
 
 
 def _earlier(fact, row):
-    """Other facts already recorded for the same payment (the same aggregate)."""
-    return FinanceFact.objects.filter(producer=fact.producer, aggregate_id=fact.payment_id).exclude(pk=row.pk)
+    """Other facts already recorded for the same payment or refund (the same aggregate)."""
+    return FinanceFact.objects.filter(producer=fact.producer, aggregate_id=fact.aggregate_id).exclude(pk=row.pk)
 
 
 def _exception(order, reservation, now):
@@ -238,3 +257,88 @@ def _failed(fact, row, now):
         _exception(order, reservation, now)
         return verdict
     return OUT.RECORDED
+
+
+# ---- refunds (issue 319) --------------------------------------------------------------------------------------------
+def _locked_refund(fact):
+    """Lock the order, then the refund, then its tickets: the order every refund path uses (service/refunds.py).
+    A refund that does not exist, or belongs to another order than the fact names, is (None, None)."""
+    found = RefundRequest.objects.filter(pk=fact.refund_id).values_list("order_id", flat=True).first()
+    if found is None or found != fact.order_id:
+        return None, None
+    order = Order.objects.select_for_update().get(pk=found)
+    refund = RefundRequest.objects.select_for_update().get(pk=fact.refund_id)
+    return order, refund
+
+
+def _refund_verdict(fact, row, refund, terminal):
+    """Stale, contradictory (a different terminal outcome already applied or recorded), duplicate or None."""
+    earlier = _earlier(fact, row)
+    if earlier.filter(aggregate_version__gt=fact.version).exists():
+        return OUT.STALE
+    if earlier.exclude(event_type=fact.event_type).exists() or refund.state in terminal:
+        return OUT.CONTRADICTORY
+    return None
+
+
+def _refund_settled(fact, row, now):
+    from .refunds import IN_FLIGHT, settle_order_state
+    order, refund = _locked_refund(fact)
+    if refund is None:
+        return OUT.UNKNOWN_ORDER
+    if refund.state == RefundRequest.State.REFUNDED and refund.journal_id == fact.journal_id:
+        return OUT.ALREADY_APPLIED
+    verdict = _refund_verdict(fact, row, refund, (RefundRequest.State.FAILED, RefundRequest.State.REFUNDED,
+                                                  RefundRequest.State.REJECTED))
+    if verdict == OUT.STALE:
+        return verdict
+    if verdict is None and refund.state not in IN_FLIGHT:
+        verdict = OUT.CONTRADICTORY  # Finance settled something Events never approved: reconcile, never apply
+    if verdict is not None:
+        _exception(order, None, now)
+        return verdict
+    try:
+        currency, amount = _money(fact.money)
+    except ApiError as error:
+        if error.code == "policy_unavailable":
+            raise
+        currency, amount = None, None
+    if (currency, amount) != (refund.currency, refund.amount_minor):
+        _exception(order, None, now)
+        return OUT.MISMATCH
+    refund.state, refund.journal_id, refund.settled_at = RefundRequest.State.REFUNDED, fact.journal_id, now
+    refund.version += 1
+    refund.save(update_fields=["state", "journal_id", "settled_at", "version"])
+    for ticket in Ticket.objects.select_for_update().filter(refund_items__refund=refund).order_by("id"):
+        ticket.state = Ticket.State.REFUNDED
+        ticket.credential_version += 1
+        ticket.version += 1
+        ticket.save(update_fields=["state", "credential_version", "version"])
+    settle_order_state(order)
+    return OUT.APPLIED
+
+
+def _refund_failed(fact, row, now):
+    from .refunds import IN_FLIGHT
+    order, refund = _locked_refund(fact)
+    if refund is None:
+        return OUT.UNKNOWN_ORDER
+    if refund.state == RefundRequest.State.FAILED:
+        return OUT.ALREADY_APPLIED
+    verdict = _refund_verdict(fact, row, refund, (RefundRequest.State.REFUNDED, RefundRequest.State.REJECTED))
+    if verdict == OUT.STALE:
+        return verdict
+    if verdict is None and refund.state not in IN_FLIGHT:
+        verdict = OUT.CONTRADICTORY
+    if verdict is not None:
+        _exception(order, None, now)
+        return verdict
+    refund.state, refund.failure_class, refund.version = RefundRequest.State.FAILED, fact.failure_class, \
+        refund.version + 1
+    refund.save(update_fields=["state", "failure_class", "version"])
+    refund.items.update(open=False)
+    _exception(order, None, now)  # catalogue effect: a recoverable terminal outcome resolved by reconciliation
+    return OUT.APPLIED
+
+
+HANDLERS = {SUCCEEDED: _succeeded, FAILED: _failed, REFUND_SETTLED: _refund_settled, REFUND_FAILED: _refund_failed}
