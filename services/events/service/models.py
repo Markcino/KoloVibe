@@ -615,6 +615,120 @@ class TicketCredentialKeyUse(models.Model):
     last_event_ends_at = models.DateTimeField()
 
 
+class EventRefundTerms(models.Model):
+    """The buyer refund policy the organizer chose for one event (DEC-P2-27 O2, DR-EV-25).
+
+    `no_refund`, or `refund_until` a time at least the policy's number of hours before the start. It can be set only
+    while the event has no order, so every buyer buys under the terms that apply to them. An event without terms
+    gives buyers no rule-based refund: their requests go to review."""
+
+    class Policy(models.TextChoices):
+        NO_REFUND = "no_refund", "No refund"
+        REFUND_UNTIL = "refund_until", "Refund until"
+
+    event = models.OneToOneField(Event, on_delete=models.PROTECT, primary_key=True, related_name="refund_terms")
+    policy = models.CharField(max_length=12, choices=Policy.choices)
+    refund_until = models.DateTimeField(null=True, blank=True)
+    set_by_account_id = models.UUIDField()
+    set_at = models.DateTimeField(default=timezone.now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(Q(policy="no_refund", refund_until__isnull=True)
+                                              | Q(policy="refund_until", refund_until__isnull=False)),
+                                   name="evt_refund_terms_shape"),
+        ]
+
+
+class RefundRequest(models.Model):
+    """One refund of named tickets of one order (EV-R-060 to EV-R-063; DEC-P2-27 O2). Events moves no money.
+
+    Its id is the refund id Finance uses (P2FinanceRefundRequest.refund_request_id), so Finance's signed
+    `refund.settled` and `refund.failed` facts correlate to exactly this request and its tickets. `amount_minor` is
+    Events' figure from the frozen pricing snapshot, used for the second-approver threshold and to check Finance's
+    settled amount; Finance recomputes the money itself and is the only ledger."""
+
+    class Kind(models.TextChoices):
+        BUYER_REQUEST = "buyer_request", "Buyer request"
+        EVENT_CANCELLATION = "event_cancellation", "Event cancellation"
+
+    class State(models.TextChoices):
+        UNDER_REVIEW = "under_review", "Under review"
+        APPROVED = "approved", "Approved, not yet accepted by Finance"
+        PROCESSING = "processing", "Accepted by Finance"
+        REFUNDED = "refunded", "Refunded"
+        REJECTED = "rejected", "Rejected"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="refunds")
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="refunds")
+    organizer = models.ForeignKey(Organizer, on_delete=models.PROTECT, related_name="refunds")
+    account_id = models.UUIDField()  # the buyer, who receives the refund
+    requested_by_account_id = models.UUIDField()
+    kind = models.CharField(max_length=18, choices=Kind.choices)
+    state = models.CharField(max_length=12, choices=State.choices)
+    version = models.PositiveIntegerField(default=1)
+    reason_code = models.CharField(max_length=80)
+    currency = models.CharField(max_length=3)
+    amount_minor = models.BigIntegerField()
+    include_fee = models.BooleanField(default=False)
+    approved_by_rule = models.BooleanField(default=False)
+    claimed_by_account_id = models.UUIDField(null=True, blank=True)
+    first_approver_account_id = models.UUIDField(null=True, blank=True)
+    second_approver_account_id = models.UUIDField(null=True, blank=True)
+    decided_by_account_id = models.UUIDField(null=True, blank=True)
+    decision_reason_code = models.CharField(max_length=80, blank=True, default="")
+    finance_accepted_at = models.DateTimeField(null=True, blank=True)
+    delivery_attempts = models.PositiveIntegerField(default=0)
+    journal_id = models.UUIDField(null=True, blank=True)
+    failure_class = models.CharField(max_length=80, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=["buyer_request", "event_cancellation"]),
+                                   name="evt_refund_kind"),
+            models.CheckConstraint(condition=Q(state__in=["under_review", "approved", "processing", "refunded",
+                                                          "rejected", "failed"]), name="evt_refund_state"),
+            models.CheckConstraint(condition=Q(amount_minor__gt=0), name="evt_refund_amount"),
+            # The requester is never an approver, and the two approvers are different people (EV-R-063).
+            models.CheckConstraint(condition=~Q(first_approver_account_id=F("requested_by_account_id"))
+                                   & ~Q(second_approver_account_id=F("requested_by_account_id"))
+                                   & ~Q(first_approver_account_id=F("account_id"))
+                                   & ~Q(second_approver_account_id=F("account_id"))
+                                   & ~Q(second_approver_account_id=F("first_approver_account_id")),
+                                   name="evt_refund_separation"),
+            # An organizer cancellation refunds each order once (EV-R-061: automatic and idempotent).
+            models.UniqueConstraint(fields=["order"], condition=Q(kind="event_cancellation"),
+                                    name="evt_refund_one_cancellation_per_order"),
+        ]
+        indexes = [models.Index(fields=["state", "id"], name="evt_refund_state_idx"),
+                   models.Index(fields=["account_id", "id"], name="evt_refund_account_idx")]
+
+
+class RefundRequestTicket(models.Model):
+    """A ticket named by a refund request. One open refund per ticket (EV-R-060): `open` ends when the request is
+    rejected or fails, so a later request may name the ticket again; a refunded ticket is final."""
+
+    id = models.BigAutoField(primary_key=True)
+    refund = models.ForeignKey(RefundRequest, on_delete=models.PROTECT, related_name="items")
+    ticket = models.ForeignKey(Ticket, on_delete=models.PROTECT, related_name="refund_items")
+    ticket_type_id = models.UUIDField()
+    unit_price_minor = models.BigIntegerField()
+    open = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["ticket"], condition=Q(open=True), name="evt_refund_one_open_per_ticket"),
+            models.UniqueConstraint(fields=["refund", "ticket"], name="evt_refund_ticket_once"),
+            models.CheckConstraint(condition=Q(unit_price_minor__gte=0), name="evt_refund_ticket_price"),
+        ]
+
+
 class CheckinAssignment(models.Model):
     """A check-in member's explicit assignment to one event (DOC-205 checkin-staff; EV-R-072 scanner assignment).
 

@@ -304,7 +304,9 @@ class FinanceToEventsTests(unittest.TestCase):
         self.rules = {self.FACTS[0]: frozenset({"finance"}), self.FACTS[1]: frozenset({"finance"})}
         table = next(node.value for node in tree.body if isinstance(node, ast.Assign)
                      and getattr(node.targets[0], "id", None) == "PRODUCERS")
-        self.assertEqual(ast.unparse(table), '{SUCCEEDED: frozenset({\'finance\'}), FAILED: frozenset({\'finance\'})}')
+        # Issue 319 adds Finance's refund facts; the allow-list stays Finance-only.
+        self.assertEqual(ast.unparse(table), '{SUCCEEDED: frozenset({\'finance\'}), FAILED: frozenset({\'finance\'}), '
+                         'REFUND_SETTLED: frozenset({\'finance\'}), REFUND_FAILED: frozenset({\'finance\'})}')
 
     def test_the_publisher_signs_every_fact_for_events_through_domain_wire_args(self):
         text = (ROOT / "services/finance/service/fact_publisher.py").read_text()

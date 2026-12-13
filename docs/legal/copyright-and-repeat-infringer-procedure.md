@@ -4,7 +4,8 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 
 ## Open questions for counsel
 
-1. Does Liberian law, reportedly the Intellectual Property Act of 2016 administered by LIPO ([S-LR-2](sources.md), UNVERIFIED), provide a hosting safe harbour or a statutory notice-and-takedown procedure? If so, what must a notice and a counter-notice contain, and what deadlines apply?
+1. The Intellectual Property Act of 2016 establishes the Liberia Intellectual Property Office (LIPO) with a Copyright Department (section 4.1) and protects works for the author's life plus 50 years (section 9.20(a)) ([S-LR-2](sources.md); text read from an ARIPO-hosted copy). **No hosting safe harbour or notice-and-takedown provision was found** in the parts read. Is there one elsewhere, in regulations or in the Cybercrime Act's court-order procedure (reportedly section 21, [S-LR-9](sources.md))? What do sections 15, 16 and 19 (infringement, civil remedies, criminal sanctions) mean for a platform that hosts infringing uploads?
+1a. Should KoloVibe register with LIPO, or with a licensed collective management organization (section 9.29(a)), to license music in user videos?
 2. If US law applies, for example because the operator or its users are in the US, a hosting provider's safe harbour depends on a designated agent that is published and registered with the US Copyright Office, and on a reasonably implemented policy to terminate repeat infringers ([S-US-2](sources.md)). Does KoloVibe need this? Do other jurisdictions' regimes apply, such as the EU's?
 3. What repeat-infringer sanction is reasonable and lawful: how many strikes, over what period, with what expiry, leading to which restriction or termination? The repository deliberately chooses none.
 4. What identity verification of an external rights holder is adequate? Decision E requires "verified external rights holders". Today an administrator records verification evidence (`services/gateway/service/rights_holders.py`).
@@ -20,7 +21,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | Qualified reviewer required | Copyright counsel for the governing law (EA-04, #165) |
 | Repository sources | [Decision E](../planning/Owner_Decisions_A-J_2026-11-25.md); owner ruling on the public web surface (same record, section 3): no public claim form, claims in Flutter, contact address published in the policy; [copyright policy draft](../privacy/copyright-policy-draft.md); `services/gateway/service/rights_holders.py`; Moderation report reason `copyright` |
 
-**What is built, per the copyright policy draft:**
+**What is built, per the copyright policy draft** (the in-app workflow and an operator runbook were completed in PR #430, `cceeb54`):
 
 - Upload attestation `R1-originality-v1`, kept as append-only evidence.
 - Rights states `attested`, `flagged`, `claimed`, `removed` and `restored`.
