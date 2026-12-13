@@ -77,6 +77,12 @@ events:
   checkin_closes_minutes_after_end: 120
   ticket_key_rotation_days: 90
   ticket_retired_key_verifies_days_after_last_signed_event: 7
+  # DEC-P2-27 O2 (12 December 2026; DR-EV-25 to DR-EV-27, issue 319): moved with services/events/service/refunds.py.
+  # The second-approver amounts are starting values, in minor units (USD 100.00, LRD 20,000.00).
+  refund_until_minimum_hours_before_start: 24
+  refund_second_approver_above_minor:
+    USD: 10000
+    LRD: 2000000
 advertising:
   mode: test
   formats:

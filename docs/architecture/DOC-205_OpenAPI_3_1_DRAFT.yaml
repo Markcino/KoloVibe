@@ -44882,6 +44882,29 @@ components:
           $ref: '#/components/schemas/P2Money'
         reason_code: *id022
         created_at: *id024
+        kind:
+          description: Issue 319 (DEC-P2-27 O2). buyer_request keeps the platform fee; event_cancellation is the
+            automatic, idempotent full refund including the fee.
+          enum:
+          - buyer_request
+          - event_cancellation
+        ticket_ids:
+          description: Issue 319. The tickets this refund names; Finance uses the refund id as its refund id, so its
+            refund.settled and refund.failed facts correlate to exactly these tickets.
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items: *id014
+        approvals:
+          description: Issue 319, staff projection only. Approvals recorded so far; never an approver's identity.
+          type: integer
+          minimum: 0
+          maximum: 2
+        approvals_required:
+          description: Issue 319, staff projection only. 2 above the policy's second-approver threshold, else 1.
+          type: integer
+          minimum: 1
+          maximum: 2
       required:
       - id
       - state

@@ -12,14 +12,14 @@ cancellation, DR-EV-13 (`enforcement_reason_codes`) for staff. Each action is re
   was published, the organizer is still verified and the start is still in the future; otherwise to `approved`.
 - Staff cancel: any event that is not already cancelled or completed.
 
-No tickets, sales or refunds exist yet, so cancellation starts no refund. When tickets arrive (E4, E7) a
-cancellation will revoke tickets and queue refunds through Finance (DR-EV-26 recommendation); it never settles money
-from a client call.
+Cancelling an event, by the team or by staff, revokes its issued tickets and creates, for every paid order, one
+automatic full refund including the fee in the same transaction (DEC-P2-27 O2; service/refunds.py). It is idempotent
+(one cancellation refund per order, a database rule) and it never settles money: Finance does, from its own records.
 """
 from django.db import transaction
 from django.utils import timezone
 
-from . import authz, discovery, policy, security_audit, step_up
+from . import authz, discovery, policy, refunds, security_audit, step_up
 from .api import Result, operation
 from .drafts import ORGANIZER, _event, _event_view, _latest
 from .errors import conflict, invalid, not_found
@@ -44,6 +44,8 @@ def _apply(ctx, event, organizer, side, action, reason_code, target):
         event.revisions.filter(state__in=(R.SUBMITTED, R.CLAIMED)).update(state=R.SUPERSEDED,
                                                                           claimed_by_account_id=None)
     discovery.refresh(event)  # only a restore to published keeps a public listing
+    if target == E.CANCELLED:
+        refunds.refund_cancelled_event(event, ctx.actor_id, timezone.now())
     EventEnforcement.objects.create(event=event, action=action, side=side, actor_account_id=ctx.actor_id,
                                     reason_code=reason_code, from_state=before, to_state=target)
     security_audit.record(KINDS[side, action], ctx.actor_id, "organizer", organizer.id)

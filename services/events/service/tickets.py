@@ -25,8 +25,8 @@ from . import authz, credentials, policy, security_audit, step_up
 from .api import Result, operation
 from .drafts import ORGANIZER, _event, _writable
 from .errors import ApiError, conflict, invalid, not_found
-from .models import (CheckinAssignment, CheckinAttempt, Event, EventRevision, EventsGrant, Order, Organizer, Ticket,
-                     TicketRevocation)
+from .models import (CheckinAssignment, CheckinAttempt, Event, EventRevision, EventsGrant, Order, Organizer,
+                     RefundRequest, RefundRequestTicket, Ticket, TicketRevocation)
 from .ticketing import _page
 from .validation import PAGE, code_text, instant, parse, uuid_text, version
 
@@ -71,6 +71,13 @@ def _order_in_exception(ticket):
     return Order.objects.filter(pk=ticket.order_id, state=Order.State.EXCEPTION).exists()
 
 
+def _refund_in_flight(ticket):
+    """An approved refund, or one with Finance, names this ticket: it neither shows a credential nor admits, so a
+    ticket is never both used and refunded (issue 319)."""
+    return RefundRequestTicket.objects.filter(ticket=ticket, open=True, refund__state__in=(
+        RefundRequest.State.APPROVED, RefundRequest.State.PROCESSING)).exists()
+
+
 def _own(ctx, ticket_id):
     ticket = Ticket.objects.filter(pk=ticket_id, account_id=ctx.actor_id).first()
     if ticket is None:
@@ -98,7 +105,7 @@ def ticket_credential(ctx, data):
     """The signed credential the app renders as a QR code (DOC-205 P2Credential). Not stored and not replayed."""
     fields = parse(data, {"ticket_id": (uuid_text, True)})
     ticket = _own(ctx, fields["ticket_id"])
-    if ticket.state in (TS.REVOKED, TS.REFUNDED) or _order_in_exception(ticket):
+    if ticket.state in (TS.REVOKED, TS.REFUNDED) or _order_in_exception(ticket) or _refund_in_flight(ticket):
         # The same tickets a scan refuses: the buyer is told now, not at the door.
         raise conflict("ticket_not_valid", "This ticket can no longer admit")
     _, closes_after_end = policy.checkin_window()
@@ -266,6 +273,8 @@ def _judge(event, parsed, now):
         return RES.REFUNDED, ticket
     if _order_in_exception(ticket):
         return RES.REVOKED, ticket
+    if _refund_in_flight(ticket):
+        return RES.REFUNDED, ticket
     if not _open(event, now):
         return RES.NOT_OPEN, ticket
     if ticket.state == TS.ADMITTED:
