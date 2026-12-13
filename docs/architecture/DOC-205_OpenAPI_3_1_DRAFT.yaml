@@ -44560,6 +44560,9 @@ components:
       - headline
       - label
     P2AdSignal:
+      description: 'Issue 322 (DEC-P2-27 O4): visible_ms is required for an impression and is the continuous time
+        the card was at least 50% visible; a report under 1000 ms, or sooner after the decision on the server clock,
+        is invalid. The decision id is the path parameter. The outcome (valid, invalid, held) is never returned.'
       type: object
       additionalProperties: false
       properties:
@@ -44569,6 +44572,7 @@ components:
         visible_ms:
           type: integer
           minimum: 0
+          maximum: 86400000
       required:
       - mac
     P2Enabled:
@@ -48308,6 +48312,9 @@ components:
       - grant
       - reason_code
     P2AdSignalReceipt:
+      description: 'Issue 322: the same answer whatever the click outcome. destination is the in-app target resolved
+        from the stored, reviewed creative version; the client never supplies a URL. A repeat click returns the same
+        destination and records nothing new.'
       type: object
       additionalProperties: false
       properties:
@@ -48316,6 +48323,21 @@ components:
           format: uuid
         accepted:
           type: boolean
+        destination:
+          type: object
+          additionalProperties: false
+          properties:
+            kind:
+              enum:
+              - business_listing
+              - event
+              - external_https
+            ref:
+              type: string
+              maxLength: 2048
+          required:
+          - kind
+          - ref
       required:
       - decision_id
       - accepted

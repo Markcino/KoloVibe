@@ -469,6 +469,75 @@ class AdDecision(models.Model):
                    models.Index(fields=["campaign", "issued_at"], name="ad_decision_pacing_idx")]
 
 
+EVENT_KINDS = ("impression", "click")
+EVENT_OUTCOMES = ("valid", "invalid", "held")  # DEC-P2-27 O4 invalid_traffic_outcomes
+
+
+class AdEvent(models.Model):
+    """One measured impression or click of one decision (A5; AD-Policies 3.2, 3.3). At most one of each kind.
+
+    A client report is a claim: the server times it, checks it and records the outcome. Only `valid` events can
+    become billable, and only after the hold window (A7). `held` waits for review; `invalid` never counts. A repeat
+    report is not stored (it is counted in AdEventRejection), so the unique constraint is the replay guard.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    decision = models.ForeignKey(AdDecision, on_delete=models.PROTECT, related_name="events")
+    kind = models.CharField(max_length=12)
+    received_at = models.DateTimeField(default=timezone.now)
+    visible_ms = models.PositiveIntegerField(null=True, blank=True)
+    outcome = models.CharField(max_length=8)
+    reason_code = models.CharField(max_length=40)
+    # DEC-P2-27 O4 billable_hold_hours: a `valid` event cannot become billable before this time (A7). Null otherwise.
+    hold_until = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["decision", "kind"], name="ad_event_once_per_kind"),
+            models.CheckConstraint(condition=Q(outcome="valid", hold_until__isnull=False)
+                                   | (~Q(outcome="valid") & Q(hold_until__isnull=True)), name="ad_event_hold"),
+            models.CheckConstraint(condition=Q(kind__in=EVENT_KINDS), name="ad_event_kind"),
+            models.CheckConstraint(condition=Q(outcome__in=EVENT_OUTCOMES), name="ad_event_outcome"),
+        ]
+        indexes = [models.Index(fields=["outcome", "received_at"], name="ad_event_outcome_idx"),
+                   models.Index(fields=["kind", "received_at"], name="ad_event_kind_time_idx")]
+
+
+class AdEventRejection(models.Model):
+    """Counts of reports that changed nothing (duplicate, late, unknown, no consent), by day and reason, so they can
+    be monitored without storing the rejected payloads (AD-ERD ad_event_rejection_counter)."""
+    id = models.BigAutoField(primary_key=True)
+    day = models.DateField()
+    kind = models.CharField(max_length=12)
+    reason = models.CharField(max_length=40)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["day", "kind", "reason"], name="ad_event_rejection_unique")]
+
+
+class FraudSignal(models.Model):
+    """Invalid-traffic evidence for review (AD-Policies 4). An alert and, at most, a hold or exclusion of the event:
+    never a penalty on the account (DEC-P2-27 O4 automatic_account_penalty false). Ids and codes only."""
+
+    class State(models.TextChoices):
+        OPEN = "open", "Open"
+        RELEASED = "released", "Released"
+        DISMISSED = "dismissed", "Dismissed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="fraud_signals")
+    event = models.ForeignKey(AdEvent, on_delete=models.PROTECT, related_name="signals")
+    rule = models.CharField(max_length=40)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.OPEN)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(state__in=["open", "released", "dismissed"]),
+                                              name="ad_fraud_signal_state"),
+                       models.UniqueConstraint(fields=["event", "rule"], name="ad_fraud_signal_once")]
+        indexes = [models.Index(fields=["state", "created_at"], name="ad_fraud_queue_idx")]
+
+
 class IdempotencyRecord(models.Model):
     """Replays the recorded result for a repeated key and payload; a different payload conflicts."""
     id = models.BigAutoField(primary_key=True)
