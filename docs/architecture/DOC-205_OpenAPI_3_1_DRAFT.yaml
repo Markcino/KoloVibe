@@ -17203,6 +17203,97 @@ paths:
         names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
+  /tickets/{id}/credential/reissue:
+    post:
+      operationId: p2_post_tickets_id_credential_reissue
+      tags:
+      - Events
+      summary: POST /tickets/{id}/credential/reissue
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - EV-R-071; EV-R-074; DR-EV-40; DEC-P2-27 O3 (issue 320)
+      x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        authenticated account owns resource; resolve every nested id within parent; session/service identity as
+        declared; no additional verified-email prerequisite
+      x-capability: events
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed event_checkout capability. Raises the ticket credential_version,
+        so every earlier credential answers invalid at the next scan. Only an issued ticket whose order is not in
+        exception. The answer is the ticket, never the credential: a replay returns the stored ticket and the client
+        reads the new credential from p2_get_tickets_id_credential. All private responses use Cache-Control: no-store.
+        Object denial 404; invalid request 400; stale version, ticket_not_valid or idempotency conflict 409. '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      - $ref: '#/components/parameters/P2Idempotency'
+      responses:
+        '202':
+          description: Accepted; the ticket with its new version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2TicketView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P2TicketCredentialReissue'
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - viewer
+        - creator
+        object: authenticated account owns resource; resolve every nested id within parent
+        mfa: false
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; the credential is never stored or replayed
+        state: Atomic command; version precondition; only issued tickets; reject stale or invalid lifecycle with 409
+        event_obligation: Audit evidence events.ticket_credential_reissued only
+        compatibility: local; no deployed consumer exposure
+        verified_email: false
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - issued
+        to: issued
+        preconditions:
+        - authenticated account owns resource; current version; order not in exception
+        invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
+      x-lifecycle-ref: '#/x-resource-lifecycles/ticket'
   /tickets/{id}/disputes:
     post:
       operationId: p2_post_tickets_id_disputes
@@ -20228,6 +20319,107 @@ paths:
         not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
         rendering money or ticket success.
       x-lifecycle-ref: '#/x-resource-lifecycles/event'
+  /admin/tickets/{id}/revoke:
+    post:
+      operationId: p2_post_admin_tickets_id_revoke
+      tags:
+      - Events
+      summary: POST /admin/tickets/{id}/revoke
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - EV-R-064; EV-R-074; issue 320
+      x-authorization: roles=moderator,administrator; grants(all)=fraud_review; grants(any when nonempty)=; membership(any
+        when applicable)=; Scoped active grant; no current or past organization membership; version required; MFA
+        required; verified email required
+      x-capability: events
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed event_admin capability. Revokes one issued ticket: the next
+        scan answers revoked, its credential is no longer shown, and an append-only revocation record keeps the actor
+        and reason code (staff enforcement vocabulary, DR-EV-13). Starts no refund; a refund is a separate reviewed
+        request. All private responses use Cache-Control: no-store. Object denial 404; invalid request 400; stale
+        version, state conflict or idempotency conflict 409; missing policy 503. '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      - $ref: '#/components/parameters/P2Idempotency'
+      - $ref: '#/components/parameters/P2StepUp'
+      responses:
+        '202':
+          description: Accepted; the revoked ticket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2TicketView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P2ReasonedCommand'
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - moderator
+        - administrator
+        object: Scoped active fraud_review grant; no current or past organization membership; version required
+        mfa: true
+        step_up:
+          header: X-Step-Up-Token
+          purpose: p2_post_admin_tickets_id_revoke
+          resource: Canonical path resource ids
+          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
+            changed session. Decision G.
+          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
+            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never
+            consumes proof or applies effect again.
+        grants_all:
+        - fraud_review
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; no buyer identity
+        state: Atomic command; version precondition; only issued tickets; reject stale or invalid lifecycle with 409
+        event_obligation: Audit evidence events.ticket_revoked only
+        compatibility: local; no deployed consumer exposure
+        verified_email: true
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - issued
+        to: revoked
+        preconditions:
+        - scoped fraud_review grant, no membership conflict, current version, step-up for this command
+        invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
+      x-lifecycle-ref: '#/x-resource-lifecycles/ticket'
   /admin/events/cancellations:
     get:
       operationId: p2_get_admin_events_cancellations
@@ -47042,6 +47234,15 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           maxLength: 80
+      required:
+      - version
+    P2TicketCredentialReissue:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
       required:
       - version
     P2ReasonedCommand:

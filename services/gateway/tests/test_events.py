@@ -236,7 +236,7 @@ class EventsGatewayTests(SimpleTestCase):
         peer.assert_not_called()
 
     def test_ticket_and_checkin_routes_open_only_with_their_own_flag(self):
-        tickets = {"ticket_list", "ticket_get", "ticket_credential"}
+        tickets = {"ticket_list", "ticket_get", "ticket_credential", "ticket_credential_reissue"}
         checkin = {"checkin_staff_assign", "checkin_staff_remove", "checkin", "checkin_summary"}
 
         def routed(flags):
@@ -249,6 +249,9 @@ class EventsGatewayTests(SimpleTestCase):
         self.assertFalse(checkin & routed({"event_checkout", "event_discovery", "event_admin"}))
         self.assertTrue(checkin <= routed({"event_organizer"}))
         self.assertFalse(tickets & routed({"event_organizer", "event_discovery", "event_admin"}))
+        # Issue 320: staff revocation is an administration route only; a buyer route never reaches it.
+        self.assertIn("ticket_revoke", routed({"event_admin"}))
+        self.assertNotIn("ticket_revoke", routed({"event_checkout", "event_organizer", "event_discovery"}))
 
     @patch("service.business.signed_internal_request")
     @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))

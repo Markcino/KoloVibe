@@ -33,7 +33,7 @@ import threading
 import time
 import unittest
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -66,12 +66,21 @@ def _ed25519():
 
 
 def _test_policy():
-    """The Events test-suite policy (test data, not owner values) plus a test check-in window."""
+    """The Events test-suite policy (test data) plus the DEC-P2-27 O3 check-in window and ticket key lifecycle."""
     import ast
     tree = ast.parse((SERVICE / "tests" / "support.py").read_text())
     policy = next(ast.literal_eval(node.value) for node in tree.body
                   if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "POLICY")
-    return {**policy, "checkin_opens_minutes_before_start": 120, "checkin_closes_minutes_after_end": 60}
+    return {**policy, "checkin_opens_minutes_before_start": 180, "checkin_closes_minutes_after_end": 120,
+            "ticket_key_rotation_days": 90, "ticket_retired_key_verifies_days_after_last_signed_event": 7}
+
+
+def _credential(credentials, ticket):
+    """Sign the ticket's credential as the credential read does: the key's use is recorded in one transaction."""
+    from django.db import transaction
+    from service.tickets import _schedule
+    with transaction.atomic():
+        return credentials.issue(ticket, _schedule(ticket.event_id)[2])
 
 
 @contextmanager
@@ -118,7 +127,8 @@ def disposable_events_database():
             finance_key, finance_public = _ed25519()
             (base / "policy.json").write_text(json.dumps(_test_policy()))
             ticket_keys = {"active_key_id": "tk-pg",
-                           "keys": {"tk-pg": base64.b64encode(secrets.token_bytes(32)).decode()}}
+                           "keys": {"tk-pg": {"secret": base64.b64encode(secrets.token_bytes(32)).decode(),
+                                              "activated_at": datetime.now(timezone.utc).isoformat()}}}
             _secret(base / "ticket-keys.json", json.dumps(ticket_keys))
             environment = dict(
                 {name: value for name, value in os.environ.items() if not name.startswith("KOLOVIBE_")},
@@ -386,7 +396,7 @@ class EventsPostgresTests(unittest.TestCase):
         outcomes = set()
         for round_number in range(ROUNDS):
             ticket = self.paid_ticket()
-            credential = credentials.issue(ticket)
+            credential = _credential(credentials, ticket)
             self.assertEqual(_call("checkin_staff_assign", assignment, self.owner)[0], 202)
             scanned, removed = _parallel([
                 lambda: _call("checkin", {"event_id": self.event, "credential": credential}, member),
@@ -409,7 +419,7 @@ class EventsPostgresTests(unittest.TestCase):
         from service.models import CheckinAttempt, Ticket
         for _ in range(ROUNDS):
             ticket = self.paid_ticket()
-            credential = credentials.issue(ticket)
+            credential = _credential(credentials, ticket)
             results = _parallel([lambda i=i: _call("checkin", {"event_id": self.event, "credential": credential,
                                                                "gate": f"gate_{i}"}, self.owner) for i in range(6)])
             self.assertEqual(sorted(body["result"] for _, body in results),
