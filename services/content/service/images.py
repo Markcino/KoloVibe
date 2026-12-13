@@ -8,8 +8,9 @@ an actor the owning domain does not authorize, or an asset the actor does not ow
 today by its capability flag (DEC-P2-24), so every operation answers 503. Only Identity has registered an authority
 (avatar_profile, D-10); the other purposes would still answer 503 with their flags open.
 
-Gateway routes are a later slice. DOC-205 has no completion route: `complete` is how Content checks the stored
-object itself, because a client's return from its upload is not completion (design step 2).
+The Gateway routes are `/api/v1/me/image-assets[/{id}[/complete]]` (gateway `own_images`, capability `images`).
+`complete` is how Content checks the stored object itself, because a client's return from its upload is not
+completion (design step 2).
 """
 from datetime import timedelta
 import hashlib
@@ -180,7 +181,7 @@ def create_intent(actor_id, data):
     return _response({"asset_id": str(asset.id),
                       "upload_url": storage.sign_image_upload(asset.quarantine_key, content_type, size, seconds),
                       "expires_at": asset.expires_at.isoformat(),
-                      # Not in DOC-205 P2ImageHandoff yet: the Gateway slice must carry or fix these signed headers.
+                      # DOC-205 P2ImageHandoff.upload_headers: the client sends these signed headers unchanged.
                       "upload_headers": storage.image_upload_headers(content_type, size)}, 202)
 
 
