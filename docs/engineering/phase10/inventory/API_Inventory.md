@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **502 contract operations**, including planned operations. By `x-implementation` marker: local 343, local-only 3, planned 145, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **503 contract operations**, including planned operations. By `x-implementation` marker: local 345, local-only 3, planned 144, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -12,7 +12,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | bearerAuth | 446 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
-| serviceIdentity | 20 |
+| serviceIdentity | 21 |
 
 ## Operations by tag
 
@@ -26,7 +26,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Discovery | 1 |
 | Engagement | 33 |
 | Events | 87 |
-| Finance | 78 |
+| Finance | 79 |
 | Identity | 39 |
 | Internal Events | 10 |
 | Moderation | 27 |
@@ -474,8 +474,9 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /admin/finance/audit/sod-report | Finance | bearerAuth |  | planned | p2_get_admin_finance_audit_sod_report | finance | finance |
 | PUT | /admin/payments/switches | Finance | bearerAuth |  | planned | p2_put_admin_payments_switches | finance | finance |
 | POST | /internal/finance/payment-intents | Finance | serviceIdentity |  | local | p2_post_internal_finance_payment_intents | finance | finance |
-| POST | /internal/finance/refund-requests | Finance | serviceIdentity |  | planned | p2_post_internal_finance_refund_requests | finance | finance |
+| POST | /internal/finance/refund-requests | Finance | serviceIdentity |  | local | p2_post_internal_finance_refund_requests | finance | finance |
 | POST | /internal/finance/billing-facts | Finance | serviceIdentity |  | planned | p2_post_internal_finance_billing_facts | finance | finance |
+| GET | /internal/events/refund-requests/{id} | Finance | serviceIdentity |  | local | p2_get_events_p2refundrequestsnapshot | events | finance |
 
 ## Identity
 

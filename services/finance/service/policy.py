@@ -75,3 +75,18 @@ def ticket_fee_policy(policy_id):
                        for code, amount in entry["fixed_minor"].items())):
         raise PolicyUnavailable("ticket_fee_policies")
     return dict(entry)
+
+
+REASON_CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
+
+
+def refund_reason_codes():
+    """The refund reason codes Finance accepts from Events (`refund_reason_codes`), or unavailable.
+
+    The owner's vocabulary is pending (owner decision P4, issue 319): until the policy file
+    lists it, every refund request is refused with 503 and nothing is written."""
+    raw = settings.FINANCE_POLICY.get("refund_reason_codes")
+    if (not isinstance(raw, list) or not 1 <= len(raw) <= 200 or len(set(raw)) != len(raw)
+            or not all(isinstance(code, str) and REASON_CODE.fullmatch(code) for code in raw)):
+        raise PolicyUnavailable("refund_reason_codes")
+    return frozenset(raw)

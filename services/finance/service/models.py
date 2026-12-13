@@ -209,6 +209,101 @@ class PaymentFact(models.Model):
                                 name="fin_payment_fact_unpublished")]
 
 
+class Refund(models.Model):
+    """A sandbox refund of named tickets of one succeeded payment (issue 319; DEC-P2-27 O2; DEC-P2-24).
+
+    Its id is the Events refund request id (DOC-205 P2FinanceRefundRequest.refund_request_id), so the
+    `refund.settled` / `refund.failed` facts correlate to exactly one Events request. Every amount is Finance's own:
+    unit prices from the digest-bound pricing snapshot of this payment, bounded by this payment's split and by every
+    refund not failed. `organizer_payable_minor` reverses ticket proceeds payable, `platform_fee_minor` the platform
+    fee (kept on a buyer request, refunded once on an organizer cancellation). Only the sandbox simulator settles it,
+    and a settlement posts exactly one journal. The identifying and monetary columns never change and the state moves
+    only created -> settled or created -> failed (migration 0012)."""
+
+    class State(models.TextChoices):
+        CREATED = "created", "Created"
+        SETTLED = "settled", "Settled"
+        FAILED = "failed", "Failed"
+
+    class Kind(models.TextChoices):
+        BUYER_REQUEST = "buyer_request", "Buyer request"
+        EVENT_CANCELLATION = "event_cancellation", "Event cancellation"
+
+    id = models.UUIDField(primary_key=True)
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
+    order_id = models.UUIDField()
+    kind = models.CharField(max_length=18, choices=Kind.choices)
+    reason_code = models.CharField(max_length=80)
+    policy_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    provider = models.CharField(max_length=16, default="sandbox")
+    currency = models.CharField(max_length=3)
+    amount_minor = models.BigIntegerField()
+    organizer_payable_minor = models.BigIntegerField()
+    platform_fee_minor = models.BigIntegerField()
+    state = models.CharField(max_length=7, choices=State.choices, default=State.CREATED)
+    version = models.PositiveIntegerField(default=1)
+    journal = models.OneToOneField(Journal, null=True, blank=True, on_delete=models.PROTECT, related_name="refund")
+    failure_class = models.CharField(max_length=80, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    settled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["created", "settled", "failed"]), name="fin_refund_state"),
+            models.CheckConstraint(condition=Q(kind__in=["buyer_request", "event_cancellation"]),
+                                   name="fin_refund_kind"),
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_refund_sandbox_only"),
+            models.CheckConstraint(
+                condition=Q(amount_minor__gt=0, organizer_payable_minor__gte=0, platform_fee_minor__gte=0,
+                            amount_minor=F("organizer_payable_minor") + F("platform_fee_minor")),
+                name="fin_refund_split"),
+            # O2: a buyer request never returns the platform fee.
+            models.CheckConstraint(condition=~Q(kind="buyer_request") | Q(platform_fee_minor=0),
+                                   name="fin_refund_buyer_keeps_fee"),
+            models.CheckConstraint(condition=Q(state="settled", journal__isnull=False, settled_at__isnull=False)
+                                   | (~Q(state="settled") & Q(journal__isnull=True)), name="fin_refund_journal"),
+            models.CheckConstraint(condition=~Q(state="failed") | ~Q(failure_class=""), name="fin_refund_failure"),
+        ]
+        indexes = [models.Index(fields=["payment", "state"], name="fin_refund_payment_idx")]
+
+
+class RefundTicket(models.Model):
+    """A ticket a refund names, priced from the payment's snapshot. One refund not failed per ticket: `open` ends only
+    when its refund fails, so a later request may name the ticket again."""
+    id = models.BigAutoField(primary_key=True)
+    refund = models.ForeignKey(Refund, on_delete=models.PROTECT, related_name="tickets")
+    ticket_id = models.UUIDField()
+    ticket_type_id = models.UUIDField()
+    unit_price_minor = models.BigIntegerField()
+    open = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["ticket_id"], condition=Q(open=True), name="fin_refund_ticket_open_once"),
+            models.UniqueConstraint(fields=["refund", "ticket_id"], name="fin_refund_ticket_once"),
+            models.CheckConstraint(condition=Q(unit_price_minor__gte=0), name="fin_refund_ticket_price"),
+        ]
+
+
+class RefundFact(models.Model):
+    """The Finance outbox of refund outcomes for Events, like PaymentFact: written with the outcome, the aggregate is
+    the refund, and service/fact_publisher.py sends committed rows. Only `published_at` may ever change."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    type = models.CharField(max_length=64)
+    refund = models.ForeignKey(Refund, on_delete=models.PROTECT, related_name="facts")
+    aggregate_version = models.PositiveIntegerField()
+    occurred_at = models.DateTimeField()
+    data = models.JSONField()
+    payload_hash = models.CharField(max_length=64)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["refund", "aggregate_version"], name="fin_refund_fact_once")]
+        indexes = [models.Index(fields=["occurred_at", "aggregate_version"], condition=Q(published_at__isnull=True),
+                                name="fin_refund_fact_unpublished")]
+
+
 class PaymentProviderSubmission(models.Model):
     """Append-only proof of the deterministic request sent through one approved payment adapter."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

@@ -59,6 +59,9 @@ finance:
   reserve_policy: null
   net_revenue_policy: See FIN accounting design; candidate exclusions and source pools
     require accounting review
+  # Issue 319 slice B: the refund reason codes Finance accepts from Events (services/finance/service/policy.py
+  # refund_reason_codes). Pending owner decision P4; while null every refund request is refused with 503.
+  refund_reason_codes: null
 events:
   reservation_seconds: 600
   commission_basis_points: 500

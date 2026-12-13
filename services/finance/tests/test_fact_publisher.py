@@ -379,7 +379,7 @@ class AtomicityTests(PublisherTestCase):
         with patch("service.broker.build_app", return_value=app):
             out = io.StringIO()
             call_command("dispatch_payment_facts", "--limit", "5", stdout=out)
-        self.assertEqual((out.getvalue().strip(), len(app.sent)), ("Dispatched 1 payment facts", 1))
+        self.assertEqual((out.getvalue().strip(), len(app.sent)), ("Dispatched 1 payment and refund facts", 1))
         for bad in ("0", "1001"):
             with self.assertRaises(CommandError):
                 call_command("dispatch_payment_facts", "--limit", bad)

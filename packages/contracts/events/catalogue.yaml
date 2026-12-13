@@ -108,8 +108,9 @@ transport:
       (services/events/service/domain_worker.py) calling the consumer body (finance_facts.py, issue 320), and the
       proposed broker grants (scripts/ops/generate_r1_secrets.py PROPOSED_FINANCE_EVENTS_*). The Events consumer of
       refund.settled and refund.failed is built and local only (issue 319; the refund id is the Events refund request
-      id); Finance does not publish them yet, dispute facts are not built, no broker grant is applied, and nothing is
-      cut over'
+      id), and Finance records them in its refund outbox (services/finance/service/refunds.py, RefundFact) and
+      publishes them with the same publisher (issue 319 slice B, local only); dispute facts are not built, no broker
+      grant is applied, and nothing is cut over'
   retry_policy:
     authority: DEC-P2-08 as clarified by DEC-P2-21
     maximum_delivery_attempts: 10
