@@ -7,7 +7,7 @@ def patterns():
     from .. import event_replay
     from ..compatibility import compatibility
     from ..preferences_privacy import preferences, privacy_export, privacy_recovery, privacy_requests
-    from .. import account_lookup, legal, moderator_invitations, privacy_review
+    from .. import account_lookup, consents, legal, moderator_invitations, privacy_review
     from ..capabilities import enabled
 
     notification_routes = []
@@ -61,6 +61,9 @@ def patterns():
         path("api/v1/me/step-up", accounts.step_up, name="step-up"),
         path("api/v1/me/legal", legal.acceptance, name="account-legal"),
         path("api/v1/me/marketing-consent", legal.marketing_consent, name="account-marketing-consent"),
+        # DOC-205 /me/consents (DEC-P2-27 O5): the person's own purpose consents; Identity owns every record.
+        path("api/v1/me/consents", consents.collection, name="account-consents"),
+        path("api/v1/me/consents/<str:purpose>", consents.item, name="account-consent"),
         path("api/v1/me/preferences", preferences, name="account-preferences"),
         path("api/v1/me/privacy-requests", privacy_requests, name="account-privacy-requests"),
         path("api/v1/me/privacy-requests/<uuid:target_id>/export", privacy_export, name="account-privacy-export"),

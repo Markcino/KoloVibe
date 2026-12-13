@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **502 contract operations**, including planned operations. By `x-implementation` marker: local 343, local-only 3, planned 145, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **502 contract operations**, including planned operations. By `x-implementation` marker: local 345, local-only 3, planned 143, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -582,8 +582,8 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | PUT | /me/notification-preferences | Notifications | bearerAuth |  | local | p2_put_me_notification_preferences | identity | notifications |
 | POST | /me/devices | Notifications | bearerAuth |  | local | p2_post_me_devices | identity | notifications |
 | DELETE | /me/devices/{device_id} | Notifications | bearerAuth |  | local | p2_delete_me_devices_device_id | identity | notifications |
-| GET | /me/consents | Notifications | bearerAuth |  | planned | p2_get_me_consents | identity | notifications |
-| PUT | /me/consents/{purpose} | Notifications | bearerAuth |  | planned | p2_put_me_consents_purpose | identity | notifications |
+| GET | /me/consents | Notifications | bearerAuth |  | local | p2_get_me_consents | identity | notifications |
+| PUT | /me/consents/{purpose} | Notifications | bearerAuth |  | local | p2_put_me_consents_purpose | identity | notifications |
 | GET | /admin/notifications/metrics | Notifications | bearerAuth |  | local | p2_get_admin_notifications_metrics | identity | notifications |
 | PUT | /admin/notifications/templates/{key} | Notifications | bearerAuth |  | local | p2_put_admin_notifications_templates_key | identity | notifications |
 | PUT | /admin/notifications/channels/{key} | Notifications | bearerAuth |  | local | p2_put_admin_notifications_channels_key | identity | notifications |
