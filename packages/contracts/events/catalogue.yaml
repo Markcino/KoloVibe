@@ -4042,6 +4042,7 @@ audit_http:
     - events.refund_terms_set
     - events.reservation_created
     - events.reservation_released
+    - events.ticket_case_read
     - events.ticket_credential_reissued
     - events.ticket_revoked
     - events.ticket_type_created
