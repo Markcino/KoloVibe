@@ -71,6 +71,12 @@ events:
   - approved legal/accounting terms
   cancelled_event_refund: full ticket value under approved terms; no unsupported claim
     about external provider fees
+  # DEC-P2-27 O3 (12 December 2026; DR-EV-44, DR-EV-45, issue 320): approved values moved into the live keys with the
+  # code that uses them (services/events/service/policy.py). The deployed Events policy file carries the same keys.
+  checkin_opens_minutes_before_start: 180
+  checkin_closes_minutes_after_end: 120
+  ticket_key_rotation_days: 90
+  ticket_retired_key_verifies_days_after_last_signed_event: 7
 advertising:
   mode: test
   formats:
