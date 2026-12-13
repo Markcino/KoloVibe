@@ -31300,6 +31300,14 @@ paths:
               schema:
                 const: no-store
               description: Private/planned projection is not stored by clients or shared caches.
+        '204':
+          description: 'No sponsored item: the slot collapses (DR-AD-35). The same empty answer for every reason
+            (flag closed, no ads_delivery consent, density, caps, nothing eligible), so nothing can be probed.'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
         '400':
           $ref: '#/components/responses/P2Error400'
         '401':
@@ -46726,6 +46734,13 @@ components:
       - allowed_formats
       - version
     P2AdRequest:
+      description: 'Issue 322 (DEC-P2-27 O4): only format native is served; image and video collapse the slot. The
+        client states the slot position because the feed belongs to other services: organic_position is the number
+        of organic items shown before this slot and organic_since_last_sponsored the organic items since the last
+        sponsored one (null when none). The first sponsored item follows the 4th organic item and at most 1 item in
+        6 is sponsored; per-campaign per-account caps (3 a day, 10 a week) are enforced server-side whatever the
+        client states. context_video_id is accepted but never used or stored (contextual placement targeting only,
+        no advertising ID).'
       type: object
       additionalProperties: false
       properties:
@@ -46740,9 +46755,20 @@ components:
         context_video_id:
           type: string
           format: uuid
+        organic_position:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        organic_since_last_sponsored:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100000
       required:
       - consent_version
       - format
+      - organic_position
     P2AdExplanation:
       type: object
       additionalProperties: false
