@@ -487,10 +487,11 @@ class RevenueRecord(models.Model):
 
 
 class PointsSnapshot(models.Model):
-    """A finalized eligible-Points snapshot announced by a signed Points event (Decision J; DEC-P2-05).
+    """A finalized eligible-Points snapshot that a signed Points event announced before DEC-P2-27 O11.
 
-    Points are relative, non-cash allocation weights only: nothing here or anywhere in Finance gives a point a money
-    value. The weights are accepted only when they hash to the signed `snapshot_hash` (PointsSnapshotLoad)."""
+    Retained, append-only, and never read: O11 makes the allocation basis finalized qualified views per creator, never
+    Points, so Finance no longer accepts this event (service/inbox.py) and no run can use one. Removing the tables
+    needs its own reviewed migration. Nothing here or anywhere in Finance gives a point a money value."""
     snapshot_id = models.UUIDField(primary_key=True)
     period_id = models.UUIDField()
     rule_version = models.CharField(max_length=80)
@@ -521,6 +522,49 @@ class PointsSnapshotRow(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["snapshot", "account_id"], name="fin_snapshot_row_once"),
             models.CheckConstraint(condition=Q(eligible_points__gt=0), name="fin_snapshot_row_positive"),
+        ]
+
+
+class ViewsSnapshot(models.Model):
+    """A finalized qualified-views-per-creator snapshot for one calendar month, announced by a signed Engagement event
+    (DEC-P2-27 O11: the allocation basis is finalized qualified views per creator, never Points).
+
+    A qualified view is a relative, non-cash weight: nothing in Finance gives a view a money value. The rows are
+    accepted only when they hash to the signed `snapshot_hash` (ViewsSnapshotLoad). Append-only (migration 0012)."""
+    snapshot_id = models.UUIDField(primary_key=True)
+    period = models.CharField(max_length=7)  # calendar month, "YYYY-MM" (policy `allocation_period: calendar_month`)
+    rule_version = models.CharField(max_length=80)
+    snapshot_hash = models.CharField(max_length=64)
+    inbox_event = models.OneToOneField(InboxEvent, on_delete=models.PROTECT, related_name="views_snapshot")
+    announced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        # One finalized snapshot per month: a second, different one for the same month would make a run ambiguous.
+        constraints = [models.UniqueConstraint(fields=["period"], name="fin_views_snapshot_period_once")]
+
+
+class ViewsSnapshotLoad(models.Model):
+    """Exists only once the snapshot's rows have been verified against its signed hash and stored. Append-only."""
+    snapshot = models.OneToOneField(ViewsSnapshot, primary_key=True, on_delete=models.PROTECT, related_name="load")
+    row_count = models.PositiveIntegerField()
+    total_views = models.BigIntegerField()
+    loaded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(total_views__gte=0), name="fin_views_snapshot_total")]
+
+
+class ViewsSnapshotRow(models.Model):
+    """One creator account's finalized qualified views in a snapshot: a weight, never an amount. Append-only."""
+    id = models.BigAutoField(primary_key=True)
+    snapshot = models.ForeignKey(ViewsSnapshot, on_delete=models.PROTECT, related_name="rows")
+    creator_account_id = models.UUIDField()
+    qualified_views = models.BigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["snapshot", "creator_account_id"], name="fin_views_row_once"),
+            models.CheckConstraint(condition=Q(qualified_views__gt=0), name="fin_views_row_positive"),
         ]
 
 
@@ -578,15 +622,20 @@ class SharingPolicyVersion(models.Model):
 
 
 class AllocationRun(models.Model):
-    """A computed creator-pool allocation (FIN accounting design 5.3). Immutable and append-only: review, approval and
-    posting (T5) are later, separate records, and an operator can never edit a figure (FN-R-040)."""
+    """A computed creator-pool allocation for one closed calendar-month ledger period and currency (FIN accounting
+    design 5.3; DEC-P2-27 O11). Immutable and append-only: review, approval and posting (T5) are later, separate
+    records, and an operator can never edit a figure (FN-R-040). The weights are the period's finalized qualified
+    views per creator; `hold_until` is the end of the hold on these new allocations (O11: 30 days, from the policy)."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     idempotency_key = models.CharField(max_length=128, unique=True)
     policy_version = models.ForeignKey(SharingPolicyVersion, on_delete=models.PROTECT, related_name="runs")
     policy_hash = models.CharField(max_length=64)
-    snapshot = models.ForeignKey(PointsSnapshot, on_delete=models.PROTECT, related_name="runs")
+    period = models.ForeignKey(Period, on_delete=models.PROTECT, related_name="allocation_runs")
+    basis_snapshot = models.ForeignKey(ViewsSnapshot, on_delete=models.PROTECT, related_name="runs")
     snapshot_hash = models.CharField(max_length=64)
     currency = models.CharField(max_length=3)
+    hold_days = models.PositiveSmallIntegerField()
+    hold_until = models.DateTimeField()
     revenue_total_minor = models.BigIntegerField()
     creator_pool_minor = models.BigIntegerField()
     platform_share_minor = models.BigIntegerField()
@@ -602,6 +651,10 @@ class AllocationRun(models.Model):
                             total_weight__gt=0,
                             revenue_total_minor=F("creator_pool_minor") + F("platform_share_minor")),
                 name="fin_allocation_run_conserves"),
+            # A month's pool in one currency is allocated once; a correction is a later, reviewed correction run.
+            models.UniqueConstraint(fields=["period", "currency"], name="fin_allocation_run_period_once"),
+            models.CheckConstraint(condition=Q(hold_days__gt=0, hold_until__gt=F("computed_at")),
+                                   name="fin_allocation_run_hold"),
         ]
 
 

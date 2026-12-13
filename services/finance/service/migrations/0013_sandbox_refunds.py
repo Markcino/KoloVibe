@@ -76,7 +76,7 @@ def backwards(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("service", "0011_privacy_message_ledgers"),
+        ("service", "0012_views_basis_and_allocation_period"),
     ]
 
     operations = [
