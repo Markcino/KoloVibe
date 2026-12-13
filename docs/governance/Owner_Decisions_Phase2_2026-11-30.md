@@ -333,3 +333,21 @@ On 12 December 2026 at 13:34 UTC the owner, Mark Allen Gbalazeh, answered the de
 | D-10 | Photos | Profile photos use the O7 image pipeline with Identity as the `avatar_profile` authority (DEC-P2-27 O7), with ClamAV scanning and moderator review before a photo is public. | Build, subject to the moderation-policy confirmation |
 
 **What this record does not do.** It changes no Phase 2 verdict. It does not replace the privacy review of the recent-searches notice, the moderation-policy confirmation for profile photos, or physical-device parity acceptance. The iPhone parity gate stays NO-GO until the build items land and the gate is re-run. It authorizes no deployment or store publication.
+
+## DEC-P2-29 — Logging and alerting destinations for staging and production (OD-08)
+
+On 13 December 2026 the owner, Mark Allen Gbalazeh, answered two decision cards on OD-08 (#145). At 04:42 UTC, in the C1 core-features thread, he chose AWS CloudWatch for staging logs and alerts, with alerts sent by SNS email. At 04:43 UTC he noted that production will not run on AWS. At 04:56 UTC, in the go-live plan thread, he answered "Where should production logs, metrics and alerts go?" by choosing "Grafana Cloud Free". This records his choices as product owner under DEC-P2-01. It is not privacy, legal or security assurance.
+
+| Environment | Approved destination | Notes |
+| --- | --- | --- |
+| AWS staging | AWS CloudWatch Logs and alarms, with alert delivery by Amazon SNS email | Staging only. Connecting staging to CloudWatch changes AWS and runs only under an approved operations plan. Alert thresholds stay open |
+| Production (OVHcloud, DEC-P2-20) | Grafana Cloud Free: logs, metrics, alert rules, synthetic uptime checks and on-call for up to three people, with alert email to the named on-call contact | Chosen because it runs off the production hosts, so it can report a whole-cluster outage, and it costs USD 0 within the DEC-P2-20 ceiling. Free-tier limits read on 13 December 2026 from [Grafana pricing](https://grafana.com/pricing/): 10k active metric series, 50 GB logs a month, 14-day retention, 3 users. Exceeding them needs a new owner decision, because the Pro tier (USD 19 a month plus usage) would exceed the remaining production budget |
+
+**Conditions.**
+- Only the redacted JSON logs and request ids from #145 (PR 433) are shipped. Logs never carry tokens, passwords, codes, payment data, private message bodies or raw media.
+- Shipping logs to Grafana Labs is a cross-border transfer of operational data. Qualified privacy counsel confirms it under #136 (EA-03) before production logs are sent. Until then production log shipping stays off.
+- The 14-day window is for operations only. Audit records stay in the Audit service under the approved retention schedule and are not replaced by Grafana Cloud.
+- Grafana Cloud account creation, the ingestion token and the on-call contact are the owner's setup tasks. The token is a production secret held as a Docker Swarm secret and never committed.
+- The collector (for example Grafana Alloy) is a new production component. It is resource-bounded within the DEC-P2-20 node envelopes and reviewed in the production readiness review (#164).
+
+**What this record does not do.** It changes no Phase 2 verdict. It connects nothing, creates no account, changes no staging or AWS resource and authorizes no production deployment or spend. Alert thresholds, escalation policy and the on-call contact remain open.
