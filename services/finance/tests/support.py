@@ -6,7 +6,13 @@ from django.test import TestCase, override_settings
 
 from service import ledger
 
-POLICY = {"currencies": {"USD": 2, "LRD": 2}}
+# `creator_pool` mirrors the DEC-P2-27 O11 sandbox values in the provisional policy's live `finance` keys
+# (test_allocation.CreatorPoolPolicyFileTests checks it against the YAML).
+CREATOR_POOL = {"decision_reference": "DEC-P2-27 O11", "rounding_mode": "half_even",
+                "allocation_basis": "finalized_qualified_views_per_creator",
+                "shareable_source_classes": ["network_advertising", "direct_advertising", "sponsorship"],
+                "allocation_hold_days": 30, "statements": "in_app_only"}
+POLICY = {"currencies": {"USD": 2, "LRD": 2}, "creator_pool": CREATOR_POOL}
 _keys = count(1)
 
 

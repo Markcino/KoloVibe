@@ -50758,8 +50758,11 @@ x-financial-integrity:
   atomicity: Unique authenticated source/event/command plus digest, inbox + journal + outbox in same transaction;
     debit=credit per book/currency; immutable contra/replacement in open period. Refund locks include pending obligations;
     current grants/freeze/beneficiary/version checked at commit and replay.
-  basis: Points owns creator_user_id/eligible weight snapshot only; Finance owns payee mapping, separate eligibility
-    snapshot and approved pool. Complete ordered digest-verified input, zero weight/missing policy refuses allocation.
+  basis: 'DEC-P2-27 O11: finalized qualified views per creator, never Points. Engagement owns the signed calendar-month
+    views snapshot (ids, month, hash); Finance owns payee mapping, separate eligibility snapshot and approved pool.
+    Complete ordered digest-verified input, zero weight/missing policy refuses allocation. Half-even pool rounding
+    with largest remainder; network ads, direct ads and sponsorship only; 30-day hold on new allocations (sandbox
+    values; EA-01 before production).'
   recognition: Only recognized, collected, reconciled and policy-shareable revenue funds pool; ticket face value
     is organizer liability. Fees, taxes, reserves, recognition timing and tolerances need independent approved policy,
     not arbitrary defaults.
