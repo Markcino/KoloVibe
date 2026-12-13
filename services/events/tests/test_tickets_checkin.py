@@ -1,11 +1,15 @@
 """E6: buyer tickets, signed QR credentials, assignments and replay-safe online check-in (EV-R-070 to EV-R-077).
 
-The credential keys and check-in window here are test data: the real keys come from a deployment file and the window
-is an owner value that is not recorded yet (both fail closed).
+The credential keys here are test data: the real keys come from a deployment file (Docker Swarm secret). The check-in
+window and the key lifecycle are the DEC-P2-27 O3 values, read from the live `events` keys of the provisional policy
+so a test fails if a value changes without its code.
 """
 import base64
 import secrets
 from datetime import timedelta
+from pathlib import Path
+
+import yaml
 from uuid import uuid4
 
 from django.test import override_settings
@@ -30,9 +34,26 @@ def key():
     return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
 
 
-KEYS = {"active_key_id": "tk-2026-12", "keys": {"tk-2026-12": key()}}
-WINDOW = {"checkin_opens_minutes_before_start": 120, "checkin_closes_minutes_after_end": 60}
-CHECKIN_POLICY = {**POLICY, **WINDOW}
+def entry(secret=None, activated=-1, retired=None):
+    """A key-file entry activated (and optionally retired) the given number of days from now."""
+    now = timezone.now()
+    value = {"secret": secret or key(), "activated_at": (now + timedelta(days=activated)).isoformat()}
+    if retired is not None:
+        value["retired_at"] = (now + timedelta(days=retired)).isoformat()
+    return value
+
+
+def _live_events_policy():
+    path = Path(__file__).resolve().parents[3] / "docs/architecture/PHASE-02_Provisional_Policy.yaml"
+    return yaml.safe_load(path.read_text())
+
+
+LIVE = _live_events_policy()["events"]
+WINDOW = {name: LIVE[name] for name in ("checkin_opens_minutes_before_start", "checkin_closes_minutes_after_end")}
+LIFECYCLE = {name: LIVE[name] for name in ("ticket_key_rotation_days",
+                                           "ticket_retired_key_verifies_days_after_last_signed_event")}
+KEYS = {"active_key_id": "tk-2026-12", "keys": {"tk-2026-12": entry()}}
+CHECKIN_POLICY = {**POLICY, **WINDOW, **LIFECYCLE}
 P2_TICKET = {"id", "state", "version", "event_id", "order_id", "ticket_type_id", "event_title", "starts_at",
              "admission_state"}
 
@@ -102,17 +123,25 @@ class BuyerTicketTests(CheckinTestCase):
         self.assertNotIn(self.buyer.hex, body["credential"])
         self.assertNotIn(str(self.buyer), body["credential"])
         ends = EventRevision.objects.filter(event_id=self.event).latest("number").candidate["ends_at"]
-        self.assertEqual(body["expires_at"], (timezone.datetime.fromisoformat(ends) + timedelta(minutes=60)).isoformat())
+        self.assertEqual(body["expires_at"], (timezone.datetime.fromisoformat(ends) + timedelta(minutes=120)).isoformat())
         self.assertEqual(self.credential(ticket), body["credential"])  # deterministic for one credential version
 
     def test_credentials_fail_closed_without_keys_or_window_and_end_with_the_ticket(self):
         ticket = self.tickets[0]
-        for keys in (None, {}, {"active_key_id": "x", "keys": {}}, {"active_key_id": "a", "keys": {"a": "c2hvcnQ"}},
-                     {"active_key_id": "b", "keys": {"a": key()}}, {"active_key_id": "a.b", "keys": {"a.b": key()}}):
+        for keys in (None, {}, {"active_key_id": "x", "keys": {}}, {"active_key_id": "a", "keys": {"a": key()}},
+                     {"active_key_id": "a", "keys": {"a": entry(secret="c2hvcnQ")}},
+                     {"active_key_id": "b", "keys": {"a": entry()}}, {"active_key_id": "a.b", "keys": {"a.b": entry()}},
+                     {"active_key_id": "a", "keys": {"a": entry(retired=0)}},  # the active key is retired
+                     {"active_key_id": "a", "keys": {"a": entry(activated=1)}},  # not active yet
+                     {"active_key_id": "a", "keys": {"a": entry(), "b": entry()}},  # b is neither active nor retired
+                     {"active_key_id": "a", "keys": {"a": entry(), "b": entry(activated=-9, retired=1)}},  # future
+                     {"active_key_id": "a", "keys": {"a": entry(), "b": entry(activated=-1, retired=-2)}},
+                     {"active_key_id": "a", "keys": {"a": {**entry(), "activated_at": "2026-12-01T00:00:00"}}},
+                     {"active_key_id": "a", "keys": {"a": {**entry(), "note": "x"}}}):
             with self.subTest(keys=keys), override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=keys):
                 status, body = self.call("ticket_credential", {"ticket_id": str(ticket.id)}, actor=self.buyer)
                 self.assertEqual((status, body["code"]), (503, "credential_unavailable"))
-        for name in WINDOW:
+        for name in (*WINDOW, *LIFECYCLE):
             with override_settings(EVENTS_POLICY={k: v for k, v in CHECKIN_POLICY.items() if k != name}):
                 status, body = self.call("ticket_credential", {"ticket_id": str(ticket.id)}, actor=self.buyer)
                 self.assertEqual((status, body["code"]), (503, "policy_unavailable"))
@@ -174,7 +203,7 @@ class CheckinTests(CheckinTestCase):
         ticket = self.tickets[0]
         good = self.credential(ticket)
         parts = good.split(".")
-        other_key = {"active_key_id": "rogue", "keys": {"rogue": key()}}
+        other_key = {"active_key_id": "rogue", "keys": {"rogue": entry()}}
         with override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=other_key):
             forged_key = self.credential(ticket)
         forged = [
@@ -200,21 +229,88 @@ class CheckinTests(CheckinTestCase):
                                  actor=self.owner)
         self.assertEqual((status, body["code"]), (400, "invalid_request"))
 
-    def test_key_rotation_overlaps_and_a_retired_key_stops_verifying(self):
+    def test_key_rotation_overlaps_and_a_retired_key_verifies_only_inside_its_window(self):
+        """DEC-P2-27 O3: a retired key verifies until 7 days after the end of the last event it signed, never later."""
+        from service.models import TicketCredentialKeyUse
         self.happening()
+        old_key = KEYS["keys"]["tk-2026-12"]
         old = self.credential(self.tickets[0])
-        rotated = {"active_key_id": "tk-2027-01", "keys": {**KEYS["keys"], "tk-2027-01": key()}}
+        use = TicketCredentialKeyUse.objects.get(key_id="tk-2026-12")
+        ends = timezone.datetime.fromisoformat(
+            EventRevision.objects.filter(event_id=self.event).latest("number").candidate["ends_at"])
+        self.assertEqual(use.last_event_ends_at, ends)
+        rotated = {"active_key_id": "tk-2027-01",
+                   "keys": {"tk-2026-12": {**old_key, "retired_at": timezone.now().isoformat()},
+                            "tk-2027-01": entry(activated=0)}}
         with override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=rotated):
             new = self.credential(self.tickets[1])
             self.assertIn(".tk-2027-01.", new)
-            self.assertEqual(self.scan(old)[1]["result"], "admitted")
-        retired = {"active_key_id": "tk-2027-01", "keys": {"tk-2027-01": rotated["keys"]["tk-2027-01"]}}
-        with override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=retired):
-            self.assertEqual(self.scan(self.credential(self.tickets[2]))[1]["result"], "admitted")
+            self.assertEqual(self.scan(old)[1]["result"], "admitted")  # inside the retired key's window
             self.assertEqual(self.scan(new)[1]["result"], "admitted")
+            self.assertEqual(TicketCredentialKeyUse.objects.get(key_id="tk-2026-12").last_event_ends_at, ends)
             Ticket.objects.filter(pk=self.tickets[0].pk).update(state="issued", admitted_at=None,
                                                                admitted_by_account_id=None)
+            # The last event the retired key signed for ended more than 7 days ago: it verifies nothing any more.
+            TicketCredentialKeyUse.objects.filter(key_id="tk-2026-12").update(
+                last_event_ends_at=timezone.now() - timedelta(days=7, minutes=1))
             self.assertEqual(self.scan(old)[1]["result"], "invalid")
+            TicketCredentialKeyUse.objects.filter(key_id="tk-2026-12").update(
+                last_event_ends_at=timezone.now() - timedelta(days=6, hours=23))
+            self.assertEqual(self.scan(old)[1]["result"], "admitted")
+        never_signed = {"active_key_id": "tk-2027-01",
+                        "keys": {"tk-2027-01": rotated["keys"]["tk-2027-01"],
+                                 "tk-unused": entry(secret=old_key["secret"], activated=-30, retired=-1)}}
+        with override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=never_signed):
+            from service.credentials import _mac
+            ticket = self.tickets[0]
+            parts = ["kvt1", ticket.id.hex, ticket.event_id.hex, str(ticket.credential_version), "tk-unused"]
+            authentic = ".".join(parts + [_mac(base64.urlsafe_b64decode(old_key["secret"] + "=" * (-len(old_key["secret"]) % 4)),
+                                               *parts[1:3], ticket.credential_version, "tk-unused")])
+            self.assertEqual(self.scan(authentic)[1]["result"], "invalid")  # a key that never signed verifies nothing
+        removed = {"active_key_id": "tk-2027-01", "keys": {"tk-2027-01": rotated["keys"]["tk-2027-01"]}}
+        with override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=removed):
+            Ticket.objects.filter(pk=self.tickets[0].pk).update(state="issued", admitted_at=None,
+                                                               admitted_by_account_id=None)
+            self.assertEqual(self.scan(old)[1]["result"], "invalid")  # a key no longer in the file verifies nothing
+
+    def test_an_active_key_past_its_rotation_period_signs_nothing_but_still_verifies(self):
+        self.happening()
+        shown = self.credential(self.tickets[0])
+        overdue = {"active_key_id": "tk-2026-12", "keys": {"tk-2026-12": {
+            **KEYS["keys"]["tk-2026-12"], "activated_at": (timezone.now() - timedelta(days=90)).isoformat()}}}
+        with override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=overdue):
+            status, body = self.call("ticket_credential", {"ticket_id": str(self.tickets[1].id)}, actor=self.buyer)
+            self.assertEqual((status, body["code"]), (503, "credential_unavailable"))
+            self.assertEqual(self.scan(shown)[1]["result"], "admitted")
+        almost = {"active_key_id": "tk-2026-12", "keys": {"tk-2026-12": {
+            **KEYS["keys"]["tk-2026-12"], "activated_at": (timezone.now() - timedelta(days=89, hours=23)).isoformat()}}}
+        with override_settings(EVENTS_TICKET_CREDENTIAL_KEYS=almost):
+            self.assertEqual(self.call("ticket_credential", {"ticket_id": str(self.tickets[1].id)},
+                                       actor=self.buyer)[0], 200)
+
+    def test_the_live_policy_keys_carry_the_dec_p2_27_o3_values(self):
+        approved = _live_events_policy()["dec_p2_27"]["events_tickets"]
+        self.assertEqual(WINDOW, {"checkin_opens_minutes_before_start": approved["checkin_opens_minutes_before_start"],
+                                  "checkin_closes_minutes_after_end": approved["checkin_closes_minutes_after_end"]})
+        self.assertEqual(LIFECYCLE, {
+            "ticket_key_rotation_days": approved["key_rotation_days"],
+            "ticket_retired_key_verifies_days_after_last_signed_event":
+                approved["retired_key_verifies_days_after_last_signed_event"]})
+        self.assertEqual((WINDOW["checkin_opens_minutes_before_start"], WINDOW["checkin_closes_minutes_after_end"],
+                          LIFECYCLE["ticket_key_rotation_days"],
+                          LIFECYCLE["ticket_retired_key_verifies_days_after_last_signed_event"]), (180, 120, 90, 7))
+        from service import policy
+        with override_settings(EVENTS_POLICY=CHECKIN_POLICY):
+            self.assertEqual(policy.checkin_window(), (timedelta(minutes=180), timedelta(minutes=120)))
+            self.assertEqual(policy.ticket_key_lifecycle(), (timedelta(days=90), timedelta(days=7)))
+        for name, bad in (("ticket_key_rotation_days", 0), ("ticket_key_rotation_days", 367),
+                          ("ticket_key_rotation_days", "90"), ("ticket_key_rotation_days", True),
+                          ("ticket_retired_key_verifies_days_after_last_signed_event", -1),
+                          ("ticket_retired_key_verifies_days_after_last_signed_event", 91)):
+            with self.subTest(name=name, bad=bad), override_settings(EVENTS_POLICY={**CHECKIN_POLICY, name: bad}):
+                with self.assertRaises(Exception) as caught:
+                    policy.ticket_key_lifecycle()
+                self.assertEqual(caught.exception.code, "policy_unavailable")
 
     def test_without_keys_a_scan_is_refused_before_anything_is_judged_or_recorded(self):
         self.happening()
@@ -250,8 +346,8 @@ class CheckinTests(CheckinTestCase):
 
     def test_outside_the_window_or_good_standing_the_answer_is_not_open(self):
         credential = self.credential(self.tickets[0])
-        cases = [({"starts": 3, "ends": 6}, None),  # opens 120 minutes before a start 3 hours away
-                 ({"starts": -6, "ends": -2}, None),  # closed 60 minutes after an end 2 hours ago
+        cases = [({"starts": 4, "ends": 6}, None),  # opens 180 minutes before a start 4 hours away
+                 ({"starts": -6, "ends": -3}, None),  # closed 120 minutes after an end 3 hours ago
                  ({}, ("event", "suspended")), ({}, ("event", "cancelled")), ({}, ("event", "draft")),
                  ({}, ("organizer", "suspended")), ({}, ("organizer", "closed"))]
         for schedule, change in cases:
@@ -263,7 +359,7 @@ class CheckinTests(CheckinTestCase):
                 self.assertEqual(self.scan(credential, actor=self.owner)[1], {"result": "not_open"})
                 Event.objects.filter(pk=self.event).update(state="published")
                 Organizer.objects.filter(pk=self.org).update(state="verified")
-        self.happening(starts=1, ends=3)  # an hour before the start is inside the 120-minute opening
+        self.happening(starts=2, ends=3)  # two hours before the start is inside the 180-minute opening
         Event.objects.filter(pk=self.event).update(state="approved")  # unpublished after sales still admits
         self.assertEqual(self.scan(credential)[1]["result"], "admitted")
         with override_settings(EVENTS_POLICY=POLICY):  # no window in policy: fail closed

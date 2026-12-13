@@ -4,8 +4,9 @@ DR-EV-10 (who may register, how many open organizers), DR-EV-11 (verification ev
 policy version, number of submissions), DR-EV-12 (team size, invitation lifetime), DR-EV-13 (restriction and
 suspension reason codes), DR-EV-14 (publication review reason codes and policy version), DR-EV-15 (counties,
 time zones, maximum event length, public categories, discovery window), DR-EV-20 (ticket currencies), DR-EV-23
-(hold time and purchase limits), DR-EV-26 (organizer cancellation reason codes) and the check-in window around an
-event (EV-R-072, E6) are owner decisions that are not yet recorded.
+(hold time and purchase limits), DR-EV-26 (organizer cancellation reason codes) are owner decisions that are not yet recorded. The check-in window around an
+event (EV-R-072, DR-EV-45) and the ticket key lifecycle (DR-EV-44) were decided by DEC-P2-27 O3; their values still
+come only from the policy file.
 Nothing here supplies a default: an absent or malformed value refuses the operation that needs it with
 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
@@ -67,6 +68,25 @@ def checkin_window():
         if type(raw) is not int or not 0 <= raw <= bound:
             raise unavailable()
         bounds.append(timedelta(minutes=raw))
+    return tuple(bounds)
+
+
+# DEC-P2-27 O3 (DR-EV-44): ticket HMAC keys rotate on a fixed period, and a retired key keeps verifying for a number
+# of days after the end of the last event it signed. name -> (lowest, highest) technical bound in days; no default.
+TICKET_KEY_LIFECYCLE = {
+    "ticket_key_rotation_days": (1, 366),
+    "ticket_retired_key_verifies_days_after_last_signed_event": (0, 90),
+}
+
+
+def ticket_key_lifecycle():
+    """(rotation period, how long after its last signed event ends a retired key still verifies). No default."""
+    bounds = []
+    for name, (lowest, highest) in TICKET_KEY_LIFECYCLE.items():
+        raw = settings.EVENTS_POLICY.get(name)
+        if type(raw) is not int or not lowest <= raw <= highest:
+            raise unavailable()
+        bounds.append(timedelta(days=raw))
     return tuple(bounds)
 
 
