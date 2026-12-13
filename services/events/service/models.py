@@ -593,6 +593,28 @@ class Ticket(models.Model):
                    models.Index(fields=["event", "state"], name="evt_ticket_event_idx")]
 
 
+class TicketRevocation(models.Model):
+    """Append-only record of a staff revocation of one ticket (EV-R-074): who, why and when; ids and codes only."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ticket = models.ForeignKey(Ticket, on_delete=models.PROTECT, related_name="revocations")
+    actor_account_id = models.UUIDField()
+    reason_code = models.CharField(max_length=80)
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class TicketCredentialKeyUse(models.Model):
+    """When each ticket credential key last signed, and the latest end of an event it signed for (DEC-P2-27 O3).
+
+    A retired key keeps verifying only until `last_event_ends_at` plus the policy's number of days; a key with no
+    row here never signed anything and verifies nothing once retired. The key itself is never stored."""
+
+    key_id = models.CharField(max_length=32, primary_key=True)
+    first_signed_at = models.DateTimeField(default=timezone.now)
+    last_signed_at = models.DateTimeField(default=timezone.now)
+    last_event_ends_at = models.DateTimeField()
+
+
 class CheckinAssignment(models.Model):
     """A check-in member's explicit assignment to one event (DOC-205 checkin-staff; EV-R-072 scanner assignment).
 

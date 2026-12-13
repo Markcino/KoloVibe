@@ -2,7 +2,9 @@
 DR-EV-40, DR-EV-41 and DR-EV-43 recommendations).
 
 Tickets exist only once Finance has confirmed payment (finance_facts.py). A buyer reads their own tickets and, while a
-ticket can still admit, its credential. Nothing here shows a buyer's identity to an organizer.
+ticket can still admit, its credential, and may replace that credential (reissue), which invalidates every earlier one.
+Staff with a `fraud_review` grant may revoke an issued ticket (EV-R-074). Nothing here shows a buyer's identity to an
+organizer.
 
 Check-in is online only (EV-R-077). The scanner must be an owner or manager of the event's organizer, or a `checkin`
 member explicitly assigned to the event; anyone else gets 404 before the body is read. Each scan is one transaction
@@ -19,13 +21,14 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
-from . import authz, credentials, policy, security_audit
+from . import authz, credentials, policy, security_audit, step_up
 from .api import Result, operation
 from .drafts import ORGANIZER, _event, _writable
 from .errors import ApiError, conflict, invalid, not_found
-from .models import CheckinAssignment, CheckinAttempt, Event, EventRevision, Order, Organizer, Ticket
+from .models import (CheckinAssignment, CheckinAttempt, Event, EventRevision, EventsGrant, Order, Organizer, Ticket,
+                     TicketRevocation)
 from .ticketing import _page
-from .validation import PAGE, code_text, instant, parse, uuid_text
+from .validation import PAGE, code_text, instant, parse, uuid_text, version
 
 CUSTOMER, TEAM = authz.CUSTOMER, authz.OWNER_OR_MANAGER
 E, TS, RES = Event.State, Ticket.State, CheckinAttempt.Result
@@ -100,9 +103,65 @@ def ticket_credential(ctx, data):
         raise conflict("ticket_not_valid", "This ticket can no longer admit")
     _, closes_after_end = policy.checkin_window()
     _, _, ends_at = _schedule(ticket.event_id)
-    return Result(200, {"ticket_id": str(ticket.id), "event_id": str(ticket.event_id),
-                        "credential": credentials.issue(ticket),
+    with transaction.atomic():  # the signing key's use is recorded with the credential (DEC-P2-27 O3)
+        credential = credentials.issue(ticket, ends_at)
+    return Result(200, {"ticket_id": str(ticket.id), "event_id": str(ticket.event_id), "credential": credential,
                         "expires_at": (ends_at + closes_after_end).isoformat()})
+
+
+@operation("ticket_credential_reissue", roles=CUSTOMER, idempotent=True, budget="edit")
+def ticket_credential_reissue(ctx, data):
+    """Replace the buyer's credential, for example after a screenshot was shared (DOC-205
+    p2_post_tickets_id_credential_reissue). Raising `credential_version` makes every earlier credential `invalid` at
+    the next scan. The answer is the ticket, never the credential: an idempotent replay must not hand out a stored
+    credential, so the app fetches the new one from the credential read."""
+    fields = parse(data, {"ticket_id": (uuid_text, True), "version": (version, True)})
+    with transaction.atomic():
+        ticket = Ticket.objects.select_for_update().filter(pk=fields["ticket_id"], account_id=ctx.actor_id).first()
+        if ticket is None:
+            raise not_found()
+        if ticket.version != fields["version"]:
+            raise conflict("stale_version", "The ticket changed; reload and retry")
+        if ticket.state != TS.ISSUED or _order_in_exception(ticket):
+            raise conflict("ticket_not_valid", "This ticket can no longer admit")
+        ticket.credential_version += 1
+        ticket.version += 1
+        ticket.save(update_fields=["credential_version", "version"])
+        security_audit.record("events.ticket_credential_reissued", ctx.actor_id, "account", ctx.actor_id)
+    return Result(202, ticket_view(ticket))
+
+
+# ---- staff: revocation ----------------------------------------------------------------------------------------------
+@operation("ticket_revoke", roles=authz.STAFF, mfa=True, verified_email=True, idempotent=True, budget="admin")
+def ticket_revoke(ctx, data):
+    """Revoke one issued ticket (EV-R-074; DOC-205 p2_post_admin_tickets_id_revoke): the next scan is `revoked`.
+
+    Staff only, MFA and step-up, with an active `fraud_review` grant covering the ticket's organizer and no current
+    or past membership of it; anyone else gets 404. Only an issued ticket can be revoked: admission already happened,
+    and a refunded or revoked ticket is already final. The reason code comes from the staff enforcement vocabulary
+    (DR-EV-13). Revocation starts no refund: a refund is a separate, reviewed request (issue 319)."""
+    fields = parse(data, {"ticket_id": (uuid_text, True), "version": (version, True),
+                          "reason_code": (code_text, True)})
+    if fields["reason_code"] not in policy.vocabulary("enforcement_reason_codes"):
+        raise invalid()
+    step_up.require(ctx, "p2_post_admin_tickets_id_revoke", fields["ticket_id"], data)
+    with transaction.atomic():
+        ticket = Ticket.objects.select_for_update().select_related("event").filter(pk=fields["ticket_id"]).first()
+        if ticket is None or not authz.may_review(ctx.actor_id, EventsGrant.Kind.FRAUD_REVIEW,
+                                                  ticket.event.organizer_id):
+            raise not_found()
+        if ticket.version != fields["version"]:
+            raise conflict("stale_version", "The ticket changed; reload and retry")
+        if ticket.state != TS.ISSUED:
+            raise conflict("state_conflict", "Only an issued ticket can be revoked")
+        ticket.state = TS.REVOKED
+        ticket.credential_version += 1
+        ticket.version += 1
+        ticket.save(update_fields=["state", "credential_version", "version"])
+        TicketRevocation.objects.create(ticket=ticket, actor_account_id=ctx.actor_id,
+                                        reason_code=fields["reason_code"])
+        security_audit.record("events.ticket_revoked", ctx.actor_id, "organizer", ticket.event.organizer_id)
+    return Result(202, ticket_view(ticket))
 
 
 # ---- the organizer team: check-in assignments -----------------------------------------------------------------------

@@ -59,6 +59,8 @@ MATRIX = {
     "creative_review_case": (("moderator", "administrator"), True, None, None),
     "creative_review_claim": (("moderator", "administrator"), True, None, None),
     "creative_review_decide": (("moderator", "administrator"), True, None, None),
+    # #322 A4: any signed-in customer with a verified email; consent and eligibility are decided inside.
+    "ad_decision": (("viewer", "creator"), False, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

@@ -15,6 +15,10 @@ BUDGETS = {
     "admin": (300, timedelta(hours=1)),
     "verification": (10, timedelta(days=1)),
     "review": (600, timedelta(hours=1)),
+    # A4/A5 abuse bounds (engineering, not product policy): a client asking for more sponsored slots or sending more
+    # reports than this is automated or broken (AD-Policies 4, "decision hoarding"). Caps and density are policy.
+    "ad_decision": (120, timedelta(hours=1)),
+    "ad_signal": (240, timedelta(hours=1)),
 }
 PAGE_SIZE = 50
 MAX_EVIDENCE_ITEMS = 20  # DOC-205 P2Verification.evidence maxItems

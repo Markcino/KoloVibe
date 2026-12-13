@@ -20,10 +20,14 @@ from service.models import AuditEvent, Campaign
 from .support import CampaignTestCase
 
 SERVICE = Path(__file__).resolve().parents[1] / "service"
+# "billable" left this list with #322: the A7 billing facts (DEC-P2-27 O4, 24-hour hold) are approved scope and stay
+# behind the closed PAID_DELIVERY constant. Money movement, Points and earnings words stay forbidden everywhere.
 FORBIDDEN = re.compile(r"(?i)^(points?|engagement|earnings?|payouts?|wallets?|rewards?|ledger|charges?|payments?|"
-                       r"allocations?|revenue|spend|spent|reservations?|billable)$")
+                       r"allocations?|revenue|spend|spent|reservations?)$")
 DELIVERY_WORDS = ("decision", "impression", "click", "charge", "payment", "payout", "invoice", "billing", "points",
                   "earning", "reward", "activate", "schedule", "resume")
+# #322: the delivery operations that exist. Each lives in a module that refuses while LIVE_DELIVERY is closed.
+DELIVERY_OPERATIONS = {"ad_decision": "delivery.py"}
 
 
 def _words(text):
@@ -71,8 +75,18 @@ class StaticGuardTests(SimpleTestCase):
 
     def test_no_delivery_billing_or_reward_operation_is_registered(self):
         for name in OPERATIONS:
+            if name in DELIVERY_OPERATIONS:
+                continue
             with self.subTest(operation=name):
                 self.assertFalse(any(word in name for word in DELIVERY_WORDS), name)
+
+    def test_each_delivery_operation_checks_the_closed_live_delivery_flag(self):
+        for name, module in DELIVERY_OPERATIONS.items():
+            with self.subTest(operation=name):
+                self.assertIn(name, OPERATIONS)
+                handler = OPERATIONS[name].handler
+                self.assertEqual(Path(handler.__code__.co_filename).name, module)
+                self.assertIn("flags.LIVE_DELIVERY", (SERVICE / module).read_text())
 
     def test_no_model_holds_points_earnings_or_spend(self):
         for model in apps.get_app_config("service").get_models():

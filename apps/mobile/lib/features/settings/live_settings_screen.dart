@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../ads/ad_privacy_choices_screen.dart';
+import '../ads/sponsored_ads.dart';
 import '../../shared/widgets/kolo_components.dart';
 
 import '../../app/screen_route.dart';
@@ -25,6 +27,7 @@ class LiveSettingsScreen extends StatefulWidget {
     this.proof,
     this.receipt,
     this.comments = false,
+    this.ads,
   });
   final ScreenRoute route;
   final DesignCatalog catalog;
@@ -36,6 +39,9 @@ class LiveSettingsScreen extends StatefulWidget {
 
   /// Whether the comment screens are open, so Privacy shows Blocked accounts (M-408).
   final bool comments;
+
+  /// Google test-mode ads; when present, Privacy links to "Ad privacy choices" (M-461).
+  final SponsoredAds? ads;
   @override
   State<LiveSettingsScreen> createState() => _LiveSettingsScreenState();
 }
@@ -335,6 +341,13 @@ class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
             row('Privacy policy', 88),
             row('Delete account request', 91),
             if (widget.comments) row('Blocked accounts', 408),
+            if (widget.ads case final ads?)
+              KoloListRow(
+                  key: const ValueKey('ad-privacy-choices'),
+                  title: 'Ad privacy choices',
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => AdPrivacyChoicesScreen(ads: ads)))),
             if (legalState case final legal?)
               SwitchListTile(
                 key: const ValueKey('marketing-switch'),

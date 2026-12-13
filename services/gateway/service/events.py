@@ -90,6 +90,8 @@ OPERATIONS = {
     "ticket_list": ("customer", False, ("cursor", "limit")),
     "ticket_get": ("customer", False, ()),
     "ticket_credential": ("customer", False, ()),
+    "ticket_credential_reissue": ("customer", False, ()),
+    "ticket_revoke": ("staff", True, ()),  # issue 320: fraud_review grant, MFA and step-up, checked by Events
     "checkin_staff_assign": ("customer", False, ()),
     "checkin_staff_remove": ("customer", False, ("account_id",)),  # DELETE carries no body: the member is a query
     "checkin": ("customer", False, ()),

@@ -137,3 +137,49 @@ def blocked_destination_hosts():
             or not all(isinstance(item, str) and HOST.fullmatch(item) for item in raw)):
         raise unavailable()
     return frozenset(raw)
+
+
+# ---- Delivery (A4, A5): DEC-P2-27 O4 (DR-AD-30 to DR-AD-35) --------------------------------------------------------
+# The placements O4 approves: native cards in the video feed and on Explore, nothing else (DR-AD-30).
+DELIVERY_PLACEMENT_KEYS = ("feed_native", "explore_native")
+# name -> (lowest, highest) technical bounds of one delivery value; the value itself comes from the policy file.
+DELIVERY_BOUNDS = {
+    "first_ad_after_organic_items": (1, 100),
+    "max_one_ad_per_items": (2, 100),
+    "per_campaign_per_account_daily_cap": (1, 1000),
+    "per_campaign_per_account_weekly_cap": (1, 10000),
+    "impression_visible_percent": (1, 100),
+    "impression_visible_ms": (1, 60_000),
+    "click_min_dwell_ms": (0, 60_000),
+    "billable_hold_hours": (1, 24 * 90),
+    # Not set by DEC-P2-27: how long a server-issued decision may be reported against. The live key stays null until
+    # the owner records it, so delivery answers 503 policy_unavailable rather than guess (AD-Policies 3.1 proposes 5 min).
+    "decision_ttl_seconds": (1, 3600),
+}
+DELIVERY_FIXED = {"targeting": "contextual_only", "advertising_id": False, "automatic_account_penalty": False,
+                  "unavailable_slot": "collapse", "consent": "opt_in_per_purpose_no_ads_without_consent"}
+DELIVERY_KEYS = frozenset(DELIVERY_BOUNDS) | frozenset(DELIVERY_FIXED) | {"placements"}
+
+
+def delivery():
+    """The delivery block of the reviewed policy file, validated whole: any missing, extra or out-of-bound value, or a
+    fixed O4 answer stated differently, is policy_unavailable. `placements` maps each O4 placement key to the
+    placement id (a deployment value) that must also be in `approved_placement_ids`."""
+    raw = settings.ADVERTISING_POLICY.get("delivery")
+    if not isinstance(raw, dict) or set(raw) != DELIVERY_KEYS:
+        raise unavailable()
+    for name, (low, high) in DELIVERY_BOUNDS.items():
+        if type(raw[name]) is not int or not low <= raw[name] <= high:
+            raise unavailable()
+    if any(raw[name] != expected or type(raw[name]) is not type(expected)
+           for name, expected in DELIVERY_FIXED.items()):
+        raise unavailable()
+    if raw["per_campaign_per_account_daily_cap"] > raw["per_campaign_per_account_weekly_cap"]:
+        raise unavailable()
+    placements = raw["placements"]
+    if not isinstance(placements, dict) or not placements or not set(placements) <= set(DELIVERY_PLACEMENT_KEYS):
+        raise unavailable()
+    approved = approved_placements()
+    if len(set(placements.values())) != len(placements) or not set(placements.values()) <= approved:
+        raise unavailable()
+    return {**{name: raw[name] for name in DELIVERY_BOUNDS}, "placements": dict(placements)}
