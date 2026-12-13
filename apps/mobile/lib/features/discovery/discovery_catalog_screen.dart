@@ -17,6 +17,9 @@ import '../shell/main_shell.dart';
 import '../engagement/like_counts.dart';
 import 'live_video_repository.dart';
 import 'search_history.dart';
+import '../ads/google_test_ads_config.dart';
+import '../ads/sponsored_ads.dart';
+import '../ads/sponsored_slot.dart';
 
 void discoveryNavigate(BuildContext context, int screen, [String? id]) {
   final route = ScreenRoute(screen, entityId: id);
@@ -63,7 +66,8 @@ class DiscoveryCatalogScreen extends StatefulWidget {
       this.advertising = false,
       this.creatorOnboarding = false,
       this.notifications = false,
-      this.notificationsRepository});
+      this.notificationsRepository,
+      this.ads});
   final int screen;
   final LiveVideoRepository repository;
   final DesignCatalog catalog;
@@ -87,6 +91,9 @@ class DiscoveryCatalogScreen extends StatefulWidget {
   /// Shows the Notifications entry on Home; true only while the Notifications flag is open.
   final bool notifications;
   final LiveNotificationsRepository? notificationsRepository;
+
+  /// Google test-mode sponsored cards for the feed list (M-020) and Explore (M-019); null while closed.
+  final SponsoredAds? ads;
   @override
   State<DiscoveryCatalogScreen> createState() => _DiscoveryCatalogState();
 }
@@ -117,6 +124,9 @@ class _DiscoveryCatalogState extends State<DiscoveryCatalogScreen> {
     LikeCounts.shared.addListener(_likesChanged);
     if (widget.screen == 21) _loadRecent();
     if (!{17, 21, 23}.contains(widget.screen)) load(reset: true);
+    // Approved placements only (DR-AD-30): the feed list and Explore. The controller checks the flag, the
+    // account and both consent purposes before it contacts Google.
+    if (_placement != null) widget.ads?.refresh();
     if (widget.screen == 27 &&
         widget.creatorId != null &&
         widget.creators != null) {
@@ -125,6 +135,17 @@ class _DiscoveryCatalogState extends State<DiscoveryCatalogScreen> {
   }
 
   String? get _accountId => widget.account?.signedInAccountId;
+
+  String? get _placement => switch (widget.screen) {
+        20 => SponsoredPlacement.feed,
+        19 => SponsoredPlacement.explore,
+        _ => null,
+      };
+
+  Widget _slot(int index) => SponsoredSlot(
+      key: ValueKey('sponsored-$_placement-$index'),
+      ads: widget.ads,
+      placement: _placement!);
 
   Future<void> _loadRecent() async {
     final history = widget.history;
@@ -553,7 +574,9 @@ class _DiscoveryCatalogState extends State<DiscoveryCatalogScreen> {
         const SizedBox(height: 8),
         const KoloSectionHeading(title: 'More originals'),
         const SizedBox(height: 12),
-        ...rest.map((v) => videoTile(context, v)),
+        ...SponsoredPlacement.interleave(
+            [for (final v in rest) videoTile(context, v)], _slot,
+            offset: 1 + fresh.length),
       ],
     ];
   }
@@ -662,7 +685,10 @@ class _DiscoveryCatalogState extends State<DiscoveryCatalogScreen> {
                 meta: videoMeta(items.first),
                 onTap: () => discoveryNavigate(context, 25, items.first.id)),
             const SizedBox(height: 16),
-            ...items.skip(1).map((v) => videoTile(context, v)),
+            // The hero is the feed's first organic item, so the count starts at one.
+            ...SponsoredPlacement.interleave(
+                [for (final v in items.skip(1)) videoTile(context, v)], _slot,
+                offset: 1),
           ] else if (widget.screen == 27) ...[
             _grid(items, posterHeight: 135),
           ] else if (widget.screen != 19 && showVideos)
