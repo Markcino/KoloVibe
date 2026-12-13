@@ -183,3 +183,21 @@ def delivery():
     if len(set(placements.values())) != len(placements) or not set(placements.values()) <= approved:
         raise unavailable()
     return {**{name: raw[name] for name in DELIVERY_BOUNDS}, "placements": dict(placements)}
+
+
+# ---- Invalid traffic (A5): DR-AD-34 ---------------------------------------------------------------------------------
+# DR-AD-34 points at the starting thresholds in AD-Policies section 4 (for example 30 impressions or 5 clicks per
+# account per hour), but the DEC-P2-27 machine-readable record does not list them. They are read from the policy file
+# only; while absent, every otherwise valid event is `held` for review (never billable), not guessed.
+INVALID_TRAFFIC_BOUNDS = {"max_impressions_per_account_hour": (1, 10_000), "max_clicks_per_account_hour": (1, 10_000)}
+
+
+def invalid_traffic():
+    """The DR-AD-34 rate thresholds, or None when the owner has not recorded them (the caller holds the event)."""
+    raw = settings.ADVERTISING_POLICY.get("invalid_traffic")
+    if not isinstance(raw, dict) or set(raw) != set(INVALID_TRAFFIC_BOUNDS):
+        return None
+    for name, (low, high) in INVALID_TRAFFIC_BOUNDS.items():
+        if type(raw[name]) is not int or not low <= raw[name] <= high:
+            return None
+    return dict(raw)

@@ -122,6 +122,12 @@ advertising:
     consent: opt_in_per_purpose_no_ads_without_consent
     placements: {}
     decision_ttl_seconds: null
+  # DR-AD-34 rate thresholds (issue 322). AD-Policies section 4 proposes 30 impressions and 5 clicks per account per
+  # hour as starting values, but DEC-P2-27 does not record numbers, so they stay null: every otherwise valid event is
+  # held for review and none becomes billable until the owner records them.
+  invalid_traffic:
+    max_impressions_per_account_hour: null
+    max_clicks_per_account_hour: null
   personalization: applicable eligibility and consent; initial existing no-IDFA configuration
     preserved
   purchase_channel: staff-mediated invoicing design; store/legal confirmation required;
