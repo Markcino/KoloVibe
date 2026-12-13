@@ -1,4 +1,4 @@
-"""Advertiser account and administration routes, each behind its own capability flag (closed by default)."""
+"""Advertiser account, administration and ad-delivery routes, each behind its own capability flag (closed by default)."""
 from django.urls import path
 
 from ..capabilities import enabled
@@ -9,7 +9,7 @@ CREATIVE = CAMPAIGN + "/creatives/<uuid:creative_id>"
 
 def patterns():
     routes = []
-    if not (enabled("advertiser_accounts") or enabled("advertising_admin")):
+    if not (enabled("advertiser_accounts") or enabled("advertising_admin") or enabled("ad_delivery")):
         return routes
     from ..advertising import advertising_endpoint
 
@@ -40,6 +40,8 @@ def patterns():
             route(CREATIVE + "/versions", GET="creative_version_list", POST="creative_version_create"),
             route(CREATIVE + "/versions/<uuid:version_id>/submit", POST="creative_version_submit"),
         ]
+    if enabled("ad_delivery"):
+        routes += [route("ad-placements/<uuid:placement_id>/decision", POST="ad_decision")]
     if enabled("advertising_admin"):
         routes += [route("admin/ad-grants", GET="grant_list", POST="grant_create"),
                    route("admin/ad-grants/<uuid:grant_id>", DELETE="grant_revoke"),

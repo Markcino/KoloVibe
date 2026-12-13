@@ -31472,7 +31472,7 @@ paths:
       - Advertising
       summary: POST /ad-placements/{placement}/decision
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-030..060; GA-R-001..018
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -31481,7 +31481,10 @@ paths:
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
       description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. Routed
+        locally for #322 A4 behind the Gateway ad_delivery capability (no staging capability can open it); the
+        account is the session, the placement is the path, and Advertising checks ads_delivery consent with Identity
+        on every request. Advertising keeps LIVE_DELIVERY closed, so every slot collapses (204) until it is approved.'
       parameters:
       - name: placement
         in: path

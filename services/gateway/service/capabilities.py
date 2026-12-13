@@ -27,6 +27,7 @@ CAPABILITIES = frozenset({
     "event_checkout",
     "advertiser_accounts",
     "advertising_admin",
+    "ad_delivery",
     "notifications",
     "event_replay",
     "profile_photos",
@@ -66,6 +67,9 @@ def _local(name):
         "event_checkout": getattr(settings, "LOCAL_EVENTS_ENABLED", False),
         "advertiser_accounts": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
         "advertising_admin": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
+        # #322 A4: the sponsored-item decision. Advertising still collapses every slot while its reviewed
+        # LIVE_DELIVERY constant is closed; staging has no capability that can open this route.
+        "ad_delivery": getattr(settings, "LOCAL_ADVERTISING_ENABLED", False),
         "notifications": True,
         "event_replay": getattr(settings, "LOCAL_EVENT_REPLAY_ENABLED", False),
         # D-10: profile photo routes; staging opens them only through a reviewed capability.

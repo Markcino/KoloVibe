@@ -52,6 +52,9 @@ OPERATIONS = {
     "creative_review_case": ("staff", True, ("assignment",)),
     "creative_review_claim": ("staff", True, ()),
     "creative_review_decide": ("staff", True, ()),
+    # #322 A4 (DEC-P2-27 O4/O5): zero or one sponsored item for a feed or Explore slot. Advertising checks the
+    # ads_delivery consent with Identity on every request and answers 204 (slot collapses) for every reason.
+    "ad_decision": ("customer", True, ()),
 }
 
 advertising_endpoint = domain_endpoint("advertising", OPERATIONS)

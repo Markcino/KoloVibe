@@ -136,7 +136,7 @@ class SelectionTests(DeliveryTestCase):
     def test_without_consent_no_sponsored_item_is_shown(self):
         self.active_campaign()
         with live():
-            self.assertEqual(self.ask(), (204, None))  # no reader: Identity's record is not built (fails closed)
+            self.assertEqual(self.ask(), (204, None))  # Identity unreachable here: not granted (fails closed)
             with consenting(uuid4()):
                 self.assertEqual(self.ask(), (204, None))  # someone else's consent
             with consenting(self.viewer, purposes=(consent.MEASUREMENT,)):

@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **502 contract operations**, including planned operations. By `x-implementation` marker: local 345, local-only 3, planned 143, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **502 contract operations**, including planned operations. By `x-implementation` marker: local 346, local-only 3, planned 142, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -104,7 +104,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/submit | Advertising | bearerAuth |  | local | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_submit | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/appeal | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_appeal | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/media | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_media | advertising | advertising |
-| POST | /ad-placements/{placement}/decision | Advertising | bearerAuth |  | planned | p2_post_ad_placements_placement_decision | advertising | advertising |
+| POST | /ad-placements/{placement}/decision | Advertising | bearerAuth |  | local | p2_post_ad_placements_placement_decision | advertising | advertising |
 | POST | /ad-decisions/{id}/impression | Advertising | bearerAuth |  | planned | p2_post_ad_decisions_id_impression | advertising | advertising |
 | POST | /ad-decisions/{id}/click | Advertising | bearerAuth |  | planned | p2_post_ad_decisions_id_click | advertising | advertising |
 | POST | /ad-decisions/{id}/report | Advertising | bearerAuth |  | planned | p2_post_ad_decisions_id_report | advertising | advertising |
