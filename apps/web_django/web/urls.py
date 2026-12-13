@@ -58,6 +58,11 @@ urlpatterns = [
          name="finance-allocation-runs"),
     path("admin/finance/reconciliation/", planned_views.planned, {"page": "finance-reconciliation"},
          name="finance-reconciliation"),
+    # C2 Events and Advertising review pages (#317 follow-up): "not available" until their Gateway routes can succeed.
+    path("admin/events/refunds/", planned_views.planned, {"page": "events-refunds"}, name="events-refunds"),
+    path("admin/events/tickets/revocation/", planned_views.planned, {"page": "events-ticket-revocation"},
+         name="events-ticket-revocation"),
+    path("admin/advertising/fraud/", planned_views.planned, {"page": "advertising-fraud"}, name="advertising-fraud"),
     path("admin/points/", views.points, name="points"),
     path("admin/audit/", views.audit, name="audit"),
     path("admin/account/", views.account, name="account"),
