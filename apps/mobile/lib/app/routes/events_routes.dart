@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../features/events/event_checkout_screens.dart';
 import '../../features/events/event_discovery_screens.dart';
 import '../../features/events/event_organizer_screens.dart';
+import '../../features/events/event_refund_screens.dart';
 import '../../features/events/event_screens.dart';
 import '../../features/events/event_ticket_screens.dart';
 import 'route_context.dart';
@@ -41,6 +42,10 @@ Widget? eventsRoute(RouteContext context) {
       EventMyTicketsScreen(repository: repository, catalog: catalog),
     EventScreens.ticket when id != null => EventOwnedTicketScreen(
         repository: repository, catalog: catalog, ticketId: id),
+    EventScreens.refundRequest when id != null => EventRefundRequestScreen(
+        repository: repository, catalog: catalog, orderId: id),
+    EventScreens.refundStatus when id != null => EventRefundStatusScreen(
+        repository: repository, catalog: catalog, refundId: id),
     EventScreens.myOrganizers =>
       EventMyOrganizersScreen(repository: repository, catalog: catalog),
     EventScreens.registerOrganizer =>
