@@ -8,8 +8,12 @@ class AdminSecurityMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
+        # D-10: only the profile photo review page may name one extra image origin, and only the configured one.
+        extra = getattr(response, "csp_img_origin", None)
+        from .photo_views import preview_origin
+        images = "'self' " + extra if extra is not None and extra == preview_origin() else "'self'"
         response["Content-Security-Policy"] = (
-            "default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self'; "
+            f"default-src 'none'; script-src 'none'; style-src 'self'; img-src {images}; "
             "media-src 'self'; connect-src 'self'; object-src 'none'; "
             "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
         response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"

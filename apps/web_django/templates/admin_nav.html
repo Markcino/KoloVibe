@@ -5,6 +5,7 @@
 <a class="nav-item" href="{% url 'moderation-reports' %}"{% if '/admin/moderation/reports/' in request.path %} aria-current="page"{% endif %}>{% include 'icon.html' with name='reports' %}<span>Reports</span></a>
 <a class="nav-item" href="{% url 'moderation-appeals' %}"{% if '/admin/moderation/appeals/' in request.path %} aria-current="page"{% endif %}>{% include 'icon.html' with name='appeals' %}<span>Appeals</span></a>
 <a class="nav-item" href="{% url 'comment-reports' %}"{% if '/admin/moderation/comments/' in request.path %} aria-current="page"{% endif %}>{% include 'icon.html' with name='reports' %}<span>Comments</span></a>
+<a class="nav-item" href="{% url 'photo-queue' %}"{% if '/admin/moderation/photos/' in request.path %} aria-current="page"{% endif %}>{% include 'icon.html' with name='account' %}<span>Profile photos</span></a>
 <a class="nav-item" href="{% url 'business' %}"{% if '/admin/business/' in request.path %} aria-current="page"{% endif %}>{% include 'icon.html' with name='business' %}<span>Business</span></a>
 <a class="nav-item" href="{% url 'fraud' %}"{% if '/admin/fraud/' in request.path %} aria-current="page"{% endif %}>{% include 'icon.html' with name='shield' %}<span>Fraud</span></a>
 {% if role == 'administrator' %}<a class="nav-item" href="{% url 'points' %}"{% if '/admin/points/' in request.path %} aria-current="page"{% endif %}>{% include 'icon.html' with name='points' %}<span>Points</span></a>{% endif %}
