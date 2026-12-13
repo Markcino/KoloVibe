@@ -18,7 +18,8 @@ KINDS = {"events.organizer_registered", "events.organizer_updated", "events.orga
          "events.ticket_type_created", "events.ticket_type_updated", "events.ticket_type_paused",
          "events.reservation_created", "events.reservation_released", "events.order_created",
          "events.order_cancelled", "events.checkin_staff_assigned", "events.checkin_staff_removed",
-         "events.checkin_admitted", "events.checkin_refused"}
+         "events.checkin_admitted", "events.checkin_refused",
+         "events.ticket_credential_reissued", "events.ticket_revoked"}
 SUBJECT_TYPES = {"organizer", "account"}
 
 

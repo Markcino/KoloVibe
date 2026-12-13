@@ -345,8 +345,10 @@ class ReviewWorkpaperTests(unittest.TestCase):
         self.assertEqual(finance['creator_share_basis_points'] + finance['platform_share_basis_points'], 10000)
         self.assertEqual(finance['minimum_payout'], {'USD': '20.00', 'LRD': None})
         self.assertFalse(finance['historical_points_auto_expire'])
-        for field in ['rounding_mode', 'tax_policy', 'fx_source_and_rate', 'reserve_policy']:
+        for field in ['tax_policy', 'fx_source_and_rate', 'reserve_policy']:
             self.assertIsNone(finance[field])
+        # DEC-P2-27 O11 moved the sandbox rounding mode into the live key with its code (issue 314).
+        self.assertEqual(finance['rounding_mode'], policy['dec_p2_27']['finance_sandbox']['rounding_mode'])
         self.assertEqual(policy['rabbitmq']['maximum_delivery_attempts'], 10)
         self.assertEqual(policy['rabbitmq']['dead_letter_retention_days'], 14)
         self.assertEqual(policy['events']['reservation_seconds'], 600)
@@ -1177,7 +1179,10 @@ class DecisionP2_27Tests(unittest.TestCase):
         self.assertEqual(block['broker']['producer_writable_dead_letter_exchange'], False)
         self.assertEqual(block['audience']['minimum_age'], 18)
         # Live keys keep failing closed until an implementation PR moves a value with its code and tests.
-        self.assertIsNone(policy['finance']['rounding_mode'])
+        self.assertIsNone(policy['finance']['tax_policy'])
+        # O11 moved with the creator-pool engine (issue 314): the live keys carry the approved sandbox values.
+        self.assertEqual(policy['finance']['rounding_mode'], block['finance_sandbox']['rounding_mode'])
+        self.assertEqual(policy['finance']['allocation_hold_days'], block['finance_sandbox']['allocation_hold_days'])
         # O7 is the first block moved: its live keys now carry the approved values (issue 384).
         self.assertEqual(policy['shared_images']['scanner_policy']['scanners'], block['shared_images']['scanners'])
 

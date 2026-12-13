@@ -76,6 +76,8 @@ MATRIX = {
     "ticket_list": (("viewer", "creator"), False, None, None),
     "ticket_get": (("viewer", "creator"), False, None, None),
     "ticket_credential": (("viewer", "creator"), False, None, None),
+    "ticket_credential_reissue": (("viewer", "creator"), False, None, None),
+    "ticket_revoke": (("moderator", "administrator"), True, None, "p2_post_admin_tickets_id_revoke"),
     "checkin_staff_assign": (("viewer", "creator"), False, ("owner", "manager"), None),
     "checkin_staff_remove": (("viewer", "creator"), False, ("owner", "manager"), None),
     # Scanning resolves the organizer from the event: owner, manager, or an assigned checkin member (tickets.py).

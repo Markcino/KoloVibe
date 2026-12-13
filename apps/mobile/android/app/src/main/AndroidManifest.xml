@@ -1,5 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- FP-GA / owner decision O4: no advertising ID. The Google Mobile Ads SDK merges this permission
+         (https://developers.google.com/admob/android/quick-start); it is removed so the ID is never readable. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
     <application
         android:label="KoloVibe"
         android:name="${applicationName}"
@@ -40,6 +44,11 @@
             </intent-filter>
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
         </activity>
+        <!-- Google Mobile Ads in test mode only (FP-GA, O6): Google's public sample app id, never a live one.
+             https://developers.google.com/admob/android/quick-start . scripts/test_google_test_ads.py enforces it. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

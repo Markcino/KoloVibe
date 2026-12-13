@@ -22,6 +22,10 @@ import '../features/comments/live_comments_repository.dart';
 import '../features/notifications/live_notifications_repository.dart';
 import '../features/notifications/notification_screens.dart';
 import '../features/notifications/push_registration.dart';
+import '../features/ads/ad_consent.dart';
+import '../features/ads/google_mobile_ads_platform.dart';
+import '../features/ads/google_test_ads_config.dart';
+import '../features/ads/sponsored_ads.dart';
 
 class AppDependencies {
   const AppDependencies.unavailable()
@@ -42,6 +46,7 @@ class AppDependencies {
       moderationEnabled = false,
       businessContext = null,
       searchHistory = null,
+      sponsoredAds = null,
       api = null,
       device = const PlatformDeviceBridge();
 
@@ -63,6 +68,7 @@ class AppDependencies {
     this.moderationEnabled,
     this.businessContext,
     this.searchHistory,
+    this.sponsoredAds,
     this.api,
     this.device,
   );
@@ -78,6 +84,9 @@ class AppDependencies {
     bool advertisingEnabled = AdvertisingFeature.enabled,
     bool notificationsEnabled = NotificationsFeature.enabled,
     PushTokenSource? pushSource,
+    bool googleTestAdsEnabled = GoogleTestAdsFeature.enabled,
+    AdsPlatform? adsPlatform,
+    AdConsentStore? adConsentStore,
     bool commentsEnabled = CommentsFeature.enabled,
     bool creatorOnboardingEnabled = const bool.fromEnvironment(
       'KOLOVIBE_CREATOR_ONBOARDING_ENABLED',
@@ -112,11 +121,20 @@ class AppDependencies {
     final push = notificationsEnabled && source != null
         ? PushRegistration(account, source, bridge)
         : null;
-    // Signing out forgets the recent searches, the remembered business and this phone's push token.
+    // Google test ads (FP-GA, O6): with the flag closed nothing is built, so the plugin is never touched.
+    final ads = googleTestAdsEnabled
+        ? SponsoredAds(
+            platform: adsPlatform ?? GoogleMobileAdsPlatform(),
+            store: adConsentStore ?? const SecureAdConsentStore(),
+            accountId: () => account.signedInAccountId,
+            enabled: true)
+        : null;
+    // Signing out forgets the recent searches, the remembered business, this phone's push token and the ad choices.
     account.onSessionEnded = () async {
       await history.clearAll();
       await context.clear();
       await push?.forget();
+      await ads?.signedOut();
     };
     // Signing in registers this phone again, but only when push was already allowed (M-423 asks first).
     if (push != null) account.onSessionStarted = push.sync;
@@ -147,6 +165,7 @@ class AppDependencies {
       moderationEnabled,
       context,
       history,
+      ads,
       api,
       bridge,
     );
@@ -187,6 +206,9 @@ class AppDependencies {
 
   /// Device-local recent searches; never sent to the service.
   final SearchHistory? searchHistory;
+
+  /// Google test-mode sponsored cards; null while [GoogleTestAdsFeature] is closed or no gateway is configured.
+  final SponsoredAds? sponsoredAds;
 
   /// Public gateway client for unauthenticated reads; null when unavailable.
   final ApiClient? api;

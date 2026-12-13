@@ -1117,6 +1117,52 @@ schemas:
     - correlation_id
     - payload_hash
     - data
+  kolovibe_engagement_qualified_views_snapshot_finalized_v1:
+    type: object
+    additionalProperties: false
+    description: DEC-P2-27 O11. A finalized calendar-month snapshot of qualified views per creator; ids, month and
+      hash only. The rows are verified by Finance against snapshot_hash; a view has no money value.
+    properties:
+      schema_version:
+        const: 1
+      event_id: *id001
+      producer:
+        const: engagement
+      type:
+        const: kolovibe.engagement.qualified_views_snapshot.finalized.v1
+      occurred_at: *id004
+      aggregate_id: *id001
+      aggregate_version:
+        type: integer
+        minimum: 1
+      correlation_id: *id001
+      payload_hash: *id005
+      data:
+        type: object
+        additionalProperties: false
+        properties:
+          snapshot_id: *id001
+          period:
+            type: string
+            pattern: ^20[0-9]{2}-(0[1-9]|1[0-2])$
+          rule_version: *id007
+          snapshot_hash: *id005
+        required:
+        - snapshot_id
+        - period
+        - rule_version
+        - snapshot_hash
+    required:
+    - schema_version
+    - event_id
+    - producer
+    - type
+    - occurred_at
+    - aggregate_id
+    - aggregate_version
+    - correlation_id
+    - payload_hash
+    - data
   kolovibe_points_eligible_snapshot_finalized_v1:
     type: object
     additionalProperties: false
@@ -3229,19 +3275,21 @@ events:
   requirements: NT-AD
   authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
     field alone
-- event_type: kolovibe.points.eligible_snapshot.finalized.v1
-  producer: points
+- event_type: kolovibe.engagement.qualified_views_snapshot.finalized.v1
+  producer: engagement
   consumer: finance
   status: planned
   envelope: domain-v1
-  schema: kolovibe_points_eligible_snapshot_finalized_v1
+  schema: kolovibe_engagement_qualified_views_snapshot_finalized_v1
   task: kolovibe.finance.domain_event.v1
   queue: kolovibe.finance
   exchange: kolovibe.finance
   routing_key: kolovibe.finance
   effect: Consumer owns mutation; inbox and mutation in one transaction
-  issue: 305
-  requirements: Decision J; weighting only; not a monetary event
+  issue: 314
+  requirements: DEC-P2-27 O11 allocation basis (finalized qualified views per creator, never Points); weighting
+    only; not a monetary event. Finance consumer built (services/finance/service/inbox.py); Engagement producer and
+    the rows read contract not built. Replaces the planned Points eligible-snapshot route to Finance.
   authorization: authenticated producer/type allowlist plus audience-bound envelope signature; never trust producer
     field alone
 - event_type: kolovibe.engagement.comment.created.v1
@@ -3986,6 +4034,8 @@ audit_http:
     - events.organizer_updated
     - events.reservation_created
     - events.reservation_released
+    - events.ticket_credential_reissued
+    - events.ticket_revoked
     - events.ticket_type_created
     - events.ticket_type_paused
     - events.ticket_type_updated
