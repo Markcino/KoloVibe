@@ -154,24 +154,22 @@ class FullApplicationContractTests(unittest.TestCase):
         changed['data']['comment_text'] = 'personal text'
         self.assertFalse(validator.is_valid(changed))
 
-    def test_points_only_supplies_a_weight_snapshot_to_finance(self):
-        points_to_finance = [
-            e for e in self.catalogue['events']
-            if e['producer'] == 'points' and e['consumer'] == 'finance'
-        ]
-        self.assertEqual(
-            {e['event_type'] for e in points_to_finance},
-            {'kolovibe.points.eligible_snapshot.finalized.v1'},
-        )
+    def test_points_supply_nothing_to_finance_and_the_basis_is_engagement_views(self):
+        # DEC-P2-27 O11: the creator-pool basis is finalized qualified views per creator, never Points.
+        to_finance = [e for e in self.catalogue['events'] if e['consumer'] == 'finance']
+        self.assertFalse([e for e in to_finance if e['producer'] == 'points'])
+        basis = [e for e in to_finance if e['producer'] == 'engagement']
+        self.assertEqual({e['event_type'] for e in basis},
+                         {'kolovibe.engagement.qualified_views_snapshot.finalized.v1'})
         privacy = [
             e for e in self.catalogue['events']
             if e['producer'] == 'points' and '.privacy.' in e['event_type']
         ]
         self.assertTrue(privacy)
         self.assertTrue(all(e['consumer'] == 'identity' for e in privacy))
-        data = self.catalogue['schemas'][points_to_finance[0]['schema']]['properties']['data']
+        data = self.catalogue['schemas'][basis[0]['schema']]['properties']['data']
         self.assertNotIn('money', data['properties'])
-        self.assertIn('snapshot_hash', data['properties'])
+        self.assertEqual(set(data['required']), {'snapshot_id', 'period', 'rule_version', 'snapshot_hash'})
 
 class ApprovedRequirementTraceabilityTests(unittest.TestCase):
     def test_each_actual_row_of_the_five_approved_sets_is_in_the_canonical_matrix(self):

@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from service import event_signing, inbox
 
-PRODUCERS = ("advertising", "points", "events")
+PRODUCERS = ("advertising", "points", "events", "engagement")
 
 
 def keypair(key_id):
@@ -45,7 +45,16 @@ class SignedEvents:
                 "fact_set_hash": "cd" * 32, "money": {"amount": amount, "currency": currency}}
         return self.message(inbox.INVOICE_ISSUED, data, producer=options.pop("producer", "advertising"), **options)
 
-    def snapshot_event(self, snapshot_id, period_id, snapshot_hash, rule_version="points_rules_v1", **options):
+    def points_snapshot_event(self, snapshot_id, period_id, snapshot_hash, rule_version="points_rules_v1",
+                              **options):
+        """The pre-O11 Points announcement, which Finance no longer accepts (DEC-P2-27 O11)."""
         data = {"snapshot_id": str(snapshot_id), "period_id": str(period_id), "rule_version": rule_version,
                 "snapshot_hash": snapshot_hash}
-        return self.message(inbox.SNAPSHOT_FINALIZED, data, producer=options.pop("producer", "points"), **options)
+        return self.message("kolovibe.points.eligible_snapshot.finalized.v1", data,
+                            producer=options.pop("producer", "points"), **options)
+
+    def snapshot_event(self, snapshot_id, period, snapshot_hash, rule_version="qualified_views_v1", **options):
+        data = {"snapshot_id": str(snapshot_id), "period": period, "rule_version": rule_version,
+                "snapshot_hash": snapshot_hash}
+        return self.message(inbox.VIEWS_SNAPSHOT_FINALIZED, data, producer=options.pop("producer", "engagement"),
+                            **options)

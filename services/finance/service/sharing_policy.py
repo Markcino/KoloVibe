@@ -6,10 +6,15 @@ not in the database. A draft may leave a parameter null; approval refuses while 
 and the engine re-checks the same rules on every run. The 40/60 creator/platform split is a provisional owner
 direction (DEC-P2-05): it becomes usable only inside an approved version, like every other value.
 
-What is undecided is refused, not guessed. Net revenue, reserve, tax, FX, holds and the minimum allocation
-(DR-FIN-12, 14, 17, 18; AC-04, AC-05) have no implementation in the engine, so a version may only declare each of them
-explicitly not applicable with a justification code; any other value is `parameter_unsupported` until that rule is
-approved and built. The pool rounding mode is the policy's own value, from a closed list.
+What is undecided is refused, not guessed. Net revenue, reserve, tax, FX and the minimum allocation (DR-FIN-12, 14,
+18; AC-04, AC-05) have no implementation in the engine, so a version may only declare each of them explicitly not
+applicable with a justification code; any other value is `parameter_unsupported` until that rule is approved and built.
+
+DEC-P2-27 O11 approved the sandbox values of the rest: half-even pool rounding, the basis (finalized qualified views per
+creator, never Points), the shareable classes (network ads, direct ads, sponsorship; never ticket face value) and a
+30-day hold on new allocations. They come from the reviewed policy file (`policy.creator_pool_rules`), and a version
+must agree with them: the same rounding and basis, shareable classes within the approved ones, and the same hold
+(`{"hold_days": n}`). A version that disagrees, or a missing file, is refused at approval and on every run.
 
 Approval requires a submitted version, an approver who is not the author (FN-R-030), an independent accountant's
 evidence reference (DR-FIN-04) and an effective date strictly in the future. It then needs the approver's Finance grant
@@ -27,15 +32,14 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from . import money
+from . import money, policy
 from .event_signing import canonical
 from .models import REVENUE_SOURCE_CLASSES, SharingPolicyVersion
 
 ALLOCATION_METHOD = "largest_remainder_ascending_account_id"  # DEC-P2-17 principle 6; still declared per version
-NOT_APPLICABLE_ONLY = ("net_revenue_policy", "reserve_policy", "tax_policy", "fx_policy", "hold_policy",
-                       "minimum_allocation")
+NOT_APPLICABLE_ONLY = ("net_revenue_policy", "reserve_policy", "tax_policy", "fx_policy", "minimum_allocation")
 PARAMETERS = ("creator_share_bps", "platform_share_bps", "shareable_classes", "pool_rounding", "allocation_method",
-              *NOT_APPLICABLE_ONLY)
+              "allocation_basis", "hold_policy", *NOT_APPLICABLE_ONLY)
 CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
 LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")
 EVIDENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,127}")
@@ -62,6 +66,11 @@ def _valid(name, value):
         return value in money.ROUNDING_MODES
     if name == "allocation_method":
         return value == ALLOCATION_METHOD
+    if name == "allocation_basis":
+        return value in policy.CREATOR_POOL_BASES
+    if name == "hold_policy":
+        return (isinstance(value, dict) and set(value) == {"hold_days"} and type(value["hold_days"]) is int
+                and 1 <= value["hold_days"] <= 366)
     # NOT_APPLICABLE_ONLY: the only supported form names why the rule does not apply.
     return isinstance(value, dict) and set(value) == {"not_applicable"} and isinstance(value["not_applicable"], str) \
         and CODE.fullmatch(value["not_applicable"]) is not None
@@ -80,6 +89,22 @@ def check(parameters, *, complete):
     if not missing and parameters["creator_share_bps"] + parameters["platform_share_bps"] != 10000:
         raise PolicyRefused("parameter_unsupported", ["creator_share_bps", "platform_share_bps"])
     return parameters
+
+
+def agree(parameters):
+    """Refuse a complete version that disagrees with the owner-approved creator-pool values (DEC-P2-27 O11)."""
+    try:
+        rules = policy.creator_pool_rules()
+    except policy.PolicyUnavailable:
+        raise PolicyRefused("policy_file_unavailable") from None
+    differs = [name for name, ok in (
+        ("pool_rounding", parameters["pool_rounding"] == rules["rounding_mode"]),
+        ("allocation_basis", parameters["allocation_basis"] == rules["allocation_basis"]),
+        ("shareable_classes", set(parameters["shareable_classes"]) <= set(rules["shareable_source_classes"])),
+        ("hold_policy", parameters["hold_policy"] == {"hold_days": rules["allocation_hold_days"]})) if not ok]
+    if differs:
+        raise PolicyRefused("parameter_not_approved", differs)
+    return rules
 
 
 def draft(parameters, *, label, author_id):
@@ -123,7 +148,7 @@ def approve(version_id, *, approver_id, evidence_ref, effective_from, now=None):
             raise PolicyRefused("retroactive_effect")
         if content_hash(version.parameters) != version.content_hash:
             raise PolicyRefused("policy_tampered")
-        check(version.parameters, complete=True)
+        agree(check(version.parameters, complete=True))
         current = SharingPolicyVersion.objects.select_for_update().filter(
             environment=version.environment, status=SharingPolicyVersion.Status.APPROVED).first()
         if current is not None and effective_from <= current.effective_from:
@@ -170,4 +195,6 @@ def active_parameters(version, now):
         raise PolicyRefused("policy_not_in_force")  # superseded, or not the version this instant falls in
     if content_hash(version.parameters) != version.content_hash:
         raise PolicyRefused("policy_tampered")
-    return check(version.parameters, complete=True)
+    parameters = check(version.parameters, complete=True)
+    agree(parameters)
+    return parameters
