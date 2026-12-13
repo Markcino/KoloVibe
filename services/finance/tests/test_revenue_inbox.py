@@ -6,7 +6,7 @@ from pathlib import Path
 from django.db import DatabaseError, IntegrityError, transaction
 from django.test import override_settings
 from service import event_signing, inbox, policy
-from service.models import InboxEvent, Journal, PointsSnapshot, Posting, RevenueRecord
+from service.models import InboxEvent, Journal, PointsSnapshot, Posting, RevenueRecord, ViewsSnapshot
 
 from .signing import SignedEvents
 from .support import LedgerTestCase
@@ -22,7 +22,7 @@ class SharedSigningCodeTests(LedgerTestCase):
 
 class RevenueRecordTests(SignedEvents, LedgerTestCase):
     def counts(self):
-        return InboxEvent.objects.count(), RevenueRecord.objects.count(), PointsSnapshot.objects.count()
+        return InboxEvent.objects.count(), RevenueRecord.objects.count(), ViewsSnapshot.objects.count()
 
     def test_a_signed_invoice_creates_one_recorded_revenue_record_and_posts_nothing(self):
         message = self.invoice("12.34")
@@ -122,10 +122,17 @@ class InboxAuthorizationTests(SignedEvents, LedgerTestCase):
     def test_a_message_signed_for_another_service_is_refused(self):
         self.assertRefused(self.invoice(audience="events"))
 
-    def test_only_advertising_may_send_an_invoice_and_only_points_a_snapshot(self):
+    def test_only_advertising_may_send_an_invoice_and_only_engagement_a_views_snapshot(self):
         self.assertRefused(self.invoice(producer="events"))
         self.assertRefused(self.invoice(producer="points"))
-        self.assertRefused(self.snapshot_event(uuid.uuid4(), uuid.uuid4(), "ab" * 32, producer="advertising"))
+        self.assertRefused(self.snapshot_event(uuid.uuid4(), "2026-11", "ab" * 32, producer="advertising"))
+        self.assertRefused(self.snapshot_event(uuid.uuid4(), "2026-11", "ab" * 32, producer="points"))
+
+    def test_a_points_snapshot_is_no_longer_accepted_as_a_basis(self):
+        """DEC-P2-27 O11: the allocation basis is qualified views per creator, never Points."""
+        with self.assertRaises(event_signing.UnverifiedEvent):
+            inbox.receive(*self.points_snapshot_event(uuid.uuid4(), uuid.uuid4(), "ab" * 32))
+        self.assertEqual((InboxEvent.objects.count(), PointsSnapshot.objects.count()), (0, 0))
 
     def test_a_producer_cannot_sign_in_another_producers_name(self):
         self.assertRefused(self.invoice(signer="events"))
@@ -146,15 +153,24 @@ class InboxAuthorizationTests(SignedEvents, LedgerTestCase):
 
 class SnapshotAnnouncementTests(SignedEvents, LedgerTestCase):
     def test_a_signed_snapshot_is_recorded_once_and_can_never_be_restated(self):
-        snapshot, period = uuid.uuid4(), uuid.uuid4()
+        snapshot, period = uuid.uuid4(), "2026-11"
         message = self.snapshot_event(snapshot, period, "ab" * 32)
         self.assertEqual(inbox.receive(*message), "accepted")
         self.assertEqual(inbox.receive(*message), "replayed")
         self.assertEqual(inbox.receive(*self.snapshot_event(snapshot, period, "ab" * 32)), "duplicate")
         with self.assertRaises(inbox.EventConflict):
             inbox.receive(*self.snapshot_event(snapshot, period, "cd" * 32))
-        stored = PointsSnapshot.objects.get()
-        self.assertEqual((stored.period_id, stored.rule_version, stored.snapshot_hash),
-                         (period, "points_rules_v1", "ab" * 32))
+        stored = ViewsSnapshot.objects.get()
+        self.assertEqual((stored.period, stored.rule_version, stored.snapshot_hash),
+                         (period, "qualified_views_v1", "ab" * 32))
         with self.assertRaises((IntegrityError, DatabaseError)), transaction.atomic():
-            PointsSnapshot.objects.filter(pk=snapshot).update(snapshot_hash="cd" * 32)
+            ViewsSnapshot.objects.filter(pk=snapshot).update(snapshot_hash="cd" * 32)
+
+    def test_one_finalized_snapshot_per_month_and_a_malformed_month_is_refused(self):
+        inbox.receive(*self.snapshot_event(uuid.uuid4(), "2026-11", "ab" * 32))
+        with self.assertRaises(inbox.EventConflict):
+            inbox.receive(*self.snapshot_event(uuid.uuid4(), "2026-11", "ab" * 32))
+        for month in ("2026-13", "2026-1", "26-11", "2026-11-01", 202611):
+            with self.subTest(month=month), self.assertRaises(inbox.InvalidEvent):
+                inbox.receive(*self.snapshot_event(uuid.uuid4(), month, "ab" * 32))
+        self.assertEqual(ViewsSnapshot.objects.count(), 1)

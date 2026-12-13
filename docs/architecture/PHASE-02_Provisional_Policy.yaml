@@ -50,10 +50,16 @@ finance:
   separate_currency_pools: true
   ticket_face_value_creator_shareable: false
   eligible_revenue: recognized, collected and reconciled only; unverified revenue is never allocated
-  points_role: immutable non-cash allocation weights only
+  points_role: non-cash; never money and never the creator-pool allocation basis (DEC-P2-27 O11)
   journal: append-only; corrections by reversal and correction runs
   independent_accounting_review_required_before_implementation: true
-  rounding_mode: null
+  rounding_mode: half_even
+  allocation_basis: finalized_qualified_views_per_creator
+  creator_shareable_source_classes: [network_advertising, direct_advertising, sponsorship]
+  allocation_hold_days: 30
+  statements: in_app_only
+  creator_pool_values_reference: DEC-P2-27 O11 sandbox values (issue 314); production values require the independent
+    accounting review (EA-01)
   tax_policy: null
   fx_source_and_rate: null
   reserve_policy: null
@@ -218,7 +224,9 @@ remaining_approval_gates:
 dec_p2_27:
   decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-27, 12 December 2026)
   status: Owner-approved values, not yet in live keys unless noted; each implementation PR moves the values it uses
-    into the live keys above, with tests. Moved so far - shared_images (O7, issue 384). Values marked starting are
+    into the live keys above, with tests. Moved so far - shared_images (O7, issue 384); finance_sandbox (O11, issue
+    314) into finance.rounding_mode, allocation_basis, creator_shareable_source_classes, allocation_hold_days and
+    statements. Values marked starting are
     confirmed against staging measurements before production.
   production_enforcement: false
   release_scope:
