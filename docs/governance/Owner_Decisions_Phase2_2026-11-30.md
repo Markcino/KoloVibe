@@ -351,3 +351,19 @@ On 13 December 2026 the owner, Mark Allen Gbalazeh, answered two decision cards 
 - The collector (for example Grafana Alloy) is a new production component. It is resource-bounded within the DEC-P2-20 node envelopes and reviewed in the production readiness review (#164).
 
 **What this record does not do.** It changes no Phase 2 verdict. It connects nothing, creates no account, changes no staging or AWS resource and authorizes no production deployment or spend. Alert thresholds, escalation policy and the on-call contact remain open.
+
+## DEC-P2-31 — Time-limited acceptance of High FFmpeg scan findings (18 December 2026)
+
+On 18 December 2026 the CI image scan of the media worker started failing on `main` and on every pull request. Grype reported 10 High findings in Alpine's `ffmpeg 9.1-r0` (CVE-2026-151019, -151021, -151025, -151029, -151034, -151035, -151036, -151040, -151041 and -151042) and listed no fixed version. At 22:23 UTC, in the C1 core-features thread, the owner, Mark Allen Gbalazeh, answered "yes, i accept" to accepting that risk until a fix ships. This records his choice as product owner under DEC-P2-01. It is not independent security assurance.
+
+| Item | Value |
+| --- | --- |
+| Scope | Exactly the 10 CVE ids above, on exactly `ffmpeg` version `9.1-r0`, type `apk`. Any other finding, FFmpeg version or new CVE still fails the scan |
+| Rules | `.grype.yaml`, one exact rule per CVE. The scan gate itself (`fail-build: true`, `severity-cutoff: high`) is unchanged |
+| Evidence | [`infra/docker/ffmpeg/risk-acceptance-2026-12-18.json`](../../infra/docker/ffmpeg/risk-acceptance-2026-12-18.json), taken from CI run 50366576089 |
+| Expiry | 1 January 2027. `scripts/test_ffmpeg_risk_acceptance.py` fails CI on and after that date until the rules are removed or the owner renews the acceptance |
+| Compensating controls | The minimal FFmpeg build (no network, short decoder and encoder allowlist) stays enforced against the built binary in CI. FFmpeg processes only creator uploads inside the worker. Media processing is not deployed to production |
+
+**Follow-up.** Remove the rules as soon as Alpine ships a fixed `ffmpeg`, or as soon as research shows that the affected components are absent from the minimal build (the method of the retired 19 November exceptions). The 1 January 2027 date was set by Claude as a short review date and is the owner's to change. The components behind these CVEs were not researched for this record.
+
+**What this record does not do.** It changes no Phase 2 verdict, deploys nothing and accepts no other finding.
