@@ -3817,6 +3817,7 @@ audit_http:
   producers:
     identity:
     - account.administrator_role_granted
+    - account.consent_changed
     - account.creator_candidate_looked_up
     - account.creator_role_granted
     - account.deactivated
