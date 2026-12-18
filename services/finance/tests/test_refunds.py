@@ -32,7 +32,7 @@ REFUND_TEMPLATE = {"book": "sandbox-test", "kind": "ticket_refund", "template": 
     {"account": "4100", "side": "debit", "amount": "platform_fee"},
     {"account": "1200", "side": "credit", "amount": "refund_total"},
 ]}
-REASONS = ["changed_plans", "event_cancelled"]
+REASONS = ["changed_plans", "event_cancelled", "not_admitted"]
 POLICY = {**PAYMENT_POLICY, "refund_reason_codes": REASONS,
           "business_event_templates": {**PAYMENT_POLICY["business_event_templates"], refunds.TEMPLATE: REFUND_TEMPLATE}}
 PATH = "/internal/finance/refund-requests"
@@ -274,6 +274,21 @@ class RefundSettlementTests(RefundMixin, PaymentTestCase):
             refunds.settle(refund.id, "failed")
         self.assertEqual(raised.exception.code, "refund_settled")
         self.assertEqual((Journal.objects.count(), RefundFact.objects.count()), (2, 1))
+
+    def test_a_dispute_refund_is_priced_like_a_buyer_request_and_keeps_the_fee(self):
+        payment = self.paid()
+        status, view = self.refund(self.ask(payment, [self.a1], kind="dispute", reason="not_admitted"))
+        self.assertEqual((status, view["kind"], view["money"]), (202, "dispute", {"amount": "10.00", "currency": "USD"}))
+        refund = Refund.objects.get()
+        self.assertEqual((refund.kind, refund.reason_code, refund.platform_fee_minor), ("dispute", "not_admitted", 0))
+
+    def test_a_dispute_refund_can_never_carry_the_fee(self):
+        payment = self.paid()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Refund.objects.create(id=uuid.uuid4(), payment=payment, order_id=payment.order_id, kind="dispute",
+                                  reason_code="not_admitted", policy_id=uuid.uuid4(), request_hash="a" * 64,
+                                  currency="USD", amount_minor=1292, organizer_payable_minor=1000,
+                                  platform_fee_minor=292)
 
     def test_a_buyer_refund_posts_no_fee_line(self):
         payment = self.paid()

@@ -228,6 +228,7 @@ class Refund(models.Model):
     class Kind(models.TextChoices):
         BUYER_REQUEST = "buyer_request", "Buyer request"
         EVENT_CANCELLATION = "event_cancellation", "Event cancellation"
+        DISPUTE = "dispute", "Dispute"
 
     id = models.UUIDField(primary_key=True)
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
@@ -251,15 +252,15 @@ class Refund(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=Q(state__in=["created", "settled", "failed"]), name="fin_refund_state"),
-            models.CheckConstraint(condition=Q(kind__in=["buyer_request", "event_cancellation"]),
+            models.CheckConstraint(condition=Q(kind__in=["buyer_request", "event_cancellation", "dispute"]),
                                    name="fin_refund_kind"),
             models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_refund_sandbox_only"),
             models.CheckConstraint(
                 condition=Q(amount_minor__gt=0, organizer_payable_minor__gte=0, platform_fee_minor__gte=0,
                             amount_minor=F("organizer_payable_minor") + F("platform_fee_minor")),
                 name="fin_refund_split"),
-            # O2: a buyer request never returns the platform fee.
-            models.CheckConstraint(condition=~Q(kind="buyer_request") | Q(platform_fee_minor=0),
+            # O2: a buyer request never returns the platform fee; no owner decision returns it on a dispute either.
+            models.CheckConstraint(condition=~Q(kind__in=["buyer_request", "dispute"]) | Q(platform_fee_minor=0),
                                    name="fin_refund_buyer_keeps_fee"),
             models.CheckConstraint(condition=Q(state="settled", journal__isnull=False, settled_at__isnull=False)
                                    | (~Q(state="settled") & Q(journal__isnull=True)), name="fin_refund_journal"),

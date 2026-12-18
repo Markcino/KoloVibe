@@ -91,6 +91,7 @@ class Migration(migrations.Migration):
                         choices=[
                             ("buyer_request", "Buyer request"),
                             ("event_cancellation", "Event cancellation"),
+                            ("dispute", "Dispute"),
                         ],
                         max_length=18,
                     ),
@@ -205,7 +206,7 @@ class Migration(migrations.Migration):
             model_name="refund",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    ("kind__in", ["buyer_request", "event_cancellation"])
+                    ("kind__in", ["buyer_request", "event_cancellation", "dispute"])
                 ),
                 name="fin_refund_kind",
             ),
@@ -240,7 +241,7 @@ class Migration(migrations.Migration):
             model_name="refund",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    models.Q(("kind", "buyer_request"), _negated=True),
+                    models.Q(("kind__in", ["buyer_request", "dispute"]), _negated=True),
                     ("platform_fee_minor", 0),
                     _connector="OR",
                 ),
