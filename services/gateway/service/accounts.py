@@ -74,6 +74,9 @@ def _invoke(path, data, success_statuses, *, max_response=MAX_RESPONSE):
             from .notifications import CODES
             if result.get("code") in CODES:
                 payload["code"] = result["code"]
+        if (error.code == 409 and path == "/internal/auth/consents"
+                and result.get("code") == "consent_version_outdated"):
+            payload["code"] = "consent_version_outdated"
         if (error.code == 409 and path in ("/internal/auth/register", "/internal/auth/legal")
                 and result.get("code") == "legal_version_outdated"):
             payload["code"] = "legal_version_outdated"
