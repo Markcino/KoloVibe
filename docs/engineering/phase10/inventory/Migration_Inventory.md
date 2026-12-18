@@ -1,6 +1,6 @@
 # Database migration inventory (generated)
 
-130 migration files across all 12 application services and the console. File presence is not evidence of migration application, database isolation, drift checks or acceptance. The PostgreSQL checks include `scripts/test_postgres_foundations.py`, `scripts/test_business_postgres.py`, `scripts/test_finance_postgres.py` and `scripts/test_events_postgres.py`; consult exact-revision CI and runtime records for results.
+131 migration files across all 12 application services and the console. File presence is not evidence of migration application, database isolation, drift checks or acceptance. The PostgreSQL checks include `scripts/test_postgres_foundations.py`, `scripts/test_business_postgres.py`, `scripts/test_finance_postgres.py` and `scripts/test_events_postgres.py`; consult exact-revision CI and runtime records for results.
 
 | Service | Count | Migrations in order |
 | --- | --- | --- |
@@ -15,5 +15,5 @@
 | business | 9 | 0001 initial, 0002 internal_nonce, 0003 verification, 0004 profiles, 0005 listings, 0006 inquiries, 0007 reviews, 0008 message_ledgers, 0009 ownership_transfer_and_closure |
 | finance | 11 | 0001 initial, 0002 internal_nonce, 0003 append_only_ledger, 0004 business_event_inbox, 0005 sandbox_payments, 0006 revenue_records_and_allocation, 0007 payment_fact_outbox_index, 0008 provider_contract_reconciliation, 0010 reconciliation_day_lock, 0011 privacy_message_ledgers, 0012 views_basis_and_allocation_period |
 | events | 14 | 0001 initial, 0002 internal_nonce, 0003 organizer_verification, 0004 venues_and_event_drafts, 0005 event_review_decisions, 0006 event_enforcement, 0007 event_listings, 0008 ticket_types_and_reservations, 0009 orders, 0010 tickets_and_checkin, 0011 dead_letter_replay_evidence, 0012 privacy_message_ledgers, 0013 ticket_revocation_and_key_use, 0014 refunds |
-| advertising | 8 | 0001 initial, 0002 internal_nonce, 0003 advertiser_verification, 0004 campaigns_creatives, 0005 creativeappeal_creativeappealdecision_and_more, 0006 privacy_message_ledgers, 0007 ad_decisions, 0008 ad_measurement |
+| advertising | 9 | 0001 initial, 0002 internal_nonce, 0003 advertiser_verification, 0004 campaigns_creatives, 0005 creativeappeal_creativeappealdecision_and_more, 0006 privacy_message_ledgers, 0007 ad_decisions, 0008 ad_measurement, 0009 sandbox_billing |
 | web (console) | 1 | 0001 initial |
