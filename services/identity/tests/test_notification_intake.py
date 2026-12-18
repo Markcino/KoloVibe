@@ -194,7 +194,9 @@ class IntakeTests(TestCase):
         row = self.row(self.person)
         self.receive(self.answer([row]))
         self.device()
-        now = timezone.now().replace(hour=22, minute=30, second=0, microsecond=0)
+        # Tomorrow at 22:30, so the dispatch time is inside quiet hours and always after the row was created, whatever
+        # the time of day the test runs (today's 22:30 is in the past after 22:30 UTC, and nothing is due yet).
+        now = (timezone.now() + timedelta(days=1)).replace(hour=22, minute=30, second=0, microsecond=0)
         NotificationPreferences.objects.create(account=self.person, quiet_hours={
             "enabled": True, "timezone": "UTC", "start": "22:00", "end": "07:00"})
         providers = Mock()

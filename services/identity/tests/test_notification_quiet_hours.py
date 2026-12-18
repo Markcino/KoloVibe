@@ -53,7 +53,8 @@ class QuietWindowTests(SimpleTestCase):
 class QuietDeliveryTests(Base):
     def setUp(self):
         super().setUp()
-        self.now = timezone.now().replace(hour=22, minute=30, second=0, microsecond=0)
+        # Tomorrow at 22:30: inside quiet hours and after every row the test creates, at any time of day.
+        self.now = (timezone.now() + timedelta(days=1)).replace(hour=22, minute=30, second=0, microsecond=0)
         self.providers = notification_providers_for(Push(), Email())
         self.prefs = NotificationPreferences.objects.create(account=self.person, quiet_hours={
             "enabled": True, "timezone": "UTC", "start": "22:00", "end": "07:00"})
