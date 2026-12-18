@@ -4,22 +4,45 @@ Consent is opt-in per purpose and off by default: `ads_delivery` before any spon
 `ads_measurement` before an impression or click report is accepted. A person without the purpose sees no sponsored
 item, and withdrawal takes effect on the next request because the state is read for every request, never cached.
 
-Identity is the consent authority (GD-06; DOC-205 `x-governance.consent-authority`). Its purpose-bound record
-(`P2ConsentState`) is planned, not built, and its purpose enum does not yet carry the two advertising purposes. So no
-reader is wired: `READER` is None and every check answers "not granted". This is the DR-AD-07 rule: until the consent
-source exists, no ad decision and no measurement report is accepted for anyone. Wiring a reader is a reviewed code
-change together with the Identity record; nothing in a request, an environment variable or the policy file can stand
-in for it, and the client's own claim of consent is never evidence.
+Identity is the consent authority (GD-06; DOC-205 `x-governance.consent-authority`). `READER` asks Identity's
+purpose-limited read (`POST /internal/consents/advertising`) over the signed, TLS-verified internal client: one
+account, one advertising purpose, and only `granted` and the wording revision come back. Nothing in a request, an
+environment variable or the policy file can stand in for it, and the client's own claim of consent is never evidence.
 
 A reader is a callable `(account_id, purpose) -> {"granted": bool, "version": int | None}`. Any other answer, and any
-error it raises, counts as not granted (fail closed).
+error it raises (Identity unreachable, no peer configured, a refused or malformed answer), counts as not granted
+(fail closed): DR-AD-07, no ad decision and no measurement report without a positive answer from Identity.
 """
+import json
+
+from .internal_client import signed_internal_request
 
 PURPOSES = ("ads_delivery", "ads_measurement")
 DELIVERY, MEASUREMENT = PURPOSES
 
-# The Identity purpose-consent reader. None until the Identity record is built and reviewed (see the module docstring).
-READER = None
+IDENTITY_PATH = "/internal/consents/advertising"
+MAX_ANSWER = 1024
+
+
+def identity_reader(account_id, purpose):
+    """Identity's answer for one account and purpose, checked exactly; raises on anything unexpected."""
+    payload = json.dumps({"account_id": str(account_id), "purpose": purpose}, separators=(",", ":")).encode()
+    with signed_internal_request("identity", IDENTITY_PATH, method="POST", payload=payload) as response:
+        status = response.status
+        raw = response.read(MAX_ANSWER + 1)
+    if status != 200 or len(raw) > MAX_ANSWER:
+        raise ValueError("Unexpected consent answer")
+    answer = json.loads(raw)
+    if (not isinstance(answer, dict) or set(answer) != {"account_id", "purpose", "granted", "version"}
+            or answer["account_id"] != str(account_id) or answer["purpose"] != purpose
+            or type(answer["granted"]) is not bool
+            or not (answer["version"] is None or (type(answer["version"]) is int and answer["version"] >= 1))):
+        raise ValueError("Unexpected consent answer")
+    return {"granted": answer["granted"], "version": answer["version"]}
+
+
+# The Identity purpose-consent reader (see the module docstring).
+READER = identity_reader
 
 
 def granted(account_id, purpose, version=None):
