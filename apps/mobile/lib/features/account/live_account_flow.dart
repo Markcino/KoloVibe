@@ -10,6 +10,8 @@ import '../../shared/widgets/kolo_components.dart';
 import '../system/system_ui.dart';
 import '../creators/creator_shell.dart';
 import 'live_account_repository.dart';
+import 'live_profile_photo_repository.dart';
+import 'profile_photo_sheet.dart';
 import '../legal/legal_screens.dart';
 import '../legal/live_legal_repository.dart';
 
@@ -907,13 +909,17 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Profile photos are not available yet. Photo moderation policy is pending.',
-                        ),
-                      ),
-                    ),
+                    onPressed: user == null
+                        ? null
+                        : () => showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              showDragHandle: true,
+                              builder: (_) => ProfilePhotoSheet(
+                                  repository: LiveProfilePhotoRepository(
+                                      widget.account),
+                                  accountId: user!.id),
+                            ),
                     child: Text(
                         id == 13 ? 'Add a photo · Optional' : 'Change photo',
                         style: KoloVibeText.body(13,
