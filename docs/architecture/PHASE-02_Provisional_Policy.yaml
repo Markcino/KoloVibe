@@ -92,6 +92,16 @@ events:
   refund_second_approver_above_minor:
     USD: 10000
     LRD: 2000000
+  # DEC-P2-30 P4 and P5 (13 December 2026; DR-EV-25 to DR-EV-28, issue 319 slice B), with the DEC-P2-27 O2 dispute
+  # outcomes and target: moved with services/events/service/disputes.py, refunds.py and tickets.py.
+  events_refunds_policy_version: events_refunds_2026_12
+  refund_request_reason_codes: [cannot_attend, event_changed, duplicate_purchase, other]
+  refund_review_outcome_codes: [within_terms, organizer_exception, outside_terms, fraud_suspected]
+  dispute_reason_codes: [not_admitted, not_as_described, charged_incorrectly, other]
+  dispute_outcomes: [dismiss, refund, reinstate]
+  dispute_target_days: 14
+  organizer_single_ticket_revocation: false
+  ticket_revocation_staff_grant: fraud_review
 advertising:
   mode: test
   formats:
@@ -356,7 +366,8 @@ dec_p2_27:
 dec_p2_30:
   decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-30, 13 December 2026)
   status: Owner-approved sandbox values, not yet in live keys unless noted; each implementation PR moves the values it
-    uses into the live keys above, with tests.
+    uses into the live keys above, with tests. Moved so far - events_refunds and events_ticket_revocation (P4, P5) into
+    events (issue 319 slice B).
   production_enforcement: false
   advertising_delivery:
     decision_ttl_seconds: 300
