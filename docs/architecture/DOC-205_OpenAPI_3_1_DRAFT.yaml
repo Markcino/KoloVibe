@@ -50848,6 +50848,14 @@ x-financial-integrity:
     Complete ordered digest-verified input, zero weight/missing policy refuses allocation. Half-even pool rounding
     with largest remainder; network ads, direct ads and sponsorship only; 30-day hold on new allocations (sandbox
     values; EA-01 before production).'
+  authority_and_periods: 'DEC-P2-30 P6 and P7 (domain layer only; the /admin/finance routes stay planned): the eight
+    Finance grants are Finance-owned records held by named MFA administrators under step-up; each grant change takes
+    a request and a decision by two different administrators, neither the subject; exclusive grants are refused at
+    request, approval and every action; payees hold no grant; sandbox grants only. Calendar-month UTC periods close
+    once, no earlier than 5 days after month end, requested by a fin_preparer and approved by a different
+    fin_approver; a closed period accepts no posting. Payee eligibility: active, not restricted or suspended, 18 or
+    over, verified email, creator agreement accepted, Liberia (LR) during the pilot; no currency conversion and no
+    Points input. Payouts stay disabled (DR-FIN-18, DR-FIN-19).'
   recognition: Only recognized, collected, reconciled and policy-shareable revenue funds pool; ticket face value
     is organizer liability. Fees, taxes, reserves, recognition timing and tolerances need independent approved policy,
     not arbitrary defaults.

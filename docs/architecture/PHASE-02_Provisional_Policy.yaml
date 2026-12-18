@@ -60,6 +60,20 @@ finance:
   statements: in_app_only
   creator_pool_values_reference: DEC-P2-27 O11 sandbox values (issue 314); production values require the independent
     accounting review (EA-01)
+  # DEC-P2-30 P6 and P7 (13 December 2026; DR-FIN-05 to 07, 10, 13, 16, 41; issue 314): moved with
+  # services/finance/service/authority.py, periods.py and eligibility.py. The Finance policy file carries the same
+  # values as `finance_authority`, `finance_periods` and `payee_eligibility`. Payouts stay disabled (DR-FIN-18/19 open).
+  finance_grants: [fin_preparer, fin_approver, fin_releaser, fin_reconciler, fin_policy_author, fin_policy_approver,
+    fin_auditor, fin_fraud]
+  finance_grant_holders: named_administrators_with_mfa_and_step_up
+  finance_grant_change_administrators: 2
+  book_guard: sandbox_and_live_books_separate
+  period: calendar_month_utc
+  period_close_lag_days: 5
+  period_close_by: [fin_preparer, fin_approver]
+  eligible_creator: [active, not_restricted_or_suspended, age_18_or_over, verified_email, creator_agreement_accepted]
+  eligible_jurisdiction_pilot: [LR]
+  currency_conversion: none
   tax_policy: null
   fx_source_and_rate: null
   reserve_policy: null
@@ -353,7 +367,10 @@ dec_p2_27:
 dec_p2_30:
   decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-30, 13 December 2026)
   status: Owner-approved sandbox values, not yet in live keys unless noted; each implementation PR moves the values it
-    uses into the live keys above, with tests.
+    uses into the live keys above, with tests. Moved so far - finance_authority (P6) and finance_periods_and_eligibility
+    (P7, issue 314) into finance.finance_grants, finance_grant_holders, finance_grant_change_administrators,
+    book_guard, period, period_close_lag_days, period_close_by, eligible_creator, eligible_jurisdiction_pilot and
+    currency_conversion.
   production_enforcement: false
   advertising_delivery:
     decision_ttl_seconds: 300

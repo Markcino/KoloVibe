@@ -45,7 +45,12 @@ TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_postin
             ("service_allocationrunrevenue", "finance_service_allocationrunrevenue_append_only"),
             ("service_viewssnapshot", "finance_service_viewssnapshot_append_only"),
             ("service_viewssnapshotload", "finance_service_viewssnapshotload_append_only"),
-            ("service_viewssnapshotrow", "finance_service_viewssnapshotrow_append_only")}
+            ("service_viewssnapshotrow", "finance_service_viewssnapshotrow_append_only"),
+            # DEC-P2-30 P6 and P7 (#314): grant changes, grants and the two-person period close (0013).
+            *{(table, f"finance_{table}_append_only") for table in (
+                "service_financegrantchange", "service_financegrantdecision", "service_financegrant",
+                "service_financegrantrevocation", "service_periodcloserequest", "service_periodcloseapproval",
+                "service_financeauthorityaudit")}}
 
 
 def tests():
