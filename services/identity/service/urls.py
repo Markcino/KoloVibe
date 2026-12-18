@@ -3,7 +3,7 @@ from django.http import JsonResponse
 from .health import liveness
 from . import accounts
 from .mfa import verify_mfa
-from . import (account_lookup, account_standing, avatar_authority, event_replay, legal, moderator_invitations,
+from . import (account_lookup, account_standing, avatar_authority, consents, event_replay, legal, moderator_invitations,
                notifications, privacy_review, profile_photo_review, profile_photos, step_up)
 from .preferences_privacy import preferences, privacy_recovery, privacy_requests
 
@@ -25,6 +25,9 @@ urlpatterns = [
     path("internal/auth/reauthenticate", accounts.reauthenticate, name="internal-reauthenticate"),
     path("internal/auth/legal/document", legal.document, name="internal-legal-document"),
     path("internal/auth/legal", legal.manage, name="internal-legal"),
+    # DOC-205 P2ConsentState: the person's own purpose consents (Gateway), and Advertising's purpose-limited read.
+    path("internal/auth/consents", consents.manage, name="internal-consents"),
+    path("internal/consents/advertising", consents.advertising_read, name="internal-consents-advertising"),
     path("internal/auth/step-up", step_up.issue, name="internal-step-up"),
     path("internal/auth/step-up/consume", step_up.consume, name="internal-step-up-consume"),
     path("internal/auth/event-replay/start", event_replay.start, name="internal-event-replay-start"),

@@ -436,6 +436,30 @@ class MarketingConsentEvent(models.Model):
         indexes = [models.Index(fields=["account", "recorded_at"], name="marketing_consent_lookup")]
 
 
+class ConsentRecord(models.Model):
+    """DOC-205 `P2ConsentState` (DEC-P2-24, DEC-P2-27 O5): each grant or withdrawal of one consent purpose.
+
+    Identity sets every field: the id is the evidence id, `version` and `wording_hash` name the exact published
+    wording the person saw, and `source` says which door wrote it. The latest row per account and purpose is the
+    current state; none means not granted. Append-only (database trigger)."""
+
+    class Source(models.TextChoices):
+        CONSENT_API = "consent_api", "Consent API"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="consent_records")
+    purpose = models.CharField(max_length=32)
+    version = models.CharField(max_length=40)
+    revision = models.PositiveIntegerField()
+    granted = models.BooleanField()
+    wording_hash = models.CharField(max_length=64)
+    source = models.CharField(max_length=40, choices=Source.choices)
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["account", "purpose", "recorded_at"], name="consent_record_lookup")]
+
+
 class AccessExport(models.Model):
     """The assembled copy of a person's data for an approved access request (Decision C, mandate 3.3).
 
