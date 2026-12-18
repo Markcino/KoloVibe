@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -208,9 +209,6 @@ class LiveProfilePhotoRepository {
 
   static String _key() {
     final random = Random.secure();
-    const alphabet =
-        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-    return List.generate(32, (_) => alphabet[random.nextInt(alphabet.length)])
-        .join();
+    return base64Url.encode(List<int>.generate(24, (_) => random.nextInt(256)));
   }
 }
