@@ -1,0 +1,128 @@
+version: "3.8"
+# KoloVibe production collector (Grafana Alloy) for Grafana Cloud Free (DEC-P2-29). Candidate; NOT approved,
+# NOT deployed. Deploying it is a production change under the readiness review (#164) and an approved plan.
+#
+#   docker stack deploy -c infra/observability/stack.yml kolovibe-observability
+#
+# Metrics only. Log shipping (stack.logs.yml) and traces (stack.traces.yml) are separate overrides that refuse to
+# deploy until the #136 (EA-03) privacy clearance is named. The application stack is not edited by this file.
+#
+# Every endpoint, account id and token is an external Swarm secret created by the owner with printf '%s' (no
+# trailing newline); none is in this repository. The image must be pinned by digest at deploy time.
+#
+# Resource limits are delegated technical defaults sized to stay inside the DEC-P2-20 node envelopes; they are
+# not measurements. Change them only with evidence from the load tests (infra/loadtest) or the readiness review.
+#
+# Security note for #164: alloy-node mounts the Docker socket read-only to discover containers and read their
+# logs. A read-only bind does not restrict the Docker API, so this is root-equivalent on the node. The service
+# publishes no port, runs no shell entrypoint and has no other writable mount than its own data volume.
+
+x-alloy-image: &alloy-image "${KOLOVIBE_ALLOY_IMAGE:?set a digest-pinned grafana/alloy image (grafana/alloy:v1.x@sha256:...)}"
+
+x-common-environment: &common-environment
+  KOLOVIBE_CLUSTER_LABEL: "${KOLOVIBE_CLUSTER_LABEL:?owner value: short cluster label}"
+x-metrics-secrets: &metrics-secrets
+  - kolovibe_grafana_metrics_url
+  - kolovibe_grafana_metrics_user
+  - kolovibe_grafana_metrics_token
+
+services:
+  alloy-node:
+    image: *alloy-image
+    command: ["run", "--server.http.listen-addr=127.0.0.1:12345", "--storage.path=/var/lib/alloy/data", "--stability.level=generally-available", "/etc/alloy"]
+    environment:
+      <<: *common-environment
+      KOLOVIBE_STACK_NAMESPACE: "${KOLOVIBE_STACK_NAMESPACE:?owner value: the application stack name}"
+      KOLOVIBE_NODE_LABEL: "{{.Node.Hostname}}"
+    configs:
+      - source: alloy_node
+        target: /etc/alloy/node.alloy
+    secrets: *metrics-secrets
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${KOLOVIBE_TEXTFILE_DIR:-/var/lib/kolovibe/textfile}:/host/textfile:ro
+      - alloy-node-data:/var/lib/alloy/data
+    deploy:
+      mode: global
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+        reservations:
+          memory: 128M
+      restart_policy:
+        condition: any
+        delay: 10s
+      update_config:
+        order: stop-first
+        failure_action: rollback
+
+  alloy-cluster:
+    image: *alloy-image
+    command: ["run", "--server.http.listen-addr=127.0.0.1:12345", "--storage.path=/var/lib/alloy/data", "--stability.level=generally-available", "/etc/alloy"]
+    environment:
+      <<: *common-environment
+      KOLOVIBE_RABBITMQ_TASKS_DNS: "${KOLOVIBE_RABBITMQ_TASKS_DNS:?owner value: tasks.<stack>_rabbitmq}"
+      KOLOVIBE_PROBE_EDGE_URL: "${KOLOVIBE_PROBE_EDGE_URL:?owner value: https://<public API host>/health/live}"
+      KOLOVIBE_PROBE_ORIGIN_URL: "${KOLOVIBE_PROBE_ORIGIN_URL:?owner value: https://<origin Nginx>/health/live}"
+    configs:
+      - source: alloy_cluster
+        target: /etc/alloy/cluster.alloy
+    secrets:
+      - kolovibe_grafana_metrics_url
+      - kolovibe_grafana_metrics_user
+      - kolovibe_grafana_metrics_token
+      - kolovibe_alloy_pg_primary_dsn
+      - kolovibe_alloy_pg_standby_dsn
+    networks:
+      - observability
+    volumes:
+      - alloy-cluster-data:/var/lib/alloy/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+        reservations:
+          memory: 128M
+      restart_policy:
+        condition: any
+        delay: 10s
+      update_config:
+        order: stop-first
+        failure_action: rollback
+
+configs:
+  alloy_node:
+    file: ./alloy/node.alloy
+  alloy_cluster:
+    file: ./alloy/cluster.alloy
+
+secrets:
+  kolovibe_grafana_metrics_url:
+    external: true
+  kolovibe_grafana_metrics_user:
+    external: true
+  kolovibe_grafana_metrics_token:
+    external: true
+  kolovibe_alloy_pg_primary_dsn:
+    external: true
+  kolovibe_alloy_pg_standby_dsn:
+    external: true
+
+networks:
+  # The application stack's internal overlay that reaches PostgreSQL and the broker. Its name is an owner value
+  # fixed by the production stack, which this file does not edit.
+  observability:
+    external: true
+    name: "${KOLOVIBE_INTERNAL_NETWORK:?owner value: the attachable internal overlay network}"
+volumes:
+  alloy-node-data:
+  alloy-cluster-data:

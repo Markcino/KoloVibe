@@ -1,0 +1,316 @@
+// KoloVibe production collector, per node (Swarm global service `alloy-node`).
+//
+// Destination: Grafana Cloud Free (DEC-P2-29). Metrics only by default. Log shipping and traces live in
+// modules/ and are NOT mounted by the default stack: production log shipping stays off until the #136 (EA-03)
+// cross-border privacy review clears, and traces fall under the same review because spans carry request data.
+//
+// Everything environment-specific is read from a Docker Swarm secret file or an environment variable that the
+// stack sets from an owner value. Nothing here is a real endpoint, account id or token.
+//   /run/secrets/kolovibe_grafana_metrics_url    Grafana Cloud Prometheus remote-write URL (owner value)
+//   /run/secrets/kolovibe_grafana_metrics_user   Grafana Cloud Prometheus instance id (owner value)
+//   /run/secrets/kolovibe_grafana_metrics_token  Grafana Cloud access-policy token, metrics:write only (secret)
+// Secret files must be written without a trailing newline (printf '%s'), because a secret value cannot be trimmed.
+//
+// Series budget: the free tier allows 10k active series (DEC-P2-29). Every scrape below keeps an explicit metric
+// allow-list and drops high-cardinality labels. infra/observability/README.md records the estimate.
+
+logging {
+  level  = "info"
+  format = "json"
+}
+
+local.file "metrics_url" {
+  filename = "/run/secrets/kolovibe_grafana_metrics_url"
+}
+
+local.file "metrics_user" {
+  filename = "/run/secrets/kolovibe_grafana_metrics_user"
+}
+
+local.file "metrics_token" {
+  filename  = "/run/secrets/kolovibe_grafana_metrics_token"
+  is_secret = true
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = string.trim_space(local.file.metrics_url.content)
+
+    basic_auth {
+      username = string.trim_space(local.file.metrics_user.content)
+      password = local.file.metrics_token.content
+    }
+
+    queue_config {
+      max_samples_per_send = 2000
+    }
+  }
+
+  external_labels = {
+    environment = "production",
+    cluster     = sys.env("KOLOVIBE_CLUSTER_LABEL"),
+  }
+}
+
+// ---- Host metrics (node exporter, built in) -------------------------------------------------------------------
+// The textfile directory is where the backup job writes kolovibe_backup_* and kolovibe_wal_archive_* timestamps
+// (OPS-08). Until that job exists, the backup-age alerts fire on absence, which is the honest state.
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/host/root"
+
+  set_collectors = ["cpu", "diskstats", "filesystem", "loadavg", "meminfo", "netdev", "pressure", "textfile", "time", "uname"]
+
+  filesystem {
+    fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tmpfs|tracefs)$"
+    mount_points_exclude = "^/(dev|proc|run|sys|var/lib/docker/.+)($|/)"
+  }
+
+  textfile {
+    directory = "/host/textfile"
+  }
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  forward_to      = [prometheus.relabel.host.receiver]
+  scrape_interval = "60s"
+}
+
+prometheus.relabel "host" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "node_(cpu_seconds_total|load1|load5|load15|memory_MemAvailable_bytes|memory_MemTotal_bytes|filesystem_avail_bytes|filesystem_size_bytes|filesystem_readonly|disk_io_time_seconds_total|network_receive_bytes_total|network_transmit_bytes_total|pressure_.*|time_seconds|uname_info|textfile_scrape_error)|kolovibe_(backup|wal_archive)_.*"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__name__", "mode"]
+    regex         = "node_cpu_seconds_total;(guest|guest_nice|nice|softirq|irq|steal)"
+    action        = "drop"
+  }
+
+  rule {
+    target_label = "node"
+    replacement  = sys.env("KOLOVIBE_NODE_LABEL")
+  }
+}
+
+// ---- Container metrics (cAdvisor, built in) -------------------------------------------------------------------
+prometheus.exporter.cadvisor "containers" {
+  docker_host      = "unix:///var/run/docker.sock"
+  docker_only      = true
+  store_container_labels = false
+  allowlisted_container_labels = ["com.docker.swarm.service.name"]
+  enabled_metrics  = ["cpu", "memory", "oom_event"]
+}
+
+prometheus.scrape "containers" {
+  targets         = prometheus.exporter.cadvisor.containers.targets
+  forward_to      = [prometheus.relabel.containers.receiver]
+  scrape_interval = "60s"
+}
+
+prometheus.relabel "containers" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "container_(cpu_usage_seconds_total|memory_working_set_bytes|spec_memory_limit_bytes|oom_events_total)"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["container_label_com_docker_swarm_service_name"]
+    target_label  = "swarm_service"
+  }
+
+  rule {
+    regex  = "id|name|image|container_label_com_docker_swarm_service_name"
+    action = "labeldrop"
+  }
+
+  rule {
+    source_labels = ["swarm_service"]
+    regex         = ""
+    action        = "drop"
+  }
+
+  rule {
+    target_label = "node"
+    replacement  = sys.env("KOLOVIBE_NODE_LABEL")
+  }
+}
+
+// ---- Service-level indicators derived from container logs, locally -------------------------------------------
+// The services write redacted JSON access lines (services/staging_runtime/telemetry.py) and KOLOVIBE_SIGNAL lines
+// (services/staging_runtime/signals.py). Alloy reads them here only to count requests, errors and latency, and to
+// read backlog gauges. forward_to is empty: no log line leaves the node from this pipeline, so it is compatible with
+// the DEC-P2-29 rule that log shipping stays off until #136 clears. Only the counters below are exported.
+discovery.docker "services" {
+  host = "unix:///var/run/docker.sock"
+
+  // Only the application stack's containers (KOLOVIBE_STACK_NAMESPACE, an owner value); never Alloy itself.
+  filter {
+    name   = "label"
+    values = ["com.docker.stack.namespace=" + sys.env("KOLOVIBE_STACK_NAMESPACE")]
+  }
+}
+
+discovery.relabel "services" {
+  targets = discovery.docker.services.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    target_label  = "swarm_service"
+  }
+}
+
+loki.source.docker "services" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.services.output
+  relabel_rules = discovery.relabel.services.rules
+  forward_to    = [loki.process.sli.receiver]
+}
+
+loki.process "sli" {
+  // Nothing is forwarded: this pipeline exists only to produce the kolovibe_* metrics below.
+  forward_to = []
+
+  stage.match {
+    selector = "{swarm_service=~\".+\"} |= \"kolovibe.access\""
+
+    stage.json {
+      expressions = { logger = "logger", service = "service", status = "status", duration_ms = "duration_ms" }
+    }
+
+    stage.regex {
+      source     = "status"
+      expression = "^(?P<status_class>[1-5])[0-9][0-9]$"
+    }
+
+    stage.labels {
+      values = { logger = "", service = "", status_class = "" }
+    }
+
+    stage.match {
+      selector = "{logger=\"kolovibe.access\"}"
+
+      stage.metrics {
+        metric.counter {
+          name              = "http_requests_total"
+          description       = "Requests seen in kolovibe.access lines, by service and status class."
+          prefix            = "kolovibe_"
+          match_all         = true
+          action            = "inc"
+          max_idle_duration = "24h"
+        }
+
+        metric.histogram {
+          name              = "http_request_duration_ms"
+          description       = "Request duration from kolovibe.access lines, in milliseconds."
+          prefix            = "kolovibe_"
+          source            = "duration_ms"
+          buckets           = [25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
+          max_idle_duration = "24h"
+        }
+      }
+    }
+  }
+
+  stage.match {
+    selector = "{swarm_service=~\".+\"} |= \"KOLOVIBE_SIGNAL \""
+
+    stage.regex {
+      expression = "KOLOVIBE_SIGNAL (?P<signal_json>\\{.*\\})"
+    }
+
+    stage.json {
+      source      = "signal_json"
+      expressions = { signal = "signal", service = "service", pending = "pending", oldest_age_seconds = "oldest_age_seconds", stalled = "stalled", messages = "messages", consumers = "consumers", available = "available" }
+    }
+
+    stage.labels {
+      values = { signal = "", service = "" }
+    }
+
+    stage.metrics {
+      metric.gauge {
+        name              = "signal_pending"
+        description       = "Undelivered audit evidence (signals.audit_backlog)."
+        prefix            = "kolovibe_"
+        source            = "pending"
+        action            = "set"
+        max_idle_duration = "1h"
+      }
+
+      metric.gauge {
+        name              = "signal_oldest_age_seconds"
+        description       = "Age of the oldest item in a backlog signal."
+        prefix            = "kolovibe_"
+        source            = "oldest_age_seconds"
+        action            = "set"
+        max_idle_duration = "1h"
+      }
+
+      metric.gauge {
+        name              = "signal_stalled"
+        description       = "Stalled media uploads (signals.media_stalled)."
+        prefix            = "kolovibe_"
+        source            = "stalled"
+        action            = "set"
+        max_idle_duration = "1h"
+      }
+
+      metric.gauge {
+        name              = "signal_queue_messages"
+        description       = "Ready messages on the media queue (signals.queue_depth)."
+        prefix            = "kolovibe_"
+        source            = "messages"
+        action            = "set"
+        max_idle_duration = "1h"
+      }
+
+      metric.counter {
+        name              = "signal_emitted_total"
+        description       = "Signal lines seen, so a silent job can be detected."
+        prefix            = "kolovibe_"
+        match_all         = true
+        action            = "inc"
+        max_idle_duration = "24h"
+      }
+    }
+  }
+}
+
+// ---- The collector's own health and the log-derived metrics ---------------------------------------------------
+prometheus.exporter.self "alloy" { }
+
+prometheus.scrape "alloy" {
+  targets         = prometheus.exporter.self.alloy.targets
+  forward_to      = [prometheus.relabel.alloy.receiver]
+  scrape_interval = "60s"
+}
+
+prometheus.relabel "alloy" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "kolovibe_.*|alloy_build_info|prometheus_remote_storage_samples_failed_total|prometheus_remote_storage_samples_dropped_total|loki_write_dropped_entries_total"
+    action        = "keep"
+  }
+
+  rule {
+    regex  = "swarm_service|filename|job|instance"
+    action = "labeldrop"
+  }
+
+  rule {
+    target_label = "node"
+    replacement  = sys.env("KOLOVIBE_NODE_LABEL")
+  }
+}

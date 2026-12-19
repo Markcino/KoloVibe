@@ -116,7 +116,10 @@ class StagingManifestTests(unittest.TestCase):
         self.assertFalse((ROOT / "infra/rabbitmq/stack.yml").exists())
         self.assertEqual(sorted(str(path.relative_to(ROOT / "infra")) for path in
                                 (ROOT / "infra").rglob("*.yml")),
-                         ["swarm/staging-aws.yml", "swarm/staging.yml", "swarm/web-aws.yml"])  # Oracle candidate + AWS R1 workers + VM2 web
+                         ["observability/stack.logs.yml", "observability/stack.traces.yml", "observability/stack.yml",
+                          "swarm/staging-aws.yml", "swarm/staging.yml", "swarm/web-aws.yml"])
+        # Oracle candidate + AWS R1 workers + VM2 web, and the proposed production collector stack with its two
+        # off-by-default overrides (scripts/test_observability.py).
 
     def test_memory_activation_and_cross_service_secrets_are_rejected(self):
         for service in SERVICES:

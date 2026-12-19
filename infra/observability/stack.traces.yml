@@ -1,0 +1,37 @@
+version: "3.8"
+# OFF BY DEFAULT. Override that turns on the OTLP trace receiver and export to Grafana Cloud Traces. Spans carry
+# request data, so this is held to the same #136 (EA-03) privacy condition as logs (DEC-P2-29).
+#
+#   KOLOVIBE_TRACE_SHIPPING_APPROVAL=<#136 clearance reference> \
+#     docker stack deploy -c infra/observability/stack.yml -c infra/observability/stack.traces.yml kolovibe-observability
+
+services:
+  alloy-cluster:
+    environment:
+      KOLOVIBE_TRACE_SHIPPING_APPROVAL: "${KOLOVIBE_TRACE_SHIPPING_APPROVAL:?traces need the #136 privacy clearance reference}"
+    configs:
+      - source: alloy_cluster
+        target: /etc/alloy/cluster.alloy
+      - source: alloy_traces
+        target: /etc/alloy/traces.alloy
+    secrets:
+      - kolovibe_grafana_metrics_url
+      - kolovibe_grafana_metrics_user
+      - kolovibe_grafana_metrics_token
+      - kolovibe_alloy_pg_primary_dsn
+      - kolovibe_alloy_pg_standby_dsn
+      - kolovibe_grafana_otlp_url
+      - kolovibe_grafana_otlp_user
+      - kolovibe_grafana_otlp_token
+
+configs:
+  alloy_traces:
+    file: ./alloy/modules/traces.alloy
+
+secrets:
+  kolovibe_grafana_otlp_url:
+    external: true
+  kolovibe_grafana_otlp_user:
+    external: true
+  kolovibe_grafana_otlp_token:
+    external: true

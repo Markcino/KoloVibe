@@ -349,7 +349,10 @@ docker() {
     def test_permissions_are_job_scoped(self):
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
         self.assertEqual([key for key, job in self.jobs.items()
-                          if job.get("permissions", {}).get("packages") == "write"], ["publish"])
+                          if job.get("permissions", {}).get("packages") == "write"], ["publish", "sign-and-attest"])
+        # OIDC tokens (keyless signing and attestations) exist only in the post-publication supply-chain job.
+        self.assertEqual([key for key, job in self.jobs.items()
+                          if job.get("permissions", {}).get("id-token") == "write"], ["sign-and-attest"])
         self.assertEqual([key for key, job in self.jobs.items()
                           if job.get("permissions", {}).get("contents") == "write"], ["generate"])
         for key in QUALITY - {"osv"}:
