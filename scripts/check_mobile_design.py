@@ -29,6 +29,14 @@ for screen in screens:
         action = node.get('action', '')
         if action.startswith('go:'):
             assert 1 <= int(action[3:]) <= 108, action
+# DEC-P2-32 (Figma D-8): one brand mark, the owner's K logo, in every emblem slot.
+BRAND_MARK = 'assets/images/logo.png'
+for screen in screens:
+    for node in walk(screen['root']):
+        if node.get('name') == 'Brand emblem':
+            images = [n for n in walk(node) if n['kind'] == 'image']
+            assert images and all(n['asset'] == BRAND_MARK for n in images), screen['number']
+assert BRAND_MARK in (APP / 'lib/shared/widgets/kolo_components.dart').read_text()
 manifest = json.loads((ROOT / 'docs/mobile-asset-manifest.json').read_text())
 assert {entry['asset'] for entry in manifest} == used
 for entry in manifest:

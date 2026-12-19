@@ -1,7 +1,7 @@
 """Advertiser suspension and restoration by staff (AD-R-007; DR-AD-14).
 
-Moderator or administrator, MFA, verified email and step-up bound to the action (DOC-205). Until Identity issues
-Advertising proofs both operations fail closed with 403 step_up_required. Reason codes come only from the reviewed
+Moderator or administrator, MFA, verified email and step-up bound to the action (DOC-205), attested by the Gateway
+(audit BE-04); without a proof both operations fail closed with 403 step_up_required. Reason codes come only from the reviewed
 policy file. Separation of duties: the person who restores is never the one who restricted or suspended
 (DOC-205 advertiser lifecycle). Suspension never cancels anything by itself: campaigns and delivery belong to later
 slices. The DR-AD-14 recommendation is that suspension pauses delivery while billing facts for impressions

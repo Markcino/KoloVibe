@@ -9,9 +9,9 @@
 | Item | Found | Gap |
 | --- | --- | --- |
 | Android `targetSdk` | `flutter.targetSdkVersion` (Flutter default) | Must be pinned to the level Play requires (DST-R-001) |
-| Android permissions | `INTERNET` only | `POST_NOTIFICATIONS` (FP-NT), `AD_ID` declaration decision (FP-GA) |
+| Android permissions | `INTERNET`; `CAMERA` (optional hardware) for Events ticket check-in scanning (M-174) | `POST_NOTIFICATIONS` (FP-NT), `AD_ID` declaration decision (FP-GA) |
 | iOS privacy manifest | No `PrivacyInfo.xcprivacy` in `Runner` | Required review (DST-R-011) |
-| iOS usage strings | `NSPhotoLibraryUsageDescription` only | Camera and microphone strings if in-app capture is added; none for tracking (FP-GA GA-R-014) |
+| iOS usage strings | `NSPhotoLibraryUsageDescription`; `NSCameraUsageDescription` for Events ticket check-in scanning (M-174) | Camera and microphone strings if in-app capture is added; none for tracking (FP-GA GA-R-014) |
 | Deletion web resource | `apps/policies/delete-account.md` rendered by `scripts/build_policy_site.py`; not hosted; email address placeholder | Hosting is an owner operations decision; address [OWNER VALUE] |
 | Privacy policy and terms pages | Rendered from Identity's legal texts; "pending legal review" | Legal review (#165) before submission |
 

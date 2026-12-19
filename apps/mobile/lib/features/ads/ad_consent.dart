@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/security/secure_storage_options.dart';
 
 import '../../core/network/api_client.dart';
 import '../account/live_account_repository.dart';
@@ -229,7 +229,7 @@ const legacyLocalAdConsentKey = 'kolovibe.ad_consent.v1';
 
 Future<void> clearLegacyLocalAdConsent() async {
   try {
-    await const FlutterSecureStorage().delete(key: legacyLocalAdConsentKey);
+    await kolovibeSecureStorage.delete(key: legacyLocalAdConsentKey);
   } on Object {
     // Nothing reads the key any more, so a failed delete changes no decision.
   }

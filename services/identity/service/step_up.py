@@ -67,6 +67,7 @@ EVENTS_PURPOSES = {
     "p2_post_organizers_id_close": True, "p2_post_organizers_id_events_event_cancel": True,
     "p2_post_admin_refunds_id_claim": True, "p2_post_admin_refunds_id_decision": True,
     "p2_post_admin_tickets_id_revoke": True,  # issue 320: staff ticket revocation
+    "p2_post_admin_disputes_id_decision": True,  # issue 319 slice B / audit BE-05: staff dispute decision
     "p2_post_admin_organizers_id_restrict": True, "p2_post_admin_organizers_id_suspend": True,
     "p2_post_admin_organizers_id_restore": True, "p2_post_admin_events_id_suspend": True,
     "p2_post_admin_events_id_restore": True, "p2_post_admin_events_id_cancel": True,
@@ -74,7 +75,22 @@ EVENTS_PURPOSES = {
     "p2_delete_admin_event_grants_id": True,
 }
 PURPOSES.update({purpose: ("events", needs_resource) for purpose, needs_resource in EVENTS_PURPOSES.items()})
-ACTION_BOUND = frozenset(EVENTS_PURPOSES)
+# Advertising (audit BE-04; DOC-205 x-operation-policy.step_up): the same rules as Events, with the Advertising
+# audience. The purpose is the DOC-205 operationId and the resource is the one services/advertising/service requires:
+# the advertiser for membership, closure and advertiser enforcement, the campaign for budget, rate and campaign
+# enforcement, the grant for a revocation, and none for the grant list and grant creation. The digest is the
+# Advertising action digest (services/advertising/service/step_up.py), the same canonical form as Events.
+ADVERTISING_PURPOSES = {
+    "p2_patch_advertisers_id_members_member": True, "p2_delete_advertisers_id_members_member": True,
+    "p2_post_advertisers_id_close": True,
+    "p2_post_admin_advertisers_id_suspend": True, "p2_post_admin_advertisers_id_restore": True,
+    "p2_post_admin_campaigns_id_suspend": True, "p2_post_admin_campaigns_id_restore": True,
+    "p2_post_advertisers_id_campaigns_campaign_budget": True, "p2_post_admin_campaigns_id_rate": True,
+    "p2_get_admin_ad_grants": False, "p2_post_admin_ad_grants": False, "p2_delete_admin_ad_grants_id": True,
+}
+PURPOSES.update({purpose: ("advertising", needs_resource)
+                 for purpose, needs_resource in ADVERTISING_PURPOSES.items()})
+ACTION_BOUND = frozenset(EVENTS_PURPOSES) | frozenset(ADVERTISING_PURPOSES)
 REPLAY_PURPOSES = frozenset({"engagement.event_replay", "finance.event_replay"})
 # Purposes whose proof is issued for one action digest and accepted for that digest only.
 EXACT_ACTION = REPLAY_PURPOSES | FINANCE_STAFF_PURPOSES

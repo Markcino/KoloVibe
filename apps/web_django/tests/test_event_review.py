@@ -149,7 +149,9 @@ class EventReviewTests(TestCase):
         self.assertIn(item["order_id"], body)
         self.assertIn(item["payment_id"], body)
         self.assertIn(reverse("events-ticket", args=[item["ticket_ids"][0]]), body)
-        self.assertIn("step_up_required", body)
+        # WC-04: the Gateway attests the Events step-up proof (PR #455); the page says the form is missing, not the route.
+        self.assertIn("no claim or decision form yet", body)
+        self.assertNotIn("does not attest", body)
         self.assertNotIn("<form", body)
 
     def test_a_refund_with_another_id_or_unknown_fields_is_not_shown(self):
@@ -177,8 +179,10 @@ class EventReviewTests(TestCase):
         self.assertEqual(calls, [])
         body = self.main(response)
         self.assertIn("p2_post_admin_tickets_id_revoke", body)
-        self.assertIn("Built, cannot succeed yet", body)
-        self.assertIn("step_up_required", body)
+        self.assertIn("Built, not offered here yet", body)
+        self.assertIn("no revocation form yet", body)
+        self.assertNotIn("cannot succeed", body)
+        self.assertNotIn("attests no", body)
         self.assertEqual(body.count("<form"), 1)
         self.assertIn('<form method="get"', body)
         self.assertNotIn('method="post"', body)
@@ -250,6 +254,11 @@ class EventValidatorTests(TestCase):
         self.assertFalse(valid_refund({**minimal, "version": 0}))
         self.assertFalse(valid_refund({**minimal, "version": True}))
         self.assertFalse(valid_refund({**minimal, "approvals": 3}))
+        # Audit BE-06: the staff delivery state of an approved refund, and Finance's refusal code once it stopped.
+        self.assertTrue(valid_refund({**minimal, "delivery_state": "delivery_failed",
+                                      "delivery_failure_code": "refund_amount_zero"}))
+        self.assertFalse(valid_refund({**minimal, "delivery_state": "sent"}))
+        self.assertFalse(valid_refund({**minimal, "delivery_failure_code": "Bad Code"}))
         self.assertFalse(valid_refund({**minimal, "created_at": "2026-12-18T10:00:00"}))
         self.assertFalse(valid_refund({**minimal, "kind": "other"}))
         self.assertFalse(valid_refund({**minimal, "ticket_ids": [str(uuid.uuid4())] * 2}))

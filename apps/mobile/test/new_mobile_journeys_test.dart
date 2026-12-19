@@ -243,9 +243,16 @@ void main() {
         163,
         164,
         165,
+        166,
         167,
+        169,
         170,
         171,
+        172,
+        173,
+        174,
+        175,
+        176,
       }) {
         expect(
           ScreenRoute(screen).valid && ScreenRoute(screen).isEvents,
@@ -254,9 +261,9 @@ void main() {
         );
       }
       expect(const ScreenRoute(157).valid, isFalse);
-      expect(const ScreenRoute(166).valid, isFalse);
+      // M-168 stays out until Events accepts an event image (`image_asset_id` is refused today).
       expect(const ScreenRoute(168).valid, isFalse);
-      expect(const ScreenRoute(174).valid, isFalse);
+      expect(const ScreenRoute(177).valid, isFalse);
     });
 
     testWidgets('organizer list navigates only to its own dashboard', (
@@ -426,9 +433,8 @@ void main() {
         final route = ScreenRoute(screen);
         expect(route.valid && route.isAdvertising, isTrue, reason: 'M-$screen');
       }
-      expect(const ScreenRoute(223).valid, isFalse);
-      expect(const ScreenRoute(228).valid, isFalse);
-      expect(const ScreenRoute(231).valid, isFalse);
+      // M-223 to M-243 are registered too (advertising_campaign_journeys_test.dart); the range ends at M-243.
+      expect(const ScreenRoute(244).isAdvertising, isFalse);
     });
 
     testWidgets('advertiser list opens the read-only dashboard', (

@@ -48,7 +48,7 @@ Several decisions in that record (D-1, D-3 to D-7, D-9) have implementing commit
 | M-045 Choose a cover | The service accepts only `cover_time_ms` after duration is known and returns no frame thumbnails; the cover-moment slider in Edit details stands in (D-2) | Approve a frame-thumbnail endpoint, or accept the slider as the design |
 | Profile photos (M-013, M-026, M-028, M-038, M-039, M-080) | No profile-photo endpoint and no photo moderation policy (D-10) | Product and moderation policy |
 | M-078 appeal submit | The approved design says the screen does not submit; the API accepts a submission and the app shows an eligible form only when the notice says appealable | Owner decision on which is intended |
-| Brand mark (D-8) | In-app emblem follows Figma; launcher icon is the owner logo | Owner confirmation |
+| Brand mark (D-8) | The K logo is the one mark for the in-app emblem, launcher icons and launch screens (DEC-P2-32) | Physical-device check of icon and launch screen |
 | M-094 / M-091–M-093 completion | Retention, deletion and export policy (ADR-020) | Policy |
 
 ## Physical-device acceptance

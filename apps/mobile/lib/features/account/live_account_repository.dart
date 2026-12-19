@@ -370,7 +370,9 @@ class LiveAccountRepository implements AccountRepository {
         if (currentPassword.isEmpty || currentPassword.length > 128) {
           throw const ApiFailure(400, 'Enter your current password.');
         }
-        if (!RegExp(r'^[a-z]+\.[a-z_]{1,48}$').hasMatch(purpose) ||
+        // Identity's purpose forms: `<domain>.<action>`, or a DOC-205 operationId for Events and Advertising.
+        if (!RegExp(r'^(?:[a-z]+\.[a-z_]{1,48}|p2_[a-z0-9_]{1,60})$')
+                .hasMatch(purpose) ||
             (resourceId != null && !isApiId(resourceId))) {
           throw ArgumentError('Invalid security check');
         }

@@ -119,6 +119,20 @@ class StagingManifestTests(unittest.TestCase):
                          ["production/stack/migrations.yml", "production/stack/production.yml",  # own validator
                           "swarm/staging-aws.yml", "swarm/staging.yml", "swarm/web-aws.yml"])  # Oracle candidate + AWS R1 workers + VM2 web
 
+    def test_every_api_service_drops_all_capabilities(self):
+        """SEC-08: the Oracle candidate matches the AWS stacks' capability hardening."""
+        for service in SERVICES:
+            self.assertEqual(self.stack["services"][service]["cap_drop"], ["ALL"], service)
+            self.assertEqual(self.stack["services"][service]["security_opt"], ["no-new-privileges:true"], service)
+            for key, value in (("cap_drop", None), ("cap_drop", ["NET_RAW"]), ("security_opt", None)):
+                stack = copy.deepcopy(self.stack)
+                if value is None:
+                    del stack["services"][service][key]
+                else:
+                    stack["services"][service][key] = value
+                with self.assertRaises(ValueError):
+                    validate(stack)
+
     def test_memory_activation_and_cross_service_secrets_are_rejected(self):
         for service in SERVICES:
             stack = copy.deepcopy(self.stack)

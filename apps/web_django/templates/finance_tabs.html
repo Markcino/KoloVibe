@@ -1,0 +1,7 @@
+<nav class="status-actions" aria-label="Finance sections">
+<a class="button {% if section == 'overview' %}button-tonal{% else %}button-outline{% endif %}" href="{% url 'finance' %}"{% if section == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+<a class="button {% if section == 'grants' %}button-tonal{% else %}button-outline{% endif %}" href="{% url 'finance-grants' %}"{% if section == 'grants' %} aria-current="page"{% endif %}>Grants</a>
+<a class="button {% if section == 'changes' %}button-tonal{% else %}button-outline{% endif %}" href="{% url 'finance-grant-changes' %}"{% if section == 'changes' %} aria-current="page"{% endif %}>Grant changes</a>
+<a class="button {% if section == 'periods' %}button-tonal{% else %}button-outline{% endif %}" href="{% url 'finance-periods' %}"{% if section == 'periods' %} aria-current="page"{% endif %}>Periods</a>
+</nav>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}

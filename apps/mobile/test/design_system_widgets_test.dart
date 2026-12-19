@@ -35,6 +35,18 @@ void main() {
     });
   });
 
+  group('brand mark', () {
+    testWidgets('the header wordmark draws the K logo (DEC-P2-32)',
+        (tester) async {
+      await tester.pumpWidget(host(const KoloWordmark()));
+      final mark = tester.widget<Image>(find.byType(Image));
+      expect((mark.image as AssetImage).assetName, KoloBrand.mark);
+      expect(KoloBrand.mark, 'assets/images/logo.png');
+      expect(mark.fit, BoxFit.contain);
+      expect(find.bySemanticsLabel('KoloVibe'), findsOneWidget);
+    });
+  });
+
   group('KoloTextField', () {
     testWidgets('puts the label above the box and toggles a secret',
         (tester) async {

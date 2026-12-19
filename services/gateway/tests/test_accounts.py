@@ -207,6 +207,23 @@ class AccountGatewayTests(SimpleTestCase):
         self.assertEqual(json.loads(call.call_args.kwargs["payload"]),
                          {"email": "a@example.test", "password": entered})
 
+    def test_login_forwards_the_trusted_client_origin_and_never_accepts_one_from_the_caller(self):
+        """SEC-01: Identity's sign-in limits need the edge-vouched origin, not this gateway's address."""
+        body = {"email": "a@example.test", "password": secrets.token_urlsafe(24)}
+        with patch("service.accounts.signed_internal_request") as call:
+            call.return_value = Response(200, b'{"access_token":"a","refresh_token":"b"}')
+            self.post("login", body, HTTP_CF_CONNECTING_IP="203.0.113.9")
+            self.assertEqual(json.loads(call.call_args.kwargs["payload"]), body)  # no trusted header configured
+            with override_settings(KOLOVIBE_TRUSTED_CLIENT_IP_HEADER="CF-Connecting-IP"):
+                self.post("login", body, HTTP_CF_CONNECTING_IP="203.0.113.9")
+                self.assertEqual(json.loads(call.call_args.kwargs["payload"]), {**body, "origin": "203.0.113.9"})
+                self.post("login", body, HTTP_CF_CONNECTING_IP="not-an-ip", HTTP_X_FORWARDED_FOR="198.51.100.1")
+                self.assertEqual(json.loads(call.call_args.kwargs["payload"]), body)
+                call.reset_mock()
+                response = self.post("login", {**body, "origin": "198.51.100.1"}, HTTP_CF_CONNECTING_IP="203.0.113.9")
+                self.assertEqual(response.status_code, 400)
+                call.assert_not_called()
+
     def test_resend_forwards_email_without_requiring_a_session(self):
         data = {"email": "viewer@example.test"}
         with patch("service.accounts.signed_internal_request") as call:

@@ -15,7 +15,7 @@ Baseline: `main` at `c8df78b`. Branches: `claude/gracious-darwin-a9a0c3` (harnes
 
 ## Decisions and gaps
 
-The owner decided D-1 to D-10 on 12 December 2026 ([DEC-P2-28](governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-28--owner-approval-of-the-figma-parity-recommendations-d-1-to-d-10)). The last column records the decision; the finding column is the state when the review was written.
+The owner decided D-1 to D-10 on 12 December 2026 ([DEC-P2-28](governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-28--owner-approval-of-the-figma-parity-recommendations-d-1-to-d-10)) and chose the D-8 mark on 19 December 2026 (DEC-P2-32). The last column records the decision; the finding column is the state when the review was written.
 
 | ID | Screen(s) | Finding | Owner decision (DEC-P2-28) |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ The owner decided D-1 to D-10 on 12 December 2026 ([DEC-P2-28](governance/Owner_
 | D-5 | M-021 | Recent searches are personal data. | Already built after this review: device-local history, at most 8 entries for 14 days, with Clear, cleared on sign-out ([specification](privacy/recent-searches.md)). The published privacy notice must carry its wording before a public build. |
 | D-6 | M-027 | No per-creator popularity; the service has global trending only. | Accepted as built: “Trending”. |
 | D-7 | M-078 | The server-eligible statement form has no export. | Accepted as built: the form is approved; server gating unchanged. |
-| D-8 | Brand | In-app emblem now follows the approved Figma node (red play mark). Launcher icons remain the owner-supplied logo (`docs/mobile-ui-implementation.md`). | Build one mark for emblem and launcher after the owner chooses it. |
+| D-8 | Brand | In-app emblem now follows the approved Figma node (red play mark). Launcher icons remain the owner-supplied logo (`docs/mobile-ui-implementation.md`). | Built: the owner chose the K logo on 19 December 2026 ([DEC-P2-32](governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-32--brand-mark-the-k-logo-figma-d-8)). The in-app emblem, launcher icons and launch screens all use it; the Figma emblem slots still draw the red play mark. |
 | D-9 | Plays | Public video JSON carries no play count; analytics are creator-only. Duration **is** carried (`duration_ms`/`duration_seconds`) and is now shown. | Accepted as built: no public play counts at go-live. |
 | D-10 | Photos | No profile-photo endpoint; photo moderation pending. | Build on the O7 image pipeline (Identity authority, ClamAV, moderator review before public), subject to moderation-policy confirmation. |
 

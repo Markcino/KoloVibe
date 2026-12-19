@@ -11,7 +11,7 @@ from . import creator_views
 from . import edit_views
 from . import restriction_views
 from . import privacy_views, rights_holder_views, event_replay_views, comment_views, photo_views, planned_views
-from . import event_views
+from . import event_views, finance_views
 
 handler400 = views.error_400
 handler403 = views.error_403
@@ -52,8 +52,15 @@ urlpatterns = [
     path("admin/", views.dashboard, name="dashboard"),
     path("admin/moderation/previews/<uuid:preview_id>/", views.reviewer_preview, name="reviewer-preview"),
     path("admin/fraud/", views.fraud_holds, name="fraud"),
-    # C2 Finance console (#317): read-only, administrator only, "not available" until Finance has staff read routes.
-    path("admin/finance/", planned_views.planned, {"page": "finance"}, name="finance"),
+    # C2 Finance console (#317, audit WC-02): administrator only. Grants and period close over the Gateway's
+    # `/admin/finance/*` routes, writes with Identity step-up; the other pages stay "not available" until their reads exist.
+    path("admin/finance/", finance_views.overview, name="finance"),
+    path("admin/finance/grants/", finance_views.grants, name="finance-grants"),
+    path("admin/finance/grant-changes/", finance_views.grant_changes, name="finance-grant-changes"),
+    path("admin/finance/grant-changes/<uuid:target_id>/decision/", finance_views.grant_change_decision,
+         name="finance-grant-change-decision"),
+    path("admin/finance/periods/", finance_views.periods, name="finance-periods"),
+    path("admin/finance/periods/<uuid:target_id>/close/", finance_views.period_close, name="finance-period-close"),
     path("admin/finance/journals/", planned_views.planned, {"page": "finance-journals"}, name="finance-journals"),
     path("admin/finance/allocation-runs/", planned_views.planned, {"page": "finance-allocation-runs"},
          name="finance-allocation-runs"),

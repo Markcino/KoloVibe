@@ -10,8 +10,9 @@ Step-up (Decision G): for the operations in STEP_UP the Gateway consumes the per
 with the request's own access token, the DOC-205 operationId as the purpose, the path id as the resource and the
 action digest of the exact command it forwards, and attests only what Identity verified. A proof for another
 operation, object, command, session or person is refused before anything is forwarded. For every other operation a
-client-sent X-Step-Up-Token is never trusted or forwarded, so the service still answers 403 step_up_required where
-its contract needs a proof the Gateway does not yet attest.
+client-sent X-Step-Up-Token is never trusted or forwarded. Every Events operation that requires a proof is in
+STEP_UP (audit BE-01 and BE-05); without a proof the request is forwarded unattested and Events answers 403
+step_up_required.
 """
 import hashlib
 import json
@@ -108,19 +109,44 @@ OPERATIONS = {
     "event_refund_terms_set": ("customer", False, ()),
     "refund_request": ("customer", False, ()),
     "refund_get": ("customer", False, ()),
-    "refund_review_queue": ("staff", True, ("cursor", "limit")),
+    "refund_review_queue": ("staff", True, ("cursor", "limit", "delivery")),  # delivery=failed: audit BE-06
     "refund_review_case": ("staff", True, ()),
     "refund_review_claim": ("staff", True, ()),
     "refund_review_decide": ("staff", True, ()),
+    # Audit BE-20 / MB-07: the refund terms a buyer reads before and after buying.
+    "event_refund_terms_get": ("customer", False, ()),
+    # Audit BE-05 (issue 319 slice B): the buyer's ticket disputes and staff dispute review (dispute_review grant).
+    "ticket_dispute_open": ("customer", False, ()),
+    "ticket_dispute_list": ("customer", False, ("cursor", "limit")),
+    "dispute_review_queue": ("staff", True, ("cursor", "limit", "assignment")),
+    "dispute_review_case": ("staff", True, ()),
+    "dispute_review_claim": ("staff", True, ()),
+    "dispute_review_decide": ("staff", True, ()),
 }
 PRIVILEGED = ("administrator", "staff")
 
 # Decision G: Events operations whose step-up proof the Gateway attests -> (DOC-205 operationId, which is the Identity
 # purpose, and the path id that is the proof's resource). Whether a proof is required stays the Events rule.
+# A resource of None means the purpose names no object (Identity EVENTS_PURPOSES False): the grant list and create.
+# Member changes are bound to the organizer, as Events requires (services/events/service/organizers.py).
 STEP_UP = {
+    "member_update": ("p2_patch_organizers_id_members_member", "organizer_id"),
+    "member_remove": ("p2_delete_organizers_id_members_member", "organizer_id"),
+    "organizer_close": ("p2_post_organizers_id_close", "organizer_id"),
+    "event_cancel": ("p2_post_organizers_id_events_event_cancel", "event_id"),
+    "organizer_restrict": ("p2_post_admin_organizers_id_restrict", "organizer_id"),
+    "organizer_suspend": ("p2_post_admin_organizers_id_suspend", "organizer_id"),
+    "organizer_restore": ("p2_post_admin_organizers_id_restore", "organizer_id"),
+    "event_suspend": ("p2_post_admin_events_id_suspend", "event_id"),
+    "event_restore": ("p2_post_admin_events_id_restore", "event_id"),
+    "event_staff_cancel": ("p2_post_admin_events_id_cancel", "event_id"),
+    "grant_list": ("p2_get_admin_event_grants", None),
+    "grant_create": ("p2_post_admin_event_grants", None),
+    "grant_revoke": ("p2_delete_admin_event_grants_id", "grant_id"),
     "ticket_revoke": ("p2_post_admin_tickets_id_revoke", "ticket_id"),
     "refund_review_claim": ("p2_post_admin_refunds_id_claim", "refund_id"),
     "refund_review_decide": ("p2_post_admin_refunds_id_decision", "refund_id"),
+    "dispute_review_decide": ("p2_post_admin_disputes_id_decision", "dispute_id"),
 }
 
 
@@ -148,7 +174,7 @@ def _step_up(request, service, table, operation, ids, data, actor_id):
     token = _bearer(request)
     if token is None:
         return _error("Unauthorized", 401)
-    resource = str(UUID(str(ids[resource_field])))
+    resource = None if resource_field is None else str(UUID(str(ids[resource_field])))
     digest = action_digest(purpose, data)
     result = _invoke("/internal/auth/step-up/consume", {
         "access_token": token, "step_up_token": raw, "purpose": purpose, "audience": service,
@@ -174,7 +200,8 @@ def domain_endpoint(service, operations_table, step_up_table=None):
     """Build the one Gateway view for a membership-scoped domain service (Events, Advertising).
 
     `operations_table` maps operation -> (who, verified_email, allowed query parameters); `step_up_table` maps the
-    operations whose Identity step-up proof the Gateway attests -> (purpose, resource path id).
+    operations whose Identity step-up proof the Gateway attests -> (purpose, resource path id, or None when the
+    purpose names no resource).
     """
     step_up_table = step_up_table or {}
 

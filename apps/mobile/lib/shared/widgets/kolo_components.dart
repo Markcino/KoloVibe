@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/platform/secure_window.dart';
 import '../../core/theme/kolovibe_theme.dart';
+
+/// The KoloVibe brand mark: the owner's K logo, used for the in-app emblem,
+/// the launcher icons and the native launch screens (DEC-P2-32, Figma D-8).
+abstract final class KoloBrand {
+  static const mark = 'assets/images/logo.png';
+}
 
 /// Brand emblem and wordmark used in the application header.
 class KoloWordmark extends StatelessWidget {
@@ -13,8 +20,12 @@ class KoloWordmark extends StatelessWidget {
         label: 'KoloVibe',
         excludeSemantics: true,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          SvgPicture.asset('assets/images/88dfdf7ffa8d70c62080.svg',
-              width: 32, height: 32, excludeFromSemantics: true),
+          Image.asset(KoloBrand.mark,
+              width: 32,
+              height: 32,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true),
           const SizedBox(width: 9),
           Flexible(
               child: Text('KoloVibe',
@@ -383,7 +394,13 @@ class _KoloTextFieldState extends State<KoloTextField> {
   late bool hidden = widget.secret;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    final field = _field(context);
+    // Audit MB-10: a password on screen keeps the window out of screenshots and the app switcher.
+    return widget.secret ? SecureWindowScope(child: field) : field;
+  }
+
+  Widget _field(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ExcludeSemantics(
@@ -711,7 +728,6 @@ abstract final class KoloIcons {
   static const circleAlert = 'assets/images/11bdd18b376a0534d656.svg';
   static const info = 'assets/images/d8eedea853f449ea1543.svg';
   static const loader = 'assets/images/ca4c1bcc5542a3416b63.svg';
-  static const emblem = 'assets/images/88dfdf7ffa8d70c62080.svg';
   static const chartNoAxes = 'assets/images/5b85dca48e7671a667a1.svg';
   static const cloudUpload = 'assets/images/b8b6f386e7fec243e8f7.svg';
   static const videoOff = 'assets/images/f523f033e54d4ea7bfa8.svg';

@@ -1,6 +1,7 @@
 """The audit page contract must accept every producer Audit can hold, and nothing else.
 
-A producer missing here makes every event from that service fail the page with a 503 (the Business producer was).
+A producer missing here makes every event from that service fail the page with a 503 (the Business producer was, and
+the Events and Advertising producers were until audit WC-01).
 """
 from uuid import uuid4
 
@@ -9,7 +10,7 @@ from django.test import SimpleTestCase
 from service.admin_contracts import valid_audit_page
 from service.responses import error_response  # noqa: F401  (import guards against the module moving)
 
-PRODUCERS = ("identity", "moderation", "creators", "content", "points", "audit", "business")
+PRODUCERS = ("identity", "moderation", "creators", "content", "points", "audit", "business", "events", "advertising")
 
 
 def page(producer, kind="business.verification_decided", subject="business"):

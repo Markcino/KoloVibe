@@ -76,6 +76,10 @@ def patterns():
             route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/refund-terms", PUT="event_refund_terms_set"),
             route("orders/<uuid:order_id>/refund-request", POST="refund_request"),
             route("refunds/<uuid:refund_id>", GET="refund_get"),
+            # Audit BE-20 / MB-07: the event's refund terms for a buyer. Audit BE-05: the buyer's ticket disputes.
+            route("events/<uuid:event_id>/refund-terms", GET="event_refund_terms_get"),
+            route("tickets/<uuid:ticket_id>/disputes", POST="ticket_dispute_open"),
+            route("ticket-disputes", GET="ticket_dispute_list"),
         ]
     if enabled("event_admin"):
         routes += [
@@ -101,5 +105,9 @@ def patterns():
             route("admin/refunds/<uuid:refund_id>", GET="refund_review_case"),
             route("admin/refunds/<uuid:refund_id>/claim", POST="refund_review_claim"),
             route("admin/refunds/<uuid:refund_id>/decision", POST="refund_review_decide"),
+            route("admin/disputes", GET="dispute_review_queue"),
+            route("admin/disputes/<uuid:dispute_id>", GET="dispute_review_case"),
+            route("admin/disputes/<uuid:dispute_id>/claim", POST="dispute_review_claim"),
+            route("admin/disputes/<uuid:dispute_id>/decision", POST="dispute_review_decide"),
         ]
     return routes

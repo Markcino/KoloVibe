@@ -48,8 +48,7 @@ class EventsGatewayTests(SimpleTestCase):
         peer.return_value = Response(json.dumps({"id": "x"}).encode(), status=202)
         organizer = uuid4()
         response = self.call({"POST": "organizer_close"}, body={"version": 1},
-                             headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "t" * 40},
-                             organizer_id=organizer)
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, organizer_id=organizer)
         self.assertEqual(response.status_code, 202)
         self.assertEqual(peer.call_args.args[:2], ("events", "/internal/events/organizer_close"))
         envelope = json.loads(peer.call_args.kwargs["payload"])
@@ -129,8 +128,7 @@ class EventsGatewayTests(SimpleTestCase):
         organizer = str(uuid4())
         peer.return_value = Response(b'{"detail":"Step-up authentication is required","code":"step_up_required"}')
         self.call({"POST": "organizer_suspend"}, body={"version": 1, "reason_code": "policy_breach"},
-                  headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "client-sent"},
-                  organizer_id=organizer)
+                  headers={"HTTP_IDEMPOTENCY_KEY": KEY}, organizer_id=organizer)
         envelope = json.loads(peer.call_args.kwargs["payload"])
         self.assertEqual((envelope["step_up"], envelope["data"]["organizer_id"]), (None, organizer))
 
@@ -160,11 +158,11 @@ class EventsGatewayTests(SimpleTestCase):
     @patch("service.business.signed_internal_request")
     @patch("service.events.principal", return_value=(ACTOR, "moderator"))
     @patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
-    def test_event_cancel_suspend_and_restore_never_forward_a_client_step_up_token(self, actor, principal, peer):
+    def test_event_cancel_suspend_and_restore_without_a_proof_are_forwarded_unattested(self, actor, principal, peer):
         peer.return_value = Response(b'{"id":"x"}', status=202)
         event = uuid4()
         body = {"version": 2, "reason_code": "policy_breach"}
-        headers = {"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "client-sent"}
+        headers = {"HTTP_IDEMPOTENCY_KEY": KEY}
         for operation in ("event_suspend", "event_restore", "event_staff_cancel"):
             self.assertEqual(self.call({"POST": operation}, body=body, headers=headers, event_id=event).status_code,
                              202, operation)
@@ -466,8 +464,7 @@ class EventsStepUpAttestationTests(SimpleTestCase):
                   ticket_id=uuid4())
         self.assertIsNone(json.loads(peer.call_args.kwargs["payload"])["step_up"])
         peer.return_value = Response(b'{"id":"x"}', status=202)
-        self.call({"POST": "event_staff_cancel"}, body={"version": 1, "reason_code": "policy_breach"},
-                  headers=self.headers(), event_id=uuid4())
+        self.call({"POST": "event_review_claim"}, body={"version": 1}, headers=self.headers(), revision_id=uuid4())
         self.assertIsNone(json.loads(peer.call_args.kwargs["payload"])["step_up"])
         invoke.assert_not_called()
 
@@ -537,3 +534,194 @@ class EventsRefundRouteTests(SimpleTestCase):
                          (True, True, {"ticket_id": str(ticket)}))
         self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
         self.assertEqual(self.call({"GET": "refund_review_queue"}, method="GET", query="?sort=x").status_code, 400)
+
+
+@patch("service.business.signed_internal_request")
+@patch("service.events._invoke")
+@patch("service.events.principal")
+@patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
+class EventsStepUpCoverageTests(SimpleTestCase):
+    """Audit BE-01 and BE-05: every routed Events operation that requires a proof has its proof attested, bound to
+    the purpose, the object and the exact command Events checks (services/events/service/*.py step_up.require)."""
+    call = EventsGatewayTests.call
+    headers = EventsStepUpAttestationTests.headers
+    identity = EventsStepUpAttestationTests.identity
+    VERSIONED = {"version": 2, "reason_code": "policy_breach"}
+    # operation -> (method, purpose, the path id that is the proof's resource or None, every path id, body)
+    CASES = {
+        "member_update": ("PATCH", "p2_patch_organizers_id_members_member", "organizer_id",
+                          ("organizer_id", "member_id"), {"role": "manager", "version": 1}),
+        "member_remove": ("DELETE", "p2_delete_organizers_id_members_member", "organizer_id",
+                          ("organizer_id", "member_id"), None),
+        "organizer_close": ("POST", "p2_post_organizers_id_close", "organizer_id", ("organizer_id",), {"version": 1}),
+        "event_cancel": ("POST", "p2_post_organizers_id_events_event_cancel", "event_id",
+                         ("organizer_id", "event_id"), VERSIONED),
+        "organizer_restrict": ("POST", "p2_post_admin_organizers_id_restrict", "organizer_id", ("organizer_id",),
+                               VERSIONED),
+        "organizer_suspend": ("POST", "p2_post_admin_organizers_id_suspend", "organizer_id", ("organizer_id",),
+                              VERSIONED),
+        "organizer_restore": ("POST", "p2_post_admin_organizers_id_restore", "organizer_id", ("organizer_id",),
+                              VERSIONED),
+        "event_suspend": ("POST", "p2_post_admin_events_id_suspend", "event_id", ("event_id",), VERSIONED),
+        "event_restore": ("POST", "p2_post_admin_events_id_restore", "event_id", ("event_id",), VERSIONED),
+        "event_staff_cancel": ("POST", "p2_post_admin_events_id_cancel", "event_id", ("event_id",), VERSIONED),
+        "grant_list": ("GET", "p2_get_admin_event_grants", None, (), None),
+        "grant_create": ("POST", "p2_post_admin_event_grants", None, (),
+                         {"account_id": str(uuid4()), "grant": "refund_review", "reason_code": "staffing"}),
+        "grant_revoke": ("DELETE", "p2_delete_admin_event_grants_id", "grant_id", ("grant_id",), None),
+        "ticket_revoke": ("POST", "p2_post_admin_tickets_id_revoke", "ticket_id", ("ticket_id",),
+                          {"version": 1, "reason_code": "fraud_signal"}),
+        "refund_review_claim": ("POST", "p2_post_admin_refunds_id_claim", "refund_id", ("refund_id",),
+                                {"version": 2}),
+        "refund_review_decide": ("POST", "p2_post_admin_refunds_id_decision", "refund_id", ("refund_id",),
+                                 {"outcome": "approve", "reason_code": "policy_met", "policy_version": "v1",
+                                  "version": 3}),
+        "dispute_review_decide": ("POST", "p2_post_admin_disputes_id_decision", "dispute_id", ("dispute_id",),
+                                  {"outcome": "dismiss", "policy_version": "v1", "version": 2}),
+    }
+
+    def test_the_table_covers_exactly_the_events_step_up_operations(self, actor, principal, invoke, peer):
+        from service.events import STEP_UP
+        self.assertEqual(set(STEP_UP), set(self.CASES))
+        self.assertEqual({op: STEP_UP[op] for op in STEP_UP},
+                         {op: (case[1], case[2]) for op, case in self.CASES.items()})
+        self.assertEqual(len(STEP_UP), 17)
+        self.assertTrue(set(STEP_UP) <= set(OPERATIONS))
+
+    def run_case(self, operation, principal, invoke, peer):
+        method, purpose, resource_field, path_ids, body = self.CASES[operation]
+        who = OPERATIONS[operation][0]
+        principal.return_value = (ACTOR, "administrator" if who in ("administrator", "staff") else "moderator")
+        ids = {name: uuid4() for name in path_ids}
+        response = self.call({method: operation}, method=method, body=body, headers=self.headers(), **ids)
+        command = {**(body or {}), **{name: str(value) for name, value in ids.items()}}
+        return response, command, purpose, (None if resource_field is None else str(ids[resource_field]))
+
+    def test_each_proof_is_consumed_for_its_operation_object_and_command_and_attested(self, actor, principal,
+                                                                                       invoke, peer):
+        self.identity(invoke)
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        for operation in self.CASES:
+            with self.subTest(operation):
+                invoke.reset_mock()
+                peer.reset_mock()
+                response, command, purpose, resource = self.run_case(operation, principal, invoke, peer)
+                self.assertEqual(response.status_code, 202)
+                digest = events_digest(purpose, command)
+                path, payload, _ = invoke.call_args.args
+                self.assertEqual(path, "/internal/auth/step-up/consume")
+                self.assertEqual(payload, {"access_token": TOKEN, "step_up_token": PROOF, "purpose": purpose,
+                                           "audience": "events", "resource_id": resource, "action_digest": digest})
+                envelope = json.loads(peer.call_args.kwargs["payload"])
+                self.assertEqual(peer.call_args.args[1], f"/internal/events/{operation}")
+                self.assertEqual(envelope["data"], command)
+                self.assertEqual(envelope["actor_id"], ACTOR)
+                self.assertEqual(envelope["step_up"], {"purpose": purpose, "resource_id": resource,
+                                                       "action_digest": digest})
+
+    def test_a_refused_or_foreign_proof_forwards_nothing_for_any_operation(self, actor, principal, invoke, peer):
+        for operation in self.CASES:
+            with self.subTest(operation):
+                invoke.side_effect = None
+                invoke.return_value = JsonResponse({"detail": "Step-up required"}, status=403)
+                self.assertEqual(self.run_case(operation, principal, invoke, peer)[0].status_code, 403)
+                self.identity(invoke, account=str(uuid4()))  # another person's proof
+                self.assertEqual(self.run_case(operation, principal, invoke, peer)[0].status_code, 403)
+                self.identity(invoke, purpose="p2_post_admin_tickets_id_revoke" if operation != "ticket_revoke"
+                              else "p2_post_admin_refunds_id_claim")  # Identity named another purpose
+                self.assertEqual(self.run_case(operation, principal, invoke, peer)[0].status_code, 503)
+        peer.assert_not_called()
+
+    def test_a_resourceless_proof_cannot_be_answered_with_a_resource(self, actor, principal, invoke, peer):
+        self.identity(invoke, resource_id=str(uuid4()))
+        for operation in ("grant_list", "grant_create"):
+            self.assertEqual(self.run_case(operation, principal, invoke, peer)[0].status_code, 503, operation)
+        peer.assert_not_called()
+
+    def test_grant_proofs_are_consumed_only_for_mfa_administrators(self, actor, principal, invoke, peer):
+        principal.return_value = (ACTOR, "moderator")
+        for operation in ("grant_list", "grant_create", "grant_revoke"):
+            method, _, _, path_ids, body = self.CASES[operation]
+            ids = {name: uuid4() for name in path_ids}
+            self.assertEqual(self.call({method: operation}, method=method, body=body, headers=self.headers(),
+                                       **ids).status_code, 403, operation)
+        invoke.assert_not_called()
+        peer.assert_not_called()
+
+
+class EventsDisputeAndTermsRouteTests(SimpleTestCase):
+    """Audit BE-05 and BE-20 / MB-07: dispute and refund-terms routes, each behind its own closed capability."""
+    call = EventsGatewayTests.call
+    BUYER = {"event_refund_terms_get", "ticket_dispute_open", "ticket_dispute_list"}
+    STAFF = {"dispute_review_queue", "dispute_review_case", "dispute_review_claim", "dispute_review_decide"}
+    routed = EventsRefundRouteTests.routed
+
+    def test_routes_open_only_with_their_own_flag(self):
+        self.assertEqual(self.routed(set()), set())
+        self.assertTrue(self.BUYER <= self.routed({"event_checkout"}))
+        self.assertFalse(self.STAFF & self.routed({"event_checkout", "event_organizer", "event_discovery"}))
+        self.assertTrue(self.STAFF <= self.routed({"event_admin"}))
+        self.assertFalse(self.BUYER & self.routed({"event_admin", "event_organizer", "event_discovery"}))
+
+    def test_the_paths_are_the_ones_the_app_and_doc_205_name(self):
+        with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset({"event_checkout",
+                                                                                     "event_admin"})):
+            routes = {str(p.pattern): p.default_args["operations"] for p in event_routes.patterns()}
+        self.assertEqual(routes["api/v1/events/<uuid:event_id>/refund-terms"], {"GET": "event_refund_terms_get"})
+        self.assertEqual(routes["api/v1/tickets/<uuid:ticket_id>/disputes"], {"POST": "ticket_dispute_open"})
+        self.assertEqual(routes["api/v1/ticket-disputes"], {"GET": "ticket_dispute_list"})
+        self.assertEqual(routes["api/v1/admin/disputes"], {"GET": "dispute_review_queue"})
+        self.assertEqual(routes["api/v1/admin/disputes/<uuid:dispute_id>/decision"],
+                         {"POST": "dispute_review_decide"})
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_buyer_reads_and_dispute_open_carry_the_session_actor_and_only_path_ids(self, actor, peer):
+        peer.return_value = Response(b'{"event_id":"x","policy":"no_refund","version":1}')
+        event = uuid4()
+        self.assertEqual(self.call({"GET": "event_refund_terms_get"}, method="GET", event_id=event).status_code, 200)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((peer.call_args.args[1], envelope["actor_id"], envelope["step_up"], envelope["data"]),
+                         ("/internal/events/event_refund_terms_get", ACTOR, None, {"event_id": str(event)}))
+        self.assertEqual(self.call({"GET": "event_refund_terms_get"}, method="GET", query="?x=1",
+                                   event_id=event).status_code, 400)
+        ticket = uuid4()
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        self.assertEqual(self.call({"POST": "ticket_dispute_open"}, body={"reason_code": "not_admitted"},
+                                   headers={"HTTP_IDEMPOTENCY_KEY": KEY}, ticket_id=ticket).status_code, 202)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual(envelope["data"], {"reason_code": "not_admitted", "ticket_id": str(ticket)})
+        self.assertEqual(self.call({"POST": "ticket_dispute_open"}, body={"ticket_id": str(uuid4())},
+                                   ticket_id=ticket).status_code, 400)
+        peer.return_value = Response(b'{"items":[],"next_cursor":null}')
+        self.assertEqual(self.call({"GET": "ticket_dispute_list"}, method="GET", query="?limit=5").status_code, 200)
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {"limit": "5"})
+
+    @patch("service.business.signed_internal_request")
+    def test_buyer_routes_refuse_anonymous_callers_before_events(self, peer):
+        self.assertEqual(self.call({"GET": "event_refund_terms_get"}, method="GET", event_id=uuid4()).status_code,
+                         401)
+        self.assertEqual(self.call({"GET": "ticket_dispute_list"}, method="GET").status_code, 401)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal")
+    def test_staff_dispute_routes_need_mfa_staff_with_a_verified_email(self, principal, peer):
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)
+        for operation, ids in (("dispute_review_queue", {}), ("dispute_review_case", {"dispute_id": uuid4()})):
+            self.assertEqual(self.call({"GET": operation}, method="GET", **ids).status_code, 403, operation)
+        peer.assert_not_called()
+        principal.return_value = (ACTOR, "moderator")
+        peer.return_value = Response(b'{"items":[],"next_cursor":null}')
+        self.assertEqual(self.call({"GET": "dispute_review_queue"}, method="GET",
+                                   query="?assignment=unclaimed").status_code, 200)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["mfa_verified"], envelope["email_verified"], envelope["data"]),
+                         (True, True, {"assignment": "unclaimed"}))
+        self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+        dispute = uuid4()
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        self.call({"POST": "dispute_review_claim"}, body={"version": 1}, headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                  dispute_id=dispute)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["step_up"], envelope["data"]), (None, {"version": 1, "dispute_id": str(dispute)}))

@@ -15,12 +15,46 @@ import 'event_organizer_models.dart';
 /// price, total, state or limit: request bodies are built from named parameters only, and the service decides who
 /// the caller is, what is on sale and what everything costs.
 class LiveEventsRepository {
-  LiveEventsRepository(this.account, {List<String>? refundReasonCodes})
+  LiveEventsRepository(this.account,
+      {List<String>? refundReasonCodes,
+      List<String>? cancellationReasonCodes,
+      List<String>? eventTimezones})
       : refundReasonCodes = List.unmodifiable(
             (refundReasonCodes ?? configuredRefundReasonCodes())
                 .where(_reasonCode.hasMatch)
+                .toSet()),
+        cancellationReasonCodes = List.unmodifiable(
+            (cancellationReasonCodes ?? _configured(_cancelReasonsDefine))
+                .where(_reasonCode.hasMatch)
+                .toSet()),
+        eventTimezones = List.unmodifiable(
+            (eventTimezones ?? _configured(_timezonesDefine))
+                .where(_timezone.hasMatch)
                 .toSet());
   final LiveAccountRepository account;
+
+  /// The reasons an organizer owner may give for cancelling an event (`event_cancellation_reason_codes`, DR-EV-26).
+  /// The vocabulary lives in the Events policy file and no route lists it, so a build supplies it with
+  /// `--dart-define=KOLOVIBE_EVENT_CANCEL_REASON_CODES=a,b`; without one M-172 says cancelling is not available yet.
+  /// The service still checks every code.
+  final List<String> cancellationReasonCodes;
+
+  /// The IANA time zones an event may use (`event_timezones`, DR-EV-15), from
+  /// `--dart-define=KOLOVIBE_EVENT_TIMEZONES=Area/City`. The app never picks one itself; without the value M-166 says
+  /// creating events is not available yet. The service refuses any zone outside its policy.
+  final List<String> eventTimezones;
+
+  static const _cancelReasonsDefine =
+      String.fromEnvironment('KOLOVIBE_EVENT_CANCEL_REASON_CODES');
+  static const _timezonesDefine =
+      String.fromEnvironment('KOLOVIBE_EVENT_TIMEZONES');
+  static final _timezone = RegExp(r'^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}$');
+
+  static List<String> _configured(String raw) => raw
+      .split(',')
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty && value.length <= 64)
+      .toList();
 
   /// The reasons a buyer may give for a refund request. The vocabulary is an owner decision that is still pending
   /// (`refund_request_reason_codes`, DEC-P2-27 P4) and no service route lists it yet, so the app never ships its own
@@ -423,4 +457,170 @@ class LiveEventsRepository {
         'organizer orders',
         OrganizerOrder.fromJson,
       );
+
+  // ---- event publishing (M-166, M-169, M-172) -------------------------------------------------------------------
+
+  ManagedEvent _sameEvent(Map<String, dynamic> body, String eventId) {
+    final result = ManagedEvent.fromJson(body);
+    if (result.id.toLowerCase() != eventId.toLowerCase()) {
+      throw const FormatException('Invalid managed event');
+    }
+    return result;
+  }
+
+  /// Create a draft event (DOC-205 p2_post_organizers_id_events). Times go as UTC instants; [timezone] must be one
+  /// of [eventTimezones]. The service checks the zone, the times and the maximum length against its own policy.
+  Future<ManagedEvent> createEvent(
+    String organizerId, {
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String timezone,
+    String? venueId,
+    required String key,
+  }) async {
+    final name = title.trim();
+    final about = description.trim();
+    if (name.isEmpty ||
+        name.length > 200 ||
+        name.contains('\n') ||
+        _control.hasMatch(name) ||
+        about.length > 6000 ||
+        _control.hasMatch(about.replaceAll('\n', '')) ||
+        !eventTimezones.contains(timezone) ||
+        !startsAt.isBefore(endsAt)) {
+      throw const FormatException('Invalid event');
+    }
+    return ManagedEvent.fromJson(await account.authenticatedRequest(
+      '/organizers/${_id(organizerId)}/events',
+      method: 'POST',
+      body: {
+        'title': name,
+        if (about.isNotEmpty) 'description': about,
+        'starts_at': startsAt.toUtc().toIso8601String(),
+        'ends_at': endsAt.toUtc().toIso8601String(),
+        'timezone': timezone,
+        if (venueId != null) 'venue_id': _id(venueId),
+      },
+      idempotencyKey: key,
+    ));
+  }
+
+  static const _commands = {'submit', 'withdraw', 'publish', 'unpublish'};
+
+  /// One team state command on the event at the [version] the person saw (DOC-205 P2StateCommand): `submit` a draft
+  /// to review, `withdraw` it from review, `publish` an approved event or `unpublish` a published one. The service
+  /// decides whether the state and the caller's role allow it; a stale version is refused with 409.
+  Future<ManagedEvent> eventCommand(
+      String organizerId, String eventId, String command, int version,
+      {required String key}) async {
+    if (!_commands.contains(command) || version < 1) {
+      throw ArgumentError('Invalid event command');
+    }
+    return _sameEvent(
+        await account.authenticatedRequest(
+            '/organizers/${_id(organizerId)}/events/${_id(eventId)}/$command',
+            method: 'POST',
+            body: {'version': version},
+            idempotencyKey: key),
+        eventId);
+  }
+
+  static const cancelPurpose = 'p2_post_organizers_id_events_event_cancel';
+
+  /// Decision G: the password proof for cancelling this one event. Identity binds it to the session, the purpose and
+  /// the event; the Gateway binds it to the exact command it forwards when it consumes it.
+  Future<StepUpProof> confirmCancel(String eventId, String password) =>
+      account.stepUp(password, cancelPurpose, resourceId: _id(eventId));
+
+  /// The owner cancels the event (DOC-205 p2_post_organizers_id_events_event_cancel; owner only, step-up). The
+  /// service revokes issued tickets and opens the automatic refunds itself; the app sends no amount.
+  Future<ManagedEvent> cancelEvent(
+      String organizerId, String eventId, int version, String reasonCode,
+      {required StepUpProof proof, required String key}) async {
+    if (proof.purpose != cancelPurpose) {
+      throw ArgumentError('Wrong security check');
+    }
+    if (version < 1 || !cancellationReasonCodes.contains(reasonCode)) {
+      throw const FormatException('Invalid cancellation');
+    }
+    return _sameEvent(
+        await account.authenticatedRequest(
+            '/organizers/${_id(organizerId)}/events/${_id(eventId)}/cancel',
+            method: 'POST',
+            body: {'version': version, 'reason_code': reasonCode},
+            idempotencyKey: key,
+            stepUpToken: proof.take()),
+        eventId);
+  }
+
+  // ---- check-in (M-173 to M-176) ----------------------------------------------------------------------------------
+
+  /// The organizer's active `checkin` members, following at most a few pages of the team.
+  Future<List<OrganizationMember>> checkinMembers(String organizerId) async {
+    final found = <OrganizationMember>[];
+    String? next;
+    for (var page = 0; page < 5; page++) {
+      final result = await organizerMembers(organizerId, cursor: next);
+      found.addAll(
+          result.items.where((m) => m.role == OrganizationRole.checkin));
+      next = result.nextCursor;
+      if (next == null) break;
+    }
+    return List.unmodifiable(found);
+  }
+
+  /// Assign one check-in member to scan this event (DOC-205 p2_post_organizers_id_events_event_checkin_staff).
+  Future<OrganizationMember> assignCheckinStaff(
+      String organizerId, String eventId, String accountId,
+      {required String key}) async {
+    final result = OrganizationMember.fromJson(
+      await account.authenticatedRequest(
+          '/organizers/${_id(organizerId)}/events/${_id(eventId)}/checkin-staff',
+          method: 'POST',
+          body: {'account_id': _id(accountId)},
+          idempotencyKey: key),
+      'check-in assignment',
+      _organizerRoles,
+    );
+    if (result.accountId.toLowerCase() != accountId.toLowerCase() ||
+        result.role != OrganizationRole.checkin) {
+      throw const FormatException('Invalid check-in assignment');
+    }
+    return result;
+  }
+
+  /// End an assignment at once (DOC-205 p2_delete_organizers_id_events_event_checkin_staff; the member is a query
+  /// parameter because a DELETE carries no body).
+  Future<void> removeCheckinStaff(
+      String organizerId, String eventId, String accountId,
+      {required String key}) async {
+    await account.authenticatedRequest(
+        '/organizers/${_id(organizerId)}/events/${_id(eventId)}/checkin-staff',
+        method: 'DELETE',
+        query: {'account_id': _id(accountId)},
+        idempotencyKey: key);
+  }
+
+  /// One online scan (DOC-205 p2_post_events_event_checkin). [credential] is the scanned QR text, passed on
+  /// unchanged and never stored; [gate] is an optional gate label. A refusal comes back as a result, not an error.
+  Future<CheckinResult> checkin(String eventId, String credential,
+      {String? gate, required String key}) async {
+    if (credential.isEmpty ||
+        credential.length > 4096 ||
+        _control.hasMatch(credential) ||
+        (gate != null && !checkinGate.hasMatch(gate))) {
+      throw const FormatException('Invalid scan');
+    }
+    return CheckinResult.fromJson(await account.authenticatedRequest(
+        '/events/${_id(eventId)}/checkin',
+        method: 'POST',
+        body: {'credential': credential, if (gate != null) 'gate': gate},
+        idempotencyKey: key));
+  }
+
+  Future<CheckinSummary> checkinSummary(String eventId) async =>
+      CheckinSummary.fromJson(await account
+          .authenticatedRequest('/events/${_id(eventId)}/checkin/summary'));
 }

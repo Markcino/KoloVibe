@@ -26,11 +26,15 @@ Without a complete configuration, `assembleRelease`, `bundleRelease`, `packageRe
 
 No upload key, keystore, store account or CI secret has been created. Creating them is an owner action (DST-D1, organization accounts recommended).
 
-Build command, once the key exists: `flutter build appbundle --release --dart-define=KOLOVIBE_API_URL=<approved gateway>/api/v1 -Pkolovibe.appLinkHost=<host>` from `apps/mobile`.
+Build command, once the key exists: `flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/android --dart-define=KOLOVIBE_API_URL=<approved gateway>/api/v1 -Pkolovibe.appLinkHost=<host>` from `apps/mobile`. R8 minification and resource shrinking are explicit in `android/app/build.gradle.kts` (audit MB-08).
 
 ## iOS
 
-The bundle id is `com.kolovibe.kolovibe`, deployment target 15.0. Signing uses automatic signing with the owner's Apple Developer team, which is not configured in the repository. The App Store Connect API key and APNs key are CI secrets (DST-R-021); none exists yet. Archive on macOS with `flutter build ipa --release`, then generate the Xcode privacy report from the archive and attach it to the release checklist (DST-R-011).
+The bundle id is `com.kolovibe.kolovibe`, deployment target 15.0. Signing uses automatic signing with the owner's Apple Developer team, which is not configured in the repository. The App Store Connect API key and APNs key are CI secrets (DST-R-021); none exists yet. Archive on macOS with `flutter build ipa --release --obfuscate --split-debug-info=build/symbols/ios`, then generate the Xcode privacy report from the archive and attach it to the release checklist (DST-R-011).
+
+## Obfuscation symbols (audit MB-08)
+
+Release Dart code is obfuscated, so crash stack traces can be read only with the symbol files that the same build wrote to `build/symbols/<platform>`. Keep that directory with each release's immutable artifacts (release engineer), together with the Android `mapping.txt` from `build/app/outputs/mapping/release/`. Symbols are not secrets but must not ship inside the app. The CI verification builds check that symbols were written and then discard them with the throwaway build.
 
 ## Still open (tracked in the template)
 
@@ -40,7 +44,7 @@ Flavours separating staging and production bundle ids (DST-R-036) and the server
 
 `ci_cd.yml` has two verification jobs. The Android job runs on every pull request and every push to `main`. The iOS job runs on pushes to `main` and on a manual `ci` run only, because macOS runner minutes cost several times Linux minutes:
 
-- **Android release build (verification only).** The job makes a throwaway PKCS12 upload key inside the run, valid for one day, with a random masked password. It builds `flutter build appbundle --release` and checks with `jarsigner` that the bundle carries that throwaway certificate. It then deletes the key and the bundle. Nothing is uploaded. The real upload key is still an owner secret that has not been created yet, and the fail-closed Gradle check is unchanged.
-- **iOS release build (no signing, verification only).** The job runs `flutter build ios --release --no-codesign` on `macos-15` and checks that `Runner.app` exists. It selects the newest installed Xcode 26, which the locked video player plugin needs. There is no archive, no signing and no upload.
+- **Android release build (verification only).** The job makes a throwaway PKCS12 upload key inside the run, valid for one day, with a random masked password. It builds `flutter build appbundle --release --obfuscate --split-debug-info=...`, checks that symbol files were written, and checks with `jarsigner` that the bundle carries that throwaway certificate. It then deletes the key and the bundle. Nothing is uploaded. The real upload key is still an owner secret that has not been created yet, and the fail-closed Gradle check is unchanged.
+- **iOS release build (no signing, verification only).** The job runs `flutter build ios --release --no-codesign --obfuscate --split-debug-info=...` on `macos-15` and checks that `Runner.app` exists. It selects the newest installed Xcode 26, which the locked video player plugin needs. There is no archive, no signing and no upload.
 
 Both jobs use the placeholder API URL `https://api.invalid/api/v1`. They are not publish gates or required checks yet; making them required is a branch-protection change for the owner. Store submission still needs separate written owner authorization.
