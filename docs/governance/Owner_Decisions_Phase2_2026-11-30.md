@@ -352,6 +352,27 @@ On 13 December 2026 the owner, Mark Allen Gbalazeh, answered two decision cards 
 
 **What this record does not do.** It changes no Phase 2 verdict. It connects nothing, creates no account, changes no staging or AWS resource and authorizes no production deployment or spend. Alert thresholds, escalation policy and the on-call contact remain open.
 
+## DEC-P2-30 — Owner approval of the C2 sandbox values, P1 to P7
+
+On 13 December 2026 at 11:10 UTC the owner, Mark Allen Gbalazeh, answered the decision card "Approve the seven new C2 owner decisions (P1 to P7) in the plan?" by choosing "Approve all as written". The rows are those of the "New owner decisions from C2" section of the Claude Doc "KoloVibe production go-live plan" of 13 December 2026, raised by the C2 pull requests #445, #449, #450, #444 and #448. This records his choices as product owner under DEC-P2-01. It is not legal, accounting, security or store assurance.
+
+Every value is a sandbox value, configurable and changeable by a later owner decision. The machine-readable copy is the `dec_p2_30` block of the [provisional policy](../architecture/PHASE-02_Provisional_Policy.yaml). Each implementation PR moves the values it uses into the live keys, with tests.
+
+| Row | Decision IDs | Approved decision |
+| --- | --- | --- |
+| P1 | Ad decision lifetime | A served ad decision expires after 5 minutes (AD-Policies 3.1). |
+| P2 | DR-AD-34 | More than 30 impressions or 5 clicks per account per hour are marked invalid and raise an alert, with no automatic account penalty (DEC-P2-27 O4). |
+| P3 | Ad pricing basis | Direct campaigns are priced per 1,000 valid impressions (CPM). Staff set the rate per campaign. It is held in micro-minor units and rounded half-up once per invoice line. Sandbox invoices only. |
+| P4 | DR-EV-25 to DR-EV-28 vocabularies | Buyer refund reasons `cannot_attend`, `event_changed`, `duplicate_purchase`, `other`. Review outcomes `within_terms`, `organizer_exception`, `outside_terms`, `fraud_suspected`. Dispute reasons `not_admitted`, `not_as_described`, `charged_incorrectly`, `other`. Policy version `events_refunds_2026_12`. |
+| P5 | Ticket revocation | Organizers cannot revoke single tickets in the first release. Only staff with a `fraud_review` grant revoke a ticket. Organizers refund buyers by cancelling the event. |
+| P6 | DR-FIN-05, DR-FIN-06, DR-FIN-07, DR-FIN-41 | The Finance control matrix, the eight Finance grants (`fin_preparer`, `fin_approver`, `fin_releaser`, `fin_reconciler`, `fin_policy_author`, `fin_policy_approver`, `fin_auditor`, `fin_fraud`) held by named administrators under MFA and step-up, two administrators for any grant change, and separate sandbox and live books, all as written in the Finance register. |
+| P7 | DR-FIN-10, DR-FIN-13, DR-FIN-16 | Calendar-month periods in UTC, closed once, 5 days after month end, by two different Finance staff (preparer, then approver). Eligible creators are active, not restricted or suspended, 18 or over, with a verified email and the creator agreement accepted, in Liberia during the pilot. No currency conversion: pay in the currency earned. |
+
+**What this record does not do.**
+- It changes no Phase 2 verdict.
+- Payout minimums and schedule (DR-FIN-18) and payee identity checks (DR-FIN-19) stay open for the Liberian lawyer and a payment provider. Production pool share, reserve, tax and FX stay open for the independent accountant (EA-01).
+- It authorizes no production deployment, live payment, payout, live advertising, ad charging or purchase. `production_enforcement` stays `false`.
+
 ## DEC-P2-31 — Time-limited acceptance of High FFmpeg scan findings (18 December 2026)
 
 On 18 December 2026 the CI image scan of the media worker started failing on `main` and on every pull request. Grype reported 10 High findings in Alpine's `ffmpeg 9.1-r0` (CVE-2026-151019, -151021, -151025, -151029, -151034, -151035, -151036, -151040, -151041 and -151042) and listed no fixed version. At 22:23 UTC, in the C1 core-features thread, the owner, Mark Allen Gbalazeh, answered "yes, i accept" to accepting that risk until a fix ships. This records his choice as product owner under DEC-P2-01. It is not independent security assurance.
