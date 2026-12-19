@@ -1,0 +1,7 @@
+{% extends 'base_admin.html' %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Events</p><h1>{{ title }}</h1></div>
+<a class="button button-outline" href="{% if kind == 'ticket' %}{% url 'events-ticket-revocation' %}{% else %}{% url 'events-refunds' %}{% endif %}"><span class="icon-flip">{% include 'icon.html' with name='arrow' %}</span>Back</a></div>
+<section class="panel"><div class="empty-state">{% include 'icon.html' with name='shield' %}<h2>{{ title }}</h2><p>{{ message }}</p></div></section>
+{% endblock %}
