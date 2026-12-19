@@ -142,6 +142,11 @@ class StepUpTests(TestCase):
             self.assertIn(audience, step_up.AUDIENCES)
             self.assertIsInstance(needs_resource, bool)
 
+    def test_ticket_revocation_is_an_action_bound_events_purpose_on_its_ticket(self):
+        # Issue 320: the Gateway attests this proof for POST /admin/tickets/{id}/revoke only.
+        self.assertEqual(step_up.PURPOSES["p2_post_admin_tickets_id_revoke"], ("events", True))
+        self.assertIn("p2_post_admin_tickets_id_revoke", step_up.ACTION_BOUND)
+
 
 class ActionBoundStepUpTests(TestCase):
     """Events purposes (DOC-205 operationIds) are also bound to the one action the Gateway forwards."""

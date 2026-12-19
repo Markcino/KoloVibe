@@ -22,9 +22,8 @@ from .support import PLACEMENT, POLICY, CampaignTestCase
 ROOT = Path(__file__).resolve().parents[3]
 YAML = yaml.safe_load((ROOT / "docs/architecture/PHASE-02_Provisional_Policy.yaml").read_text())
 EXPLORE = "3d0d4f0e-2b8a-4c55-8a51-7f7b1f2e9a10"
-# Test-only deployment values: placement ids are configuration, and the decision lifetime is not an owner value yet.
-DELIVERY = {**YAML["advertising"]["delivery"], "placements": {"feed_native": PLACEMENT, "explore_native": EXPLORE},
-            "decision_ttl_seconds": 300}
+# Test-only deployment values: placement ids are configuration. The decision lifetime is the committed DEC-P2-30 P1 value.
+DELIVERY = {**YAML["advertising"]["delivery"], "placements": {"feed_native": PLACEMENT, "explore_native": EXPLORE}}
 DELIVERY_POLICY = {**POLICY, "approved_placement_ids": [PLACEMENT, EXPLORE], "delivery": DELIVERY}
 
 
@@ -50,8 +49,10 @@ class PolicyValueTests(SimpleTestCase):
                     "automatic_account_penalty", "unavailable_slot", "consent"):
             self.assertEqual(block[key], approved[key], key)
         self.assertEqual(policy.DELIVERY_PLACEMENT_KEYS, tuple(approved["placements"]))
-        # Not owner values: the deployment supplies placement ids, and the decision lifetime stays unset (fails closed).
-        self.assertIsNone(block["decision_ttl_seconds"])
+        # DEC-P2-30 P1: a served decision expires after 5 minutes (AD-Policies 3.1).
+        self.assertEqual(block["decision_ttl_seconds"], YAML["dec_p2_30"]["advertising_delivery"]["decision_ttl_seconds"])
+        self.assertEqual(block["decision_ttl_seconds"], 300)
+        # Not an owner value: the deployment supplies placement ids, so the committed block alone fails closed.
         self.assertEqual(block["placements"], {})
         self.assertEqual(set(block), policy.DELIVERY_KEYS)
 

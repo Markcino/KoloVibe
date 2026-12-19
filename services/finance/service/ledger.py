@@ -16,7 +16,8 @@ from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from . import policy
-from .models import Account, BalanceProjection, Book, Currency, Journal, Period, Posting
+from .models import (Account, BalanceProjection, Book, Currency, Journal, Period, PeriodCloseApproval,
+                     PeriodCloseRequest, Posting)
 
 GENESIS = "0" * 64
 MAX_POSTINGS = 200
@@ -75,15 +76,20 @@ def open_period(book, label, starts_at, ends_at):
 NEXT_PERIOD_STATE = {Period.State.OPEN: Period.State.CLOSING, Period.State.CLOSING: Period.State.CLOSED}
 
 
-def advance_period(period):
-    """open -> closing -> closed. A closed period never reopens; approval binding arrives with F3 (DR-FIN-05)."""
+def advance_period(period, *, now=None):
+    """open -> closing -> closed. A closed period never reopens. DEC-P2-30 P7 (DR-FIN-13): a period moves to closing
+    only with a preparer's PeriodCloseRequest and to closed only with a different approver's PeriodCloseApproval,
+    which service/periods.py writes under their grants; without the row nothing moves."""
     with transaction.atomic():
         period = Period.objects.select_for_update().get(pk=period.pk)
         target = NEXT_PERIOD_STATE.get(period.state)
         if target is None:
             raise LedgerError("period_closed")
+        evidence = PeriodCloseRequest if target == Period.State.CLOSING else PeriodCloseApproval
+        if not evidence.objects.filter(period=period).exists():
+            raise LedgerError("period_close_unapproved")
         period.state = target
-        period.closed_at = timezone.now() if target == Period.State.CLOSED else None
+        period.closed_at = (now or timezone.now()) if target == Period.State.CLOSED else None
         period.save(update_fields=["state", "closed_at"])
     return period
 

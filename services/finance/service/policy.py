@@ -121,3 +121,70 @@ def creator_pool_rules():
             or raw["statements"] not in STATEMENT_CHANNELS):
         raise PolicyUnavailable("creator_pool")
     return {**raw, "shareable_source_classes": list(classes)}
+
+
+# DEC-P2-30 P6 (DR-FIN-05, DR-FIN-06, DR-FIN-07, DR-FIN-41): the Finance control matrix as written. The code implements
+# these exact grants, two administrators per grant change and separate sandbox and live books; a file that says
+# anything else is refused, because changing the control model needs a reviewed decision and code, not a file edit.
+AUTHORITY_KEYS = {"decision_reference", "grants", "holders", "grant_change_administrators", "book_guard"}
+AUTHORITY_GRANTS = ("fin_preparer", "fin_approver", "fin_releaser", "fin_reconciler", "fin_policy_author",
+                    "fin_policy_approver", "fin_auditor", "fin_fraud")
+AUTHORITY_HOLDERS = ("named_administrators_with_mfa_and_step_up",)
+AUTHORITY_BOOK_GUARDS = ("sandbox_and_live_books_separate",)
+
+
+def _reference(raw):
+    return isinstance(raw.get("decision_reference"), str) and 1 <= len(raw["decision_reference"]) <= 80
+
+
+def authority_rules():
+    """`finance_authority`: `{decision_reference, grants, holders, grant_change_administrators, book_guard}`."""
+    raw = settings.FINANCE_POLICY.get("finance_authority")
+    if (not isinstance(raw, dict) or set(raw) != AUTHORITY_KEYS or not _reference(raw)
+            or not isinstance(raw["grants"], list) or sorted(raw["grants"]) != sorted(AUTHORITY_GRANTS)
+            or raw["holders"] not in AUTHORITY_HOLDERS
+            or type(raw["grant_change_administrators"]) is not int or raw["grant_change_administrators"] != 2
+            or raw["book_guard"] not in AUTHORITY_BOOK_GUARDS):
+        raise PolicyUnavailable("finance_authority")
+    return {**raw, "grants": list(raw["grants"])}
+
+
+# DEC-P2-30 P7 (DR-FIN-13): calendar-month periods in UTC, closed once, `close_lag_days` after month end, by a
+# preparer and then a different approver. The lag is configurable; the period type and the two roles are what the
+# code implements.
+PERIOD_KEYS = {"decision_reference", "period", "close_lag_days", "close_by"}
+PERIOD_TYPES = ("calendar_month_utc",)
+PERIOD_CLOSE_BY = ["fin_preparer", "fin_approver"]
+
+
+def period_rules():
+    """`finance_periods`: `{decision_reference, period, close_lag_days, close_by}`."""
+    raw = settings.FINANCE_POLICY.get("finance_periods")
+    if (not isinstance(raw, dict) or set(raw) != PERIOD_KEYS or not _reference(raw)
+            or raw["period"] not in PERIOD_TYPES
+            or type(raw["close_lag_days"]) is not int or not 0 <= raw["close_lag_days"] <= 366
+            or raw["close_by"] != PERIOD_CLOSE_BY):
+        raise PolicyUnavailable("finance_periods")
+    return dict(raw)
+
+
+# DEC-P2-30 P7 (DR-FIN-10, DR-FIN-16): the eligible creator. Every condition is required: dropping one needs a reviewed
+# decision and code. The jurisdictions and the minimum age are configurable. No currency conversion exists.
+ELIGIBILITY_KEYS = {"decision_reference", "conditions", "minimum_age_years", "jurisdictions", "currency_conversion"}
+ELIGIBILITY_CONDITIONS = ("active", "not_restricted_or_suspended", "age_18_or_over", "verified_email",
+                          "creator_agreement_accepted")
+COUNTRY = re.compile(r"[A-Z]{2}")
+
+
+def eligibility_rules():
+    """`payee_eligibility`: `{decision_reference, conditions, minimum_age_years, jurisdictions, currency_conversion}`."""
+    raw = settings.FINANCE_POLICY.get("payee_eligibility")
+    jurisdictions = raw.get("jurisdictions") if isinstance(raw, dict) else None
+    if (not isinstance(raw, dict) or set(raw) != ELIGIBILITY_KEYS or not _reference(raw)
+            or not isinstance(raw["conditions"], list) or sorted(raw["conditions"]) != sorted(ELIGIBILITY_CONDITIONS)
+            or type(raw["minimum_age_years"]) is not int or raw["minimum_age_years"] < 18
+            or not isinstance(jurisdictions, list) or not 1 <= len(jurisdictions) == len(set(jurisdictions)) <= 50
+            or not all(isinstance(code, str) and COUNTRY.fullmatch(code) for code in jurisdictions)
+            or raw["currency_conversion"] != "none"):
+        raise PolicyUnavailable("payee_eligibility")
+    return {**raw, "conditions": list(raw["conditions"]), "jurisdictions": list(jurisdictions)}

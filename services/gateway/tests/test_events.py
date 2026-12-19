@@ -348,3 +348,192 @@ class EventsGatewayTests(SimpleTestCase):
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "organizer_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))
+
+
+TOKEN = "s" * 43
+PROOF = "p" * 64
+
+
+def events_digest(operation_id, command):
+    """DOC-205 / Events step_up.action_digest, written out independently of the Gateway helper."""
+    import hashlib
+    canonical = json.dumps({"operation": operation_id, "command": command}, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=False)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+@patch("service.business.signed_internal_request")
+@patch("service.events._invoke")
+@patch("service.events.principal", return_value=(ACTOR, "moderator"))
+class EventsStepUpAttestationTests(SimpleTestCase):
+    """Issues 319 and 320: the Gateway attests Identity proofs bound to the exact Events operation, object and command."""
+    call = EventsGatewayTests.call
+    CASES = (
+        ("ticket_revoke", "p2_post_admin_tickets_id_revoke", "ticket_id",
+         {"version": 1, "reason_code": "fraud_signal"}),
+        ("refund_review_claim", "p2_post_admin_refunds_id_claim", "refund_id", {"version": 2}),
+        ("refund_review_decide", "p2_post_admin_refunds_id_decision", "refund_id",
+         {"outcome": "approve", "reason_code": "policy_met", "policy_version": "v1", "version": 3}),
+    )
+
+    def headers(self, proof=PROOF):
+        return {"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_AUTHORIZATION": f"Bearer {TOKEN}", "HTTP_X_STEP_UP_TOKEN": proof}
+
+    def identity(self, invoke, *, account=ACTOR, **override):
+        def answer(path, payload, ok):
+            body = {"account_id": account, "purpose": payload["purpose"], "resource_id": payload["resource_id"],
+                    "action_digest": payload["action_digest"], **override}
+            return JsonResponse(body)
+        invoke.side_effect = answer
+
+    def test_a_proof_is_consumed_for_this_operation_object_and_command_and_attested(self, principal, invoke, peer):
+        self.identity(invoke)
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        for operation, purpose, field, body in self.CASES:
+            with self.subTest(operation):
+                target = uuid4()
+                response = self.call({"POST": operation}, body=body, headers=self.headers(), **{field: target})
+                self.assertEqual(response.status_code, 202)
+                command = {**body, field: str(target)}
+                digest = events_digest(purpose, command)
+                path, payload, ok = invoke.call_args.args
+                self.assertEqual(path, "/internal/auth/step-up/consume")
+                self.assertEqual(payload, {"access_token": TOKEN, "step_up_token": PROOF, "purpose": purpose,
+                                           "audience": "events", "resource_id": str(target), "action_digest": digest})
+                envelope = json.loads(peer.call_args.kwargs["payload"])
+                self.assertEqual(peer.call_args.args[1], f"/internal/events/{operation}")
+                self.assertEqual(envelope["data"], command)
+                self.assertEqual(envelope["step_up"], {"purpose": purpose, "resource_id": str(target),
+                                                       "action_digest": digest})
+                self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+
+    def test_the_digest_binds_the_exact_command(self, principal, invoke, peer):
+        self.identity(invoke)
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        ticket = uuid4()
+        digests = set()
+        for body in ({"version": 1, "reason_code": "fraud_signal"}, {"version": 2, "reason_code": "fraud_signal"},
+                     {"version": 1, "reason_code": "policy_breach"}):
+            self.call({"POST": "ticket_revoke"}, body=body, headers=self.headers(), ticket_id=ticket)
+            digests.add(invoke.call_args.args[1]["action_digest"])
+        self.assertEqual(len(digests), 3)
+
+    def test_identity_refusal_replay_or_a_foreign_proof_forwards_nothing(self, principal, invoke, peer):
+        refund = uuid4()
+        body = {"version": 2}
+        invoke.side_effect = None
+        invoke.return_value = JsonResponse({"detail": "Step-up required"}, status=403)  # used, expired, other binding
+        response = self.call({"POST": "refund_review_claim"}, body=body, headers=self.headers(), refund_id=refund)
+        self.assertEqual((response.status_code, json.loads(response.content)), (403, {"detail": "Step-up required"}))
+        invoke.return_value = JsonResponse({"detail": "Invalid session"}, status=401)
+        self.assertEqual(self.call({"POST": "refund_review_claim"}, body=body, headers=self.headers(),
+                                   refund_id=refund).status_code, 401)
+        invoke.return_value = JsonResponse({"detail": "x"}, status=500)
+        self.assertEqual(self.call({"POST": "refund_review_claim"}, body=body, headers=self.headers(),
+                                   refund_id=refund).status_code, 503)
+        self.identity(invoke, account=str(uuid4()))  # a proof of another person
+        self.assertEqual(self.call({"POST": "refund_review_claim"}, body=body, headers=self.headers(),
+                                   refund_id=refund).status_code, 403)
+        for override in ({"resource_id": str(uuid4())}, {"action_digest": "0" * 64}, {"purpose": "p2_other"},
+                         {"extra": True}, {"account_id": "not-a-uuid"}):
+            with self.subTest(override=override):
+                self.identity(invoke, **override)
+                self.assertEqual(self.call({"POST": "refund_review_claim"}, body=body, headers=self.headers(),
+                                           refund_id=refund).status_code, 503)
+        peer.assert_not_called()
+
+    def test_a_malformed_proof_or_a_missing_bearer_is_refused_before_identity(self, principal, invoke, peer):
+        ticket = uuid4()
+        body = {"version": 1, "reason_code": "fraud_signal"}
+        for proof in ("short", "x" * 129):
+            self.assertEqual(self.call({"POST": "ticket_revoke"}, body=body, headers=self.headers(proof),
+                                       ticket_id=ticket).status_code, 400)
+        headers = self.headers()
+        del headers["HTTP_AUTHORIZATION"]
+        self.assertEqual(self.call({"POST": "ticket_revoke"}, body=body, headers=headers,
+                                   ticket_id=ticket).status_code, 401)
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)  # not MFA staff: nothing consumed
+        self.assertEqual(self.call({"POST": "ticket_revoke"}, body=body, headers=self.headers(),
+                                   ticket_id=ticket).status_code, 403)
+        invoke.assert_not_called()
+        peer.assert_not_called()
+
+    def test_without_a_proof_events_decides_and_other_operations_never_forward_one(self, principal, invoke, peer):
+        peer.return_value = Response(b'{"detail":"Step-up authentication is required","code":"step_up_required"}')
+        headers = self.headers()
+        del headers["HTTP_X_STEP_UP_TOKEN"]
+        self.call({"POST": "ticket_revoke"}, body={"version": 1, "reason_code": "fraud_signal"}, headers=headers,
+                  ticket_id=uuid4())
+        self.assertIsNone(json.loads(peer.call_args.kwargs["payload"])["step_up"])
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        self.call({"POST": "event_staff_cancel"}, body={"version": 1, "reason_code": "policy_breach"},
+                  headers=self.headers(), event_id=uuid4())
+        self.assertIsNone(json.loads(peer.call_args.kwargs["payload"])["step_up"])
+        invoke.assert_not_called()
+
+
+class EventsRefundRouteTests(SimpleTestCase):
+    """Issue 319: refund routes open only with their own closed capability and carry only path ids."""
+    call = EventsGatewayTests.call
+    BUYER = {"refund_request", "refund_get", "event_refund_terms_set"}
+    STAFF = {"refund_review_queue", "refund_review_case", "refund_review_claim", "refund_review_decide",
+             "ticket_staff_get"}
+
+    def routed(self, flags):
+        with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset(flags)):
+            return {name for pattern in event_routes.patterns()
+                    for name in pattern.default_args["operations"].values()}
+
+    def test_refund_routes_open_only_with_their_own_flag(self):
+        self.assertEqual(self.routed(set()), set())
+        self.assertTrue(self.BUYER <= self.routed({"event_checkout"}))
+        self.assertFalse(self.STAFF & self.routed({"event_checkout", "event_organizer", "event_discovery"}))
+        self.assertTrue(self.STAFF <= self.routed({"event_admin"}))
+        self.assertFalse(self.BUYER & self.routed({"event_admin", "event_organizer", "event_discovery"}))
+
+    @override_settings(ENVIRONMENT="staging")
+    def test_no_default_staging_capability_opens_them(self):
+        from django.conf import settings
+        self.assertFalse((self.BUYER | self.STAFF) & self.routed(getattr(settings, "STAGING_CAPABILITIES", set())))
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_buyer_refund_and_terms_carry_the_session_actor_and_only_path_ids(self, actor, peer):
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        order, ticket = uuid4(), str(uuid4())
+        body = {"ticket_ids": [ticket], "reason_code": "cannot_attend"}
+        self.assertEqual(self.call({"POST": "refund_request"}, body=body, headers={"HTTP_IDEMPOTENCY_KEY": KEY},
+                                   order_id=order).status_code, 202)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["actor_id"], envelope["step_up"], envelope["data"]),
+                         (ACTOR, None, {**body, "order_id": str(order)}))
+        self.assertEqual(self.call({"POST": "refund_request"}, body={**body, "order_id": str(uuid4())},
+                                   headers={"HTTP_IDEMPOTENCY_KEY": KEY}, order_id=order).status_code, 400)
+        organizer, event = uuid4(), uuid4()
+        self.call({"PUT": "event_refund_terms_set"}, method="PUT", body={"policy": "no_refund"},
+                  headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "t" * 40},
+                  organizer_id=organizer, event_id=event)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual(peer.call_args.args[1], "/internal/events/event_refund_terms_set")
+        self.assertEqual((envelope["step_up"], envelope["data"]),
+                         (None, {"policy": "no_refund", "organizer_id": str(organizer), "event_id": str(event)}))
+        self.assertEqual(self.call({"PUT": "event_refund_terms_set"}, body={"policy": "no_refund"},
+                                   organizer_id=organizer, event_id=event).status_code, 405)
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal")
+    def test_staff_refund_and_ticket_reads_need_mfa_staff_with_a_verified_email(self, principal, peer):
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)
+        for operation, ids in (("refund_review_queue", {}), ("refund_review_case", {"refund_id": uuid4()}),
+                               ("ticket_staff_get", {"ticket_id": uuid4()})):
+            self.assertEqual(self.call({"GET": operation}, method="GET", **ids).status_code, 403, operation)
+        peer.assert_not_called()
+        principal.return_value = (ACTOR, "moderator")
+        peer.return_value = Response(b'{"id":"t","version":3}')
+        ticket = uuid4()
+        self.assertEqual(self.call({"GET": "ticket_staff_get"}, method="GET", ticket_id=ticket).status_code, 200)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["mfa_verified"], envelope["email_verified"], envelope["data"]),
+                         (True, True, {"ticket_id": str(ticket)}))
+        self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+        self.assertEqual(self.call({"GET": "refund_review_queue"}, method="GET", query="?sort=x").status_code, 400)

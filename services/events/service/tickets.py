@@ -138,6 +138,25 @@ def ticket_credential_reissue(ctx, data):
     return Result(202, ticket_view(ticket))
 
 
+# ---- staff: the ticket a revocation names --------------------------------------------------------------------------
+@operation("ticket_staff_get", roles=authz.STAFF, mfa=True, verified_email=True, budget="review")
+def ticket_staff_get(ctx, data):
+    """One ticket for staff (DOC-205 p2_get_admin_tickets_id): the `version` a revocation must name.
+
+    The same entitlement as revocation (an active `fraud_review` grant covering the ticket's organizer, never a current
+    or past member of it); anyone else gets the same 404 as an unknown id. The projection is the buyer's ticket view:
+    no buyer identity and no credential. Every read leaves Audit evidence."""
+    fields = parse(data, {"ticket_id": (uuid_text, True)})
+    ticket = Ticket.objects.select_related("event").filter(pk=fields["ticket_id"]).first()
+    if ticket is None or not authz.may_review(ctx.actor_id, EventsGrant.Kind.FRAUD_REVIEW,
+                                              ticket.event.organizer_id):
+        raise not_found()
+    view = ticket_view(ticket)
+    with transaction.atomic():
+        security_audit.record("events.ticket_case_read", ctx.actor_id, "organizer", ticket.event.organizer_id)
+    return Result(200, view)
+
+
 # ---- staff: revocation ----------------------------------------------------------------------------------------------
 @operation("ticket_revoke", roles=authz.STAFF, mfa=True, verified_email=True, idempotent=True, budget="admin")
 def ticket_revoke(ctx, data):

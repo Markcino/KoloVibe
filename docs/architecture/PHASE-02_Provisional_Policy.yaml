@@ -60,6 +60,20 @@ finance:
   statements: in_app_only
   creator_pool_values_reference: DEC-P2-27 O11 sandbox values (issue 314); production values require the independent
     accounting review (EA-01)
+  # DEC-P2-30 P6 and P7 (13 December 2026; DR-FIN-05 to 07, 10, 13, 16, 41; issue 314): moved with
+  # services/finance/service/authority.py, periods.py and eligibility.py. The Finance policy file carries the same
+  # values as `finance_authority`, `finance_periods` and `payee_eligibility`. Payouts stay disabled (DR-FIN-18/19 open).
+  finance_grants: [fin_preparer, fin_approver, fin_releaser, fin_reconciler, fin_policy_author, fin_policy_approver,
+    fin_auditor, fin_fraud]
+  finance_grant_holders: named_administrators_with_mfa_and_step_up
+  finance_grant_change_administrators: 2
+  book_guard: sandbox_and_live_books_separate
+  period: calendar_month_utc
+  period_close_lag_days: 5
+  period_close_by: [fin_preparer, fin_approver]
+  eligible_creator: [active, not_restricted_or_suspended, age_18_or_over, verified_email, creator_agreement_accepted]
+  eligible_jurisdiction_pilot: [LR]
+  currency_conversion: none
   tax_policy: null
   fx_source_and_rate: null
   reserve_policy: null
@@ -116,8 +130,8 @@ advertising:
   organic_items_per_sponsored_placement: 10
   # DEC-P2-27 O4 and O5 (DR-AD-30 to DR-AD-35, DR-AD-40), moved for issue 322; supersedes
   # organic_items_per_sponsored_placement for the feed and Explore. Read whole by services/advertising/service/policy.py
-  # (delivery). placements (ids) are deployment values; decision_ttl_seconds is not an owner value yet, so null fails
-  # closed. Live and paid delivery stay closed constants in services/advertising/service/flags.py.
+  # (delivery). placements (ids) are deployment values. decision_ttl_seconds is DEC-P2-30 P1 (300 seconds, AD-Policies
+  # 3.1), moved for issue 322. Live and paid delivery stay closed constants in services/advertising/service/flags.py.
   delivery:
     first_ad_after_organic_items: 4
     max_one_ad_per_items: 6
@@ -133,13 +147,24 @@ advertising:
     unavailable_slot: collapse
     consent: opt_in_per_purpose_no_ads_without_consent
     placements: {}
-    decision_ttl_seconds: null
-  # DR-AD-34 rate thresholds (issue 322). AD-Policies section 4 proposes 30 impressions and 5 clicks per account per
-  # hour as starting values, but DEC-P2-27 does not record numbers, so they stay null: every otherwise valid event is
-  # held for review and none becomes billable until the owner records them.
+    decision_ttl_seconds: 300
+  # DR-AD-34 rate thresholds: DEC-P2-30 P2, moved for issue 322. An impression or click over the hourly count for its
+  # account is recorded `invalid` (never billable) with an open FraudSignal for staff review and an alert log line;
+  # no account is ever penalized automatically. A missing or malformed block holds every otherwise valid event.
   invalid_traffic:
-    max_impressions_per_account_hour: null
-    max_clicks_per_account_hour: null
+    max_impressions_per_account_hour: 30
+    max_clicks_per_account_hour: 5
+    automatic_account_penalty: false
+  # DEC-P2-30 P3, moved for issue 322: direct campaigns are priced per 1,000 valid impressions (CPM). Staff set the rate
+  # per campaign, held as an integer number of micro-minor units per impression, and an invoice line's amount is
+  # rounded half-up to minor units once. Sandbox invoice lines only: nothing is charged, published or posted, and
+  # Finance stays the only monetary ledger. Read whole by services/advertising/service/policy.py (pricing).
+  pricing:
+    basis: cpm_valid_impressions
+    rate_set_by: staff_per_campaign
+    unit: micro_minor_per_impression
+    rounding: half_up_once_per_invoice_line
+    sandbox_only: true
   personalization: applicable eligibility and consent; initial existing no-IDFA configuration
     preserved
   purchase_channel: staff-mediated invoicing design; store/legal confirmation required;

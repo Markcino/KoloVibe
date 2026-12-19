@@ -14,6 +14,7 @@ from django.urls import reverse
 from web.planned_operations import PAGES
 
 FINANCE = ("finance", "finance-journals", "finance-allocation-runs", "finance-reconciliation")
+REVIEW = ("events-refunds", "events-ticket-revocation", "advertising-fraud")
 
 
 class PlannedPageTests(TestCase):
@@ -47,7 +48,7 @@ class PlannedPageTests(TestCase):
 
     def test_an_administrator_sees_not_available_and_the_planned_operations_with_no_gateway_call(self):
         self.sign_in("administrator")
-        for name in FINANCE:
+        for name in FINANCE + REVIEW:
             with self.subTest(page=name):
                 response, calls = self.request("get", reverse(name))
                 self.assertEqual(response.status_code, 200)
@@ -55,7 +56,7 @@ class PlannedPageTests(TestCase):
                 body = response.content.decode()
                 self.assertIn("Not available yet", body)
                 self.assertNotIn("<form", body.split("<main", 1)[-1].split("</main>", 1)[0])
-                for _method, path, operation_id, _grants in PAGES[name]["operations"]:
+                for _method, path, operation_id, _grants, _marker in PAGES[name]["operations"]:
                     self.assertIn(path, body)
                     self.assertIn(operation_id, body)
                 self.assertEqual(response["Cache-Control"].count("no-store"), 1)
@@ -81,9 +82,30 @@ class PlannedPageTests(TestCase):
                 self.assertNotIn("Planned operations", response.content.decode())
                 self.assertEqual(calls, [])
 
+    def test_a_moderator_sees_the_events_and_advertising_review_pages_with_no_gateway_call(self):
+        self.sign_in("moderator")
+        for name in REVIEW:
+            with self.subTest(page=name):
+                self.assertEqual(PAGES[name]["roles"], ("moderator", "administrator"))
+                response, calls = self.request("get", reverse(name))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Not available yet")
+                self.assertEqual(calls, [])
+        response, _ = self.request("get", reverse("account"))
+        for name in ("events-refunds", "advertising-fraud"):
+            self.assertContains(response, f'href="{reverse(name)}"')
+
+    def test_ticket_revocation_offers_no_form_while_the_route_cannot_succeed(self):
+        self.sign_in("administrator")
+        response, calls = self.request("get", reverse("events-ticket-revocation"))
+        self.assertContains(response, "Built, cannot succeed yet")
+        self.assertContains(response, "step_up_required")
+        self.assertNotIn("<form", response.content.decode().split("<main", 1)[-1].split("</main>", 1)[0])
+        self.assertEqual(calls, [])
+
     def test_query_parameters_and_unsafe_methods_are_refused(self):
         self.sign_in("administrator")
-        for name in FINANCE:
+        for name in FINANCE + REVIEW:
             with self.subTest(page=name):
                 response, calls = self.request("get", reverse(name) + "?cursor=" + str(uuid.uuid4()))
                 self.assertEqual(response.status_code, 400)
