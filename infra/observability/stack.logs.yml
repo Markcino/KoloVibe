@@ -1,0 +1,38 @@
+version: "3.8"
+# OFF BY DEFAULT. Override that turns on production log shipping (DEC-P2-29). Do not deploy until the #136
+# (EA-03) privacy review has confirmed the cross-border transfer and the owner has approved an operations plan.
+#
+#   KOLOVIBE_LOG_SHIPPING_APPROVAL=<#136 clearance reference> \
+#     docker stack deploy -c infra/observability/stack.yml -c infra/observability/stack.logs.yml kolovibe-observability
+#
+# Turning it off again: redeploy with stack.yml alone. Nothing already shipped is recalled; Grafana Cloud keeps it
+# for the free-tier retention (14 days).
+
+services:
+  alloy-node:
+    environment:
+      KOLOVIBE_LOG_SHIPPING_APPROVAL: "${KOLOVIBE_LOG_SHIPPING_APPROVAL:?log shipping needs the #136 privacy clearance reference}"
+    configs:
+      - source: alloy_node
+        target: /etc/alloy/node.alloy
+      - source: alloy_logs_shipping
+        target: /etc/alloy/logs-shipping.alloy
+    secrets:
+      - kolovibe_grafana_metrics_url
+      - kolovibe_grafana_metrics_user
+      - kolovibe_grafana_metrics_token
+      - kolovibe_grafana_logs_url
+      - kolovibe_grafana_logs_user
+      - kolovibe_grafana_logs_token
+
+configs:
+  alloy_logs_shipping:
+    file: ./alloy/modules/logs-shipping.alloy
+
+secrets:
+  kolovibe_grafana_logs_url:
+    external: true
+  kolovibe_grafana_logs_user:
+    external: true
+  kolovibe_grafana_logs_token:
+    external: true

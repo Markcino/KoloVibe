@@ -1,0 +1,105 @@
+// OFF BY DEFAULT. Traces to Grafana Cloud Traces over OTLP.
+//
+// DEC-P2-29 approved logs, metrics and alerts. Spans carry request data (routes, timings, sometimes attributes a
+// library adds), so traces are held to the same #136 (EA-03) privacy condition as logs and are mounted only by
+// infra/observability/stack.traces.yml, which refuses to deploy without KOLOVIBE_TRACE_SHIPPING_APPROVAL. No
+// KoloVibe service emits OTLP today; this receiver is ready for when one does.
+//
+// The receiver listens only on the internal overlay network (the stack publishes no port).
+//
+// Swarm secret files (owner values, printf '%s', never committed):
+//   /run/secrets/kolovibe_grafana_otlp_url     Grafana Cloud OTLP gateway URL
+//   /run/secrets/kolovibe_grafana_otlp_user    Grafana Cloud instance id
+//   /run/secrets/kolovibe_grafana_otlp_token   access-policy token, traces:write only
+
+local.file "otlp_url" {
+  filename = "/run/secrets/kolovibe_grafana_otlp_url"
+}
+
+local.file "otlp_user" {
+  filename = "/run/secrets/kolovibe_grafana_otlp_user"
+}
+
+local.file "otlp_token" {
+  filename  = "/run/secrets/kolovibe_grafana_otlp_token"
+  is_secret = true
+}
+
+otelcol.receiver.otlp "internal" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.attributes.redact.input]
+  }
+}
+
+// Remove every attribute that can carry a credential, personal data or a client address before export.
+otelcol.processor.attributes "redact" {
+  action {
+    pattern = "(?i).*(authorization|cookie|token|password|secret|api[_-]?key|signature|email|phone|otp).*"
+    action  = "delete"
+  }
+
+  action {
+    key    = "enduser.id"
+    action = "delete"
+  }
+
+  action {
+    key    = "client.address"
+    action = "delete"
+  }
+
+  action {
+    key    = "net.peer.ip"
+    action = "delete"
+  }
+
+  action {
+    key    = "http.client_ip"
+    action = "delete"
+  }
+
+  action {
+    key    = "url.query"
+    action = "delete"
+  }
+
+  action {
+    key    = "url.full"
+    action = "delete"
+  }
+
+  action {
+    key    = "http.url"
+    action = "delete"
+  }
+
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces = [otelcol.exporter.otlphttp.grafana_cloud.input]
+  }
+}
+
+otelcol.auth.basic "grafana_cloud" {
+  username = string.trim_space(local.file.otlp_user.content)
+  password = local.file.otlp_token.content
+}
+
+otelcol.exporter.otlphttp "grafana_cloud" {
+  client {
+    endpoint = string.trim_space(local.file.otlp_url.content)
+    auth     = otelcol.auth.basic.grafana_cloud.handler
+  }
+}
