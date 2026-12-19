@@ -98,7 +98,7 @@ class PlannedPageTests(TestCase):
                 self.assertContains(response, "Not available yet")
                 self.assertEqual(calls, [])
         response, _ = self.request("get", reverse("account"))
-        for name in ("events-refunds", "advertising-fraud"):
+        for name in ("events", "advertising"):
             self.assertContains(response, f'href="{reverse(name)}"')
 
     def test_query_parameters_and_unsafe_methods_are_refused(self):

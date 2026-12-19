@@ -1,0 +1,41 @@
+# Grafana Cloud Synthetic Monitoring checks (DEC-P2-29: synthetic uptime checks are in the free tier). These run
+# from Grafana's probes outside the production hosts, so they still report a whole-cluster or provider outage that
+# the in-cluster probes (alloy/cluster.alloy) cannot see. Create them with the Synthetic Monitoring API or the
+# Terraform resource grafana_synthetic_monitoring_check; the fields below map one to one.
+#
+# Owner values: the public API host and the probe locations (choose locations near the user base; the free tier
+# limits executions per month, so frequency x probes must stay inside it — the defaults are 2 probes every 60 s,
+# about 87,000 executions a month including the TLS check, which must be checked against the free-tier allowance read at setup time).
+checks:
+  - job: kolovibe-api-liveness
+    target: https://<OWNER_VALUE_PUBLIC_API_HOST>/health/live
+    type: http
+    frequency_ms: 60000
+    timeout_ms: 10000
+    probes: ["<OWNER_VALUE_PROBE_LOCATION_1>", "<OWNER_VALUE_PROBE_LOCATION_2>"]
+    settings:
+      http:
+        method: GET
+        fail_if_not_ssl: true
+        valid_status_codes: [200]
+        no_follow_redirects: true
+    alert:
+      # Delegated technical default: both probes failing for 3 consecutive runs pages (severity critical).
+      name: KoloVibeExternalUptimeFailing
+      severity: critical
+      condition: "probe_success over 3m < 0.5 on all probes"
+      runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibeexternaluptimefailing
+  - job: kolovibe-api-tls
+    target: <OWNER_VALUE_PUBLIC_API_HOST>:443
+    type: tcp
+    frequency_ms: 3600000
+    timeout_ms: 10000
+    probes: ["<OWNER_VALUE_PROBE_LOCATION_1>"]
+    settings:
+      tcp:
+        tls: true
+    alert:
+      name: KoloVibeCertificateExpiringSoon
+      severity: warning
+      condition: "probe_ssl_earliest_cert_expiry less than cert_expiry_warning_days (thresholds.yaml)"
+      runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibecertificateexpiringsoon

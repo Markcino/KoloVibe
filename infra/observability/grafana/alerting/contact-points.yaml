@@ -1,0 +1,25 @@
+# Grafana alerting provisioning (file format apiVersion 1) for the production on-call path (DEC-P2-29).
+# Grafana Cloud does not read files from disk: import this with the alerting provisioning API or Terraform
+# (grafana_contact_point / grafana_notification_policy) after replacing the ${...} values from the protected
+# operator note. No real address is committed. The on-call contacts (three or fewer) and the escalation policy are
+# open owner decisions; see docs/operations/Production_On_Call_Escalation_Template.md.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: kolovibe-oncall-page
+    receivers:
+      - uid: kolovibe-oncall-page-email
+        type: email
+        settings:
+          addresses: ${KOLOVIBE_ONCALL_PAGE_EMAILS}
+          singleEmail: false
+        disableResolveMessage: false
+  - orgId: 1
+    name: kolovibe-oncall-ticket
+    receivers:
+      - uid: kolovibe-oncall-ticket-email
+        type: email
+        settings:
+          addresses: ${KOLOVIBE_ONCALL_TICKET_EMAILS}
+          singleEmail: true
+        disableResolveMessage: false

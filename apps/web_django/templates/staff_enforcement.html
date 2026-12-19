@@ -1,0 +1,16 @@
+{% extends 'base_admin.html' %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="supporting-text">{{ summary }}</p></div>
+<a class="button button-outline" href="{% url hub %}">All pages</a></div>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% for action in actions %}<section class="panel" aria-labelledby="action-{{ action.name }}"><h2 id="action-{{ action.name }}">{{ action.label }}</h2>
+<p class="supporting-text">{{ action.help }}</p>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ action.intent }}"><input type="hidden" name="action" value="{{ action.name }}">
+<label>{{ action.noun|capfirst }} ID<input name="target_id" maxlength="36" required spellcheck="false" pattern="\s*[0-9a-fA-F-]{36}\s*"{% if action.prefill %} value="{{ action.prefill.target }}"{% endif %}></label>
+<label>Current version<input name="version" inputmode="numeric" maxlength="10" required pattern="[0-9]{1,10}"{% if action.prefill %} value="{{ action.prefill.version }}"{% endif %}></label>
+{% if action.fields == 'rate' %}<label>Micro-minor units per impression<input name="micro_minor_per_impression" inputmode="numeric" maxlength="10" required pattern="[0-9]{1,10}"></label>
+{% else %}<label>Reason code<input name="reason_code" maxlength="80" required spellcheck="false" pattern="[a-z][a-z0-9_]{0,79}" aria-describedby="help-{{ action.name }}"></label><p class="supporting-text" id="help-{{ action.name }}">{{ reason_help }}</p>{% endif %}
+<p><button type="submit">Continue</button></p></form></section>{% endfor %}
+{% endblock %}
