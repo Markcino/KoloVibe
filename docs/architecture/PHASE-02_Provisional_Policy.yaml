@@ -355,3 +355,43 @@ dec_p2_27:
     minimum_age: 18
     age_gate_at_sign_up: true
     child_directed_features: false
+dec_p2_30:
+  decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-30, 13 December 2026)
+  status: Owner-approved sandbox values, not yet in live keys unless noted; each implementation PR moves the values it
+    uses into the live keys above, with tests.
+  production_enforcement: false
+  advertising_delivery:
+    decision_ttl_seconds: 300
+  advertising_invalid_traffic:
+    max_impressions_per_account_hour: 30
+    max_clicks_per_account_hour: 5
+    automatic_account_penalty: false
+  advertising_pricing:
+    basis: cpm_valid_impressions
+    rate_set_by: staff_per_campaign
+    unit: micro_minor_per_impression
+    rounding: half_up_once_per_invoice_line
+    sandbox_only: true
+  events_refunds:
+    policy_version: events_refunds_2026_12
+    refund_request_reason_codes: [cannot_attend, event_changed, duplicate_purchase, other]
+    refund_review_outcome_codes: [within_terms, organizer_exception, outside_terms, fraud_suspected]
+    dispute_reason_codes: [not_admitted, not_as_described, charged_incorrectly, other]
+  events_ticket_revocation:
+    organizer_single_ticket_revocation: false
+    staff_revocation_grant: fraud_review
+  finance_authority:
+    control_matrix: approved_as_written
+    grants: [fin_preparer, fin_approver, fin_releaser, fin_reconciler, fin_policy_author, fin_policy_approver,
+      fin_auditor, fin_fraud]
+    holders: named_administrators_with_mfa_and_step_up
+    grant_change_approvers: 2
+    book_guard: sandbox_and_live_books_separate
+  finance_periods_and_eligibility:
+    period: calendar_month_utc
+    close_lag_days: 5
+    close_by: [fin_preparer, fin_approver]
+    eligible_creator: [active, not_restricted_or_suspended, age_18_or_over, verified_email,
+      creator_agreement_accepted]
+    eligible_jurisdiction_pilot: [LR]
+    currency_conversion: none
