@@ -99,6 +99,18 @@ BEGIN
       IF to_regclass(format('%I.%I', svc, 'service_paymentfact')) IS NOT NULL THEN
         EXECUTE format('GRANT UPDATE (published_at) ON TABLE %I.service_paymentfact TO %I', svc, runtime);
       END IF;
+      -- Issue 319: a refund's outcome columns, a refund ticket's `open` flag and a refund fact's `published_at`.
+      -- Migration 0012 triggers still refuse every other change, and a terminal refund never changes again.
+      IF to_regclass(format('%I.%I', svc, 'service_refund')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (state, version, journal_id, failure_class, settled_at) ON TABLE %I.service_refund TO %I',
+                       svc, runtime);
+      END IF;
+      IF to_regclass(format('%I.%I', svc, 'service_refundticket')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (open) ON TABLE %I.service_refundticket TO %I', svc, runtime);
+      END IF;
+      IF to_regclass(format('%I.%I', svc, 'service_refundfact')) IS NOT NULL THEN
+        EXECUTE format('GRANT UPDATE (published_at) ON TABLE %I.service_refundfact TO %I', svc, runtime);
+      END IF;
       IF to_regclass(format('%I.%I', svc, 'service_revenuerecord')) IS NOT NULL THEN
         EXECUTE format('GRANT UPDATE (state) ON TABLE %I.service_revenuerecord TO %I', svc, runtime);
       END IF;
