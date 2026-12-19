@@ -23,5 +23,6 @@ def planned(request, page):
     return views._render(request, "planned.html", {
         "title": entry["title"], "eyebrow": entry["eyebrow"], "summary": entry["summary"],
         "links": entry["links"], "gaps": entry["gaps"],
-        "operations": [{"method": method, "path": path, "operation_id": operation_id, "grants": grants}
-                       for method, path, operation_id, grants in entry["operations"]]})
+        "operations": [{"method": method, "path": path, "operation_id": operation_id, "grants": grants,
+                        "built": marker != "planned"}
+                       for method, path, operation_id, grants, marker in entry["operations"]]})
