@@ -88,6 +88,12 @@ android {
             // Never distribute a release signed with development keys. Play App Signing holds the app signing key;
             // this build signs only with the upload key (FP-DST DST-R-003).
             signingConfig = if (uploadKeyConfigured) signingConfigs.getByName("upload") else null
+            // Audit MB-08 (MASVS-RESILIENCE): R8 code shrinking, obfuscation and resource shrinking are stated here
+            // rather than left to the Flutter Gradle plugin's default. Dart code is obfuscated separately by
+            // `flutter build ... --obfuscate --split-debug-info=<dir>` (docs/operations/releases/README.md).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

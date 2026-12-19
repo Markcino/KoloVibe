@@ -6,6 +6,7 @@ import '../../shared/widgets/kolo_components.dart';
 import '../business/business_ui.dart';
 import '../organizations/organization_models.dart';
 import '../organizations/organization_ui.dart';
+import 'advertising_campaign_screens.dart';
 import 'advertising_models.dart';
 import 'advertising_screens.dart';
 import 'advertising_ui.dart';
@@ -295,6 +296,44 @@ class AdvertisingDashboardScreen extends StatelessWidget {
                   entityId: advertiserId,
                 ),
               ),
+                if (canManage)
+                  KoloListRow(
+                    title: 'Create a campaign',
+                    subtitle: 'A draft for KoloVibe review',
+                    onTap: () => openAdvertising(
+                      context,
+                      AdvertisingScreens.createCampaign,
+                      entityId: advertiserId,
+                    ),
+                  ),
+                KoloListRow(
+                  title: 'Results',
+                  subtitle: 'Closed while ad delivery is closed',
+                  onTap: () => openAdvertising(
+                    context,
+                    AdvertisingScreens.advertiserResults,
+                    entityId: advertiserId,
+                  ),
+                ),
+                KoloListRow(
+                  title: 'Sandbox invoices',
+                  subtitle: 'Advertiser charging is disabled',
+                  onTap: () => openAdvertising(
+                    context,
+                    AdvertisingScreens.invoices,
+                    entityId: advertiserId,
+                  ),
+                ),
+                if (advertiser.role == OrganizationRole.owner)
+                  KoloListRow(
+                    title: 'Link a business',
+                    subtitle: 'Not available yet',
+                    onTap: () => openAdvertising(
+                      context,
+                      AdvertisingScreens.businessLink,
+                      entityId: advertiserId,
+                    ),
+                  ),
                 if (canManage) ...[
                   KoloListRow(
                     title: 'Team',
@@ -432,7 +471,7 @@ class AdvertisingCampaignsScreen extends StatelessWidget {
               KoloNote(
                 title: 'Delivery remains closed',
                 message:
-                    'This version reads campaign preparation and review state. It does not schedule, deliver, charge for or activate advertising.',
+                    'This version prepares campaigns and sends them to review. It does not schedule, deliver, charge for or activate advertising.',
                 icon: Icons.lock_outline,
               ),
               SizedBox(height: 16),
@@ -468,42 +507,98 @@ class AdvertisingCampaignDetailScreen extends StatelessWidget {
   final DesignCatalog catalog;
   final AdvertisingCampaignTarget target;
 
+  List<Widget> _actions(BuildContext context, AdvertisingCampaignContext loaded) {
+    final campaign = loaded.campaign;
+    final manage = advertisingCanManage(loaded.advertiser);
+    final owner = loaded.advertiser.role == OrganizationRole.owner;
+    void open(int screen, [String? entity]) =>
+        openAdvertising(context, screen, entityId: entity ?? target.encoded);
+    return [
+      if (campaign.state == 'draft' && manage) ...[
+        KoloListRow(
+          title: 'Edit schedule and budget',
+          onTap: () => open(AdvertisingScreens.campaignSchedule),
+        ),
+        KoloListRow(
+          title: 'Submit for review',
+          onTap: () => open(AdvertisingScreens.campaignSubmission),
+        ),
+      ] else if (owner && advertisingBudgetStates.contains(campaign.state))
+        KoloListRow(
+          title: 'Change budget limit',
+          onTap: () => open(AdvertisingScreens.campaignSchedule),
+        ),
+      if (manage && advertisingCreativeStates.contains(campaign.state))
+        KoloListRow(
+          title: 'Add a text creative',
+          onTap: () => open(AdvertisingScreens.createCreative),
+        ),
+      for (var index = 0; index < campaign.creativeIds.length; index++)
+        KoloListRow(
+          title: 'Creative ${index + 1}',
+          subtitle: 'Review state and versions',
+          onTap: () => open(
+              AdvertisingScreens.creativeReview,
+              AdvertisingCreativeTarget(target.advertiserId, target.campaignId,
+                      campaign.creativeIds[index])
+                  .encoded),
+        ),
+      if (const {'scheduled', 'active', 'paused'}.contains(campaign.state))
+        KoloListRow(
+          title: 'Pause or resume',
+          onTap: () => open(AdvertisingScreens.campaignPause),
+        ),
+      KoloListRow(
+        title: 'Results',
+        subtitle: 'Closed while ad delivery is closed',
+        divider: false,
+        onTap: () => open(AdvertisingScreens.campaignResults),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => AdvertisingPage(
         screen: AdvertisingScreens.campaignDetail,
         catalog: catalog,
         heading: 'Campaign detail',
-        child: BusinessLoader<AdvertisingCampaign>(
-          load: () => repository.campaign(
-              target.advertiserId, target.campaignId),
+        child: BusinessLoader<AdvertisingCampaignContext>(
+          load: () => loadAdvertisingCampaign(repository, target),
           onSignIn: () => signInForAdvertising(
               context, AdvertisingScreens.campaignDetail,
               entityId: target.encoded),
-          builder: (context, campaign, reload) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              OrganizationField(label: 'Name', value: campaign.name),
-              OrganizationField(
-                  label: 'State',
-                  value: advertisingStatusLabel(campaign.state)),
-              OrganizationField(
-                  label: 'Review',
-                  value: advertisingStatusLabel(campaign.reviewState)),
-              OrganizationField(
-                  label: 'Starts', value: _advertisingTime(campaign.startsAt)),
-              OrganizationField(
-                  label: 'Ends', value: _advertisingTime(campaign.endsAt)),
-              OrganizationField(label: 'Budget', value: campaign.budget.label),
-              OrganizationField(
-                  label: 'Creatives', value: '${campaign.creativeIds.length}'),
-              const KoloNote(
-                title: 'No delivery or payment in this version',
-                message:
-                    'This is a campaign preparation record. KoloVibe does not activate ads or collect a payment from this screen.',
-                icon: Icons.lock_outline,
-              ),
-            ],
-          ),
+          builder: (context, loaded, reload) {
+            final campaign = loaded.campaign;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OrganizationField(label: 'Name', value: campaign.name),
+                OrganizationField(
+                    label: 'State',
+                    value: advertisingStatusLabel(campaign.state)),
+                OrganizationField(
+                    label: 'Review',
+                    value: advertisingStatusLabel(campaign.reviewState)),
+                OrganizationField(
+                    label: 'Starts', value: _advertisingTime(campaign.startsAt)),
+                OrganizationField(
+                    label: 'Ends', value: _advertisingTime(campaign.endsAt)),
+                OrganizationField(
+                    label: 'Budget', value: campaign.budget.label),
+                OrganizationField(
+                    label: 'Creatives',
+                    value: '${campaign.creativeIds.length}'),
+                const KoloNote(
+                  title: 'No delivery or payment in this version',
+                  message:
+                      'This is a campaign preparation record. KoloVibe does not activate ads or collect a payment from this screen.',
+                  icon: Icons.lock_outline,
+                ),
+                const SizedBox(height: 12),
+                ..._actions(context, loaded),
+              ],
+            );
+          },
         ),
       );
 }

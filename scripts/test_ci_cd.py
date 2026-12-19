@@ -452,6 +452,11 @@ docker() {
         android = json.dumps(self.jobs["android-release-build"])
         self.assertIn("-validity 1", android)
         self.assertIn("rm -f", android)
+        # Audit MB-08: release Dart code is obfuscated with split debug symbols on both platforms.
+        for key, platform in (("android-release-build", "android"), ("ios-release-build", "ios")):
+            text = json.dumps(self.jobs[key])
+            self.assertIn("--obfuscate", text, key)
+            self.assertIn(f"--split-debug-info=build/symbols/{platform}", text, key)
 
     def test_existing_required_check_names_are_preserved(self):
         policy = json.loads((ROOT / ".github/branch-protection/main.json").read_text())

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/platform/secure_window.dart';
 import '../../core/theme/kolovibe_theme.dart';
 
 /// The KoloVibe brand mark: the owner's K logo, used for the in-app emblem,
@@ -393,7 +394,13 @@ class _KoloTextFieldState extends State<KoloTextField> {
   late bool hidden = widget.secret;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    final field = _field(context);
+    // Audit MB-10: a password on screen keeps the window out of screenshots and the app switcher.
+    return widget.secret ? SecureWindowScope(child: field) : field;
+  }
+
+  Widget _field(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ExcludeSemantics(

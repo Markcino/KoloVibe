@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/platform/secure_window.dart';
 import '../../core/presentation/design_node.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../../features/shell/screen_controller.dart';
@@ -633,7 +634,13 @@ class _DesignFormFieldState extends State<DesignFormField> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final field = _field(context);
+    // Audit MB-10: a password on screen keeps the window out of screenshots and the app switcher.
+    return widget.sensitive ? SecureWindowScope(child: field) : field;
+  }
+
+  Widget _field(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(

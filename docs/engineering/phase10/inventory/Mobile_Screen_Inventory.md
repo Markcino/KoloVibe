@@ -1,6 +1,6 @@
 # Mobile screen inventory (generated)
 
-Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **197 distinct route identifiers recorded**; 160 Dart source files; 73 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
+Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **206 distinct route identifiers recorded**; 162 Dart source files; 73 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
 
 'Binding mode' and 'Endpoint' are copied from the coverage register's binding tables (latest wins); 'Visual class' from its 20 November review. They are historical records, not a fresh assessment. This generator does not run widgets, inspect Figma, or verify device, accessibility or staging acceptance.
 
@@ -126,11 +126,27 @@ Source: `apps/mobile/lib/features/advertising/advertising_screens.dart`.
 | M-220 | myAdvertisers |
 | M-221 | register |
 | M-222 | verification |
+| M-223 | businessLink |
 | M-224 | team |
 | M-225 | joinTeam |
 | M-226 | dashboard |
 | M-227 | campaigns |
+| M-228 | createCampaign |
+| M-229 | campaignSchedule |
 | M-230 | campaignDetail |
+| M-231 | createCreative |
+| M-232 | creativeImage |
+| M-233 | creativeDestination |
+| M-234 | creativeReview |
+| M-235 | creativeAppeal |
+| M-236 | campaignSubmission |
+| M-237 | campaignPause |
+| M-238 | campaignResults |
+| M-239 | advertiserResults |
+| M-240 | invoices |
+| M-241 | invoiceDetail |
+| M-242 | whyThisAd |
+| M-243 | reportSponsored |
 
 ## Business route declarations
 

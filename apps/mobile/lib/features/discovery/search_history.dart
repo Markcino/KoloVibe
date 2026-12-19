@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/security/secure_storage_options.dart';
 import '../../core/network/api_client.dart' show isApiId;
 
 /// Device-local recent searches (D-5, M-021). The rules are specified in
@@ -13,7 +14,7 @@ abstract interface class SearchHistoryStore {
 
 class SecureSearchHistoryStore implements SearchHistoryStore {
   const SecureSearchHistoryStore();
-  static const _storage = FlutterSecureStorage();
+  static const FlutterSecureStorage _storage = kolovibeSecureStorage;
   static const _key = 'kolovibe.search.v1';
 
   @override

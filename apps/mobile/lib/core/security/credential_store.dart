@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'secure_storage_options.dart';
+
 abstract interface class CredentialStore {
   Future<String?> readRefreshToken();
   Future<void> writeRefreshToken(String token);
@@ -8,7 +10,7 @@ abstract interface class CredentialStore {
 
 class PlatformCredentialStore implements CredentialStore {
   const PlatformCredentialStore();
-  static const _storage = FlutterSecureStorage();
+  static const FlutterSecureStorage _storage = kolovibeSecureStorage;
   static const _key = 'kolovibe.refresh.v1';
 
   @override

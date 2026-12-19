@@ -370,9 +370,8 @@ class LiveAccountRepository implements AccountRepository {
         if (currentPassword.isEmpty || currentPassword.length > 128) {
           throw const ApiFailure(400, 'Enter your current password.');
         }
-        // Identity's two purpose forms (services/identity/service/step_up.py): `domain.action`, and an Events
-        // DOC-205 operationId (`p2_...`), which the Gateway binds to the exact command it forwards.
-        if (!RegExp(r'^([a-z]+\.[a-z_]{1,48}|p2_[a-z0-9_]{1,60})$')
+        // Identity's purpose forms: `<domain>.<action>`, or a DOC-205 operationId for Events and Advertising.
+        if (!RegExp(r'^(?:[a-z]+\.[a-z_]{1,48}|p2_[a-z0-9_]{1,60})$')
                 .hasMatch(purpose) ||
             (resourceId != null && !isApiId(resourceId))) {
           throw ArgumentError('Invalid security check');
