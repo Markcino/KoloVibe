@@ -1,0 +1,43 @@
+# KoloVibe production RabbitMQ: three pinned members (rabbitmq-1..3), quorum queues by default. PREPARED, NOT PROVEN.
+# Rendered by scripts/ops/render_production_templates.py; dollar-brace NAME inputs come from the owner inputs file.
+# Derived from the reviewed staging file infra/rabbitmq/rabbitmq.conf (TLS 1.3 only, no plain listener).
+# Review against the exact DHI digest in the release manifest before activation (runbook gate G-7).
+
+## Client listener: TLS only.
+listeners.tcp = none
+listeners.ssl.default = 5671
+ssl_options.cacertfile = /run/secrets/rmq_ca
+ssl_options.certfile = /run/secrets/rmq_cert
+ssl_options.keyfile = /run/secrets/rmq_key
+ssl_options.verify = verify_peer
+ssl_options.versions.1 = tlsv1.3
+# Clients authenticate by per-service password over verified TLS. Setting this to true (per-peer client certificates,
+# DEC-P2-20) needs client-certificate support in the service broker URI first; tracked as open item RMQ-1.
+ssl_options.fail_if_no_peer_cert = false
+loopback_users.guest = true
+
+## Cluster formation: three named members on the encrypted messaging overlay. The Erlang cookie is a Swarm secret.
+cluster_formation.peer_discovery_backend = classic_config
+cluster_formation.classic_config.nodes.1 = rabbit@rabbitmq-1
+cluster_formation.classic_config.nodes.2 = rabbit@rabbitmq-2
+cluster_formation.classic_config.nodes.3 = rabbit@rabbitmq-3
+# A minority member pauses rather than accepting writes that a partition would later discard.
+cluster_partition_handling = pause_minority
+
+## Queues: quorum is the default type for every queue declared without an explicit type (architecture section 7).
+default_queue_type = quorum
+
+## Resource alarms (owner-approved values; publishers are blocked, never data dropped).
+vm_memory_high_watermark.relative = ${RABBITMQ_MEMORY_HIGH_WATERMARK}
+disk_free_limit.absolute = ${RABBITMQ_DISK_FREE_LIMIT}
+# Bound message size (architecture section 7: "bounded message sizes").
+max_message_size = ${RABBITMQ_MAX_MESSAGE_SIZE_BYTES}
+
+## Metrics: the Prometheus plugin listens inside the messaging overlay only (no published port).
+prometheus.tcp.port = 15692
+
+## Definitions: vhost, per-service users (salted hashes only), permissions and policies, imported on boot.
+## Built by scripts/ops/production_broker_definitions.py and created as the prod_rmq_definitions_v1 Swarm secret.
+definitions.import_backend = local_filesystem
+definitions.local.path = /run/secrets/rmq_definitions
+definitions.skip_if_unchanged = true

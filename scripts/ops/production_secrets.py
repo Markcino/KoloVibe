@@ -1,0 +1,169 @@
+"""Production Swarm secret bootstrap: inventory, then create every missing secret from operator input. PREPARED, NOT PROVEN.
+
+The inventory is derived from the stack files themselves (every external secret in infra/production/stack/*.yml), so a
+secret the stack mounts can never be forgotten and no unused secret is created. Each secret has one source kind:
+
+  random       generated here (secrets.token_urlsafe(48)): Django keys, probe tokens, the Erlang cookie
+  fernet       generated here (Fernet key): Identity MFA encryption, console credential encryption
+  broker-url   generated here: a fresh broker password inside the account's amqps:// URI
+  definitions  derived here: RabbitMQ definitions with the salted hashes of the broker passwords from THIS run
+  operator     one hidden line typed by the operator (database, SMTP, R2 credentials that already exist elsewhere)
+  file         a file path typed by the operator (PEM certificates/keys, JSON caller/peer maps, approval records)
+
+Values go to `docker secret create <name> -` on stdin only: never argv, environment, log or disk. Default is a dry
+run that prints the plan and touches nothing; `--execute` must be run on a Swarm manager by a named operator.
+
+    python3 scripts/ops/production_secrets.py inventory
+    python3 scripts/ops/production_secrets.py create                # dry run: what would be created, and how
+    sudo python3 scripts/ops/production_secrets.py create --execute # creates only the secrets that do not exist yet
+"""
+
+import argparse
+import getpass
+import json
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/ops"))
+import production_broker_definitions as broker  # noqa: E402
+
+STACKS = (ROOT / "infra/production/stack/production.yml", ROOT / "infra/production/stack/migrations.yml")
+# Ordered (kind, pattern): the first match wins.
+KINDS = (
+    ("definitions", r"prod_rmq_definitions_v1"),
+    ("random", r"prod_rmq_erlang_cookie_v1"),
+    ("broker-url", r"prod_[a-z]+_rabbitmq_url_v1"),
+    ("fernet", r"prod_(identity_mfa_encryption|web_token)_v1"),
+    ("random", r"prod_([a-z]+)_(django|probe)_v1"),
+    ("operator", r"prod_[a-z]+_(db|db_migrator)_v1"),
+    ("operator", r"prod_identity_(smtp_user|smtp_password)_v1"),
+    ("operator", r"prod_content_(r2_access_key|r2_secret_key)_v1"),
+    ("file", r"prod_(internal|db|rmq)_ca_v1"),
+    ("file", r"prod_([a-z]+|rmq_[123])_tls_(cert|key)_v1"),
+    ("file", r"prod_[a-z]+_(callers|trusted_peers|outbound|audit_signing|audit_peers|approvals)_v1"),
+    ("file", r"prod_[a-z]+_audit_(outbound|peers)_v1"),
+)
+FILE_LIMIT = 64 * 1024
+
+
+def inventory(stacks=STACKS):
+    names = set()
+    for path in stacks:
+        names.update(yaml.safe_load(Path(path).read_text()).get("secrets", {}))
+    return {name: kind_of(name) for name in sorted(names)}
+
+
+def kind_of(name):
+    for kind, pattern in KINDS:
+        if re.fullmatch(pattern, name):
+            return kind
+    raise ValueError("Unclassified production secret (add it to KINDS with a reviewed source): " + name)
+
+
+class Docker:
+    """The only place a value leaves this process: `docker secret create NAME -` with the value on stdin."""
+
+    def exists(self, name):
+        return subprocess.run(["docker", "secret", "inspect", name], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0
+
+    def create(self, name, value):
+        subprocess.run(["docker", "secret", "create", "--label", "kolovibe.environment=production", name, "-"],
+                       input=value.encode("utf-8"), stdout=subprocess.DEVNULL, check=True)
+
+
+def generate(kind):
+    if kind == "random":
+        return secrets.token_urlsafe(48)
+    if kind == "fernet":
+        from cryptography.fernet import Fernet
+
+        return Fernet.generate_key().decode("ascii")
+    raise ValueError(kind)
+
+
+def read_operator_line(name, prompt=getpass.getpass):
+    value = prompt(f"{name} (hidden, one line): ").strip()
+    if not value or "\n" in value:
+        raise ValueError(f"{name}: empty or multi-line value refused")
+    return value
+
+
+def read_operator_file(name, prompt=input):
+    path = Path(prompt(f"{name}: path to the prepared file (PEM or JSON): ").strip())
+    data = path.read_text()
+    if not data.strip() or len(data) > FILE_LIMIT:
+        raise ValueError(f"{name}: file is empty or larger than {FILE_LIMIT} bytes")
+    if path.suffix == ".json":
+        json.loads(data)
+    return data
+
+
+def plan(docker, table):
+    """(name, kind) still to create. Broker URLs and definitions are all-or-nothing: hashes need this run's passwords."""
+    missing = [(name, kind) for name, kind in table.items() if not docker.exists(name)]
+    broker_names = {name for name, kind in table.items() if kind in ("broker-url", "definitions")}
+    missing_broker = broker_names & {name for name, _ in missing}
+    if missing_broker and missing_broker != broker_names:
+        raise ValueError("Some broker secrets exist and some do not. Their passwords cannot be read back, so rotate "
+                         "the whole broker set to a new version (v2) instead of creating a partial set.")
+    return missing
+
+
+def create(docker, table, *, line=read_operator_line, file=read_operator_file):
+    missing = plan(docker, table)
+    passwords = {}
+    created = []
+    for name, kind in missing:
+        if kind == "definitions":
+            continue
+        if kind in ("random", "fernet"):
+            value = generate(kind)
+        elif kind == "broker-url":
+            service = re.fullmatch(r"prod_([a-z]+)_rabbitmq_url_v1", name)[1]
+            passwords[service] = secrets.token_urlsafe(32)
+            value = broker.broker_uri(service, passwords[service])
+        elif kind == "operator":
+            value = line(name)
+        else:
+            value = file(name)
+        docker.create(name, value)
+        created.append(name)
+    for name, kind in missing:
+        if kind == "definitions":
+            docker.create(name, json.dumps(broker.definitions(passwords), sort_keys=True))
+            created.append(name)
+    passwords.clear()
+    return created
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", choices=("inventory", "create"))
+    parser.add_argument("--execute", action="store_true", help="really create secrets (Swarm manager only)")
+    args = parser.parse_args(argv)
+    table = inventory()
+    if args.command == "inventory" or not args.execute:
+        width = max(map(len, table))
+        for name, kind in table.items():
+            print(f"{name:<{width}}  {kind}")
+        counts = {}
+        for kind in table.values():
+            counts[kind] = counts.get(kind, 0) + 1
+        print(f"{len(table)} secrets: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+        if args.command == "create":
+            print("DRY RUN: nothing was created. Re-run with --execute on a Swarm manager.")
+        return 0
+    created = create(Docker(), table)
+    print(f"created {len(created)} secrets (values were never printed): " + ", ".join(created))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

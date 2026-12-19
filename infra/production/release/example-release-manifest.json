@@ -1,0 +1,33 @@
+{
+  "created_at": "1970-01-01T00:00:00Z",
+  "files_sha256": {
+    "infra/production/rabbitmq/definitions.template.json": "0000000000000000000000000000000000000000000000000000000000000000",
+    "infra/production/stack/migrations.yml": "0000000000000000000000000000000000000000000000000000000000000000",
+    "infra/production/stack/production.yml": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "format": "kolovibe.release-manifest/v1",
+  "images": {
+    "edge_bridge": "haproxy@sha256:5555555555555555555555555555555555555555555555555555555555555555",
+    "media_worker": "ghcr.io/markcino/kolovibe/media-worker@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "r2_proxy": "squid@sha256:6666666666666666666666666666666666666666666666666666666666666666",
+    "rabbitmq": "dhi.io/rabbitmq@sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "services": "ghcr.io/markcino/kolovibe/services@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "web": "ghcr.io/markcino/kolovibe/web@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "migration_heads": {
+    "advertising": "0009_sandbox_billing",
+    "audit": "0007_domain_producers",
+    "business": "0009_ownership_transfer_and_closure",
+    "content": "0015_image_delete_receipt",
+    "creators": "0009_message_ledgers",
+    "engagement": "0009_comment_author_avatar",
+    "events": "0015_ticket_disputes",
+    "finance": "0015_finance_staff_api",
+    "identity": "0029_consent_records",
+    "moderation": "0011_profile_photo_review",
+    "points": "0007_privacy_message_ledgers"
+  },
+  "previous_release_id": null,
+  "release_id": "EXAMPLE-not-a-release",
+  "revision": "0000000000000000000000000000000000000000"
+}
