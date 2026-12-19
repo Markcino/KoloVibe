@@ -6,6 +6,7 @@ import '../../shared/widgets/kolo_components.dart';
 import '../../app/screen_route.dart';
 import '../../core/network/api_client.dart';
 import '../../core/platform/device_bridge.dart';
+import '../../core/platform/secure_window.dart';
 import '../../core/presentation/design_node.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../account/live_account_flow.dart';
@@ -440,14 +441,16 @@ class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
               onChanged: (_) => setState(() => dirty = true),
             ),
             if (proof?.available != true)
-              TextField(
-                controller: password,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration:
-                    const InputDecoration(labelText: 'Current password'),
-                onChanged: (_) => setState(() => dirty = true),
+              SecureWindowScope(
+                child: TextField(
+                  controller: password,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration:
+                      const InputDecoration(labelText: 'Current password'),
+                  onChanged: (_) => setState(() => dirty = true),
+                ),
               ),
             CheckboxListTile(
               value: agreed,

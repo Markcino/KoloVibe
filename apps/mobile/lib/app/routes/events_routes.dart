@@ -1,17 +1,20 @@
 import 'package:flutter/widgets.dart';
 
+import '../../features/events/event_checkin_screens.dart';
 import '../../features/events/event_checkout_screens.dart';
 import '../../features/events/event_discovery_screens.dart';
 import '../../features/events/event_organizer_screens.dart';
+import '../../features/events/event_publishing_screens.dart';
 import '../../features/events/event_refund_screens.dart';
 import '../../features/events/event_screens.dart';
 import '../../features/events/event_ticket_screens.dart';
+import '../../core/network/api_client.dart' show isApiId;
 import 'route_context.dart';
 
 /// Implemented Events screens from the approved Phase 2 Figma baseline (DEC-P2-16). While the Events
 /// flag is closed ([EventsFeature]) or no gateway is configured, every Events number shows only an unavailable notice
 /// and sends no request.
-Widget? eventsRoute(RouteContext context) {
+Widget? eventsRoute(RouteContext context, {TicketScannerBuilder? scanner}) {
   final route = context.route;
   if (!route.isEvents) return null;
   final repository = context.dependencies.liveEvents;
@@ -73,6 +76,30 @@ Widget? eventsRoute(RouteContext context) {
     EventScreens.eventOrders when managedTarget != null =>
       EventOrganizerOrdersScreen(
           repository: repository, catalog: catalog, target: managedTarget),
+    EventScreens.createEvent when id != null && isApiId(id) =>
+      EventCreateScreen(
+          repository: repository, catalog: catalog, organizerId: id),
+    EventScreens.publicationReview when managedTarget != null =>
+      EventPublicationScreen(
+          repository: repository, catalog: catalog, target: managedTarget),
+    EventScreens.cancelEvent when managedTarget != null => EventCancelScreen(
+        repository: repository, catalog: catalog, target: managedTarget),
+    EventScreens.checkinStaff when managedTarget != null =>
+      EventCheckinStaffScreen(
+          repository: repository, catalog: catalog, target: managedTarget),
+    // M-175 shows the answer to one scan and is opened only by M-174; a bare route goes back to scanning.
+    EventScreens.scanTicket ||
+    EventScreens.checkinResult when id != null && isApiId(id) =>
+      EventScanTicketScreen(
+          repository: repository,
+          catalog: catalog,
+          eventId: id,
+          scanner: scanner ??
+              (c, onCode) => cameraTicketScanner(c, onCode,
+                  device: context.dependencies.device)),
+    EventScreens.checkinSummary when id != null && isApiId(id) =>
+      EventCheckinSummaryScreen(
+          repository: repository, catalog: catalog, eventId: id),
     // A screen opened without the identifier its API needs goes back to discovery.
     _ => EventDiscoverScreen(repository: repository, catalog: catalog),
   };

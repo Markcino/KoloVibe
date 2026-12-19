@@ -130,12 +130,14 @@ class IosPrivacyManifestTests(unittest.TestCase):
         self.assertIn("PrivacyInfo.xcprivacy in Resources", resources)
         self.assertIn("path = PrivacyInfo.xcprivacy;", project)
 
-    def test_usage_strings_cover_only_library_access(self):
+    def test_usage_strings_cover_only_library_access_and_ticket_scanning(self):
         with (IOS / "Runner" / "Info.plist").open("rb") as handle:
             info = plistlib.load(handle)
         self.assertTrue(info["NSPhotoLibraryUsageDescription"])
-        # No in-app capture or tracking exists, so no camera, microphone or tracking prompt may be declared.
-        for key in ("NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSUserTrackingUsageDescription"):
+        # The camera is used only to scan Events ticket QR codes at check-in (M-174, audit MB-02/MB-16); no video or
+        # audio capture or tracking exists, so no microphone or tracking prompt may be declared.
+        self.assertIn("ticket", info["NSCameraUsageDescription"])
+        for key in ("NSMicrophoneUsageDescription", "NSUserTrackingUsageDescription"):
             self.assertNotIn(key, info)
         self.assertEqual(info["CFBundleShortVersionString"], "$(FLUTTER_BUILD_NAME)")
         self.assertEqual(info["CFBundleVersion"], "$(FLUTTER_BUILD_NUMBER)")

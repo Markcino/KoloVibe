@@ -1,5 +1,7 @@
 # D-8 brand preview — owner approval requested
 
+> **Decided 19 December 2026:** the owner chose the K logo, not the recommended red play mark ([DEC-P2-32](../../governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-32--brand-mark-the-k-logo-figma-d-8)). This page is kept as the record of the options.
+
 [`D-8-brand-preview.png`](D-8-brand-preview.png) puts the approved Figma **red play mark** next to the current launcher icon at the real iOS sizes (180, 120, 87 and 60 px, drawn 1:1 with the iOS corner mask), on dark and light wallpapers, and shows the current native launch screen next to the approved Figma splash (M-001).
 
 | | Current | Recommended |

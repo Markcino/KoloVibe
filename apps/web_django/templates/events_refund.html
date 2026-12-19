@@ -12,6 +12,7 @@
 <dt>Reason code</dt><dd><code>{{ refund.reason_code }}</code></dd>
 <dt>Requested</dt><dd><time datetime="{{ refund.created_at }}">{{ refund.created_at|utc_stamp }}</time> · {{ refund.created_at|age }}</dd>
 <dt>Approvals</dt><dd>{% if refund.approvals_required %}{{ refund.approvals|default:0 }} of {{ refund.approvals_required }} recorded{% else %}<span class="supporting-text">Not given</span>{% endif %}</dd>
+{% if refund.delivery_state %}<dt>Delivery to Finance</dt><dd>{{ refund.delivery_state|human_label }}{% if refund.delivery_failure_code %} · <code>{{ refund.delivery_failure_code }}</code>{% endif %}</dd>{% endif %}
 <dt>Order</dt><dd><code>{{ refund.order_id }}</code></dd>
 <dt>Payment</dt><dd>{% if refund.payment_id %}<code>{{ refund.payment_id }}</code>{% else %}<span class="supporting-text">Not given</span>{% endif %}</dd>
 <dt>Buyer and approvers</dt><dd><span class="supporting-text">Not shown to reviewers.</span></dd></dl></section>

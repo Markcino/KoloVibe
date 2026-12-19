@@ -62,8 +62,11 @@ The driver writes 108 current-route screenshots and `coverage.csv` to ignored
 unavailable-service routes; a successful capture is not proof of a populated
 design or a live business integration. Assets are decoded before capture.
 
-The owner-supplied logo artwork is used by shared in-app branding and native
-iOS/Android launcher icons. The supplied SVG files contain embedded PNG images;
+The owner-supplied K logo is the one brand mark (DEC-P2-32, Figma D-8): the
+in-app emblem (`KoloBrand.mark`, every Figma "Brand emblem" slot), the native
+iOS/Android launcher icons and the native launch screens (deep navy `#001539`
+with the logo; `LaunchImage` on iOS, `launch_logo` and the Android 12 splash
+background on Android). The supplied SVG files contain embedded PNG images;
 `swift scripts/generate_mobile_brand_assets.swift` (run from the repository root
 on macOS) extracts their original pixels and regenerates the opaque launcher
 icons. It does not redraw the logo. The 1024-pixel icon is upscaled from the

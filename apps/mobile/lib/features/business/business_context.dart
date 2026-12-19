@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../core/security/secure_storage_options.dart';
+
 import '../../core/network/api_client.dart' show isApiId;
 
 abstract interface class BusinessContextStore {
@@ -13,7 +15,7 @@ abstract interface class BusinessContextStore {
 
 class SecureBusinessContextStore implements BusinessContextStore {
   const SecureBusinessContextStore();
-  static const _storage = FlutterSecureStorage();
+  static const FlutterSecureStorage _storage = kolovibeSecureStorage;
   static const _key = 'kolovibe.business.context.v1';
   @override
   Future<String?> read() => _storage.read(key: _key);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/platform/secure_window.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../../shared/widgets/kolo_components.dart';
 import '../../shared/widgets/live_state_view.dart';
@@ -720,7 +721,11 @@ class _StepUpDialogState extends State<_StepUpDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => SecureWindowScope(
+    child: _dialog(context),
+  );
+
+  Widget _dialog(BuildContext context) => AlertDialog(
     key: const ValueKey('step-up-dialog'),
     title: Text(widget.title),
     content: Column(

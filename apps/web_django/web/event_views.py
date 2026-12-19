@@ -13,8 +13,9 @@ it is shown, with no field beyond the schema's allowlist; the console never echo
 both read as "not available to you" (Events answers an object it will not show with 404), and anything else as
 unavailable.
 
-Nothing here claims, decides or revokes: those routes need an Events step-up proof the Gateway does not attest yet, so
-the pages offer no form for them. Only a GET form to open a ticket by its id exists.
+Nothing here claims, decides or revokes. Those routes are built and need an Events step-up proof, which Identity
+issues and the Gateway consumes and attests (PR #455), but the console has no form for them yet (audit WC-04). Only a
+GET form to open a ticket by its id exists.
 """
 
 import re
@@ -36,7 +37,8 @@ KINDS = {"buyer_request", "event_cancellation", "dispute"}
 ADMISSION = {"not_admitted", "admitted", "revoked", "refunded"}
 # DOC-205 P2RefundView and P2TicketView: the only fields the console accepts, and the ones it requires.
 REFUND_FIELDS = {"id", "state", "version", "order_id", "payment_id", "money", "reason_code", "created_at", "kind",
-                 "ticket_ids", "approvals", "approvals_required"}
+                 "ticket_ids", "approvals", "approvals_required", "delivery_state", "delivery_failure_code"}
+DELIVERY = {"pending", "retrying", "delivery_failed"}  # audit BE-06: delivery of an approved refund to Finance
 REFUND_REQUIRED = {"id", "state", "version", "order_id", "reason_code", "created_at"}
 TICKET_FIELDS = {"id", "state", "version", "event_id", "order_id", "ticket_type_id", "event_title", "starts_at",
                  "admission_state"}
@@ -96,6 +98,10 @@ def valid_refund(item):
                     or not all(valid_id(ticket) for ticket in tickets)):
                 return False
         if "approvals" in item and not _count(item["approvals"], 0, 2):
+            return False
+        if "delivery_state" in item and item["delivery_state"] not in DELIVERY:
+            return False
+        if "delivery_failure_code" in item and not _code(item["delivery_failure_code"]):
             return False
         return "approvals_required" not in item or _count(item["approvals_required"], 1, 2)
     except (KeyError, TypeError):

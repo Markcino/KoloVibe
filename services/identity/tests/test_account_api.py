@@ -453,6 +453,54 @@ class AccountApiTests(TestCase):
         self.assertEqual(self.post(accounts.login, {"email": "user@example.test",
                                                    "password": self.password}).status_code, 429)
 
+    def login_at(self, email, password, origin=None):
+        body = dict(email=email, password=password)
+        if origin is not None:
+            body["origin"] = origin
+        return self.post(accounts.login, body)
+
+    def test_failed_logins_from_another_origin_do_not_lock_the_owner_out(self):
+        """SEC-01 (a): failures are counted per account and trusted origin, not per account alone."""
+        self.register_and_verify()
+        incorrect = secrets.token_urlsafe(24)
+        for _ in range(accounts.LOGIN_LIMIT):
+            self.assertEqual(self.login_at("user@example.test", incorrect, "198.51.100.66").status_code, 401)
+        self.assertEqual(self.login_at("user@example.test", self.password, "198.51.100.66").status_code, 429)
+        self.assertEqual(self.login_at("user@example.test", self.password, "203.0.113.9").status_code, 200)
+
+    def test_one_origin_cannot_spray_passwords_across_accounts(self):
+        """SEC-01 (b): a per-origin budget across all accounts; unknown and real accounts look the same."""
+        self.register_and_verify()
+        incorrect = secrets.token_urlsafe(24)
+        with patch.object(accounts, "LOGIN_ORIGIN_FAILURES", 3):
+            for index in range(3):
+                response = self.login_at("target%d@example.test" % index, incorrect, "198.51.100.66")
+                self.assertEqual((response.status_code, json.loads(response.content)),
+                                 (401, {"detail": "Invalid credentials"}))
+            unknown = self.login_at("missing@example.test", incorrect, "198.51.100.66")
+            known = self.login_at("user@example.test", self.password, "198.51.100.66")
+            self.assertEqual((unknown.status_code, json.loads(unknown.content)), (429, {"detail": "Too many attempts"}))
+            self.assertEqual((known.status_code, json.loads(known.content)), (429, {"detail": "Too many attempts"}))
+            # The budget belongs to the origin: another origin, and callers the edge does not vouch for, are unaffected.
+            self.assertEqual(self.login_at("user@example.test", self.password, "203.0.113.9").status_code, 200)
+            self.assertEqual(self.login_at("user@example.test", self.password).status_code, 200)
+
+    def test_a_successful_login_does_not_reset_the_origin_budget(self):
+        self.register_and_verify()
+        incorrect = secrets.token_urlsafe(24)
+        with patch.object(accounts, "LOGIN_ORIGIN_FAILURES", 2):
+            self.assertEqual(self.login_at("a@example.test", incorrect, "198.51.100.66").status_code, 401)
+            self.assertEqual(self.login_at("user@example.test", self.password, "198.51.100.66").status_code, 200)
+            self.assertEqual(self.login_at("b@example.test", incorrect, "198.51.100.66").status_code, 401)
+            self.assertEqual(self.login_at("c@example.test", incorrect, "198.51.100.66").status_code, 429)
+
+    def test_login_rejects_a_malformed_origin_without_detail(self):
+        self.register_and_verify()
+        for bad in ("not-an-ip", 7, "203.0.113.9, 198.51.100.1"):
+            response = self.login_at("user@example.test", self.password, bad)
+            self.assertEqual((response.status_code, json.loads(response.content)),
+                             (401, {"detail": "Invalid credentials"}))
+
     def test_privileged_role_cannot_sign_in_without_mfa(self):
         account = self.register_and_verify()
         account.role = Account.Role.MODERATOR
