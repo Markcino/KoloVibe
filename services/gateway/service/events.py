@@ -148,7 +148,8 @@ def _step_up(request, service, table, operation, ids, data, actor_id):
     token = _bearer(request)
     if token is None:
         return _error("Unauthorized", 401)
-    resource = str(UUID(str(ids[resource_field])))
+    # A purpose without a resource (an administrator's grant list or grant creation) names None.
+    resource = None if resource_field is None else str(UUID(str(ids[resource_field])))
     digest = action_digest(purpose, data)
     result = _invoke("/internal/auth/step-up/consume", {
         "access_token": token, "step_up_token": raw, "purpose": purpose, "audience": service,
@@ -174,7 +175,8 @@ def domain_endpoint(service, operations_table, step_up_table=None):
     """Build the one Gateway view for a membership-scoped domain service (Events, Advertising).
 
     `operations_table` maps operation -> (who, verified_email, allowed query parameters); `step_up_table` maps the
-    operations whose Identity step-up proof the Gateway attests -> (purpose, resource path id).
+    operations whose Identity step-up proof the Gateway attests -> (purpose, resource path id, or None when the
+    purpose names no resource).
     """
     step_up_table = step_up_table or {}
 

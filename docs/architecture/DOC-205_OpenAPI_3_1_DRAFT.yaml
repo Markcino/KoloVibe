@@ -30625,7 +30625,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns/{campaign}/budget
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -30633,7 +30633,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). Audit BE-03: the owner changes the configured total limit only; nothing is charged, reserved or published. A raise needs the step-up proof the Gateway attests (audit BE-04); lowering needs none. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -31749,7 +31749,7 @@ paths:
       - Advertising
       summary: POST /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/appeal
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-020..050
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
@@ -31757,7 +31757,7 @@ paths:
         identity as declared; no additional verified-email prerequisite
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). Audit BE-03: one appeal per rejected latest creative version; an administrator decides it with p2_post_admin_creatives_appeals_id_decision. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -33565,6 +33565,99 @@ paths:
         not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
         rendering money or ticket success.
       x-lifecycle-ref: '#/x-resource-lifecycles/creative'
+  /admin/creatives/appeals/{id}/decision:
+    post:
+      operationId: p2_post_admin_creatives_appeals_id_decision
+      tags:
+      - Advertising
+      summary: POST /admin/creatives/appeals/{id}/decision
+      x-service-owner: advertising
+      x-implementation: local
+      x-requirements:
+      - AD-R-023
+      - AD-R-060..075
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        An administrator who is not and never was a member of the advertiser and did not make the rejection being
+        appealed; current version required; MFA required; verified email required
+      x-capability: advertising
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). Audit BE-03 (contract added with the route): the independent administrator decision on a creative version appeal (AD-R-023). The path id is the appealed creative version. Outcome approve or reject only (any other P2ReviewDecision outcome is 400); the reason code comes from the reviewed creative review vocabulary and the policy version must be current. Approval rechecks today''s policy, a verified advertiser and an open campaign, and supersedes the earlier approved version; nothing is delivered while delivery is closed. All private responses use Cache-Control: no-store. Object
+        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      - $ref: '#/components/parameters/P2Idempotency'
+      responses:
+        '202':
+          description: Accepted pending authoritative asynchronous result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2CreativeView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P2ReviewDecision'
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - administrator
+        object: No current or past advertiser membership; never the administrator who made the rejection being appealed;
+          current version required
+        mfa: true
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
+        state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
+          with 409; never accept client state
+        event_obligation: Owning service facts only per catalogue; commit outbox with effect
+        compatibility: planned; no existing consumer exposure
+        verified_email: true
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - appealed
+        to: outcome_mapped_by_resource
+        preconditions:
+        - pending appeal, current version, bounded outcome/reason/policy, a different administrator from the rejecter
+        invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
+      x-result-authority: Returned resource state is authoritative only from owning service; accepted/pending is
+        not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
+        rendering money or ticket success.
+      x-lifecycle-ref: '#/x-resource-lifecycles/creative'
   /admin/ad-fraud:
     get:
       operationId: p2_get_admin_ad_fraud
@@ -33580,7 +33673,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Design only; not routed or deployed. Audit BE-26: built in the Advertising service as the read-only operation fraud_signal_queue (open signals); the Gateway route waits for the console page to call it. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       responses:
         '200':
@@ -33675,7 +33768,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Design only; not routed or deployed. Audit BE-26: built in the Advertising service as the read-only operation fraud_signal_case; the Gateway route waits for the console page to call it. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -34918,7 +35011,7 @@ paths:
       - Advertising
       summary: POST /admin/campaigns/{id}/suspend
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -34926,7 +35019,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). Audit BE-03; step-up attested by the Gateway (audit BE-04). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -35023,7 +35116,7 @@ paths:
       - Advertising
       summary: POST /admin/campaigns/{id}/restore
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any when
@@ -35031,7 +35124,7 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). Audit BE-03; step-up attested by the Gateway (audit BE-04). Another staff member than the suspender restores. All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -35126,7 +35219,7 @@ paths:
       - Advertising
       summary: POST /admin/campaigns/{id}/rate
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-060..075
       x-authorization: roles=moderator,administrator; grants(all)=; grants(any when nonempty)=ad_billing; membership(any
@@ -35134,13 +35227,13 @@ paths:
         no current or past organization membership; MFA required; verified email required
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Implemented in the Advertising service behind the closed advertiser_accounts/advertising_admin Gateway flags (local development only; not deployed). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. DEC-P2-30 P3
         (issue 322): staff set a direct campaign''s CPM rate as an integer number of micro-minor units of the campaign
         currency per valid impression (a CPM of C minor units is C x 1000). Rates are append-only; an impression is
         priced at the rate in effect when it was received. Sandbox only: setting a rate charges, reserves and
-        publishes nothing. Built as the Advertising operation campaign_rate_set; not routed by the Gateway, and step-up
-        fails closed until Identity issues Advertising proofs.'
+        publishes nothing. Built as the Advertising operation campaign_rate_set and routed (audit BE-03); the Gateway attests
+        its step-up proof (audit BE-04).'
       parameters:
       - name: id
         in: path

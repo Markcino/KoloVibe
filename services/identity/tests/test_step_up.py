@@ -196,6 +196,51 @@ class ActionBoundStepUpTests(TestCase):
                                       resource_id=None).status_code, 403)
 
 
+class AdvertisingStepUpTests(TestCase):
+    """Audit BE-04: Advertising purposes are action-bound DOC-205 operationIds addressed to Advertising only."""
+    PURPOSE = "p2_post_admin_campaigns_id_suspend"
+    setUp, post, issue, consume = StepUpTests.setUp, StepUpTests.post, StepUpTests.issue, StepUpTests.consume
+    action = ActionBoundStepUpTests.action
+
+    def test_every_advertising_purpose_is_action_bound_to_the_advertising_audience(self):
+        expected = {
+            "p2_patch_advertisers_id_members_member": True, "p2_delete_advertisers_id_members_member": True,
+            "p2_post_advertisers_id_close": True, "p2_post_admin_advertisers_id_suspend": True,
+            "p2_post_admin_advertisers_id_restore": True, "p2_post_admin_campaigns_id_suspend": True,
+            "p2_post_admin_campaigns_id_restore": True, "p2_post_advertisers_id_campaigns_campaign_budget": True,
+            "p2_post_admin_campaigns_id_rate": True, "p2_get_admin_ad_grants": False,
+            "p2_post_admin_ad_grants": False, "p2_delete_admin_ad_grants_id": True}
+        self.assertEqual(step_up.ADVERTISING_PURPOSES, expected)
+        for purpose, needs_resource in expected.items():
+            with self.subTest(purpose):
+                self.assertEqual(step_up.PURPOSES[purpose], ("advertising", needs_resource))
+                self.assertIn(purpose, step_up.ACTION_BOUND)
+                self.assertNotIn(purpose, step_up.EXACT_ACTION)
+
+    def test_a_proof_is_consumed_once_for_advertising_its_resource_and_its_action_only(self):
+        digest = self.action({"campaign_id": self.resource, "version": 3, "reason_code": "policy_violation"})
+        proof = json.loads(self.issue(purpose=self.PURPOSE, action_digest=digest).content)["step_up_token"]
+        for fields in ({"audience": "events"}, {"resource_id": str(uuid.uuid4())},
+                       {"action_digest": self.action({"campaign_id": self.resource, "version": 4,
+                                                      "reason_code": "policy_violation"})},
+                       {"purpose": "p2_post_admin_campaigns_id_restore"}, {"action_digest": None}):
+            with self.subTest(fields):
+                body = {"purpose": self.PURPOSE, "audience": "advertising", "action_digest": digest, **fields}
+                self.assertEqual(self.consume(proof, **body).status_code, 403)
+        answer = self.consume(proof, purpose=self.PURPOSE, audience="advertising", action_digest=digest)
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(json.loads(answer.content), {"account_id": str(self.account.id), "purpose": self.PURPOSE,
+                                                      "resource_id": self.resource, "action_digest": digest})
+        self.assertEqual(self.consume(proof, purpose=self.PURPOSE, audience="advertising",
+                                      action_digest=digest).status_code, 403)
+
+    def test_grant_list_and_create_take_no_resource(self):
+        for purpose in ("p2_get_admin_ad_grants", "p2_post_admin_ad_grants"):
+            with self.subTest(purpose):
+                self.assertEqual(self.issue(purpose=purpose).status_code, 400)
+                self.assertEqual(self.issue(purpose=purpose, resource_id=None).status_code, 200)
+
+
 class FinanceStaffStepUpTests(TestCase):
     """Issues 314 and 317: Finance staff purposes are resource-bound and bound to one exact action at issuance."""
     PURPOSE = "finance.period_close_request"
