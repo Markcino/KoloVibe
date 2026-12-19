@@ -13,9 +13,9 @@ it is shown, with no field beyond the schema's allowlist; the console never echo
 both read as "not available to you" (Events answers an object it will not show with 404), and anything else as
 unavailable.
 
-Nothing here claims, decides or revokes. Those routes are built and need an Events step-up proof, which Identity
-issues and the Gateway consumes and attests (PR #455), but the console has no form for them yet (audit WC-04). Only a
-GET form to open a ticket by its id exists.
+The refund case page, with its claim and decision forms, is `events_admin_views.case` (audit WC-04); revocation is
+offered from the ticket page through Events enforcement (`events_admin_views.enforcement`). Both take an Events
+step-up proof, which Identity issues and the Gateway consumes and attests (PR #455).
 """
 
 import re
@@ -180,22 +180,6 @@ def refunds(request):
         "title": entry["title"], "eyebrow": entry["eyebrow"], "summary": entry["summary"], "gaps": entry["gaps"],
         "items": page["items"], "first_page": cursor is not None,
         "next_query": urlencode({"cursor": page["next_cursor"]}) if page["next_cursor"] else None})
-
-
-@views.privileged
-def refund(request, target_id):
-    refusal = _get_only(request, "events-refunds")
-    if refusal is not None:
-        return refusal
-    if request.GET:
-        return views.error_page(request, status=400)
-    status, item = views._api(f"/admin/refunds/{target_id}", token=request.gateway_token)
-    if status != 200:
-        return _refused(request, status, "refunds")
-    if not valid_refund(item) or item["id"] != str(target_id):
-        return _refused(request, 503, "refunds")
-    return views._render(request, "events_refund.html", {
-        "title": "Refund request", "refund": item, "gaps": PAGES["events-refunds"]["gaps"]})
 
 
 @views.privileged

@@ -1,0 +1,21 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Notifications · administration</p><h1>{{ title }}</h1><p class="supporting-text">Delivery metrics, and the switches for notification templates and delivery channels. Counts only: no member, message or device is shown.</p></div></div>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<section class="panel" aria-labelledby="metrics-title"><div class="section-heading"><div><p class="eyebrow">Delivery</p><h2 id="metrics-title">Current window</h2></div><span class="status-chip">Read audited</span></div>
+{% if metrics %}<dl><dt>Window</dt><dd><time datetime="{{ metrics.window_start }}">{{ metrics.window_start|utc_stamp }}</time> to <time datetime="{{ metrics.window_end }}">{{ metrics.window_end|utc_stamp }}</time></dd>
+<dt>Queued</dt><dd>{{ metrics.queued }}</dd><dt>Delivered</dt><dd>{{ metrics.delivered }}</dd><dt>Failed</dt><dd>{{ metrics.failed }}</dd><dt>Suppressed</dt><dd>{{ metrics.suppressed }}</dd>
+<dt>Oldest pending</dt><dd>{% if metrics.oldest_pending_at %}<time datetime="{{ metrics.oldest_pending_at }}">{{ metrics.oldest_pending_at|utc_stamp }}</time>{% else %}<span class="supporting-text">Nothing pending</span>{% endif %}</dd></dl>
+{% else %}<p class="supporting-text">Metrics are unavailable: Identity did not answer, or notifications are not switched on in this environment.</p>{% endif %}</section>
+<section class="panel" aria-labelledby="control-title"><h2 id="control-title">Change a template or channel</h2>
+<p class="supporting-text">Changing a template, or turning a channel on, asks for your password on the next step. Turning a channel off is the emergency stop and needs none. Security notices cannot be turned off. Identity has no list of the controls: enter the key and the version you saw (1 for a control never changed).</p>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ intent }}">
+<label>Kind<select name="kind" required><option value="template">Template</option><option value="channel">Channel</option></select></label>
+<label>Key<input name="key" maxlength="80" required spellcheck="false" pattern="[a-z][a-z0-9_]{0,79}"></label>
+<label>Turn<select name="enabled" required><option value="1">On</option><option value="0">Off</option></select></label>
+<label>Version you saw<input name="version" inputmode="numeric" maxlength="10" required pattern="[0-9]{1,10}"></label>
+<label>Reason code<input name="reason_code" maxlength="80" required spellcheck="false" pattern="[a-z][a-z0-9_]{0,79}"></label>
+<p><button type="submit">Continue</button></p></form></section>
+{% endblock %}
