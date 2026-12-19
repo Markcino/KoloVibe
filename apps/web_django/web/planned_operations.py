@@ -155,21 +155,6 @@ PAGES = {
 # that no console module calls and this list does not name, and when a path listed here is no longer routed or is now
 # called, so the list cannot silently go stale. Paths use `{}` for every path parameter.
 GATEWAY_GAPS = {
-    # WC-06: Advertising review.
-    "/admin/ad-grants": "WC-06", "/admin/ad-grants/{}": "WC-06",
-    "/admin/advertisers/verification": "WC-06", "/admin/advertisers/verification/{}": "WC-06",
-    "/admin/advertisers/verification/{}/claim": "WC-06", "/admin/advertisers/verification/{}/decision": "WC-06",
-    "/admin/advertisers/{}/suspend": "WC-06", "/admin/advertisers/{}/restore": "WC-06",
-    "/admin/campaigns/review": "WC-06", "/admin/campaigns/review/{}": "WC-06",
-    "/admin/campaigns/review/{}/claim": "WC-06", "/admin/campaigns/review/{}/decision": "WC-06",
-    "/admin/creatives/review": "WC-06", "/admin/creatives/review/{}": "WC-06",
-    "/admin/creatives/review/{}/claim": "WC-06", "/admin/creatives/review/{}/decision": "WC-06",
-    # WC-06 (PR #471): campaign enforcement and creative appeal decisions, with Identity step-up.
-    "/admin/campaigns/{}/rate": "WC-06", "/admin/campaigns/{}/suspend": "WC-06", "/admin/campaigns/{}/restore": "WC-06",
-    "/admin/creatives/appeals/{}/decision": "WC-06",
-    # WC-07: notification administration.
-    "/admin/notifications/metrics": "WC-07", "/admin/notifications/templates/{}": "WC-07",
-    "/admin/notifications/channels/{}": "WC-07",
     # Comment configuration (FP-CM): an administrator route with no console page; not named in audit 03.
     "/admin/comments/configuration": "no finding yet",
 }

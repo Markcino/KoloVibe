@@ -11,7 +11,8 @@ from . import creator_views
 from . import edit_views
 from . import restriction_views
 from . import privacy_views, rights_holder_views, event_replay_views, comment_views, photo_views, planned_views
-from . import event_views, events_admin_views, finance_views
+from . import advertising_views, event_views, events_admin_views, finance_views
+from . import notification_views
 
 handler400 = views.error_400
 handler403 = views.error_403
@@ -87,7 +88,25 @@ urlpatterns = [
          name="events-review-case"),
     path("admin/events/enforcement/", events_admin_views.enforcement, name="events-enforcement"),
     path("admin/events/grants/", events_admin_views.grants, name="events-grants"),
-    # C2 Advertising review page: "not available" until its Gateway routes exist.
+    # Advertising administration (audit WC-06): review queues, enforcement with step-up, and grants, over the
+    # Gateway's `advertising_admin` routes. Ad fraud signals stay "not available" until their Gateway reads exist.
+    path("admin/advertising/", advertising_views.hub, name="advertising"),
+    path("admin/advertising/advertisers/verification/", advertising_views.queue, {"review": "verification"},
+         name="advertising-verification"),
+    path("admin/advertising/advertisers/verification/<uuid:target_id>/", advertising_views.case,
+         {"review": "verification"}, name="advertising-verification-case"),
+    path("admin/advertising/campaigns/review/", advertising_views.queue, {"review": "campaigns"},
+         name="advertising-campaigns"),
+    path("admin/advertising/campaigns/review/<uuid:target_id>/", advertising_views.case, {"review": "campaigns"},
+         name="advertising-campaign"),
+    path("admin/advertising/creatives/review/", advertising_views.queue, {"review": "creatives"},
+         name="advertising-creatives"),
+    path("admin/advertising/creatives/review/<uuid:target_id>/", advertising_views.case, {"review": "creatives"},
+         name="advertising-creative"),
+    path("admin/advertising/enforcement/", advertising_views.enforcement, name="advertising-enforcement"),
+    path("admin/advertising/grants/", advertising_views.grants, name="advertising-grants"),
+    # Notification administration (audit WC-07): administrators only; template and channel changes with step-up.
+    path("admin/notifications/", notification_views.notifications, name="notifications"),
     path("admin/advertising/fraud/", planned_views.planned, {"page": "advertising-fraud"}, name="advertising-fraud"),
     path("admin/points/", views.points, name="points"),
     path("admin/audit/", views.audit, name="audit"),

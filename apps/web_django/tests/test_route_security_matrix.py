@@ -32,7 +32,10 @@ CONSOLE_CHECKED = {"creators", "moderation-videos-assign", "moderation-reports-a
                    "finance-grants", "finance-grant-changes", "finance-grant-change-decision", "finance-periods",
                    "finance-period-close",
                    # Events grants (audit WC-05): DOC-205 `roles=administrator` for every /admin/event-grants operation.
-                   "events-grants"}
+                   "events-grants",
+                   # Advertising grants and notification administration (audit WC-06, WC-07): DOC-205
+                   # `roles=administrator`.
+                   "advertising-grants", "notifications"}
 # Administrator-only page where the console forwards and the gateway and Identity decide (the console surfaces the
 # refusal). Listed explicitly so a change in either direction is a visible decision.
 DELEGATED = {"team"}
@@ -45,7 +48,10 @@ POSTING = {"profile-edit", "password-change", "revoke-session", "logout", "team"
            "finance-grants", "finance-grant-change-decision", "finance-period-close",
            # Events administration (audit WC-04, WC-05): claim, decision, enforcement and grant writes.
            "events-refund", "events-dispute", "events-organizer-verification-case", "events-review-case",
-           "events-enforcement", "events-grants"} | BUSINESS_DETAILS
+           "events-enforcement", "events-grants",
+           # Advertising and notification administration (audit WC-06, WC-07).
+           "advertising-verification-case", "advertising-campaign", "advertising-creative",
+           "advertising-enforcement", "advertising-grants", "notifications"} | BUSINESS_DETAILS
 
 
 def route_table():
