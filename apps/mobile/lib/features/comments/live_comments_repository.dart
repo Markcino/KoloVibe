@@ -1,5 +1,6 @@
 import '../../core/network/api_client.dart';
 import '../account/live_account_repository.dart';
+import '../account/profile_photo_links.dart';
 import '../business/business_json.dart';
 import '../business/business_models.dart' show ResultPage;
 import 'comment_models.dart';
@@ -11,8 +12,13 @@ import 'comment_models.dart';
 /// Every write sends an idempotency key; the screens keep one key per attempt and reuse it on retry, so a retried post
 /// never creates a duplicate (CM-R-005). Request bodies are built from named parameters only.
 class LiveCommentsRepository {
-  LiveCommentsRepository(this.account);
+  LiveCommentsRepository(this.account)
+      : photos = ProfilePhotoLinks(
+            (path, {query}) => account.authenticatedRequest(path, query: query));
   final LiveAccountRepository account;
+
+  /// Short links to comment authors' approved photos (D-10), kept in memory only.
+  final ProfilePhotoLinks photos;
 
   static const pageSize = 20;
   static const maxLength = 500;

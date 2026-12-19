@@ -17,5 +17,8 @@ def patterns():
                  name="own-image-asset-complete"),
         ]
     if enabled("profile_photos"):
-        routes.append(path("api/v1/me/profile-photo", own_images.profile_photo, name="own-profile-photo"))
+        routes += [
+            path("api/v1/me/profile-photo", own_images.profile_photo, name="own-profile-photo"),
+            path("api/v1/profile-photos/<uuid:photo_id>", own_images.profile_photo_link, name="profile-photo-link"),
+        ]
     return routes

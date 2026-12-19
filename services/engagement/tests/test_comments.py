@@ -14,7 +14,8 @@ VIDEO = {"video_id": str(uuid.uuid4()), "creator_id": str(uuid.uuid4())}
 
 
 def actor(name="Viewer", creator_id=None, role="viewer", **fields):
-    return {"account_id": str(uuid.uuid4()), "role": role, "display_name": name, "email_verified": True,
+    return {"account_id": str(uuid.uuid4()), "role": role, "display_name": name, "avatar_id": None,
+            "email_verified": True,
             "mfa_verified": False, "creator_id": creator_id, "posting_allowed": True, **fields}
 
 
@@ -46,6 +47,20 @@ class CommentBase(TestCase):
 
 
 class CommentTests(CommentBase):
+    def test_the_author_shows_the_photo_id_reported_at_their_latest_comment(self):
+        first, second = str(uuid.uuid4()), str(uuid.uuid4())
+        self.viewer["avatar_id"] = first
+        self.assertEqual(self.post()["author"]["avatar_asset_id"], first)
+        self.viewer["avatar_id"] = second
+        self.post(text="Again")
+        authors = {item["author"]["avatar_asset_id"] for item in self.call("list", self.other)[1]["items"]}
+        self.assertEqual(authors, {second})  # one face per author, refreshed by the newest comment
+        self.viewer["avatar_id"] = None
+        self.post(text="Photo removed")
+        self.assertIsNone(CommentAuthor.objects.get(account_id=self.viewer["account_id"]).avatar_id)
+        self.viewer["avatar_id"] = "not-a-uuid"
+        self.assertEqual(self.call("post", self.viewer, {"text": "x"})[0], 400)
+
     def test_the_owner_reads_video_settings_and_defaults_with_their_versions(self):
         status, read = self.call("settings_read", self.owner)
         self.assertEqual((status, read), (200, {"enabled": True, "pinned_comment_id": None, "word_list": [],

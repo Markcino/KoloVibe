@@ -206,7 +206,8 @@ def _actor(request, *, admin=False):
     token = _bearer(request)
     if token is None:
         return None, _error("unauthorized", 401, "Unauthorized")
-    result = _invoke("/internal/auth/validate", {"access_token": token, "include_email_verification": True}, {200})
+    result = _invoke("/internal/auth/validate", {"access_token": token, "include_email_verification": True,
+                                                "include_profile_photo": True}, {200})
     if result.status_code != 200:
         return None, result
     try:
@@ -214,6 +215,9 @@ def _actor(request, *, admin=False):
         user = payload["user"]
         account_id, roles, name = user["id"], user["roles"], user["display_name"]
         _id(account_id)
+        # D-10: the approved photo's id, which Engagement shows with what this person writes; never a link.
+        avatar_id = payload["profile_photo_id"]
+        _id(avatar_id, nullable=True)
         if not isinstance(roles, list) or len(roles) != 1 or type(payload["email_verified"]) is not bool \
                 or not isinstance(name, str):
             raise Invalid
@@ -238,7 +242,7 @@ def _actor(request, *, admin=False):
             return None, standing
         creator_id = standing["creator_id"]
         posting_allowed = standing["creator_status"] != "suspended"
-    return {"account_id": account_id, "role": role, "display_name": name[:120],
+    return {"account_id": account_id, "role": role, "display_name": name[:120], "avatar_id": avatar_id,
             "email_verified": payload["email_verified"], "mfa_verified": mfa_verified, "creator_id": creator_id,
             "posting_allowed": posting_allowed}, None
 

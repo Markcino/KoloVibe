@@ -155,6 +155,31 @@ class OwnImagesGatewayTests(SimpleTestCase):
         self.assertEqual(own_images.profile_photo(self.request("put", {"asset_id": "me"}, key=None)).status_code, 400)
         self.peer.assert_not_called()
 
+    def test_a_photo_link_is_asked_of_identity_by_id_and_size_and_checked(self):
+        photo = str(uuid4())
+        link = {"url": "https://images.example/p?sig=1", "expires_in": 300}
+        self.answer(200, link)
+        response = own_images.profile_photo_link(self.request("get", key=None), photo)
+        self.assertEqual((response.status_code, json.loads(response.content)), (200, link))
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(self.sent(), (("identity", "/internal/auth/profile-photo"), {
+            "operation": "link", "derivative_id": photo, "variant": "small", "access_token": "token"}))
+        factory = RequestFactory()
+        auth = {"HTTP_AUTHORIZATION": "Bearer token"}
+        own_images.profile_photo_link(factory.get("/x?size=medium", **auth), photo)
+        self.assertEqual(self.sent()[1]["variant"], "medium")
+        calls = self.peer.call_count
+        for query in ("?size=large", "?size=small&size=medium", "?x=1"):
+            self.assertEqual(own_images.profile_photo_link(factory.get("/x" + query, **auth), photo).status_code, 400)
+        self.assertEqual(own_images.profile_photo_link(self.request("post", {}, key=None), photo).status_code, 405)
+        self.assertEqual(self.peer.call_count, calls)
+        for bad in ({"url": "http://plain", "expires_in": 300}, {**link, "expires_in": 0}, {**link, "extra": 1},
+                    {**link, "expires_in": 86400}):
+            self.answer(200, bad)
+            self.assertEqual(own_images.profile_photo_link(self.request("get", key=None), photo).status_code, 503)
+        self.peer.side_effect = refused(404, {"detail": "Photo not found", "code": "not_found"})
+        self.assertEqual(own_images.profile_photo_link(self.request("get", key=None), photo).status_code, 404)
+
 
 class OwnImageCapabilityTests(SimpleTestCase):
     @override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset())
