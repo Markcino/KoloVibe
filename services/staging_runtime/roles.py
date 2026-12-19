@@ -69,7 +69,7 @@ def resolve(service, role):
 
 def require_capability(settings, capability):
     approved = settings.STAGING_PRIVILEGED if capability == "privileged" else capability in settings.STAGING_CAPABILITIES
-    if settings.ENVIRONMENT != "staging" or not approved:
+    if settings.ENVIRONMENT not in ("staging", "production") or not approved:
         raise RuntimeError("The worker role is not approved for this service")
 
 

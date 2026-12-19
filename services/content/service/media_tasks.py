@@ -19,7 +19,7 @@ def _build_app():
     if not settings.LOCAL_MEDIA_ENABLED:
         raise RuntimeError("Media processing is disabled")
     ca_file = None
-    if settings.ENVIRONMENT == "staging":
+    if settings.ENVIRONMENT in ("staging", "production"):
         from staging_runtime import broker_ca, broker_url
 
         broker, ca_file = broker_url(), broker_ca()

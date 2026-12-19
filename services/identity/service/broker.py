@@ -26,7 +26,7 @@ def build_app(capability, queue, name):
     ca_file = None
     if environment == "local":
         broker = validate_broker_url(os.getenv("KOLOVIBE_RABBITMQ_URL", ""))
-    elif environment == "staging" and capability in os.getenv("KOLOVIBE_STAGING_CAPABILITIES", "").split(","):
+    elif environment in ("staging", "production") and capability in os.getenv("KOLOVIBE_STAGING_CAPABILITIES", "").split(","):
         from staging_runtime import broker_ca, broker_url
 
         broker, ca_file = validate_broker_url(broker_url()), broker_ca()

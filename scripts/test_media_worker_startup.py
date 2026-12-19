@@ -136,8 +136,11 @@ class RoleAndCapabilityTests(unittest.TestCase):
 
     def test_worker_starts_only_with_the_media_capability_in_staging(self):
         self.run_role(settings()).assert_called_once_with("service.media_tasks:app", QUEUE)
+        # B-1: the reviewed production profile runs workers under the same capability gate as staging.
+        self.run_role(settings(ENVIRONMENT="production")).assert_called_once_with("service.media_tasks:app", QUEUE)
         for bad in (settings(STAGING_CAPABILITIES=frozenset()), settings(STAGING_CAPABILITIES=frozenset({"points"})),
-                    settings(ENVIRONMENT="local"), settings(ENVIRONMENT="production")):
+                    settings(ENVIRONMENT="local"), settings(ENVIRONMENT="prod"),
+                    settings(ENVIRONMENT="production", STAGING_CAPABILITIES=frozenset())):
             started = MagicMock()
             with self.subTest(bad), self.assertRaisesRegex(RuntimeError, "not approved"):
                 started = self.run_role(bad)

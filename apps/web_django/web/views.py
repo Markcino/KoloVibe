@@ -74,7 +74,7 @@ def _api(path, *, method="GET", data=None, token=None, idempotency_key=None, ste
                       data=body, headers=headers, method=method)
     try:
         context = (ssl.create_default_context(cafile=settings.GATEWAY_CA)
-                   if settings.ENVIRONMENT == "staging" else None)
+                   if settings.ENVIRONMENT in ("staging", "production") else None)
         handlers = [ProxyHandler({}), _NoRedirect()]
         if context is not None:
             handlers.append(HTTPSHandler(context=context))

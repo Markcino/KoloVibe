@@ -182,7 +182,7 @@ def replay(request):
         and os.environ.get("KOLOVIBE_LOCAL_EVENT_REPLAY_ENABLED") == "1"
     )
     staging_enabled = (
-        getattr(settings, "ENVIRONMENT", None) == "staging"
+        getattr(settings, "ENVIRONMENT", None) in ("staging", "production")
         and "event_replay" in getattr(settings, "STAGING_CAPABILITIES", ())
     )
     if not (local_enabled or staging_enabled):
