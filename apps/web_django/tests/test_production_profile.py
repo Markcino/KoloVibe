@@ -1,4 +1,4 @@
-"""B-1 and WC-09: the console's reviewed production profile (shared fixture: services/staging_runtime/profile_testing.py)."""
+"""B-1 and WC-09: the console's reviewed production profile (shared fixture: services/staging_runtime/tests/production_profile.py)."""
 import secrets
 import shutil
 import sys
@@ -10,7 +10,7 @@ from cryptography.fernet import Fernet
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "services"))
-from staging_runtime import profile_testing  # noqa: E402
+from staging_runtime.tests import production_profile as profile_testing  # noqa: E402
 
 WEB = ROOT / "apps/web_django"
 

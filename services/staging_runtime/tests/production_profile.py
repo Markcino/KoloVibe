@@ -17,7 +17,7 @@ import sys
 import tempfile
 import unittest
 
-SERVICES_ROOT = Path(__file__).resolve().parents[1]
+SERVICES_ROOT = Path(__file__).resolve().parents[2]
 PRESERVED = ("PATH", "HOME", "LANG", "LC_ALL", "SYSTEMROOT", "TMPDIR", "VIRTUAL_ENV")
 # Runs in the child: imports the settings module once per case and prints what each case produced.
 DRIVER = r"""
@@ -79,10 +79,13 @@ def certificate(directory):
 
 
 def owner_only(path, text, *, mode=0o400):
+    """Write a throwaway test secret that is owner-only from the moment it exists (no world-readable window)."""
     path = Path(path)
     if path.exists():
-        path.chmod(0o600)
-    path.write_text(text)
+        path.unlink()
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w") as handle:
+        handle.write(text)
     path.chmod(mode)
     return str(path)
 
