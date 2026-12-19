@@ -1,8 +1,9 @@
 /// Route numbers for the implemented Events screens. They follow the Business screens (M-109 to M-144) and use the
 /// screen ids of the approved Phase 2 Figma baseline (DEC-P2-16; docs/design/PHASE-02_Figma_Frame_Register.csv).
 ///
-/// QR credentials, refunds, disputes and check-in remain closed: this set includes only attendee and organizer reads
-/// (plus invitation and registration operations) whose backend routes are ready.
+/// QR display, disputes and check-in remain closed: this set includes attendee and organizer reads (plus invitation and
+/// registration operations), the buyer's credential reissue on M-154 and the buyer refund request and status (M-155 and
+/// M-156, issue 319).
 class EventScreens {
   const EventScreens._();
   static const first = 145;
@@ -18,6 +19,8 @@ class EventScreens {
   static const order = 152;
   static const myTickets = 153;
   static const ticket = 154;
+  static const refundRequest = 155;
+  static const refundStatus = 156;
   static const myOrganizers = 158;
   static const registerOrganizer = 159;
   static const organizerVerification = 160;
@@ -41,6 +44,8 @@ class EventScreens {
         order,
         myTickets,
         ticket,
+        refundRequest,
+        refundStatus,
         myOrganizers,
         registerOrganizer,
         organizerVerification,
