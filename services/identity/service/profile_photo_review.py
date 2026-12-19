@@ -48,10 +48,11 @@ def queue(cursor):
     return {"items": items, "next_cursor": items[-1]["id"] if len(page) > PAGE else None}
 
 
-def preview(photo):
-    """A short signed read of the medium rendition, issued by Content to Identity for this reviewer's view."""
+def preview(photo, variant="medium"):
+    """A short signed read of one rendition, issued by Content to Identity: the medium one for a reviewer's view, and
+    the one the app asks for when it shows an approved photo (profile_photos.link)."""
     payload = json.dumps({"purpose": "avatar_profile", "asset_id": str(photo.asset_id),
-                          "derivative_id": str(photo.derivative_id), "variant": "medium"},
+                          "derivative_id": str(photo.derivative_id), "variant": variant},
                          separators=(",", ":")).encode()
     try:
         with signed_internal_request("content", "/internal/image-reads", method="POST", payload=payload,

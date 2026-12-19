@@ -37,6 +37,7 @@ IMAGE_ROUTES = {("identity", "/internal/auth/image-session"), ("identity", "/int
                 # P2-E17 / D-10: the person's own image uploads and profile photo.
                 ("gateway", "/api/v1/me/image-assets"), ("gateway", "/api/v1/me/image-assets/<asset_id>"),
                 ("gateway", "/api/v1/me/image-assets/<asset_id>/complete"), ("gateway", "/api/v1/me/profile-photo"),
+                ("gateway", "/api/v1/profile-photos/<photo_id>"),
                 *(("content", f"/internal/images/{operation}") for operation in ("intent", "complete", "delete", "status"))}
 EVENT_REPLAY_ROUTES = {
     ("gateway", "/api/v1/admin/event-replay"),

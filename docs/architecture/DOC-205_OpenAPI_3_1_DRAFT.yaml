@@ -36401,6 +36401,58 @@ paths:
           description: Profile photos temporarily unavailable
       security:
       - bearerAuth: []
+  /profile-photos/{photo_id}:
+    get:
+      operationId: get_profile_photo_link
+      tags:
+      - Identity
+      summary: A short signed link to someone's approved profile photo
+      x-service-owner: identity
+      x-implementation: local
+      x-capability: profile_photos
+      x-required-roles:
+      - viewer
+      - creator
+      description: D-10 owner choice A (13 December 2026). `photo_id` is the id a comment author carries as
+        `avatar_asset_id`. On every ask Identity checks that it is still the account's approved photo and that the
+        account is active and has no deletion in progress, then has Content issue a short signed read of the asked
+        rendition. A photo that is not approved now, or never existed, is the same 404. Cache-Control no-store; the
+        app must not keep the link beyond `expires_in`.
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - small
+          - medium
+          default: small
+      responses:
+        '200':
+          description: Where to fetch the photo, for a short while
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoLink'
+        '400':
+          description: Invalid profile photo request
+        '401':
+          description: Missing or invalid session
+        '403':
+          description: Role not allowed
+        '404':
+          description: No approved photo with this id
+        '503':
+          description: Profile photos temporarily unavailable
+      security:
+      - bearerAuth: []
   /internal/finance/payment-intents:
     post:
       operationId: p2_post_internal_finance_payment_intents
@@ -41965,6 +42017,21 @@ components:
           - 'null'
           minimum: 1
           maximum: 300
+    PhotoLink:
+      type: object
+      additionalProperties: false
+      required:
+      - url
+      - expires_in
+      properties:
+        url:
+          type: string
+          description: An https URL signed by Content for one rendition.
+          maxLength: 4096
+        expires_in:
+          type: integer
+          minimum: 1
+          maximum: 3600
     OwnProfilePhotoView:
       type: object
       additionalProperties: false
@@ -44772,6 +44839,8 @@ components:
                 - string
                 - 'null'
                 format: uuid
+                description: D-10. The author's approved profile photo id as Identity reported it at their latest
+                  comment, or null. Show it through GET /profile-photos/{photo_id}; a 404 there means show initials.
             required:
             - public_account_id
             - display_name

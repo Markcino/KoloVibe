@@ -122,7 +122,7 @@ def _author(account_id, authors):
     if row is None:
         return None
     return {"public_account_id": str(row.public_id), "display_name": row.display_name or "KoloVibe member",
-            "avatar_asset_id": None}
+            "avatar_asset_id": str(row.avatar_id) if row.avatar_id else None}
 
 
 def removed_by_platform(item):
@@ -350,12 +350,15 @@ def _rate(actor, video_id, now):
 
 
 def _remember_author(actor):
-    name = actor.get("display_name") or ""
-    author, created = CommentAuthor.objects.get_or_create(account_id=actor["account_id"],
-                                                         defaults={"display_name": name[:120]})
-    if not created and author.display_name != name[:120]:
-        author.display_name = name[:120]
-        author.save(update_fields=["display_name"])
+    """The name and approved photo id Identity reported now; the photo itself is checked again whenever it is shown."""
+    face = {"display_name": (actor.get("display_name") or "")[:120],
+            "avatar_id": uuid.UUID(actor["avatar_id"]) if actor.get("avatar_id") else None}
+    author, created = CommentAuthor.objects.get_or_create(account_id=actor["account_id"], defaults=face)
+    changed = [key for key, value in face.items() if getattr(author, key) != value]
+    if not created and changed:
+        for key in changed:
+            setattr(author, key, face[key])
+        author.save(update_fields=changed)
 
 
 def _created(item, actor, pinned_id=None):
@@ -774,7 +777,7 @@ OPERATIONS = {
     "configuration": (lambda actor, data: configuration(actor, data, False), False, False),
     "configure": (lambda actor, data: configuration(actor, data, True), False, True),
 }
-ACTOR_FIELDS = {"account_id", "role", "display_name", "email_verified", "mfa_verified", "creator_id",
+ACTOR_FIELDS = {"account_id", "role", "display_name", "avatar_id", "email_verified", "mfa_verified", "creator_id",
                 "posting_allowed"}
 
 
@@ -786,8 +789,9 @@ def _actor(value):
             or not isinstance(value["display_name"], str) or len(value["display_name"]) > 120
             or any(type(value[k]) is not bool for k in ("email_verified", "mfa_verified", "posting_allowed"))):
         raise ValueError
-    if value["creator_id"] is not None:
-        _uuid(value["creator_id"])
+    for key in ("creator_id", "avatar_id"):
+        if value[key] is not None:
+            _uuid(value[key])
     return {**value, "account_id": uuid.UUID(value["account_id"])}
 
 

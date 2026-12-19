@@ -1,6 +1,8 @@
 // Comment screens M-400..M-408 (#421, FP-CM): the repository over a recording fake gateway, the screens with real
 // parsing, the closed feature flag and the route range. Response shapes follow the Engagement comments service and
 // the Gateway checks (services/engagement/service/comments.py, services/gateway/service/comments.py) and DOC-205.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kolovibe/app/app_dependencies.dart';
@@ -9,14 +11,18 @@ import 'package:kolovibe/app/routes/account_routes.dart';
 import 'package:kolovibe/app/routes/comments_routes.dart';
 import 'package:kolovibe/app/routes/route_context.dart';
 import 'package:kolovibe/app/screen_route.dart';
+import 'package:kolovibe/core/network/api_client.dart' show ApiFailure;
 import 'package:kolovibe/core/presentation/design_node.dart';
 import 'package:kolovibe/features/account/live_account_flow.dart';
+import 'package:kolovibe/features/account/profile_photo_links.dart';
 import 'package:kolovibe/features/comments/comment_manage_screens.dart';
 import 'package:kolovibe/features/comments/comment_screens.dart';
 import 'package:kolovibe/features/comments/comment_thread_screen.dart';
 import 'package:kolovibe/features/comments/comment_ui.dart';
 import 'package:kolovibe/features/comments/live_comments_repository.dart';
 
+import 'package:kolovibe/shared/widgets/kolo_media.dart'
+    show posterProviderOverride;
 import 'support/audit_harness.dart' show AuditViewport, settleAsync;
 import 'support/business_harness.dart';
 import 'support/business_screen_harness.dart';
@@ -29,6 +35,9 @@ const posted = '00000000-0000-4000-8000-0000000000c4';
 const ama = '00000000-0000-4000-8000-0000000000d1';
 const kofi = '00000000-0000-4000-8000-0000000000d2';
 const decision = '00000000-0000-4000-8000-0000000000e1';
+const photo = '00000000-0000-4000-8000-0000000000f1';
+const pixel =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
 Map<String, dynamic> comment(String id,
         {String? text = 'Great video',
@@ -42,6 +51,7 @@ Map<String, dynamic> comment(String id,
         String? source,
         String? decisionId,
         bool appeal = false,
+        String? photo,
         int version = 1}) =>
     {
       'id': id,
@@ -56,7 +66,7 @@ Map<String, dynamic> comment(String id,
           : {
               'public_account_id': author,
               'display_name': name,
-              'avatar_asset_id': null
+              'avatar_asset_id': photo
             },
       'removal_source': source,
       'decision_id': decisionId,
@@ -248,6 +258,107 @@ void main() {
       expect(c.requests.last.body, {'account_id': kofi});
       await expectLater(c.repository.block('not-an-id', key: 'k' * 32),
           throwsArgumentError);
+    });
+  });
+
+  group('D-10 author photos', () {
+    test('a link is asked by id and size, kept until shortly before it expires',
+        () async {
+      var now = DateTime.utc(2026, 12, 19, 10);
+      final asked = <(String, Map<String, String>?)>[];
+      var answer = <String, dynamic>{
+        'url': 'https://images.example/p?sig=1',
+        'expires_in': 300
+      };
+      final links = ProfilePhotoLinks((path, {query}) async {
+        asked.add((path, query));
+        return answer;
+      }, clock: () => now);
+      final first = await links.link(photo);
+      expect(first.toString(), 'https://images.example/p?sig=1');
+      expect(asked.single.$1, '/profile-photos/$photo');
+      expect(asked.single.$2, {'size': 'small'});
+      await links.link(photo);
+      expect(asked, hasLength(1)); // still fresh
+      now = now.add(const Duration(seconds: 271));
+      await links.link(photo);
+      expect(asked, hasLength(2)); // never kept past expires_in less the margin
+      await links.link(photo, size: 'medium');
+      expect(asked.last.$2, {'size': 'medium'});
+      for (final bad in [
+        {'url': 'http://plain', 'expires_in': 300},
+        {'url': 'https://x', 'expires_in': 0},
+        {'url': 'https://x', 'expires_in': 300, 'extra': 1},
+        {'url': 7, 'expires_in': 300},
+      ]) {
+        now = now.add(const Duration(hours: 1));
+        answer = bad;
+        expect(await links.link(photo), isNull, reason: '$bad');
+      }
+      expect(() => links.link('not-an-id'), throwsArgumentError);
+      expect(() => links.link(photo, size: 'large'), throwsArgumentError);
+    });
+
+    test('a photo taken down is not asked again; an outage is', () async {
+      var status = 503;
+      var calls = 0;
+      final links = ProfilePhotoLinks((path, {query}) async {
+        calls++;
+        throw ApiFailure(status, 'x');
+      });
+      expect(await links.link(photo), isNull);
+      expect(await links.link(photo), isNull);
+      expect(calls, 2);
+      status = 404;
+      expect(await links.link(photo), isNull);
+      expect(await links.link(photo), isNull);
+      expect(calls, 3);
+    });
+
+    test('the comment author carries the photo id, never a link', () async {
+      final c = CommentsBed(
+          answer: (_) => ok(listOf([comment(theirs, photo: photo)])));
+      final page = await c.repository.list(video);
+      expect(page.items.single.author!.photoId, photo);
+      final bad = CommentsBed(
+          answer: (_) => ok(listOf([comment(theirs, photo: 'https://x')])));
+      expect(() => bad.repository.list(video), throwsFormatException);
+    });
+
+    testWidgets('a comment shows the approved photo, and the initial without one',
+        (tester) async {
+      posterProviderOverride = (url) => MemoryImage(base64Decode(pixel));
+      addTearDown(() => posterProviderOverride = null);
+      final c = CommentsBed(
+          answer: (r) => switch ((r.method, r.path)) {
+                ('GET', '/videos/$video/comments') => ok(listOf([
+                    comment(theirs, photo: photo),
+                    comment(mine, author: ama, name: 'Ama', own: true),
+                  ])),
+                ('GET', '/profile-photos/$photo') => ok(
+                    {'url': 'https://images.example/p?sig=1', 'expires_in': 300}),
+                _ => failure(404),
+              });
+      await c.sheet(tester);
+      expect(c.requests.where((r) => r.path == '/profile-photos/$photo'),
+          hasLength(1));
+      expect(find.byKey(const ValueKey('profile-photo-image')), findsOneWidget);
+      expect(find.text('A'), findsOneWidget); // Ama has no photo: her initial
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a photo that is no longer approved falls back to the initial',
+        (tester) async {
+      final c = CommentsBed(
+          answer: (r) => switch ((r.method, r.path)) {
+                ('GET', '/videos/$video/comments') =>
+                  ok(listOf([comment(theirs, photo: photo)])),
+                _ => refused(404, 'not_found'),
+              });
+      await c.sheet(tester);
+      expect(find.byKey(const ValueKey('profile-photo-image')), findsNothing);
+      expect(find.text('K'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -5,6 +5,7 @@ import '../../core/network/api_client.dart';
 import '../../core/presentation/design_node.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../../shared/widgets/kolo_components.dart';
+import '../account/profile_photo_links.dart';
 import '../business/business_page.dart';
 import '../business/business_ui.dart';
 import '../events/event_ui.dart' show timeLabel;
@@ -108,9 +109,13 @@ class CommentTile extends StatelessWidget {
     this.onMore,
     this.onReplies,
     this.pending = false,
+    this.photos,
   });
   final VideoComment comment;
   final bool pending;
+
+  /// Where the author's approved photo is asked for; without it the author's initial is shown.
+  final ProfilePhotoLinks? photos;
   final VoidCallback? onMore, onReplies;
 
   @override
@@ -135,7 +140,8 @@ class CommentTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(KoloVibeRadii.tile)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!gone) ...[
-            KoloAvatar(name: name, size: 36),
+            ProfilePhotoAvatar(
+                name: name, photoId: comment.author?.photoId, links: photos, size: 36),
             const SizedBox(width: 10),
           ],
           Expanded(

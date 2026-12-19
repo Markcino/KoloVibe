@@ -1,4 +1,4 @@
-"""Console pages whose owning service has no staff read route yet (C2 consoles, #317).
+"""Console pages whose owning service has no staff read route yet, or only some (C2 consoles, #317).
 
 Plain data, with no Django import, so `scripts/test_console_planned_operations.py` can check every operation listed
 here against DOC-205 without a Django project: a listed operation must exist in the contract with the same method,
@@ -7,8 +7,11 @@ operationId, roles and grants, and must still carry the
 the reason in the page's gaps). When an operation is built, that test fails
 and the page must be rewritten to call it.
 
-Each page shows "not available", names the planned contract operations and the grants they need, and makes no
-Gateway call. Nothing here reads, decides or stores financial data.
+`operations` are the contract operations a page waits for. `reads` are the built (`local`) read operations a page
+already calls through the Gateway (`web/event_views.py`); the test checks those too, and fails when a page still lists
+a built read as something it waits for. A page with no `reads` is served by `planned_views`: it shows
+"not available", names the planned operations and the grants they need, and makes no Gateway call. Nothing here
+decides or stores financial data.
 """
 
 FINANCE_GRANTS = ("Finance-owned grants (DR-FIN-41); no Finance grant store exists yet, and grant assignment needs "
@@ -88,15 +91,17 @@ PAGES = {
         "title": "Refund review",
         "eyebrow": "Events · review queue",
         "roles": ("moderator", "administrator"),
-        "summary": ("Buyer refund requests waiting for staff review. Finance settles every refund; the console never "
-                    "moves money. Claiming and deciding a request are not part of this page yet."),
+        "summary": ("Buyer refund requests waiting for staff review, oldest first. Finance settles every refund; the "
+                    "console never moves money. Claiming and deciding a request are not part of this page yet."),
         "links": (("events-ticket-revocation", "Ticket revocation"),),
-        "operations": (
+        "reads": (
             ("GET", "/admin/refunds", "p2_get_admin_refunds", "refund_review", "local"),
             ("GET", "/admin/refunds/{id}", "p2_get_admin_refunds_id", "refund_review", "local"),
         ),
-        "gaps": ("Events and the Gateway now serve both refund review reads (#319, PRs #450 and #455), but this "
-                 "page does not call them yet.",
+        "operations": (),
+        "gaps": ("Claiming and deciding a refund (p2_post_admin_refunds_id_claim and p2_post_admin_refunds_id_decision) "
+                 "need a step-up proof that the Gateway does not attest for Events yet, so Events refuses them with "
+                 "403 step_up_required and this page offers no form.",
                  "Each read needs an active Events `refund_review` grant, checked by Events."),
     },
     "events-ticket-revocation": {
@@ -105,20 +110,22 @@ PAGES = {
         "roles": ("moderator", "administrator"),
         "summary": ("Revoke one issued ticket, so that its next scan answers revoked. Revocation starts no refund. "
                     "Events and the Gateway already have the route (#320); it cannot succeed yet, so the console "
-                    "offers no form."),
+                    "offers no form. You can open a ticket by its ID to see its state and the version a revocation "
+                    "would name."),
         "links": (("events-refunds", "Refund review"),),
+        "reads": (
+            ("GET", "/admin/tickets/{id}", "p2_get_admin_tickets_id", "fraud_review", "local"),
+        ),
         "operations": (
             ("POST", "/admin/tickets/{id}/revoke", "p2_post_admin_tickets_id_revoke", "fraud_review and step-up",
              "local"),
         ),
         "gaps": ("Step-up: the Gateway attests no Events step-up proof yet, so Events refuses every revocation with "
                  "403 step_up_required.",
-                 "No staff ticket read exists, so the console cannot show the ticket or the version a revocation "
-                 "must name.",
                  "The reason codes come from the Events enforcement vocabulary, which is Events policy "
                  "configuration the console does not read yet.",
-                 "Each revocation needs an active Events `fraud_review` grant covering the ticket's organizer, "
-                 "checked by Events."),
+                 "Each ticket read and each revocation needs an active Events `fraud_review` grant covering the "
+                 "ticket's organizer, checked by Events."),
     },
     "advertising-fraud": {
         "title": "Ad fraud signals",

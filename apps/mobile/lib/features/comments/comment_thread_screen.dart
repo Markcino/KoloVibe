@@ -480,7 +480,7 @@ class _CommentThreadScreenState extends State<CommentThreadScreen> {
     }
     final children = <Widget>[
       if (widget.parent case final parent?) ...[
-        CommentTile(comment: parent),
+        CommentTile(comment: parent, photos: widget.repository.photos),
         const Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: Divider(height: 1),
@@ -512,6 +512,7 @@ class _CommentThreadScreenState extends State<CommentThreadScreen> {
       for (final item in _items)
         CommentTile(
           comment: item,
+          photos: widget.repository.photos,
           onMore: _busy.contains(item.id) ? null : () => _more(item),
           onReplies: widget.isReplies || item.gone && item.replyCount == 0
               ? null

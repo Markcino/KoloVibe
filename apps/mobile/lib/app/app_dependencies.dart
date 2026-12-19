@@ -29,26 +29,26 @@ import '../features/ads/sponsored_ads.dart';
 
 class AppDependencies {
   const AppDependencies.unavailable()
-    : services = const ServiceRepositories.unavailable(),
-      liveAccount = null,
-      liveVideos = null,
-      liveCreators = null,
-      livePoints = null,
-      liveContent = null,
-      liveBusiness = null,
-      liveEvents = null,
-      liveAdvertising = null,
-      liveNotifications = null,
-      push = null,
-      liveComments = null,
-      creatorOnboardingEnabled = false,
-      pointsEnabled = false,
-      moderationEnabled = false,
-      businessContext = null,
-      searchHistory = null,
-      sponsoredAds = null,
-      api = null,
-      device = const PlatformDeviceBridge();
+      : services = const ServiceRepositories.unavailable(),
+        liveAccount = null,
+        liveVideos = null,
+        liveCreators = null,
+        livePoints = null,
+        liveContent = null,
+        liveBusiness = null,
+        liveEvents = null,
+        liveAdvertising = null,
+        liveNotifications = null,
+        push = null,
+        liveComments = null,
+        creatorOnboardingEnabled = false,
+        pointsEnabled = false,
+        moderationEnabled = false,
+        businessContext = null,
+        searchHistory = null,
+        sponsoredAds = null,
+        api = null,
+        device = const PlatformDeviceBridge();
 
   const AppDependencies._(
     this.services,
@@ -86,7 +86,7 @@ class AppDependencies {
     PushTokenSource? pushSource,
     bool googleTestAdsEnabled = GoogleTestAdsFeature.enabled,
     AdsPlatform? adsPlatform,
-    AdConsentStore? adConsentStore,
+    AdConsentSource? adConsentSource,
     bool commentsEnabled = CommentsFeature.enabled,
     bool creatorOnboardingEnabled = const bool.fromEnvironment(
       'KOLOVIBE_CREATOR_ONBOARDING_ENABLED',
@@ -121,15 +121,20 @@ class AppDependencies {
     final push = notificationsEnabled && source != null
         ? PushRegistration(account, source, bridge)
         : null;
-    // Google test ads (FP-GA, O6): with the flag closed nothing is built, so the plugin is never touched.
+    // Google test ads (FP-GA, O6): with the flag closed nothing is built, so the plugin is never touched. Consent is
+    // Identity's record, read through the Gateway (DEC-P2-27 O5); the phone keeps none.
+    if (googleTestAdsEnabled && adConsentSource == null) {
+      clearLegacyLocalAdConsent();
+    }
     final ads = googleTestAdsEnabled
         ? SponsoredAds(
             platform: adsPlatform ?? GoogleMobileAdsPlatform(),
-            store: adConsentStore ?? const SecureAdConsentStore(),
+            source: adConsentSource ?? LiveAdConsentRepository(account),
             accountId: () => account.signedInAccountId,
             enabled: true)
         : null;
-    // Signing out forgets the recent searches, the remembered business, this phone's push token and the ad choices.
+    // Signing out forgets the recent searches, the remembered business, this phone's push token and the ad consent
+    // held in memory (the record stays with Identity).
     account.onSessionEnded = () async {
       await history.clearAll();
       await context.clear();
@@ -192,6 +197,7 @@ class AppDependencies {
   /// This phone's push registration (M-423, M-424); null unless the Notifications flag is open and the build carries
   /// the Firebase values ([PushConfig]).
   final PushRegistration? push;
+
   /// Video comments, creator comment controls and the block list; null while the comments flag is closed
   /// ([CommentsFeature]) or no gateway is configured.
   final LiveCommentsRepository? liveComments;

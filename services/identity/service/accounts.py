@@ -779,10 +779,11 @@ def image_session(request):
 @require_POST
 def validate_access(request):
     try:
-        data = _body(request, {"access_token", "include_email_verification"})
+        data = _body(request, {"access_token", "include_email_verification", "include_profile_photo"})
         token = data["access_token"]
         include_verification = data.get("include_email_verification", False)
-        if not isinstance(token, str) or type(include_verification) is not bool:
+        include_photo = data.get("include_profile_photo", False)
+        if not isinstance(token, str) or type(include_verification) is not bool or type(include_photo) is not bool:
             raise ValueError("Invalid token")
     except (KeyError, ValueError, json.JSONDecodeError):
         return _error("Invalid session", 401)
@@ -792,6 +793,10 @@ def validate_access(request):
     result = {"user": _account(session.account), "session_id": str(session.id)}
     if include_verification:
         result["email_verified"] = session.account.email_verified_at is not None
+    if include_photo:
+        # D-10: the approved photo's derivative id, for the Gateway to put on what this person writes (comments).
+        from .profile_photos import approved_id
+        result["profile_photo_id"] = approved_id(session.account)
     return JsonResponse(result)
 
 

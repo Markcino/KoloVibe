@@ -489,7 +489,7 @@ class _HeldCommentsScreenState extends State<HeldCommentsScreen> {
               title: 'Nothing to review',
               message: 'No comments are waiting for your review.'),
         for (final item in _items) ...[
-          CommentTile(comment: item),
+          CommentTile(comment: item, photos: widget.repository.photos),
           Row(children: [
             Expanded(
               child: FilledButton(

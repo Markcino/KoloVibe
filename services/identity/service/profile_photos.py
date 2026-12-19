@@ -5,8 +5,13 @@ account id from the request. A photo is a ready Content image (`avatar_profile`)
 `avatar_revision`. Identity asks Content, over the signed client, whether that exact image may be attached, and bumps
 the revision on every submit and removal, so an image made before it can never be attached afterwards.
 
-A submitted photo is pending and private until a moderator approves it (moderator review is a later slice). Removal
-takes effect at once, for the pending and the approved photo alike.
+A submitted photo is pending and private until a moderator approves it (profile_photo_review.py). Removal takes
+effect at once, for the pending and the approved photo alike.
+
+Other people see an approved photo by its derivative id (owner choice A, 13 December 2026): comments carry the id, and
+the app asks for a short signed link each time it shows the photo (`link`). Identity checks again, on every ask, that
+the photo is still the account's approved one and that the account is active and not being deleted; anything else is
+the same 404, so the answer never says whether an id once existed.
 """
 import json
 import logging
@@ -23,12 +28,16 @@ from .accounts import _body, _error, _locked_account, _session_for_access
 from .avatar_authority import decision
 from .internal_client import signed_internal_request
 from .models import ProfilePhoto
+from .profile_photo_review import ContentUnavailable as ReadUnavailable, preview
 from .security_audit import record
 
 logger = logging.getLogger(__name__)
 PURPOSE = "avatar_profile"
 OPERATIONS = {"get": {"access_token", "operation"}, "submit": {"access_token", "operation", "asset_id"},
-              "remove": {"access_token", "operation"}}
+              "remove": {"access_token", "operation"},
+              "link": {"access_token", "operation", "derivative_id", "variant"}}
+# The renditions an approved photo is shown at: small for a comment row, medium for a profile header.
+LINK_VARIANTS = {"small", "medium"}
 
 
 class ContentUnavailable(Exception):
@@ -83,6 +92,26 @@ def attachable(asset_id, account):
         raise ContentUnavailable from None
 
 
+def approved_id(account):
+    """The derivative id other people may ask for, or None: only an active account outside a deletion has one."""
+    if not account.is_active or account.privacy_deactivation_request_id is not None:
+        return None
+    photo = ProfilePhoto.objects.filter(account=account, state=ProfilePhoto.State.APPROVED).first()
+    return str(photo.derivative_id) if photo else None
+
+
+def link(derivative_id, variant):
+    photo = ProfilePhoto.objects.select_related("account").filter(
+        derivative_id=derivative_id, state=ProfilePhoto.State.APPROVED, account__is_active=True,
+        account__privacy_deactivation_request_id__isnull=True).first()
+    if photo is None:
+        return JsonResponse({"detail": "Photo not found", "code": "not_found"}, status=404)
+    image = preview(photo, variant)
+    if image is None:
+        return JsonResponse({"detail": "Photo not found", "code": "not_found"}, status=404)
+    return JsonResponse(image)
+
+
 def _bump(account):
     account.avatar_revision += 1
     account.save(update_fields=["avatar_revision"])
@@ -123,12 +152,15 @@ def manage(request):
     if getattr(request, "service_caller", None) != "gateway":
         return _error("Forbidden", 403)
     try:
-        data = _body(request, {"access_token", "operation", "asset_id"})
+        data = _body(request, set().union(*OPERATIONS.values()))
         operation = data.get("operation")
         if operation not in OPERATIONS or set(data) != OPERATIONS[operation] or not isinstance(
                 data["access_token"], str):
             raise ValueError("Invalid request")
         asset_id = uuid.UUID(data["asset_id"]) if operation == "submit" else None
+        derivative_id = uuid.UUID(data["derivative_id"]) if operation == "link" else None
+        if operation == "link" and data["variant"] not in LINK_VARIANTS:
+            raise ValueError("Invalid request")
     except (KeyError, TypeError, ValueError, AttributeError):
         return _error("Invalid request", 400)
     session = _session_for_access(data["access_token"])
@@ -136,6 +168,13 @@ def manage(request):
         return _error("Invalid session", 401)
     if operation == "get":
         return JsonResponse(state(session.account))
+    if operation == "link":
+        try:
+            return link(derivative_id, data["variant"])
+        except ReadUnavailable:
+            logger.warning("Profile photo read unavailable")
+            return JsonResponse({"detail": "Profile photos are temporarily unavailable", "code": "unavailable"},
+                                status=503)
     try:
         with transaction.atomic():
             account = _locked_account(session)

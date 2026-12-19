@@ -1,0 +1,22 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="supporting-text">{{ summary }} The queue shows only ids, amounts and states; it never shows who asked for a refund or who approved one.</p></div>
+<a class="button button-outline" href="{% url 'events-ticket-revocation' %}">Ticket revocation</a></div>
+<div class="table-scroll" role="region" aria-label="{{ title }} queue" tabindex="0">
+<table><caption>{{ title }} · Waiting for review</caption>
+<thead><tr><th scope="col">Refund</th><th scope="col">Kind</th><th scope="col">Amount</th><th scope="col">Reason</th><th scope="col">Approvals</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Review</th></tr></thead>
+<tbody>{% for item in items %}<tr>
+<td data-label="Refund"><code title="{{ item.id }}">{{ item.id|slice:':8' }}</code></td>
+<td data-label="Kind">{% if item.kind %}{{ item.kind|human_label }}{% else %}<span class="supporting-text">Not given</span>{% endif %}</td>
+<td data-label="Amount">{% if item.money %}{{ item.money.amount }} {{ item.money.currency }}{% else %}<span class="supporting-text">Not given</span>{% endif %}</td>
+<td data-label="Reason"><code>{{ item.reason_code }}</code></td>
+<td data-label="Approvals">{% if item.approvals_required %}{{ item.approvals|default:0 }} of {{ item.approvals_required }}{% else %}<span class="supporting-text">Not given</span>{% endif %}</td>
+<td data-label="Requested"><time datetime="{{ item.created_at }}" title="{{ item.created_at|utc_stamp }}">{{ item.created_at|age }}</time></td>
+<td data-label="Status"><span class="status-chip" data-state="{{ item.state }}">{{ item.state|human_label }}</span></td>
+<td data-label="Review"><a href="{% url 'events-refund' item.id %}" aria-label="Open refund {{ item.id|slice:':8' }}">Open</a></td>
+</tr>{% empty %}<tr><td colspan="8">No refund requests are waiting for review that you may see.</td></tr>{% endfor %}</tbody>
+</table></div>
+<nav class="pagination" aria-label="Queue pages">{% if first_page %}<a href="{% url 'events-refunds' %}">First page</a>{% endif %}{% if next_query %}<a rel="next" href="?{{ next_query }}">Next page</a>{% endif %}</nav>
+<section class="panel"><h2>Not part of this page yet</h2><ul>{% for gap in gaps %}<li>{{ gap }}</li>{% endfor %}</ul></section>
+{% endblock %}
