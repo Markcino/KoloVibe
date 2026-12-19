@@ -11066,7 +11066,7 @@ paths:
       - Notifications
       summary: GET /me/consents
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -11075,14 +11075,18 @@ paths:
       x-capability: notifications
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
       description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. Built locally
+        for DEC-P2-27 O5 (#322): one item per purpose whose wording Identity publishes (ads_delivery and ads_measurement
+        today), each off unless granted, with the wording to show; every item fits one page, so next_cursor is null and
+        a cursor is refused with 400. Closed in staging (no approved capability).'
       parameters:
       - name: cursor
         in: query
         schema:
           type: string
           maxLength: 512
-        description: Opaque keyset cursor for list responses; rejected on non-list endpoints.
+        description: Opaque keyset cursor for list responses; rejected on non-list endpoints. The local build has no
+          second page and refuses any cursor with 400.
       - name: limit
         in: query
         required: false
@@ -11160,7 +11164,7 @@ paths:
       - Notifications
       summary: PUT /me/consents/{purpose}
       x-service-owner: identity
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - FP-NT NT-R-001..016; GD-06
       x-authorization: roles=viewer,creator,moderator,administrator; grants(all)=; grants(any when nonempty)=; membership(any
@@ -11173,7 +11177,11 @@ paths:
         the purpose comes from the path only, as the P2ConsentPurpose enum; the body carries no purpose, so the two
         cannot conflict. version must equal the currently published wording version for that purpose, otherwise 409
         consent_version_outdated. Identity alone writes the authoritative append-only P2ConsentState record, generating
-        the evidence id, wording digest and time; the client sends no evidence. See x-governance.consent-authority.'
+        the evidence id, wording digest and time; the client sends no evidence. See x-governance.consent-authority.
+        Built locally for DEC-P2-27 O5 (#322): an unchanged choice records nothing; a purpose of the enum without
+        published wording gives 503 and records nothing; withdrawal is effective on the next read (no cache); more
+        than an abuse bound of recorded changes an hour gives 429. The Idempotency-Key header is not yet enforced; the
+        operation sets a state, so a retry of the same body records nothing new. Closed in staging.'
       parameters:
       - name: purpose
         in: path
@@ -31650,7 +31658,7 @@ paths:
       - Advertising
       summary: POST /ad-placements/{placement}/decision
       x-service-owner: advertising
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - AD-R-030..060; GA-R-001..018
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -31659,7 +31667,10 @@ paths:
       x-capability: advertising
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
       description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. Routed
+        locally for #322 A4 behind the Gateway ad_delivery capability (no staging capability can open it); the
+        account is the session, the placement is the path, and Advertising checks ads_delivery consent with Identity
+        on every request. Advertising keeps LIVE_DELIVERY closed, so every slot collapses (204) until it is approved.'
       parameters:
       - name: placement
         in: path
@@ -36065,7 +36076,7 @@ paths:
       - Finance
       summary: POST /internal/finance/refund-requests
       x-service-owner: finance
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - PAY-R-009..011
       x-authorization: roles=service; grants(all)=events:service_identity; grants(any when nonempty)=; membership(any
@@ -38608,6 +38619,95 @@ paths:
         preconditions:
         - Service audience and owning resource only; no public Gateway route
       summary: Finance-only OrderPricingSnapshot read
+      description: Planned private read for Finance over verified authenticated service transport. Not routed publicly.
+        Hash/cursor/period bind finalized pages; Finance verifies completeness and resolves its own payees, policies
+        and monetary totals. Identity assertion is minimal, expires, fails closed on unknown/ineligible and does
+        not prove provider KYC/tax/AML clearance.
+      servers:
+      - url: https://events.internal.invalid
+      x-query-validation: Only declared parameters, strict type/enum/format/bounds; reject unknown or duplicate
+        names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
+        Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
+        or foreign tenant ids as authority.
+  /internal/events/refund-requests/{id}:
+    get:
+      operationId: p2_get_events_p2refundrequestsnapshot
+      tags:
+      - Finance
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - PAY-R-009..011
+      - EV-R-060..063
+      x-authorization: Finance service identity only; owning service validates period/account/resource scope; no
+        public Gateway or actor-supplied beneficiary
+      x-capability: finance
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      security:
+      - serviceIdentity: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id017
+      responses:
+        '200':
+          description: Purpose-limited source-owned facts; not payment, payout or policy approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2RefundRequestSnapshot'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      x-surface: internal
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - service
+        object: Finance-only purpose-limited read of one refund request before Finance accepts it (issue 319); no
+          cross-service SQL, new actor or monetary authority
+        mfa: false
+        step_up: null
+        grants_all:
+        - finance:service_identity
+        membership_any: []
+        privacy: Private no-store; ids, kind, state, reason code and ticket types only; no amount, no buyer,
+          requester or reviewer identity, contact, bank/card or device/session secrets
+        state: Read-only projection; no transition
+        event_obligation: No publication on read
+        compatibility: planned; no existing consumer exposure
+        verified_email: false
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Read only; no posting or notification. Events decides which tickets and whether; Finance
+          computes the money from its own payment record and the digest-bound pricing snapshot.
+      x-state-transition:
+        from:
+        - any_authorized_visible_state
+        to: unchanged
+        preconditions:
+        - Service audience and owning resource only; no public Gateway route
+      summary: Finance-only RefundRequestSnapshot read
       description: Planned private read for Finance over verified authenticated service transport. Not routed publicly.
         Hash/cursor/period bind finalized pages; Finance verifies completeness and resolves its own payees, policies
         and monetary totals. Identity assertion is minimal, expires, fails closed on unknown/ineligible and does
@@ -44692,6 +44792,8 @@ components:
       - personalized_ads
       - marketing_push
       - marketing_email
+      - ads_delivery
+      - ads_measurement
     P2Consent:
       description: DEC-P2-24 (O-E04-1). Client request to grant or withdraw one purpose. The purpose is the path
         parameter only. Evidence, wording digest, actor and time are generated by Identity and are never accepted
@@ -44782,6 +44884,9 @@ components:
       - headline
       - label
     P2AdSignal:
+      description: 'Issue 322 (DEC-P2-27 O4): visible_ms is required for an impression and is the continuous time
+        the card was at least 50% visible; a report under 1000 ms, or sooner after the decision on the server clock,
+        is invalid. The decision id is the path parameter. The outcome (valid, invalid, held) is never returned.'
       type: object
       additionalProperties: false
       properties:
@@ -44791,6 +44896,7 @@ components:
         visible_ms:
           type: integer
           minimum: 0
+          maximum: 86400000
       required:
       - mac
     P2Enabled:
@@ -47373,6 +47479,10 @@ components:
       - state
       - registered_at
     P2ConsentView:
+      description: DEC-P2-27 O5 (DR-AD-40 option A). `policy_version` is the published wording version the PUT body
+        must name; `version` is that wording's integer revision. `recorded_at` is null when the person never chose
+        (not granted). `title`, `status`, `wording_sha256` and `text` carry the exact wording to show; every text is a
+        draft pending legal review until `status` says approved.
       type: object
       additionalProperties: false
       properties:
@@ -47381,14 +47491,31 @@ components:
           - personalized_ads
           - marketing_push
           - marketing_email
+          - ads_delivery
+          - ads_measurement
         granted:
           type: boolean
         policy_version:
           type: string
           maxLength: 80
         recorded_at:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date-time
+        title:
+          type: string
+          maxLength: 80
+        status:
+          enum:
+          - pending_legal_review
+          - approved
+        wording_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        text:
+          type: string
+          maxLength: 8192
         version:
           type: integer
           minimum: 1
@@ -48530,6 +48657,9 @@ components:
       - grant
       - reason_code
     P2AdSignalReceipt:
+      description: 'Issue 322: the same answer whatever the click outcome. destination is the in-app target resolved
+        from the stored, reviewed creative version; the client never supplies a URL. A repeat click returns the same
+        destination and records nothing new.'
       type: object
       additionalProperties: false
       properties:
@@ -48538,6 +48668,21 @@ components:
           format: uuid
         accepted:
           type: boolean
+        destination:
+          type: object
+          additionalProperties: false
+          properties:
+            kind:
+              enum:
+              - business_listing
+              - event
+              - external_https
+            ref:
+              type: string
+              maxLength: 2048
+          required:
+          - kind
+          - ref
       required:
       - decision_id
       - accepted
@@ -49750,6 +49895,40 @@ components:
       - rows
       description: Direct advertising/sponsorship facts only, never Google SDK impression or click data. Finance
         recomputes approved monetary totals from these immutable facts/policy references.
+    P2RefundRequestSnapshot:
+      type: object
+      additionalProperties: false
+      description: Issue 319. The Events refund request Finance reads back before it accepts a refund. No amount;
+        Finance computes the money itself.
+      properties:
+        id: *id014
+        order_id: *id014
+        kind:
+          enum:
+          - buyer_request
+          - event_cancellation
+        state: *id022
+        reason_code: *id022
+        tickets:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              ticket_id: *id014
+              ticket_type_id: *id014
+            required:
+            - ticket_id
+            - ticket_type_id
+      required:
+      - id
+      - order_id
+      - kind
+      - state
+      - reason_code
+      - tickets
     P2OrderPricingSnapshot:
       type: object
       additionalProperties: false
@@ -50634,6 +50813,12 @@ x-governance:
       with source marketing_consent_compatibility. Which planned marketing purposes the single built marketing consent
       maps to is an open owner value; until it is decided, no planned purpose is granted by inference (fails closed).
       Planned, not built.
+    advertising_purposes: DEC-P2-27 O5 (DR-AD-40 option A). ads_delivery and ads_measurement are opt-in per purpose and
+      off by default; Identity's record (ConsentRecord, source consent_api) is built locally. Advertising reads one
+      account's purpose through the service-authenticated internal read POST /internal/consents/advertising (caller
+      advertising only; the answer is granted and the wording revision only), on every request without caching, so a
+      withdrawal is effective on the next request. The wording is pending legal review, and the legal basis is
+      confirmed by qualified counsel before release.
   issues:
   - 305
   - 140

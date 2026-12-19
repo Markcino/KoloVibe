@@ -27,7 +27,7 @@ FORBIDDEN = re.compile(r"(?i)^(points?|engagement|earnings?|payouts?|wallets?|re
 DELIVERY_WORDS = ("decision", "impression", "click", "charge", "payment", "payout", "invoice", "billing", "points",
                   "earning", "reward", "activate", "schedule", "resume")
 # #322: the delivery operations that exist. Each lives in a module that refuses while LIVE_DELIVERY is closed.
-DELIVERY_OPERATIONS = {"ad_decision": "delivery.py"}
+DELIVERY_OPERATIONS = {"ad_decision": "delivery.py", "ad_impression": "measurement.py", "ad_click": "measurement.py"}
 
 
 def _words(text):

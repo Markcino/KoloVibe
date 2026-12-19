@@ -442,8 +442,8 @@ class EventOrderScreen extends StatelessWidget {
         scroll: false,
         child: BusinessLoader<_OrderView>(
           load: _load,
-          onSignIn: () => signInForEvents(context, EventScreens.order,
-              entityId: orderId),
+          onSignIn: () =>
+              signInForEvents(context, EventScreens.order, entityId: orderId),
           builder: (context, view, reload) {
             final order = view.order;
             return ListView(
@@ -465,6 +465,18 @@ class EventOrderScreen extends StatelessWidget {
                         'KoloVibe is checking this order. Contact support if it does not resolve.',
                     tone: KoloNoteTone.alert,
                   ),
+                if (order.state == OrderState.paid ||
+                    order.state == OrderState.partiallyRefunded ||
+                    order.state == OrderState.refundPending) ...[
+                  FilledButton(
+                    key: const ValueKey('event-order-refund'),
+                    onPressed: () => openEvents(
+                        context, EventScreens.refundRequest,
+                        entityId: order.id),
+                    child: const Text('Request a refund'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 OutlinedButton(
                   onPressed: () => openEvents(context, EventScreens.reservation,
                       entityId: order.reservationId),

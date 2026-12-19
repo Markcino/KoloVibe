@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **504 contract operations**, including planned operations. By `x-implementation` marker: local 351, local-only 3, planned 139, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **505 contract operations**, including planned operations. By `x-implementation` marker: local 356, local-only 3, planned 135, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -12,7 +12,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | bearerAuth | 448 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
-| serviceIdentity | 20 |
+| serviceIdentity | 21 |
 
 ## Operations by tag
 
@@ -26,7 +26,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Discovery | 1 |
 | Engagement | 33 |
 | Events | 89 |
-| Finance | 78 |
+| Finance | 79 |
 | Identity | 39 |
 | Internal Events | 10 |
 | Moderation | 27 |
@@ -104,7 +104,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/submit | Advertising | bearerAuth |  | local | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_submit | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/appeal | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_appeal | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/media | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_media | advertising | advertising |
-| POST | /ad-placements/{placement}/decision | Advertising | bearerAuth |  | planned | p2_post_ad_placements_placement_decision | advertising | advertising |
+| POST | /ad-placements/{placement}/decision | Advertising | bearerAuth |  | local | p2_post_ad_placements_placement_decision | advertising | advertising |
 | POST | /ad-decisions/{id}/impression | Advertising | bearerAuth |  | planned | p2_post_ad_decisions_id_impression | advertising | advertising |
 | POST | /ad-decisions/{id}/click | Advertising | bearerAuth |  | planned | p2_post_ad_decisions_id_click | advertising | advertising |
 | POST | /ad-decisions/{id}/report | Advertising | bearerAuth |  | planned | p2_post_ad_decisions_id_report | advertising | advertising |
@@ -476,8 +476,9 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /admin/finance/audit/sod-report | Finance | bearerAuth |  | planned | p2_get_admin_finance_audit_sod_report | finance | finance |
 | PUT | /admin/payments/switches | Finance | bearerAuth |  | planned | p2_put_admin_payments_switches | finance | finance |
 | POST | /internal/finance/payment-intents | Finance | serviceIdentity |  | local | p2_post_internal_finance_payment_intents | finance | finance |
-| POST | /internal/finance/refund-requests | Finance | serviceIdentity |  | planned | p2_post_internal_finance_refund_requests | finance | finance |
+| POST | /internal/finance/refund-requests | Finance | serviceIdentity |  | local | p2_post_internal_finance_refund_requests | finance | finance |
 | POST | /internal/finance/billing-facts | Finance | serviceIdentity |  | planned | p2_post_internal_finance_billing_facts | finance | finance |
+| GET | /internal/events/refund-requests/{id} | Finance | serviceIdentity |  | local | p2_get_events_p2refundrequestsnapshot | events | finance |
 
 ## Identity
 
@@ -584,8 +585,8 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | PUT | /me/notification-preferences | Notifications | bearerAuth |  | local | p2_put_me_notification_preferences | identity | notifications |
 | POST | /me/devices | Notifications | bearerAuth |  | local | p2_post_me_devices | identity | notifications |
 | DELETE | /me/devices/{device_id} | Notifications | bearerAuth |  | local | p2_delete_me_devices_device_id | identity | notifications |
-| GET | /me/consents | Notifications | bearerAuth |  | planned | p2_get_me_consents | identity | notifications |
-| PUT | /me/consents/{purpose} | Notifications | bearerAuth |  | planned | p2_put_me_consents_purpose | identity | notifications |
+| GET | /me/consents | Notifications | bearerAuth |  | local | p2_get_me_consents | identity | notifications |
+| PUT | /me/consents/{purpose} | Notifications | bearerAuth |  | local | p2_put_me_consents_purpose | identity | notifications |
 | GET | /admin/notifications/metrics | Notifications | bearerAuth |  | local | p2_get_admin_notifications_metrics | identity | notifications |
 | PUT | /admin/notifications/templates/{key} | Notifications | bearerAuth |  | local | p2_put_admin_notifications_templates_key | identity | notifications |
 | PUT | /admin/notifications/channels/{key} | Notifications | bearerAuth |  | local | p2_put_admin_notifications_channels_key | identity | notifications |

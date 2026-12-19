@@ -16,7 +16,7 @@ KINDS = {
     "account.reauthenticated", "account.reauthentication_failed", "account.reauthentication_throttled",
     "account.step_up_issued", "account.step_up_consumed", "account.step_up_rejected",
     "account.event_replay_started", "account.event_replay_completed", "account.event_replay_refused",
-    "account.legal_accepted", "account.marketing_consent_changed",
+    "account.legal_accepted", "account.marketing_consent_changed", "account.consent_changed",
     "account.privacy_requests_listed", "account.privacy_review_started", "account.privacy_request_declined",
     "account.privacy_deletion_approved", "account.privacy_hold_placed", "account.privacy_hold_released",
     "account.privacy_review_denied", "account.deactivated", "account.privacy_erasure_confirmed",

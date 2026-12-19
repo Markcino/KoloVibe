@@ -58,9 +58,7 @@ class EventHeading extends StatelessWidget {
 void openEvents(BuildContext context, int screen,
     {String? entityId, int? returnTo, String? returnEntityId}) {
   final route = ScreenRoute(screen,
-      entityId: entityId,
-      returnTo: returnTo,
-      returnEntityId: returnEntityId);
+      entityId: entityId, returnTo: returnTo, returnEntityId: returnEntityId);
   Navigator.of(context).pushNamed(route.name, arguments: route);
 }
 
@@ -71,10 +69,8 @@ void replaceEvents(BuildContext context, int screen, {String? entityId}) {
 }
 
 /// Opens the one sign-in screen (M-004); afterwards the person returns to [returnTo].
-void signInForEvents(BuildContext context, int returnTo,
-        {String? entityId}) =>
-    openEvents(context, 4,
-        returnTo: returnTo, returnEntityId: entityId);
+void signInForEvents(BuildContext context, int returnTo, {String? entityId}) =>
+    openEvents(context, 4, returnTo: returnTo, returnEntityId: entityId);
 
 // ---- wording ------------------------------------------------------------------------------------------------------
 
@@ -154,6 +150,16 @@ String eventFailureText(Object error) {
         return 'Ticket sales are not available right now. Try again later.';
       case 'state_conflict':
         return 'This has changed since you opened it. Go back and try again.';
+      case 'ticket_not_valid':
+        return 'This ticket can no longer get a new code.';
+      case 'credential_unavailable':
+        return 'New ticket codes are not available right now. Try again later.';
+      case 'refund_exists':
+        return 'A refund is already open for one of these tickets.';
+      case 'ticket_not_refundable':
+        return 'Only unused, valid tickets can be refunded.';
+      case 'refund_exceeds_payment':
+        return 'This refund would be more than what was paid for the order.';
     }
   }
   return failureText(error);
@@ -228,10 +234,7 @@ typedef EventField = OrganizationField;
 /// A send failure shown in place, with Sign in when the session has ended.
 class EventSendError extends StatelessWidget {
   const EventSendError(
-      {super.key,
-      required this.error,
-      required this.returnTo,
-      this.entityId});
+      {super.key, required this.error, required this.returnTo, this.entityId});
   final Object error;
   final int returnTo;
   final String? entityId;

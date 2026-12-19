@@ -45,7 +45,9 @@ class ServiceIdentityDriftTests(unittest.TestCase):
                                                 "content": ("/internal/auth/image-session",
                                                             "/internal/avatar/authority"),
                                                 # D-10: Moderation reviews profile photos through one door only.
-                                                "moderation": ("/internal/moderation/profile-photos",)})
+                                                "moderation": ("/internal/moderation/profile-photos",),
+                                                # DEC-P2-27 O5: Advertising reads one advertising purpose consent.
+                                                "advertising": ("/internal/consents/advertising",)})
         # FP-NT: Engagement and Content read one creator's account for their notification-context answers.
         self.assertEqual(set(policies["creators"]), {"gateway", "engagement", "content"})
         for caller in ("engagement", "content"):
@@ -61,11 +63,14 @@ class ServiceIdentityDriftTests(unittest.TestCase):
         self.assertEqual(policies["content"]["identity"], ("/internal/image-attachments", "/internal/image-reads"))
         self.assertEqual(policies["business"], {"gateway": ("/internal/probe", "/internal/business/")})
         # E5b (DEC-P2-24): Finance reads an order's frozen pricing snapshot, and Events asks Finance for a payment.
+        # Issue 319: Events asks Finance for a refund, and Finance reads that refund request back first.
         self.assertEqual(policies["events"], {"gateway": ("/internal/probe", "/internal/events/"),
-                                              "finance": ("/internal/events/order-pricing/",)})
+                                              "finance": ("/internal/events/order-pricing/",
+                                                          "/internal/events/refund-requests/")})
         self.assertEqual(policies["advertising"], {"gateway": ("/internal/probe", "/internal/advertising/")})
         self.assertEqual(policies["finance"], {"gateway": ("/internal/probe",),
-                                               "events": ("/internal/finance/payment-intents",)})
+                                               "events": ("/internal/finance/payment-intents",
+                                                          "/internal/finance/refund-requests")})
         self.assertEqual(set(policies["audit"]), PRODUCERS | {"gateway"})
         self.assertEqual(policies["audit"]["gateway"], ("/internal/probe", "/internal/audit/read"))
         # Mandate 3.4: Identity alone may also read the erasure recovery source after a restore.
