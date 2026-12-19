@@ -28,6 +28,8 @@
 	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan event ticket QR codes when you check in attendees.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select a video from your library to upload your original.</string>
 	<key>FlutterDeepLinkingEnabled</key>

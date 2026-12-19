@@ -1240,7 +1240,7 @@ void main() {
 
     test('Events own only implemented attendee and organizer screens', () {
       expect(EventScreens.first, 145);
-      expect(EventScreens.last, 171);
+      expect(EventScreens.last, 176);
       for (final screen in {
         145,
         146,
@@ -1272,7 +1272,7 @@ void main() {
       }
       expect(const ScreenRoute(144).isEvents, isFalse);
       expect(const ScreenRoute(157).valid, isFalse);
-      expect(const ScreenRoute(166).valid, isFalse);
+      expect(const ScreenRoute(168).valid, isFalse);
     });
 
     test('the flag is closed by default: no repository and no Events screens',

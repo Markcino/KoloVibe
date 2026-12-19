@@ -1,6 +1,6 @@
 # Mobile screen inventory (generated)
 
-Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **190 distinct route identifiers recorded**; 157 Dart source files; 72 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
+Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **197 distinct route identifiers recorded**; 160 Dart source files; 73 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
 
 'Binding mode' and 'Endpoint' are copied from the coverage register's binding tables (latest wins); 'Visual class' from its 20 November review. They are historical records, not a fresh assessment. This generator does not run widgets, inspect Figma, or verify device, accessibility or staging acceptance.
 
@@ -217,9 +217,16 @@ Source: `apps/mobile/lib/features/events/event_screens.dart`.
 | M-163 | organizerDashboard |
 | M-164 | organizerVenues |
 | M-165 | organizerEvents |
+| M-166 | createEvent |
 | M-167 | managedEvent |
+| M-169 | publicationReview |
 | M-170 | ticketInventory |
 | M-171 | eventOrders |
+| M-172 | cancelEvent |
+| M-173 | checkinStaff |
+| M-174 | scanTicket |
+| M-175 | checkinResult |
+| M-176 | checkinSummary |
 
 ## Notifications route declarations
 

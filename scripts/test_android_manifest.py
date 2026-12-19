@@ -18,6 +18,14 @@ class AndroidManifestTests(unittest.TestCase):
         names = [node.get(ANDROID + "name") for node in self.root.findall("uses-permission")]
         self.assertIn("android.permission.INTERNET", names)
 
+    def test_only_internet_and_ticket_scanning_camera_are_requested(self):
+        names = {node.get(ANDROID + "name") for node in self.root.findall("uses-permission")
+                 if node.get("{http://schemas.android.com/tools}node") != "remove"}
+        self.assertEqual(names, {"android.permission.INTERNET", "android.permission.CAMERA"})
+        cameras = [node for node in self.root.findall("uses-feature")
+                   if node.get(ANDROID + "name") == "android.hardware.camera"]
+        self.assertEqual([node.get(ANDROID + "required") for node in cameras], ["false"])
+
     def test_backup_and_cleartext_are_disabled(self):
         self.assertEqual(self.app.get(ANDROID + "allowBackup"), "false")
         self.assertEqual(self.app.get(ANDROID + "usesCleartextTraffic"), "false")
