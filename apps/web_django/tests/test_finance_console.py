@@ -17,6 +17,7 @@ from django.urls import reverse
 
 DETAIL = "internal finance detail that must never be shown"
 TOKEN = secrets.token_urlsafe(48)
+CONFIRMATION = secrets.token_urlsafe(18)  # a random stand-in for the administrator's password
 
 
 def digest(purpose, command):
@@ -171,11 +172,11 @@ class FinanceConsoleTests(TestCase):
         table = {**table, ("POST", "/me/step-up"): self.step_up("finance.grant_change_request"),
                  ("POST", "/admin/finance/grants"): (202, answer)}
         form = {"intent": intent, "action": "grant", "account_id": " " + self.subject.upper() + " ",
-                "grant": "fin_auditor", "reason_code": "quarterly_review", "current_password": "correct horse"}
+                "grant": "fin_auditor", "reason_code": "quarterly_review", "current_password": CONFIRMATION}
         response, calls = self.call("post", reverse("finance-grants"), form, table)
         self.assertRedirects(response, reverse("finance-grant-changes"), fetch_redirect_response=False)
         self.assertEqual([call[:2] for call in calls], [("POST", "/me/step-up"), ("POST", "/admin/finance/grants")])
-        self.assertEqual(calls[0][2]["data"], {"current_password": "correct horse",
+        self.assertEqual(calls[0][2]["data"], {"current_password": CONFIRMATION,
                                                "purpose": "finance.grant_change_request", "resource_id": self.subject,
                                                "action_digest": expected})
         write = calls[1][2]
@@ -194,7 +195,7 @@ class FinanceConsoleTests(TestCase):
     def test_a_request_is_refused_before_step_up_when_invalid_for_self_or_with_a_tampered_intent(self):
         intent, table = self.grants_form()
         base = {"intent": intent, "action": "grant", "account_id": self.subject, "grant": "fin_auditor",
-                "reason_code": "quarterly_review", "current_password": "pw"}
+                "reason_code": "quarterly_review", "current_password": CONFIRMATION}
         for change, status in (({"grant": "fin_root"}, 400), ({"action": "promote"}, 400),
                                ({"account_id": "nope"}, 400), ({"reason_code": "Bad Reason"}, 400),
                                ({"account_id": self.account["id"]}, 409), ({"intent": intent + "x"}, 400),
@@ -208,7 +209,7 @@ class FinanceConsoleTests(TestCase):
     def test_a_failed_password_confirmation_sends_no_write(self):
         intent, table = self.grants_form()
         form = {"intent": intent, "action": "revoke", "account_id": self.subject, "grant": "fin_auditor",
-                "reason_code": "left_team", "current_password": "wrong"}
+                "reason_code": "left_team", "current_password": CONFIRMATION}
         for status in (400, 403, 429, 503):
             table[("POST", "/me/step-up")] = (status, {"detail": DETAIL})
             response, calls = self.call("post", reverse("finance-grants"), form, table)
@@ -221,7 +222,7 @@ class FinanceConsoleTests(TestCase):
         intent, table = self.grants_form()
         table[("POST", "/me/step-up")] = self.step_up("finance.grant_change_request")
         form = {"intent": intent, "action": "grant", "account_id": self.subject, "grant": "fin_auditor",
-                "reason_code": "quarterly_review", "current_password": "pw"}
+                "reason_code": "quarterly_review", "current_password": CONFIRMATION}
         for status, code, text in ((409, "change_pending", "A change is already waiting"),
                                    (409, "payee_conflict", "This account is a Finance payee"),
                                    (403, "step_up_required", "Confirm your password again"),
@@ -259,24 +260,24 @@ class FinanceConsoleTests(TestCase):
         answer = {**change, "state": "approved", "decided_by": self.account["id"], "decided_at": stamp()}
         table = {("POST", "/me/step-up"): self.step_up("finance.grant_change_decision"), ("POST", path): (202, answer)}
         url = reverse("finance-grant-change-decision", args=[change["id"]])
-        response, calls = self.call("post", url, {"intent": intent, "outcome": "approved", "current_password": "pw"},
+        response, calls = self.call("post", url, {"intent": intent, "outcome": "approved", "current_password": CONFIRMATION},
                                     table)
         self.assertRedirects(response, reverse("finance-grant-changes"), fetch_redirect_response=False)
-        self.assertEqual(calls[0][2]["data"], {"current_password": "pw", "purpose": "finance.grant_change_decision",
+        self.assertEqual(calls[0][2]["data"], {"current_password": CONFIRMATION, "purpose": "finance.grant_change_decision",
                                                "resource_id": change["id"],
                                                "action_digest": digest("finance.grant_change_decision", command)})
         self.assertEqual(calls[1][2]["data"], {"outcome": "approved", "request_digest": change["request_digest"]})
         self.assertEqual(calls[1][2]["step_up_token"], TOKEN)
         # The digest comes from the signed intent, never the browser; another change's intent is refused.
-        for form, target in (({"intent": intent, "outcome": "approved", "current_password": "pw",
+        for form, target in (({"intent": intent, "outcome": "approved", "current_password": CONFIRMATION,
                                "request_digest": "0" * 64}, change["id"]),
-                             ({"intent": intent, "outcome": "approved", "current_password": "pw"}, str(uuid.uuid4())),
-                             ({"intent": intent, "outcome": "maybe", "current_password": "pw"}, change["id"])):
+                             ({"intent": intent, "outcome": "approved", "current_password": CONFIRMATION}, str(uuid.uuid4())),
+                             ({"intent": intent, "outcome": "maybe", "current_password": CONFIRMATION}, change["id"])):
             response, calls = self.call("post", reverse("finance-grant-change-decision", args=[target]), form, table)
             self.assertEqual(response.status_code, 400)
             self.assertEqual(calls, [])
         table[("POST", path)] = (202, {**answer, "decided_by": self.other})
-        self.assertEqual(self.call("post", url, {"intent": intent, "outcome": "approved", "current_password": "pw"},
+        self.assertEqual(self.call("post", url, {"intent": intent, "outcome": "approved", "current_password": CONFIRMATION},
                                    table)[0].status_code, 503)
         self.assertEqual(self.call("get", url)[0].status_code, 405)
 
@@ -313,11 +314,11 @@ class FinanceConsoleTests(TestCase):
         answer = {**period, "state": "closing", "close_requested_by": self.account["id"]}
         table = {("POST", "/me/step-up"): self.step_up("finance.period_close_request"), ("POST", path): (202, answer)}
         url = reverse("finance-period-close", args=[period["id"]])
-        form = {"intent": intent, "op": "close-request", "current_password": "pw"}
+        form = {"intent": intent, "op": "close-request", "current_password": CONFIRMATION}
         response, calls = self.call("post", url, form, table)
         self.assertRedirects(response, reverse("finance-periods"), fetch_redirect_response=False)
         self.assertEqual(calls[0][2]["data"], {
-            "current_password": "pw", "purpose": "finance.period_close_request", "resource_id": period["id"],
+            "current_password": CONFIRMATION, "purpose": "finance.period_close_request", "resource_id": period["id"],
             "action_digest": digest("finance.period_close_request", {"period_id": period["id"]})})
         self.assertEqual(calls[1][:2], ("POST", path))
         self.assertEqual(calls[1][2]["data"], {})
@@ -340,7 +341,7 @@ class FinanceConsoleTests(TestCase):
         path = f"/admin/finance/periods/{period['id']}/close-approval"
         answer = {**period, "state": "closed", "close_approved_by": self.account["id"], "closed_at": stamp()}
         table = {("POST", "/me/step-up"): self.step_up("finance.period_close_approval"), ("POST", path): (202, answer)}
-        form = {"intent": intent, "op": "close-approval", "current_password": "pw"}
+        form = {"intent": intent, "op": "close-approval", "current_password": CONFIRMATION}
         url = reverse("finance-period-close", args=[period["id"]])
         response, calls = self.call("post", url, form, table)
         self.assertRedirects(response, reverse("finance-periods"), fetch_redirect_response=False)
