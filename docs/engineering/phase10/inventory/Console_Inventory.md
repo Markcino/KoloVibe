@@ -1,6 +1,6 @@
 # Administrator and moderator dashboard inventory (generated)
 
-Source: `apps/web_django/web/urls.py`. 49 route declarations (some are generated in loops over a kind), 51 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
+Source: `apps/web_django/web/urls.py`. 52 route declarations (some are generated in loops over a kind), 51 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
 
 | Path | Route name | View |
 | --- | --- | --- |
@@ -38,6 +38,9 @@ Source: `apps/web_django/web/urls.py`. 49 route declarations (some are generated
 | /admin/finance/journals/ |  | planned_views.planned |
 | /admin/finance/allocation-runs/ |  | planned_views.planned |
 | /admin/finance/reconciliation/ |  | planned_views.planned |
+| /admin/events/refunds/ |  | planned_views.planned |
+| /admin/events/tickets/revocation/ |  | planned_views.planned |
+| /admin/advertising/fraud/ |  | planned_views.planned |
 | /admin/points/ |  | views.points |
 | /admin/audit/ |  | views.audit |
 | /admin/account/ |  | views.account |

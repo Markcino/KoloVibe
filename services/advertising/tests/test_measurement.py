@@ -10,8 +10,9 @@ from service.models import AdDecision, AdEvent, AdEventRejection, FraudSignal
 
 from .test_delivery import DELIVERY_POLICY, DeliveryTestCase, YAML, consenting, live
 
-# Test-only thresholds: DR-AD-34 numbers are not in the DEC-P2-27 record, so the committed live keys are null.
-THRESHOLDS = {"max_impressions_per_account_hour": 2, "max_clicks_per_account_hour": 1}
+# Small test-only thresholds keep the rate tests short; the committed DEC-P2-30 P2 values are tested separately.
+THRESHOLDS = {"max_impressions_per_account_hour": 2, "max_clicks_per_account_hour": 1,
+              "automatic_account_penalty": False}
 MEASURED = {**DELIVERY_POLICY, "invalid_traffic": THRESHOLDS}
 
 
@@ -156,14 +157,78 @@ class InvalidTrafficTests(MeasurementTestCase):
         with live(), consenting(self.viewer):
             self.assertEqual(self.ask()[0], 202)
 
-    def test_without_recorded_thresholds_every_otherwise_valid_event_is_held(self):
+    def test_without_configured_thresholds_every_otherwise_valid_event_is_held(self):
+        broken = ({"max_impressions_per_account_hour": None, "max_clicks_per_account_hour": None,
+                   "automatic_account_penalty": False},
+                  {"max_impressions_per_account_hour": 30, "max_clicks_per_account_hour": 5},
+                  {"max_impressions_per_account_hour": 30, "max_clicks_per_account_hour": 5,
+                   "automatic_account_penalty": True},
+                  None)
+        for block in broken:
+            body = self.decide()
+            policy = {**DELIVERY_POLICY, "invalid_traffic": block} if block is not None else DELIVERY_POLICY
+            with self.subTest(block=block), override_settings(ADVERTISING_POLICY=policy):
+                with live(), consenting(self.viewer):
+                    self.impression(body)
+                self.assertEqual((self.event(body).outcome, self.event(body).reason_code),
+                                 ("held", "thresholds_unavailable"))
+            AdEvent.objects.filter(decision_id=body["decision_id"]).delete()
+            AdDecision.objects.filter(pk=body["decision_id"]).delete()
+
+
+COMMITTED = {**DELIVERY_POLICY, "invalid_traffic": YAML["advertising"]["invalid_traffic"]}
+
+
+@override_settings(ADVERTISING_POLICY=COMMITTED)
+class CommittedThresholdTests(MeasurementTestCase):
+    """DEC-P2-30 P2: more than 30 impressions or 5 clicks per account per hour are invalid, with an alert for staff
+    review and no automatic account penalty. Earlier events are placed directly: delivery caps decisions per campaign."""
+
+    def test_the_live_keys_carry_exactly_the_owner_approved_p2_values(self):
+        approved = YAML["dec_p2_30"]["advertising_invalid_traffic"]
+        self.assertEqual(YAML["advertising"]["invalid_traffic"], approved)
+        self.assertEqual(approved, {"max_impressions_per_account_hour": 30, "max_clicks_per_account_hour": 5,
+                                    "automatic_account_penalty": False})
+
+    def earlier(self, kind, count):
+        decision = AdDecision.objects.first()
+        now = timezone.now()
+        for _ in range(count):
+            other = AdDecision.objects.create(account_id=self.viewer, campaign=decision.campaign,
+                                              creative_version=decision.creative_version,
+                                              placement_id=decision.placement_id, placement_key="feed_native",
+                                              issued_at=now - timedelta(minutes=30),
+                                              expires_at=now - timedelta(minutes=25))
+            AdEvent.objects.create(decision=other, kind=kind, received_at=now - timedelta(minutes=29),
+                                   outcome="invalid", reason_code="below_viewability")
+
+    def test_the_thirty_first_impression_in_an_hour_is_invalid_and_alerts(self):
+        under, over = self.decide(), self.decide()
+        self.earlier("impression", 29)
+        with live(), consenting(self.viewer):
+            self.impression(under)  # the 30th: still within the threshold
+            self.impression(over)   # the 31st
+        self.assertEqual((self.event(under).outcome, self.event(under).reason_code), ("valid", "accepted"))
+        self.assertEqual((self.event(over).outcome, self.event(over).reason_code), ("invalid", "excess_rate"))
+        self.assertIsNone(self.event(over).hold_until)  # never billable
+        signal = FraudSignal.objects.get()
+        self.assertEqual((signal.rule, signal.state, signal.event_id), ("excess_rate", "open", self.event(over).id))
+        # No automatic penalty: the account is still served (a fresh campaign, as this one's caps are spent).
+        self.active_campaign()
+        with live(), consenting(self.viewer):
+            self.assertEqual(self.ask()[0], 202)
+
+    def test_the_sixth_click_in_an_hour_is_invalid(self):
         body = self.decide()
-        self.assertIsNone(YAML["advertising"]["invalid_traffic"]["max_impressions_per_account_hour"])
-        with override_settings(ADVERTISING_POLICY={**DELIVERY_POLICY,
-                                                   "invalid_traffic": YAML["advertising"]["invalid_traffic"]}):
-            with live(), consenting(self.viewer):
-                self.impression(body)
-        self.assertEqual((self.event(body).outcome, self.event(body).reason_code), ("held", "thresholds_unavailable"))
+        with live(), consenting(self.viewer):
+            self.impression(body)
+        AdEvent.objects.filter(decision_id=body["decision_id"]).update(
+            received_at=timezone.now() - timedelta(seconds=1))
+        self.earlier("click", 5)
+        with live(), consenting(self.viewer):
+            self.assertEqual(self.click(body)[0], 202)
+        self.assertEqual((self.event(body, "click").outcome, self.event(body, "click").reason_code),
+                         ("invalid", "excess_rate"))
 
 
 class ClickTests(MeasurementTestCase):

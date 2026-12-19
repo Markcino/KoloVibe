@@ -157,3 +157,30 @@ class TicketRevocationTests(CheckinTestCase):
         self.assertEqual((status, body["code"]), (404, "not_found"))  # identical to a denial
         self.assertEqual(Ticket.objects.get(pk=ticket.pk).state, "issued")
         self.assertEqual(self.revoke(ticket, role="administrator")[0], 202)
+
+    def test_staff_read_gives_the_version_a_revocation_names_and_only_to_an_entitled_reviewer(self):
+        ticket = self.tickets[0]
+        read = {"ticket_id": str(ticket.id)}
+        status, body = self.call("ticket_staff_get", read, actor=self.reviewer, role="moderator", mfa=True)
+        self.assertEqual(status, 200, body)
+        self.assertEqual((body["id"], body["state"], body["version"]), (str(ticket.id), "issued", 1))
+        self.assertFalse({"account_id", "credential", "credential_version"} & set(body))  # no buyer, no secret
+        self.assertEqual(AuditEvent.objects.filter(kind="events.ticket_case_read").count(), 1)
+        self.assertEqual(self.revoke(ticket, version=body["version"])[0], 202)
+        status, body = self.call("ticket_staff_get", read, actor=self.reviewer, role="administrator", mfa=True)
+        self.assertEqual((status, body["state"], body["version"]), (200, "revoked", 2))
+        self.assertEqual(self.call("ticket_staff_get", read, actor=self.reviewer, role="moderator", mfa=False)[0], 403)
+        self.assertEqual(self.call("ticket_staff_get", read, actor=self.buyer)[0], 403)
+        member_reviewer, _ = self.add_member(self.owner, self.org, "checkin")
+        wrong_grant = uuid4()
+        EventsGrant.objects.create(account_id=member_reviewer, grant="fraud_review", reason_code="pilot_cohort",
+                                   requested_by_account_id=uuid4(), approved_by_account_id=uuid4())
+        EventsGrant.objects.create(account_id=wrong_grant, grant="refund_review", reason_code="pilot_cohort",
+                                   requested_by_account_id=uuid4(), approved_by_account_id=uuid4())
+        for actor in (uuid4(), wrong_grant, member_reviewer):
+            with self.subTest(actor=actor):
+                status, body = self.call("ticket_staff_get", read, actor=actor, role="moderator", mfa=True)
+                self.assertEqual((status, body), (404, {"detail": "Not found", "code": "not_found"}))
+        status, body = self.call("ticket_staff_get", {"ticket_id": str(uuid4())}, actor=self.reviewer,
+                                 role="moderator", mfa=True)
+        self.assertEqual((status, body["code"]), (404, "not_found"))  # identical to a denial

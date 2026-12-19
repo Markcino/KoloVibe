@@ -1,5 +1,7 @@
 """Gateway behaviour for Advertising routes: closed by default; authenticate, bind actor, bound, forward; no rules here."""
+import io
 import json
+from urllib.error import HTTPError
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -262,4 +264,67 @@ class AdDecisionGatewayTests(SimpleTestCase):
     @patch("service.business.signed_internal_request")
     def test_anonymous_never_reaches_advertising(self, peer):
         self.assertEqual(self.call({}, placement_id=uuid4()).status_code, 401)
+        peer.assert_not_called()
+
+
+class AdSignalGatewayTests(SimpleTestCase):
+    """#322 A5: impression and click reports, behind the same closed `ad_delivery` capability as the decision."""
+
+    def call(self, operation, body, **ids):
+        request = RequestFactory().post("/api/v1/x", json.dumps(body), content_type="application/json",
+                                        HTTP_IDEMPOTENCY_KEY=KEY)
+        return events_endpoint(request, {"POST": operation}, **ids)
+
+    @override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset({"advertiser_accounts",
+                                                                              "advertising_admin"}))
+    def test_staging_never_routes_the_reports(self):
+        routed = {name for pattern in event_routes.patterns() for name in pattern.default_args["operations"].values()}
+        self.assertFalse(routed & {"ad_impression", "ad_click"})
+
+    @override_settings(ENVIRONMENT="local", LOCAL_ADVERTISING_ENABLED=True)
+    def test_the_routes_name_the_decision(self):
+        found = {p.default_args["operations"]["POST"]: str(p.pattern) for p in event_routes.patterns()
+                 if p.default_args["operations"].get("POST") in ("ad_impression", "ad_click")}
+        self.assertEqual(found, {"ad_impression": "api/v1/ad-decisions/<uuid:decision_id>/impression",
+                                 "ad_click": "api/v1/ad-decisions/<uuid:decision_id>/click"})
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_the_actor_is_the_session_and_the_decision_is_the_path(self, actor, peer):
+        decision = uuid4()
+        for operation, body, answer in (("ad_impression", {"mac": "a" * 64, "visible_ms": 1200}, Response(b"", 204)),
+                                        ("ad_click", {"mac": "a" * 64},
+                                         Response(json.dumps({"decision_id": str(decision), "accepted": True,
+                                                              "destination": {"kind": "event", "ref": "x"}}).encode(),
+                                                  202))):
+            with self.subTest(operation=operation):
+                peer.reset_mock()
+                peer.return_value = answer
+                response = self.call(operation, body, decision_id=decision)
+                self.assertEqual(response.status_code, answer.status)
+                self.assertIs(actor.call_args.kwargs["require_verified_email"], True)
+                self.assertEqual(peer.call_args.args[:2], ("advertising", f"/internal/advertising/{operation}"))
+                envelope = json.loads(peer.call_args.kwargs["payload"])
+                self.assertEqual(envelope["actor_id"], ACTOR)
+                self.assertEqual(envelope["idempotency_key"], KEY)
+                self.assertEqual(envelope["data"], {**body, "decision_id": str(decision)})
+                self.assertIn("no-store", response["Cache-Control"])
+                # The body cannot name another decision than the path.
+                peer.reset_mock()
+                self.assertEqual(self.call(operation, {**body, "decision_id": str(uuid4())},
+                                           decision_id=decision).status_code, 400)
+                peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_the_service_rate_limit_answer_passes_through(self, actor, peer):
+        body = json.dumps({"detail": "Too many requests", "code": "rate_limited"}).encode()
+        peer.side_effect = HTTPError("http://advertising", 429, "Too Many Requests", {}, io.BytesIO(body))
+        response = self.call("ad_impression", {"mac": "a" * 64, "visible_ms": 1200}, decision_id=uuid4())
+        self.assertEqual(response.status_code, 429)
+
+    @patch("service.business.signed_internal_request")
+    def test_anonymous_never_reaches_advertising(self, peer):
+        for operation in ("ad_impression", "ad_click"):
+            self.assertEqual(self.call(operation, {}, decision_id=uuid4()).status_code, 401)
         peer.assert_not_called()

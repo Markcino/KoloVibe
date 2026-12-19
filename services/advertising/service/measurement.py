@@ -18,7 +18,7 @@ Otherwise one AdEvent is stored, so a second report is a duplicate:
   measures the 50% and reports the continuous time), or less time passed on the server between the decision and the
   report than that, or the viewer is a member of the advertiser (also an alert), or the account is over its hourly
   rate (also an alert);
-- `held`: the DR-AD-34 rate thresholds are not recorded in the policy file (fails closed);
+- `held`: the DR-AD-34 rate thresholds (DEC-P2-30 P2) are not configured in the policy file (fails closed);
 - `valid` otherwise.
 
 `ad_click` needs a `valid` impression of the same decision, and at least `click_min_dwell_ms` between the impression
