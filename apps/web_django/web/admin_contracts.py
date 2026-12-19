@@ -2,6 +2,12 @@ import re
 from uuid import UUID
 from datetime import datetime
 
+# Every producer Audit stores and grants read access to (services/audit/service/models.py AuditReadGrant). One
+# constant for the validator and the audit page's filter, compared with Audit's model by tests/test_admin.py so the two
+# cannot drift: an unknown producer would make the whole page invalid (audit WC-01).
+AUDIT_PRODUCERS = ("identity", "moderation", "creators", "content", "points", "audit", "business", "events",
+                   "advertising")
+
 STATUSES = {"videos": ["review", "published", "rejected", "removed"], "reports": ["open", "resolved", "dismissed"], "appeals": ["open", "denied", "restored"]}
 
 
@@ -38,7 +44,7 @@ def valid_audit_page(value):
         for item in value["items"]:
             if (not isinstance(item, dict) or set(item) != {"id", "kind", "occurred_at", "producer", "subject_type"}
                     or str(UUID(item["id"])) != item["id"] or not isinstance(item["kind"], str) or not 1 <= len(item["kind"]) <= 64
-                    or item["producer"] not in {"identity", "moderation", "creators", "content", "points", "audit", "business"}
+                    or item["producer"] not in AUDIT_PRODUCERS
                     or item["subject_type"] is not None and (not isinstance(item["subject_type"], str) or len(item["subject_type"]) > 32)):
                 return False
             stamp = datetime.fromisoformat(item["occurred_at"])

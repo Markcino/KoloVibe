@@ -1,0 +1,19 @@
+{% extends 'base_admin.html' %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Finance · sandbox book</p><h1>{{ title }}</h1><p class="supporting-text">Finance keeps the only monetary ledger, and the sandbox book holds no real money. Administrators manage Finance grants and close sandbox periods here. Nothing on these pages moves money.</p></div></div>
+{% include 'finance_tabs.html' %}
+<section class="panel" aria-labelledby="finance-rules"><h2 id="finance-rules">How changes work</h2>
+<ul>
+<li>Finance grants are held by named administrators and exist only for the sandbox book. A grant change takes two administrators: one requests it and a different one decides it. Neither may be the person the grant is for.</li>
+<li>Closing a period takes two people: a holder of <code>fin_preparer</code> requests the close and a different holder of <code>fin_approver</code> approves it. A closed period is never reopened.</li>
+<li>Every change needs your password again, for exactly that change. Finance checks every rule again and records each read and change in its own audit.</li>
+<li>These pages work only where the Gateway's <code>finance</code> capability is switched on. It is local only and closed by default; elsewhere they read as unavailable.</li>
+</ul></section>
+<section class="panel"><h2>Finance pages</h2><ul>
+<li><a href="{% url 'finance-grants' %}">Grants</a>: who holds which Finance grant, and requests to grant or revoke one.</li>
+<li><a href="{% url 'finance-grant-changes' %}">Grant changes</a>: requests waiting for a second administrator's decision.</li>
+<li><a href="{% url 'finance-periods' %}">Periods</a>: sandbox periods and their two-person close (needs <code>fin_preparer</code>, <code>fin_approver</code> or <code>fin_auditor</code> to read).</li>
+</ul></section>
+<section class="panel"><h2>Not available yet</h2><p class="supporting-text">These pages have no Finance staff read route yet. Each shows what it is waiting for.</p><ul>{% for name, label in planned_pages %}<li><a href="{% url name %}">{{ label }}</a></li>{% endfor %}</ul></section>
+{% endblock %}

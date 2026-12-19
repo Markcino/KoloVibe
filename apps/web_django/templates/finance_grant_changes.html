@@ -1,0 +1,20 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Finance · sandbox book</p><h1>{{ title }}</h1><p class="supporting-text">Grant changes waiting for a decision, oldest first. A decision is bound to the exact request shown; if the request changes, Finance refuses the decision.</p></div></div>
+{% include 'finance_tabs.html' %}
+{% for item in items %}<section class="panel" aria-labelledby="change-{{ item.id }}">
+<h2 id="change-{{ item.id }}">{{ item.action|title }} <code>{{ item.grant }}</code></h2>
+<dl><dt>Change</dt><dd><code>{{ item.id }}</code></dd>
+<dt>Account</dt><dd><code>{{ item.account_id }}</code></dd>
+<dt>Book</dt><dd>{{ item.environment|title }}</dd>
+<dt>Reason code</dt><dd><code>{{ item.reason_code }}</code></dd>
+<dt>Requested by</dt><dd><code>{{ item.requested_by }}</code></dd>
+<dt>Requested</dt><dd><time datetime="{{ item.requested_at }}">{{ item.requested_at|utc_stamp }}</time></dd>
+<dt>Request digest</dt><dd><code>{{ item.request_digest }}</code></dd></dl>
+{% if item.own %}<p class="supporting-text">You requested this change or it is for you, so a different administrator must decide it.</p>
+{% else %}<form method="post" action="{% url 'finance-grant-change-decision' item.id %}" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ item.intent }}">
+<label>Confirm your password<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label>
+<p class="status-actions"><button type="submit" name="outcome" value="approved">Approve</button><button type="submit" name="outcome" value="rejected" class="button-outline">Reject</button></p></form>{% endif %}
+</section>{% empty %}<section class="panel"><p>No grant changes are waiting for a decision.</p></section>{% endfor %}
+{% endblock %}

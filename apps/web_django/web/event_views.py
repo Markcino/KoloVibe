@@ -13,8 +13,9 @@ it is shown, with no field beyond the schema's allowlist; the console never echo
 both read as "not available to you" (Events answers an object it will not show with 404), and anything else as
 unavailable.
 
-Nothing here claims, decides or revokes: those routes need an Events step-up proof the Gateway does not attest yet, so
-the pages offer no form for them. Only a GET form to open a ticket by its id exists.
+Nothing here claims, decides or revokes. Those routes are built and need an Events step-up proof, which Identity
+issues and the Gateway consumes and attests (PR #455), but the console has no form for them yet (audit WC-04). Only a
+GET form to open a ticket by its id exists.
 """
 
 import re
