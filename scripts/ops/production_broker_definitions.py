@@ -9,19 +9,17 @@ deltas), never a wildcard. One application vhost is kept on purpose: exchanges a
 cross-service writes (for example erasure confirmations to Identity's exchange) need a shared vhost; isolation between
 services comes from the per-account patterns, which scripts/verify_*_broker.py prove on a disposable broker.
 
-    # the committed, password-free template (users carry no hash):
+    # the committed, password-free template (users carry no password):
     python3 scripts/ops/production_broker_definitions.py --template > infra/production/rabbitmq/definitions.template.json
     # the real definitions are built by scripts/ops/production_secrets.py from the generated passwords
 """
 
 import argparse
-import base64
-import hashlib
 import json
 from pathlib import Path
 import re
-import secrets
 import sys
+from urllib.parse import quote
 
 import yaml
 
@@ -33,7 +31,6 @@ VHOST = "/kolovibe"
 BROKER_HOST, BROKER_PORT = "kolovibe-rabbitmq", 5671
 # Architecture section 7: "Retain maximum ten retries" for quorum work queues.
 DELIVERY_LIMIT = 10
-UNSET_HASH = "SET-BY-production_secrets.py"
 
 
 def permission_table():
@@ -56,14 +53,10 @@ def broker_services(stack_path=STACK):
     return sorted(found)
 
 
-def rabbit_sha256(password, salt=None):
-    """RabbitMQ's rabbit_password_hashing_sha256: base64(salt || sha256(salt || password)), 4-byte salt."""
-    salt = secrets.token_bytes(4) if salt is None else salt
-    return base64.b64encode(salt + hashlib.sha256(salt + password.encode("utf-8")).digest()).decode("ascii")
-
-
 def broker_uri(service, password):
-    return "amqps://kolovibe_%s:%s@%s:%d/%s" % (service, password, BROKER_HOST, BROKER_PORT, VHOST.replace("/", "%2F"))
+    """The service's AMQPS URL. The password is percent-encoded, so no character of it can end the user-info part."""
+    credentials = quote("kolovibe_" + service, safe="") + ":" + quote(password, safe="")
+    return "amqps://{}@{}:{}/{}".format(credentials, BROKER_HOST, BROKER_PORT, quote(VHOST, safe=""))
 
 
 def definitions(passwords=None, dlq_max_length=None, stack_path=STACK):
@@ -77,9 +70,14 @@ def definitions(passwords=None, dlq_max_length=None, stack_path=STACK):
     for service in services:
         if passwords is not None and service not in passwords:
             raise ValueError("No password generated for broker account of " + service)
-        users.append({"name": "kolovibe_" + service,
-                      "password_hash": rabbit_sha256(passwords[service]) if passwords is not None else UNSET_HASH,
-                      "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": []})
+        user = {"name": "kolovibe_" + service, "tags": []}
+        if passwords is not None:
+            # The broker hashes the password itself on import, with its configured password hashing module
+            # (put_user accepts `password` or `password_hash`). This script never computes a password hash, and the
+            # definitions secret is as sensitive as the broker URL secrets that already carry the same password.
+            # PREPARED, NOT PROVEN: confirm the import on the reviewed broker digest (gate G-7).
+            user["password"] = passwords[service]
+        users.append(user)
         configure, write, read = table[service]
         permissions.append({"user": "kolovibe_" + service, "vhost": VHOST,
                             "configure": configure, "write": write, "read": read})

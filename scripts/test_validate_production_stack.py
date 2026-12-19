@@ -1,9 +1,7 @@
 """Production stack invariants (OVHcloud Option B): offline, deterministic, no Docker daemon or provider contacted."""
 
-import base64
 import contextlib
 import copy
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -13,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,10 +40,12 @@ class GeneratedFiles(unittest.TestCase):
     def test_committed_stack_files_are_the_renderer_output(self):
         self.assertEqual(renderer.main(["--check"]), 0)
 
-    def test_committed_broker_template_is_current_and_carries_no_hash(self):
+    def test_committed_broker_template_is_current_and_carries_no_password(self):
         self.assertEqual(broker.main(["--check"]), 0)
         document = json.loads((PRODUCTION / "rabbitmq/definitions.template.json").read_text())
-        self.assertEqual({u["password_hash"] for u in document["users"]}, {broker.UNSET_HASH})
+        self.assertTrue(document["users"])
+        for user in document["users"]:
+            self.assertEqual(set(user), {"name", "tags"})
 
 
 class StackInvariants(unittest.TestCase):
@@ -254,14 +255,14 @@ class SecretsBootstrap(unittest.TestCase):
         random = [docker.created[n] for n, k in table.items() if k == "random"]
         self.assertEqual(len(set(random)), len(random))
         definitions = json.loads(docker.created["prod_rmq_definitions_v1"])
-        hashes = {u["name"]: u["password_hash"] for u in definitions["users"]}
+        stored = {u["name"]: u["password"] for u in definitions["users"]}
+        self.assertFalse(any("password_hash" in u for u in definitions["users"]))
         for name, kind in table.items():
             if kind != "broker-url":
                 continue
             uri = docker.created[name]
             user, password = re.fullmatch(r"amqps://([a-z_]+):([^@]+)@kolovibe-rabbitmq:5671/%2Fkolovibe", uri).groups()
-            raw = base64.b64decode(hashes[user])
-            self.assertEqual(raw[4:], hashlib.sha256(raw[:4] + password.encode()).digest())
+            self.assertEqual(stored[user], unquote(password))
         self.assertEqual(sorted(lines), sorted(n for n, k in table.items() if k == "operator"))
 
     def test_partial_broker_set_is_refused(self):
