@@ -22,7 +22,7 @@ from service.models import (AllocationLine, AllocationRun, AllocationRunRevenue,
                             RevenueRecord, SharingPolicyVersion, ViewsSnapshotRow)
 
 from .signing import SignedEvents
-from .support import CREATOR_POOL, POLICY, LedgerTestCase
+from .support import CREATOR_POOL, POLICY, LedgerTestCase, close_period, close_period_approval
 
 ROOT = Path(__file__).resolve().parents[3]
 NA = {"not_applicable": "sandbox_fixture_only"}
@@ -64,8 +64,7 @@ class AllocationTestCase(SignedEvents, LedgerTestCase):
         starts, ends = allocation.month_bounds(month)
         period = ledger.open_period(self.pool_book, month, starts, ends)
         if close:
-            ledger.advance_period(period)
-            period = ledger.advance_period(period)
+            period = close_period(period)
         return period
 
     def policy(self, label="fixture-1", **changes):
@@ -254,7 +253,10 @@ class PeriodCutoffTests(AllocationTestCase):
         for _ in range(2):
             self.refused("period_not_closed", version=self.version, snapshot_id=snapshot_id,
                          ids=self.records("1.00"), period=period, at=self.month_period.ends_at + timedelta(seconds=1))
-            ledger.advance_period(period)
+            if period.state == "open":
+                period = close_period(period, approve=False)
+            else:
+                period = close_period_approval(period)
 
     def test_revenue_recorded_after_the_period_end_waits_for_a_later_period(self):
         month = previous_month(self.month)

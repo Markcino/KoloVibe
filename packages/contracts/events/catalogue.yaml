@@ -4005,6 +4005,11 @@ audit_http:
     - events.checkin_refused
     - events.checkin_staff_assigned
     - events.checkin_staff_removed
+    - events.dispute_case_read
+    - events.dispute_claimed
+    - events.dispute_decided
+    - events.dispute_opened
+    - events.dispute_queue_read
     - events.event_cancelled
     - events.event_cancelled_by_staff
     - events.event_created

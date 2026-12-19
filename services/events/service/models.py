@@ -652,6 +652,7 @@ class RefundRequest(models.Model):
     class Kind(models.TextChoices):
         BUYER_REQUEST = "buyer_request", "Buyer request"
         EVENT_CANCELLATION = "event_cancellation", "Event cancellation"
+        DISPUTE = "dispute", "Dispute outcome"
 
     class State(models.TextChoices):
         UNDER_REVIEW = "under_review", "Under review"
@@ -690,7 +691,7 @@ class RefundRequest(models.Model):
 
     class Meta:
         constraints = [
-            models.CheckConstraint(condition=Q(kind__in=["buyer_request", "event_cancellation"]),
+            models.CheckConstraint(condition=Q(kind__in=["buyer_request", "event_cancellation", "dispute"]),
                                    name="evt_refund_kind"),
             models.CheckConstraint(condition=Q(state__in=["under_review", "approved", "processing", "refunded",
                                                           "rejected", "failed"]), name="evt_refund_state"),
@@ -727,6 +728,70 @@ class RefundRequestTicket(models.Model):
             models.UniqueConstraint(fields=["refund", "ticket"], name="evt_refund_ticket_once"),
             models.CheckConstraint(condition=Q(unit_price_minor__gte=0), name="evt_refund_ticket_price"),
         ]
+
+
+class TicketDispute(models.Model):
+    """A buyer's dispute about one of their tickets (EV-R-065; DR-EV-28 and DEC-P2-27 O2; DEC-P2-30 P4).
+
+    Ids and codes only: no free text, no reviewer identity shown to the buyer. One open dispute per ticket (a
+    database rule). Staff with a `dispute_review` grant claim and decide it within the policy's outcomes: `dismiss`,
+    `refund` (a `dispute` refund under the ordinary refund review; never money here) or `reinstate` (a revoked
+    ticket becomes valid again with a new credential). The buyer is never the reviewer."""
+
+    class State(models.TextChoices):
+        OPEN = "open", "Open"
+        INVESTIGATING = "investigating", "Claimed by a reviewer"
+        RESOLVED = "resolved", "Resolved"
+        DISMISSED = "dismissed", "Dismissed"
+
+    class Outcome(models.TextChoices):
+        DISMISS = "dismiss", "Dismiss"
+        REFUND = "refund", "Refund"
+        REINSTATE = "reinstate", "Reinstate the ticket"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ticket = models.ForeignKey(Ticket, on_delete=models.PROTECT, related_name="disputes")
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="disputes")
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="disputes")
+    organizer = models.ForeignKey(Organizer, on_delete=models.PROTECT, related_name="disputes")
+    account_id = models.UUIDField()  # the buyer who opened it
+    reason_code = models.CharField(max_length=80)
+    state = models.CharField(max_length=13, choices=State.choices, default=State.OPEN)
+    version = models.PositiveIntegerField(default=1)
+    due_at = models.DateTimeField()
+    claimed_by_account_id = models.UUIDField(null=True, blank=True)
+    decided_by_account_id = models.UUIDField(null=True, blank=True)
+    outcome = models.CharField(max_length=9, choices=Outcome.choices, blank=True, default="")
+    policy_version = models.CharField(max_length=80, blank=True, default="")
+    refund = models.OneToOneField(RefundRequest, null=True, blank=True, on_delete=models.PROTECT,
+                                  related_name="dispute")
+    created_at = models.DateTimeField(default=timezone.now)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["open", "investigating", "resolved", "dismissed"]),
+                                   name="evt_dispute_state"),
+            models.UniqueConstraint(fields=["ticket"], condition=Q(state__in=["open", "investigating"]),
+                                    name="evt_dispute_one_open_per_ticket"),
+            # The buyer never claims or decides their own dispute.
+            models.CheckConstraint(condition=~Q(claimed_by_account_id=F("account_id"))
+                                   & ~Q(decided_by_account_id=F("account_id")), name="evt_dispute_separation"),
+            # An open dispute has no outcome; a decided one has its outcome, decider, time and policy version, and
+            # only a `refund` outcome names a refund.
+            models.CheckConstraint(
+                condition=(Q(state__in=["open", "investigating"], outcome="", decided_by_account_id__isnull=True,
+                             decided_at__isnull=True, refund__isnull=True)
+                           | Q(state="dismissed", outcome="dismiss", decided_by_account_id__isnull=False,
+                               decided_at__isnull=False, refund__isnull=True)
+                           | Q(state="resolved", outcome="refund", decided_by_account_id__isnull=False,
+                               decided_at__isnull=False, refund__isnull=False)
+                           | Q(state="resolved", outcome="reinstate", decided_by_account_id__isnull=False,
+                               decided_at__isnull=False, refund__isnull=True)),
+                name="evt_dispute_decision_shape"),
+        ]
+        indexes = [models.Index(fields=["state", "due_at", "id"], name="evt_dispute_queue_idx"),
+                   models.Index(fields=["account_id", "id"], name="evt_dispute_account_idx")]
 
 
 class CheckinAssignment(models.Model):

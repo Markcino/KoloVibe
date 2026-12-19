@@ -74,10 +74,17 @@ def _test_policy():
                   if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "POLICY")
     return {**policy, "checkin_opens_minutes_before_start": 180, "checkin_closes_minutes_after_end": 120,
             "ticket_key_rotation_days": 90, "ticket_retired_key_verifies_days_after_last_signed_event": 7,
-            # DEC-P2-27 O2 (issue 319); the reason codes are test data, not owner values.
+            # DEC-P2-27 O2 (issue 319).
             "refund_until_minimum_hours_before_start": 24,
             "refund_second_approver_above_minor": {"USD": 10000, "LRD": 2000000},
-            "refund_request_reason_codes": ["cannot_attend"]}
+            # DEC-P2-30 P4 and P5, and the O2 dispute outcomes and target (issue 319 slice B).
+            "events_refunds_policy_version": "events_refunds_2026_12",
+            "refund_request_reason_codes": ["cannot_attend", "event_changed", "duplicate_purchase", "other"],
+            "refund_review_outcome_codes": ["within_terms", "organizer_exception", "outside_terms",
+                                            "fraud_suspected"],
+            "dispute_reason_codes": ["not_admitted", "not_as_described", "charged_incorrectly", "other"],
+            "dispute_outcomes": ["dismiss", "refund", "reinstate"], "dispute_target_days": 14,
+            "organizer_single_ticket_revocation": False, "ticket_revocation_staff_grant": "fraud_review"}
 
 
 def _credential(credentials, ticket):
@@ -428,6 +435,16 @@ class EventsPostgresTests(unittest.TestCase):
             results = _parallel([lambda: _call("refund_request", data, ticket.account_id)[0] for _ in range(4)])
             self.assertEqual(sorted(results), [202, 409, 409, 409], results)
             self.assertEqual(RefundRequest.objects.filter(order_id=ticket.order_id).count(), 1)
+
+    def test_concurrent_disputes_for_one_ticket_open_exactly_one(self):
+        """Issue 319 slice B: one open dispute per ticket, under the order row lock and a partial unique index."""
+        from service.models import TicketDispute
+        for _ in range(ROUNDS):
+            ticket = self.paid_ticket()
+            data = {"ticket_id": str(ticket.id), "reason_code": "not_admitted"}
+            results = _parallel([lambda: _call("ticket_dispute_open", data, ticket.account_id)[0] for _ in range(4)])
+            self.assertEqual(sorted(results), [202, 409, 409, 409], results)
+            self.assertEqual(TicketDispute.objects.filter(ticket=ticket).count(), 1)
 
     def test_settled_and_failed_for_one_refund_never_both_apply(self):
         """Issue 319: the first terminal Finance refund fact wins; the other is contradictory and applies nothing."""
