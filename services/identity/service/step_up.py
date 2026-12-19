@@ -27,6 +27,7 @@ from django.views.decorators.http import require_POST
 
 from .accounts import _body, _digest, _error, _locked_account, _reauthenticate_password, _session_for_access
 from .models import LoginSession, StepUpProof
+from . import step_up_attestation
 from .security_audit import record
 
 PROOF_SECONDS = 300
@@ -193,6 +194,12 @@ def consume(request):
             raise ValueError  # the Gateway always attests the action it forwards for an action-bound purpose
     except (KeyError, ValueError, TypeError, UnicodeError, AttributeError):
         return _error("Step-up required", 403)
+    key = None
+    if purpose in step_up_attestation.ATTESTED_PURPOSES:  # SEC-02: load the key before anything is consumed
+        try:
+            key = step_up_attestation.signing_key()
+        except step_up_attestation.AttestationUnavailable:
+            return _error("Step-up unavailable", 503)
     with transaction.atomic():
         session = _session_for_access(token)
         if session is None or not LoginSession.objects.select_for_update().filter(
@@ -206,4 +213,9 @@ def consume(request):
               "resource_id": str(resource) if resource else None}
     if purpose in ACTION_BOUND | EXACT_ACTION:
         answer["action_digest"] = action
+    if key is not None:
+        answer["attestation"] = step_up_attestation.attest(
+            key, account_id=answer["account_id"], purpose=purpose, audience=audience,
+            resource_id=answer["resource_id"], action_digest=answer.get("action_digest"), role=session.account.role,
+            mfa_verified=session.mfa_verified_at is not None)
     return JsonResponse(answer)

@@ -14,6 +14,7 @@ from scripts.validate_staging_stack import ROOT, SERVICES, load_stack, validate
 
 sys.path.insert(0, str(ROOT / "services"))
 from staging_runtime import configure, database_options, json_file, secret
+import staging_runtime
 
 
 class StagingConfigurationTests(unittest.TestCase):
@@ -67,6 +68,48 @@ class StagingConfigurationTests(unittest.TestCase):
                 self.assertEqual(json_file("CALLERS", private=True)["gateway"], old)
                 path.write_text(json.dumps({"gateway": new}))
                 self.assertEqual(json_file("CALLERS", private=True)["gateway"], new)
+
+
+class ProductionProfileGuardTests(unittest.TestCase):
+    """B-1: production reuses the staging controls and refuses development-only inputs before reading anything."""
+
+    def test_local_only_flags_and_inline_credentials_are_refused_by_name(self):
+        for name in ("KOLOVIBE_LOCAL_FINANCE_ENABLED", "KOLOVIBE_LOCAL_ADVERTISING_ENABLED", "KOLOVIBE_LOCAL_X",
+                     "DJANGO_SECRET_KEY", "KOLOVIBE_RABBITMQ_URL", "KOLOVIBE_CALLER_GATEWAY_KEY"):
+            with self.subTest(name), self.assertRaisesRegex(RuntimeError, name):
+                staging_runtime.production_guard({name: "0"})
+        staging_runtime.production_guard({"KOLOVIBE_RABBITMQ_URL_FILE": "/run/secrets/x", "KOLOVIBE_ENV": "production"})
+
+    def test_configure_runs_the_guard_first_in_production_only(self):
+        settings = {"KOLOVIBE_SERVICE_NAME": "finance", "ENVIRONMENT": "production"}
+        with patch.dict(os.environ, {"KOLOVIBE_LOCAL_FINANCE_ENABLED": "1"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "local-only"):
+                configure(dict(settings))
+            with self.assertRaisesRegex(RuntimeError, "Missing"):  # staging keeps its old behaviour
+                configure(dict(settings, ENVIRONMENT="staging"))
+
+    def test_money_and_advertising_stay_closed(self):
+        caps = frozenset()
+        staging_runtime.production_closed({"KOLOVIBE_SERVICE_NAME": "gateway"}, caps)
+        for switch in staging_runtime.MONEY_AND_ADVERTISING_SWITCHES:
+            with self.subTest(switch), self.assertRaisesRegex(RuntimeError, "money and advertising"):
+                staging_runtime.production_closed({"KOLOVIBE_SERVICE_NAME": "gateway", switch: True}, caps)
+        with self.assertRaisesRegex(RuntimeError, "money and advertising"):
+            staging_runtime.production_closed({"KOLOVIBE_SERVICE_NAME": "finance"}, frozenset({"media"}))
+        from staging_runtime import capabilities
+        with patch.dict(capabilities.APPLICABLE, {"advertising": frozenset({"media"})}):
+            with self.assertRaisesRegex(RuntimeError, "money and advertising"):
+                staging_runtime.production_closed({"KOLOVIBE_SERVICE_NAME": "gateway"}, caps)
+
+    def test_production_secret_key_needs_fifty_characters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "key"
+            path.touch(mode=0o600)
+            path.write_text("k" + secrets.token_hex(24))  # 49 characters
+            with patch.dict(os.environ, {"DJANGO_SECRET_KEY_FILE": str(path)}, clear=True):
+                self.assertEqual(len(staging_runtime.django_secret_key("staging")), 49)
+                with self.assertRaisesRegex(RuntimeError, "50"):
+                    staging_runtime.django_secret_key("production")
 
 
 class DatabaseOptionsTests(unittest.TestCase):

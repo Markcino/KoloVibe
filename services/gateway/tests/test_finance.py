@@ -161,6 +161,25 @@ class FinanceStepUpAttestationTests(SimpleTestCase):
         self.assertEqual(call({"POST": operation}, body=body, headers=self.headers(), **ids).status_code, 503)
         peer.assert_not_called()
 
+    def test_identitys_signed_attestation_is_relayed_unchanged_and_a_malformed_one_forwards_nothing(
+            self, principal, invoke, peer):
+        """SEC-02 (ADR-SEC-002): the Gateway relays Identity's signature; Finance, not the Gateway, verifies it."""
+        operation, purpose, ids, resource, body = self.cases()[2]
+        attestation = {"v": 1, "key_id": "k1", "issued_at": "2026-12-19T12:00:00+00:00", "role": "administrator",
+                       "mfa_verified": True, "signature": "s" * 86}
+        self.identity(invoke, attestation=attestation)
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        self.assertEqual(call({"POST": operation}, body=body, headers=self.headers(), **ids).status_code, 202)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual(envelope["step_up"]["attestation"], attestation)
+        peer.reset_mock()
+        for bad in (dict(attestation, extra=1), dict(attestation, v=2), dict(attestation, mfa_verified="yes"),
+                    dict(attestation, signature=""), "signature"):
+            with self.subTest(bad):
+                self.identity(invoke, attestation=bad)
+                self.assertEqual(call({"POST": operation}, body=body, headers=self.headers(), **ids).status_code, 503)
+        peer.assert_not_called()
+
     def test_a_malformed_resource_or_token_is_refused_before_identity(self, principal, invoke, peer):
         operation, _, _, _, body = self.cases()[0]
         for changed in ({"account_id": "not-a-uuid"}, {"account_id": self.SUBJECT.upper()}, {"account_id": None}):

@@ -84,15 +84,34 @@ def _step_up(request, operation, data, actor_id):
         return _error("Identity unavailable", 503)
     try:
         payload = json.loads(result.content)
+        attestation = payload.pop("attestation", None) if isinstance(payload, dict) else None
         if payload != {"account_id": payload.get("account_id"), "purpose": purpose, "resource_id": resource,
                        "action_digest": digest}:
             raise ValueError
         account = str(UUID(payload["account_id"]))
+        if attestation is not None and not _attestation_shape(attestation):
+            raise ValueError
     except (ValueError, TypeError, AttributeError):
         return _error("Identity unavailable", 503)
     if account != actor_id:  # the proof must belong to the person making this request
         return _error("Step-up required", 403)
-    return {"account_id": account, "purpose": purpose, "resource_id": resource, "action_digest": digest}
+    proof = {"account_id": account, "purpose": purpose, "resource_id": resource, "action_digest": digest}
+    if attestation is not None:
+        # SEC-02 (ADR-SEC-002): Identity's signature over what it verified, relayed unchanged. Finance verifies it with
+        # Identity's public key; the Gateway cannot create or alter it.
+        proof["attestation"] = attestation
+    return proof
+
+
+ATTESTATION = {"v", "key_id", "issued_at", "role", "mfa_verified", "signature"}
+
+
+def _attestation_shape(value):
+    """A bounded relay check only; Finance verifies the signature itself."""
+    return (isinstance(value, dict) and set(value) == ATTESTATION and value["v"] == 1
+            and type(value["mfa_verified"]) is bool
+            and all(isinstance(value[name], str) and 0 < len(value[name]) <= 128
+                    for name in ("key_id", "issued_at", "role", "signature")))
 
 
 @never_cache
