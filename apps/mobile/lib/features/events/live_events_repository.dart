@@ -15,8 +15,27 @@ import 'event_organizer_models.dart';
 /// price, total, state or limit: request bodies are built from named parameters only, and the service decides who
 /// the caller is, what is on sale and what everything costs.
 class LiveEventsRepository {
-  LiveEventsRepository(this.account);
+  LiveEventsRepository(this.account, {List<String>? refundReasonCodes})
+      : refundReasonCodes = List.unmodifiable(
+            (refundReasonCodes ?? configuredRefundReasonCodes())
+                .where(_reasonCode.hasMatch)
+                .toSet());
   final LiveAccountRepository account;
+
+  /// The reasons a buyer may give for a refund request. The vocabulary is an owner decision that is still pending
+  /// (`refund_request_reason_codes`, DEC-P2-27 P4) and no service route lists it yet, so the app never ships its own
+  /// list: a build supplies it with `--dart-define=KOLOVIBE_REFUND_REASON_CODES=a,b`, and without one the app shows
+  /// that refunds are not available yet. The service still checks every code it receives.
+  final List<String> refundReasonCodes;
+
+  static final _reasonCode = RegExp(r'^[a-z][a-z0-9_]{0,79}$');
+
+  static List<String> configuredRefundReasonCodes() =>
+      const String.fromEnvironment('KOLOVIBE_REFUND_REASON_CODES')
+          .split(',')
+          .map((code) => code.trim())
+          .where((code) => code.isNotEmpty)
+          .toList();
 
   /// Events lists carry descriptions of up to 6,000 characters, so pages are kept small and may be larger than the
   /// client's default response bound.
@@ -164,23 +183,102 @@ class LiveEventsRepository {
 
   Future<OwnedTicket> ticket(String ticketId) async {
     final id = _id(ticketId);
-    final result =
-        OwnedTicket.fromJson(await account.authenticatedRequest('/tickets/$id'));
+    final result = OwnedTicket.fromJson(
+        await account.authenticatedRequest('/tickets/$id'));
     if (result.id.toLowerCase() != id.toLowerCase()) {
       throw const FormatException('Invalid ticket');
     }
     return result;
   }
 
+  /// Raise the ticket's credential version so every earlier QR code stops working (DOC-205
+  /// p2_post_tickets_id_credential_reissue). [version] is the ticket version the buyer saw; a stale one is refused
+  /// with 409. The answer is the ticket, never the credential: nothing here reads or keeps a code.
+  Future<OwnedTicket> reissueCredential(String ticketId, int version,
+      {required String key}) async {
+    final id = _id(ticketId);
+    if (version < 1) throw const FormatException('Invalid version');
+    final result = OwnedTicket.fromJson(await account.authenticatedRequest(
+        '/tickets/$id/credential/reissue',
+        method: 'POST',
+        body: {'version': version},
+        idempotencyKey: key));
+    if (result.id.toLowerCase() != id.toLowerCase()) {
+      throw const FormatException('Invalid ticket');
+    }
+    return result;
+  }
+
+  // ---- refunds (issue 319) -------------------------------------------------------------------------------------
+
+  /// The organizer's refund terms for an event. DOC-205 does not define this read yet (issue 319 slice C adds it
+  /// with the Gateway routes); the app asks the planned path and treats any refusal as "terms not shown".
+  Future<RefundTerms> refundTerms(String eventId) async {
+    final id = _id(eventId);
+    final result = RefundTerms.fromJson(
+        await account.authenticatedRequest('/events/$id/refund-terms'));
+    if (result.eventId.toLowerCase() != id.toLowerCase()) {
+      throw const FormatException('Invalid refund terms');
+    }
+    return result;
+  }
+
+  /// Ask for named tickets of the buyer's own order back (DOC-205 p2_post_orders_id_refund_request). The service
+  /// decides ownership, the amount, the platform fee and whether it is approved at once or reviewed.
+  Future<RefundView> requestRefund(
+      String orderId, List<String> ticketIds, String reasonCode,
+      {required String key}) async {
+    final order = _id(orderId);
+    final tickets = ticketIds.map(_id).toList();
+    if (tickets.isEmpty ||
+        tickets.length > 50 ||
+        tickets.toSet().length != tickets.length ||
+        !refundReasonCodes.contains(reasonCode)) {
+      throw const FormatException('Invalid refund request');
+    }
+    final result = RefundView.fromJson(await account.authenticatedRequest(
+        '/orders/$order/refund-request',
+        method: 'POST',
+        body: {'ticket_ids': tickets, 'reason_code': reasonCode},
+        idempotencyKey: key));
+    if (result.orderId.toLowerCase() != order.toLowerCase()) {
+      throw const FormatException('Invalid refund');
+    }
+    return result;
+  }
+
+  Future<RefundView> refund(String refundId) async {
+    final id = _id(refundId);
+    final result =
+        RefundView.fromJson(await account.authenticatedRequest('/refunds/$id'));
+    if (result.id.toLowerCase() != id.toLowerCase()) {
+      throw const FormatException('Invalid refund');
+    }
+    return result;
+  }
+
+  /// The signed-in buyer's issued tickets of one order, following at most a few pages of their tickets.
+  Future<List<OwnedTicket>> orderTickets(String orderId) async {
+    final id = _id(orderId).toLowerCase();
+    final found = <OwnedTicket>[];
+    String? next;
+    for (var page = 0; page < 5; page++) {
+      final result = await tickets(cursor: next);
+      found.addAll(result.items.where((t) => t.orderId.toLowerCase() == id));
+      next = result.nextCursor;
+      if (next == null) break;
+    }
+    return List.unmodifiable(found);
+  }
+
   // ---- organizer workspace -------------------------------------------------------------------------------------
 
   static const _organizerRoles = {'owner', 'manager', 'checkin'};
 
-  Future<ResultPage<OrganizationAccount>> organizers(
-          {String? cursor}) async =>
+  Future<ResultPage<OrganizationAccount>> organizers({String? cursor}) async =>
       _parsePage(
-        await account
-            .authenticatedRequest('/organizers/mine', query: _page(cursor)),
+        await account.authenticatedRequest('/organizers/mine',
+            query: _page(cursor)),
         'organizers',
         (value) => OrganizationAccount.fromJson(value,
             what: 'organizer', withDescription: true, roles: _organizerRoles),
@@ -229,30 +327,26 @@ class LiveEventsRepository {
   Future<OrganizationMember> redeemOrganizerInvitation(String code,
       {required String key}) async {
     final cleaned = code.trim();
-    if (cleaned.isEmpty ||
-        cleaned.length > 256 ||
-        _control.hasMatch(cleaned)) {
+    if (cleaned.isEmpty || cleaned.length > 256 || _control.hasMatch(cleaned)) {
       throw const FormatException('Invalid invitation');
     }
     return OrganizationMember.fromJson(
       await account.authenticatedRequest('/organizers/invitations/redeem',
-          method: 'POST',
-          body: {'code': cleaned},
-          idempotencyKey: key),
+          method: 'POST', body: {'code': cleaned}, idempotencyKey: key),
       'organizer membership',
       _organizerRoles,
     );
   }
 
   Future<OrganizerDashboard> organizerDashboard(String organizerId) async =>
-      OrganizerDashboard.fromJson(await account.authenticatedRequest(
-          '/organizers/${_id(organizerId)}/dashboard'));
+      OrganizerDashboard.fromJson(await account
+          .authenticatedRequest('/organizers/${_id(organizerId)}/dashboard'));
 
   Future<OrganizationVerification> organizerVerification(
       String organizerId) async {
     final result = OrganizationVerification.fromJson(
-      await account.authenticatedRequest(
-          '/organizers/${_id(organizerId)}/verification'),
+      await account
+          .authenticatedRequest('/organizers/${_id(organizerId)}/verification'),
       'organizer verification',
     );
     if (result.organizationId.toLowerCase() != organizerId.toLowerCase()) {
@@ -273,7 +367,7 @@ class LiveEventsRepository {
       );
 
   Future<ResultPage<ManagedVenue>> organizerVenues(String organizerId,
-          {String? cursor}) async {
+      {String? cursor}) async {
     final result = _parsePage(
       await account.authenticatedRequest(
           '/organizers/${_id(organizerId)}/venues',
@@ -309,7 +403,8 @@ class LiveEventsRepository {
   }
 
   Future<ResultPage<TicketType>> organizerTicketTypes(
-          String organizerId, String eventId, {String? cursor}) async =>
+          String organizerId, String eventId,
+          {String? cursor}) async =>
       _parsePage(
         await account.authenticatedRequest(
             '/organizers/${_id(organizerId)}/events/${_id(eventId)}/ticket-types',
@@ -319,7 +414,8 @@ class LiveEventsRepository {
       );
 
   Future<ResultPage<OrganizerOrder>> organizerOrders(
-          String organizerId, String eventId, {String? cursor}) async =>
+          String organizerId, String eventId,
+          {String? cursor}) async =>
       _parsePage(
         await account.authenticatedRequest(
             '/organizers/${_id(organizerId)}/events/${_id(eventId)}/orders',

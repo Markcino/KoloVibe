@@ -266,11 +266,15 @@ class TicketOrder {
 enum OwnedTicketState { issued, admitted, revoked, refunded }
 
 class OwnedTicket {
-  const OwnedTicket(
-      this.id, this.eventId, this.orderId, this.title, this.startsAt, this.state);
+  const OwnedTicket(this.id, this.eventId, this.orderId, this.title,
+      this.startsAt, this.state,
+      {this.version = 1});
   final String id, eventId, orderId, title;
   final DateTime startsAt;
   final OwnedTicketState state;
+
+  /// The ticket's version, sent back as the precondition of a credential reissue.
+  final int version;
 
   static OwnedTicket fromJson(Object? value) {
     final data = exact(value, 'ticket', {
@@ -297,7 +301,7 @@ class OwnedTicket {
       'refunded': OwnedTicketState.refunded,
     });
     if (state != admission) throw const FormatException('Invalid ticket');
-    whole(data['version'], 'ticket', min: 1);
+    final version = whole(data['version'], 'ticket', min: 1);
     ident(data['ticket_type_id'], 'ticket');
     return OwnedTicket(
       ident(data['id'], 'ticket'),
@@ -306,6 +310,110 @@ class OwnedTicket {
       text(data['event_title'], 'ticket', min: 1, max: 200),
       moment(data['starts_at'], 'ticket'),
       state,
+      version: version,
+    );
+  }
+}
+
+// ---- refunds (issue 319; DOC-205 P2RefundView) ---------------------------------------------------------------------
+
+enum RefundPolicy { noRefund, refundUntil }
+
+/// The organizer's refund terms for one event: no refund, or refunds approved at once until a deadline. The service
+/// shape is `{event_id, policy, version, refund_until}` (services/events/service/refunds.py).
+class RefundTerms {
+  const RefundTerms(this.eventId, this.policy, this.refundUntil);
+  final String eventId;
+  final RefundPolicy policy;
+  final DateTime? refundUntil;
+
+  static RefundTerms fromJson(Object? value) {
+    final data = exact(value, 'refund terms', {'event_id', 'policy', 'version'},
+        optional: {'refund_until'});
+    final policy = choice(data['policy'], 'refund terms', const {
+      'no_refund': RefundPolicy.noRefund,
+      'refund_until': RefundPolicy.refundUntil,
+    });
+    whole(data['version'], 'refund terms', min: 1);
+    final until = momentOrNull(data['refund_until'], 'refund terms');
+    if ((policy == RefundPolicy.refundUntil) != (until != null)) {
+      throw const FormatException('Invalid refund terms');
+    }
+    return RefundTerms(ident(data['event_id'], 'refund terms'), policy, until);
+  }
+}
+
+enum RefundState {
+  underReview,
+  approved,
+  processing,
+  refunded,
+  rejected,
+  failed
+}
+
+enum RefundKind { buyerRequest, eventCancellation }
+
+/// One refund as the buyer may see it. It names ids, state and Events' amount only, never a reviewer.
+class RefundView {
+  const RefundView(this.id, this.state, this.orderId, this.money,
+      this.reasonCode, this.createdAt, this.kind, this.ticketIds);
+  final String id;
+  final RefundState state;
+  final String orderId;
+  final Money? money;
+  final String reasonCode;
+  final DateTime createdAt;
+  final RefundKind? kind;
+  final List<String> ticketIds;
+
+  static RefundView fromJson(Object? value) {
+    final data = exact(value, 'refund', {
+      'id',
+      'state',
+      'version',
+      'order_id',
+      'reason_code',
+      'created_at'
+    }, optional: {
+      'payment_id',
+      'money',
+      'kind',
+      'ticket_ids',
+      'approvals',
+      'approvals_required'
+    });
+    final state = choice(data['state'], 'refund', const {
+      'under_review': RefundState.underReview,
+      'approved': RefundState.approved,
+      'processing': RefundState.processing,
+      'refunded': RefundState.refunded,
+      'rejected': RefundState.rejected,
+      'failed': RefundState.failed,
+    });
+    whole(data['version'], 'refund', min: 1);
+    identOrNull(data['payment_id'], 'refund');
+    final reason = text(data['reason_code'], 'refund', min: 1, max: 80);
+    if (!_code.hasMatch(reason)) throw const FormatException('Invalid refund');
+    final kind = data['kind'] == null
+        ? null
+        : choice(data['kind'], 'refund', const {
+            'buyer_request': RefundKind.buyerRequest,
+            'event_cancellation': RefundKind.eventCancellation,
+          });
+    final tickets = data['ticket_ids'] == null
+        ? const <String>[]
+        : listOf(data['ticket_ids'], 'refund', (item) => ident(item, 'refund'),
+            max: 50);
+    return RefundView(
+      ident(data['id'], 'refund'),
+      state,
+      ident(data['order_id'], 'refund'),
+      data['money'] == null ? null : Money.fromJson(data['money']),
+      reason,
+      moment(data['created_at'], 'refund'),
+      kind,
+      List.unmodifiable(tickets),
     );
   }
 }

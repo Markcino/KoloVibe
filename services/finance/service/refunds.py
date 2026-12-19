@@ -15,8 +15,10 @@ Events decides which tickets a refund names and whether it may go ahead; Finance
   organizer-borne fee sits inside the ticket price, and who bears it on a partial refund is not decided (EA-01), so
   Finance accepts it only for one full cancellation refund of an order with no earlier refund; anything else is
   refused with 503 `refund_allocation_not_approved`.
-- The reason code must be in the policy's `refund_reason_codes`. That list is pending owner decision P4, so with no
-  list every request is refused with 503 and nothing is written.
+- The reason code must be in the policy's `refund_reason_codes` (DEC-P2-30 P4). With no list every request is refused
+  with 503 and nothing is written.
+- A `dispute` refund (an Events dispute decided `refund`) is priced like a buyer request: the ticket price only, never
+  the platform fee.
 
 Only the deterministic sandbox simulator settles a refund (`manage.py sandbox_refund_outcome`). Settlement posts one
 journal from the posting template `finance.ticket_refund_settled.v1` and records `kolovibe.finance.refund.settled.v1`
