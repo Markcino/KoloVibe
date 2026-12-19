@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **510 contract operations**, including planned operations. By `x-implementation` marker: local 366, local-only 3, planned 130, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **512 contract operations**, including planned operations. By `x-implementation` marker: local 373, local-only 3, planned 125, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,7 +9,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 453 |
+| bearerAuth | 455 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
 | serviceIdentity | 21 |
@@ -25,7 +25,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Creators | 14 |
 | Discovery | 1 |
 | Engagement | 33 |
-| Events | 89 |
+| Events | 91 |
 | Finance | 82 |
 | Identity | 40 |
 | Internal Events | 10 |
@@ -343,6 +343,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /organizers/{id}/events/{event}/ticket-types | Events | bearerAuth |  | local | p2_post_organizers_id_events_event_ticket_types | events | events |
 | PATCH | /organizers/{id}/events/{event}/ticket-types/{ticket_type} | Events | bearerAuth |  | local | p2_patch_organizers_id_events_event_ticket_types_ticket_type | events | events |
 | POST | /organizers/{id}/events/{event}/ticket-types/{ticket_type}/pause | Events | bearerAuth |  | local | p2_post_organizers_id_events_event_ticket_types_ticket_type_pause | events | events |
+| GET | /events/{event}/refund-terms | Events | bearerAuth |  | local | p2_get_events_event_refund_terms | events | events |
 | POST | /events/{event}/reservations | Events | bearerAuth |  | local | p2_post_events_event_reservations | events | events |
 | GET | /reservations/{id} | Events | bearerAuth |  | local | p2_get_reservations_id | events | events |
 | DELETE | /reservations/{id} | Events | bearerAuth |  | local | p2_delete_reservations_id | events | events |
@@ -357,9 +358,10 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /tickets/{id} | Events | bearerAuth |  | local | p2_get_tickets_id | events | events |
 | GET | /tickets/{id}/credential | Events | bearerAuth |  | local | p2_get_tickets_id_credential | events | events |
 | POST | /tickets/{id}/credential/reissue | Events | bearerAuth |  | local | p2_post_tickets_id_credential_reissue | events | events |
-| POST | /tickets/{id}/disputes | Events | bearerAuth |  | planned | p2_post_tickets_id_disputes | events | events |
+| POST | /tickets/{id}/disputes | Events | bearerAuth |  | local | p2_post_tickets_id_disputes | events | events |
 | POST | /organizers/{id}/events/{event}/checkin-staff | Events | bearerAuth |  | local | p2_post_organizers_id_events_event_checkin_staff | events | events |
 | DELETE | /organizers/{id}/events/{event}/checkin-staff | Events | bearerAuth |  | local | p2_delete_organizers_id_events_event_checkin_staff | events | events |
+| GET | /ticket-disputes | Events | bearerAuth |  | local | p2_get_ticket_disputes | events | events |
 | POST | /events/{event}/checkin | Events | bearerAuth |  | local | p2_post_events_event_checkin | events | events |
 | GET | /events/{event}/checkin/summary | Events | bearerAuth |  | local | p2_get_events_event_checkin_summary | events | events |
 | GET | /admin/organizers/verification | Events | bearerAuth |  | local | p2_get_admin_organizers_verification | events | events |
@@ -374,10 +376,10 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /admin/refunds/{id} | Events | bearerAuth |  | local | p2_get_admin_refunds_id | events | events |
 | POST | /admin/refunds/{id}/claim | Events | bearerAuth |  | local | p2_post_admin_refunds_id_claim | events | events |
 | POST | /admin/refunds/{id}/decision | Events | bearerAuth |  | local | p2_post_admin_refunds_id_decision | events | events |
-| GET | /admin/disputes | Events | bearerAuth |  | planned | p2_get_admin_disputes | events | events |
-| GET | /admin/disputes/{id} | Events | bearerAuth |  | planned | p2_get_admin_disputes_id | events | events |
-| POST | /admin/disputes/{id}/claim | Events | bearerAuth |  | planned | p2_post_admin_disputes_id_claim | events | events |
-| POST | /admin/disputes/{id}/decision | Events | bearerAuth |  | planned | p2_post_admin_disputes_id_decision | events | events |
+| GET | /admin/disputes | Events | bearerAuth |  | local | p2_get_admin_disputes | events | events |
+| GET | /admin/disputes/{id} | Events | bearerAuth |  | local | p2_get_admin_disputes_id | events | events |
+| POST | /admin/disputes/{id}/claim | Events | bearerAuth |  | local | p2_post_admin_disputes_id_claim | events | events |
+| POST | /admin/disputes/{id}/decision | Events | bearerAuth |  | local | p2_post_admin_disputes_id_decision | events | events |
 | GET | /admin/fraud | Events | bearerAuth |  | planned | p2_get_admin_fraud | events | events |
 | GET | /admin/fraud/{id} | Events | bearerAuth |  | planned | p2_get_admin_fraud_id | events | events |
 | POST | /admin/fraud/{id}/claim | Events | bearerAuth |  | planned | p2_post_admin_fraud_id_claim | events | events |

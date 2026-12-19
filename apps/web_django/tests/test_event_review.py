@@ -250,6 +250,11 @@ class EventValidatorTests(TestCase):
         self.assertFalse(valid_refund({**minimal, "version": 0}))
         self.assertFalse(valid_refund({**minimal, "version": True}))
         self.assertFalse(valid_refund({**minimal, "approvals": 3}))
+        # Audit BE-06: the staff delivery state of an approved refund, and Finance's refusal code once it stopped.
+        self.assertTrue(valid_refund({**minimal, "delivery_state": "delivery_failed",
+                                      "delivery_failure_code": "refund_amount_zero"}))
+        self.assertFalse(valid_refund({**minimal, "delivery_state": "sent"}))
+        self.assertFalse(valid_refund({**minimal, "delivery_failure_code": "Bad Code"}))
         self.assertFalse(valid_refund({**minimal, "created_at": "2026-12-18T10:00:00"}))
         self.assertFalse(valid_refund({**minimal, "kind": "other"}))
         self.assertFalse(valid_refund({**minimal, "ticket_ids": [str(uuid.uuid4())] * 2}))

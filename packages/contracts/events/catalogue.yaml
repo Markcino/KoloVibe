@@ -4024,6 +4024,7 @@ audit_http:
     - events.event_unpublished
     - events.event_updated
     - events.event_withdrawn
+    - events.grant_bootstrapped
     - events.grant_created
     - events.grant_list_read
     - events.grant_revoked
@@ -4044,6 +4045,8 @@ audit_http:
     - events.refund_case_read
     - events.refund_claimed
     - events.refund_decided
+    - events.refund_delivery_failed
+    - events.refund_delivery_requeued
     - events.refund_queue_read
     - events.refund_requested
     - events.refund_terms_set

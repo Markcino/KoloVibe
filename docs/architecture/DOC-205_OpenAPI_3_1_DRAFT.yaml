@@ -16152,6 +16152,87 @@ paths:
         not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
         rendering money or ticket success.
       x-lifecycle-ref: '#/x-resource-lifecycles/event'
+  /events/{event}/refund-terms:
+    get:
+      operationId: p2_get_events_event_refund_terms
+      tags:
+      - Events
+      summary: GET /events/{event}/refund-terms
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - EV-R-060; DR-EV-25; DEC-P2-27 O2; issue 319; audit BE-20 and MB-07 (M-155)
+      x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        the event is publicly listed, or the account holds an order for it; no additional verified-email prerequisite
+      x-capability: events
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed event_checkout capability. The organizer''s buyer refund
+        terms for one event, as the app shows them before and after buying (M-155). Readable while the event is
+        publicly listed, or by an account holding an order for it (terms cannot change after the first order, so a
+        buyer keeps the terms they bought under). Never names who set them. An event without terms, or one the
+        caller may not read, answers 404 exactly like an unknown event. All private responses use Cache-Control:
+        no-store. Object denial 404; invalid request 400. '
+      parameters:
+      - name: event
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2EventRefundTermsView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - viewer
+        - creator
+        object: the event is publicly listed, or the account holds an order for it
+        mfa: false
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; never who set the terms
+        state: Read-only projection; no transition
+        event_obligation: No publication on read
+        compatibility: local; no deployed consumer exposure
+        verified_email: false
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - any_authorized_visible_state
+        to: unchanged
+        preconditions:
+        - listed event, or an order of the account for the event
+      x-lifecycle-ref: '#/x-resource-lifecycles/event'
   /events/{event}/reservations:
     post:
       operationId: p2_post_events_event_reservations
@@ -17414,7 +17495,7 @@ paths:
       - Events
       summary: POST /tickets/{id}/disputes
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -17422,7 +17503,8 @@ paths:
         declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_checkout capability (issue 319 slice B; audit BE-05). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -17478,7 +17560,7 @@ paths:
         state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
           with 409; never accept client state
         event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: false
         grants_any: []
       x-event-contract:
@@ -17687,6 +17769,95 @@ paths:
         - request schema, object check and version precondition; operation is not client state assignment
         invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
       x-lifecycle-ref: '#/x-resource-lifecycles/event'
+  /ticket-disputes:
+    get:
+      operationId: p2_get_ticket_disputes
+      tags:
+      - Events
+      summary: GET /ticket-disputes
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - EV-R-065; EV-R-080..083; issue 319 slice B; audit BE-05
+      x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
+        authenticated account owns resource; no additional verified-email prerequisite
+      x-capability: events
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed event_checkout capability. The caller''s own ticket
+        disputes, in id order with an opaque cursor, as P2OwnCaseView: ids, codes, state and outcome, never a
+        reviewer''s identity. All private responses use Cache-Control: no-store. Invalid request 400. '
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2OwnCaseViewList'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - viewer
+        - creator
+        object: authenticated account owns resource
+        mfa: false
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
+        state: Read-only projection; no transition
+        event_obligation: No publication on read
+        compatibility: local; no deployed consumer exposure
+        verified_email: false
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - any_authorized_visible_state
+        to: unchanged
+        preconditions:
+        - authenticated account owns resource
+      x-lifecycle-ref: '#/x-resource-lifecycles/ticket'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 512
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      x-query-validation: Only declared parameters, strict type/enum/format/bounds; reject unknown or duplicate
+        names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
+        Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
+        or foreign tenant ids as authority.
   /events/{event}/checkin:
     post:
       operationId: p2_post_events_event_checkin
@@ -18733,6 +18904,14 @@ paths:
           type: integer
           minimum: 1
           maximum: 100
+      - name: delivery
+        in: query
+        required: false
+        description: Audit BE-06. failed lists approved refunds whose delivery to Finance stopped after repeated
+          permanent refusals (an operator requeues them); omitted, the queue lists refunds under review.
+        schema:
+          enum:
+          - failed
       - name: assignment
         in: query
         required: false
@@ -19052,7 +19231,7 @@ paths:
       - Events
       summary: GET /admin/disputes
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=dispute_review; grants(any when nonempty)=; membership(any
@@ -19060,7 +19239,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319 slice B; audit BE-05). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       responses:
         '200':
@@ -19105,7 +19285,7 @@ paths:
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
         state: Read-only projection; no transition
         event_obligation: No publication on read
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -19154,7 +19334,7 @@ paths:
       - Events
       summary: GET /admin/disputes/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=dispute_review; grants(any when nonempty)=; membership(any
@@ -19162,7 +19342,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319 slice B; audit BE-05). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -19219,7 +19400,7 @@ paths:
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
         state: Read-only projection; no transition
         event_obligation: No publication on read
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -19247,7 +19428,7 @@ paths:
       - Events
       summary: POST /admin/disputes/{id}/claim
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=dispute_review; grants(any when nonempty)=; membership(any
@@ -19255,7 +19436,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319 slice B; audit BE-05). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -19313,7 +19495,7 @@ paths:
         state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
           with 409; never accept client state
         event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -19341,7 +19523,7 @@ paths:
       - Events
       summary: POST /admin/disputes/{id}/decision
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=dispute_review; grants(any when nonempty)=; membership(any
@@ -19349,7 +19531,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319 slice B; audit BE-05). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -19417,7 +19600,7 @@ paths:
         state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
           with 409; never accept client state
         event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -45774,6 +45957,18 @@ components:
           type: integer
           minimum: 1
           maximum: 2
+        delivery_state:
+          description: Audit BE-06, staff projection of an approved refund only. pending (not yet sent), retrying
+            (a transient failure or a refusal below the bound; retried with backoff) or delivery_failed (Finance
+            refused it the configured number of times; an operator requeues it). The refund itself stays approved.
+          enum:
+          - pending
+          - retrying
+          - delivery_failed
+        delivery_failure_code:
+          description: Audit BE-06, staff projection only. Finance's refusal code once delivery stopped.
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,79}$
       required:
       - id
       - state
@@ -51169,6 +51364,7 @@ components:
           - p2_post_admin_advertisers_id_suspend
           - p2_post_admin_campaigns_id_restore
           - p2_post_admin_campaigns_id_suspend
+          - p2_post_admin_disputes_id_decision
           - p2_post_admin_event_grants
           - p2_post_admin_events_id_cancel
           - p2_post_admin_events_id_restore

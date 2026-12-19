@@ -134,6 +134,40 @@ class OpenDisputeTests(DisputeTestCase):
             TicketDispute.objects.filter(pk=dispute.pk).update(state="resolved", outcome="refund")
 
 
+class OwnDisputeListTests(DisputeTestCase):
+    """Audit BE-05 (DOC-205 p2_get_ticket_disputes): the buyer lists their own disputes and nobody else's."""
+
+    def mine(self, actor=None, **data):
+        return self.call("ticket_dispute_list", data, actor=actor or self.buyer)
+
+    def test_the_buyer_lists_only_their_own_disputes_as_own_case_views_in_cursor_pages(self):
+        first, second = self.opened(self.tickets[0]), self.opened(self.tickets[1], reason="other")
+        status, body = self.mine()
+        self.assertEqual((status, set(body)), (200, {"items", "next_cursor"}))
+        self.assertEqual({item["id"] for item in body["items"]}, {first, second})
+        for item in body["items"]:
+            self.assertEqual(set(item), OWN_VIEW)
+        self.assertNotIn(str(self.adjudicator), str(body))
+        status, page = self.mine(limit="1")
+        self.assertEqual((status, len(page["items"])), (200, 1))
+        status, rest = self.mine(limit=1, cursor=page["next_cursor"])
+        self.assertEqual(({page["items"][0]["id"], rest["items"][0]["id"]}, rest["next_cursor"]),
+                         ({first, second}, None))
+        self.assertEqual(self.mine(uuid4())[1], {"items": [], "next_cursor": None})
+
+    def test_a_decided_dispute_shows_its_outcome_and_bad_input_or_staff_are_refused(self):
+        dispute = self.opened()
+        self.claim_dispute(dispute)
+        self.assertEqual(self.decide_dispute(dispute)[0], 202)
+        item = self.mine()[1]["items"][0]
+        self.assertEqual((item["state"], item["outcome"]), ("dismissed", "dismiss"))
+        self.assertEqual(self.mine(limit="0")[0], 400)
+        self.assertEqual(self.mine(cursor="nope")[0], 400)
+        self.assertEqual(self.mine(ticket_id=str(self.tickets[0].id))[0], 400)
+        self.assertEqual(self.call("ticket_dispute_list", {}, actor=self.adjudicator, role="moderator",
+                                   mfa=True)[0], 403)
+
+
 class ReviewDisputeTests(DisputeTestCase):
     def test_a_granted_reviewer_claims_and_dismisses_with_step_up_and_the_policy_version(self):
         dispute_id = self.opened()

@@ -91,6 +91,8 @@ MATRIX = {
     "refund_review_decide": (("moderator", "administrator"), True, None, "p2_post_admin_refunds_id_decision"),
     # Issue 319 slice B (DR-EV-28; DEC-P2-30 P4): ticket disputes and dispute review.
     "ticket_dispute_open": (("viewer", "creator"), False, None, None),
+    "ticket_dispute_list": (("viewer", "creator"), False, None, None),  # audit BE-05: the buyer's own disputes
+    "event_refund_terms_get": (("viewer", "creator"), False, None, None),  # audit BE-20 / MB-07
     "dispute_review_queue": (("moderator", "administrator"), True, None, None),
     "dispute_review_case": (("moderator", "administrator"), True, None, None),
     "dispute_review_claim": (("moderator", "administrator"), True, None, None),

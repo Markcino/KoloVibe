@@ -147,6 +147,28 @@ class StepUpTests(TestCase):
         self.assertEqual(step_up.PURPOSES["p2_post_admin_tickets_id_revoke"], ("events", True))
         self.assertIn("p2_post_admin_tickets_id_revoke", step_up.ACTION_BOUND)
 
+    def test_the_dispute_decision_is_an_action_bound_events_purpose_on_its_dispute(self):
+        # Audit BE-05: the Gateway attests this proof for POST /admin/disputes/{id}/decision only.
+        self.assertEqual(step_up.PURPOSES["p2_post_admin_disputes_id_decision"], ("events", True))
+        self.assertIn("p2_post_admin_disputes_id_decision", step_up.ACTION_BOUND)
+
+    def test_every_events_purpose_the_gateway_attests_is_issued_with_its_resource_rule(self):
+        # Audit BE-01: the 17 Events operations the Gateway attests, each with the resource rule Events applies
+        # (grant list and create name no object). Written out here so a drift on either side fails a test.
+        expected = {
+            "p2_patch_organizers_id_members_member": True, "p2_delete_organizers_id_members_member": True,
+            "p2_post_organizers_id_close": True, "p2_post_organizers_id_events_event_cancel": True,
+            "p2_post_admin_organizers_id_restrict": True, "p2_post_admin_organizers_id_suspend": True,
+            "p2_post_admin_organizers_id_restore": True, "p2_post_admin_events_id_suspend": True,
+            "p2_post_admin_events_id_restore": True, "p2_post_admin_events_id_cancel": True,
+            "p2_get_admin_event_grants": False, "p2_post_admin_event_grants": False,
+            "p2_delete_admin_event_grants_id": True, "p2_post_admin_tickets_id_revoke": True,
+            "p2_post_admin_refunds_id_claim": True, "p2_post_admin_refunds_id_decision": True,
+            "p2_post_admin_disputes_id_decision": True}
+        self.assertEqual(step_up.EVENTS_PURPOSES, expected)
+        for purpose, needs_resource in expected.items():
+            self.assertEqual(step_up.PURPOSES[purpose], ("events", needs_resource))
+
 
 class ActionBoundStepUpTests(TestCase):
     """Events purposes (DOC-205 operationIds) are also bound to the one action the Gateway forwards."""
