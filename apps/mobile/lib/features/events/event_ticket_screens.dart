@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/screen_route.dart';
 import '../../core/network/api_client.dart';
+import '../../core/platform/secure_window.dart';
 import '../../core/presentation/design_node.dart';
 import '../../shared/widgets/kolo_components.dart';
 import '../../shared/widgets/live_state_view.dart';
@@ -258,8 +259,11 @@ class _EventOwnedTicketScreenState extends State<EventOwnedTicketScreen> {
     return eventFailureText(error);
   }
 
+  // Audit MB-10: the ticket code stays out of screenshots, recordings and the app switcher.
   @override
-  Widget build(BuildContext context) => EventPage(
+  Widget build(BuildContext context) => SecureWindowScope(child: _page(context));
+
+  Widget _page(BuildContext context) => EventPage(
         screen: EventScreens.ticket,
         catalog: widget.catalog,
         heading: 'Ticket detail',

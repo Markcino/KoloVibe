@@ -426,9 +426,8 @@ void main() {
         final route = ScreenRoute(screen);
         expect(route.valid && route.isAdvertising, isTrue, reason: 'M-$screen');
       }
-      expect(const ScreenRoute(223).valid, isFalse);
-      expect(const ScreenRoute(228).valid, isFalse);
-      expect(const ScreenRoute(231).valid, isFalse);
+      // M-223 to M-243 are registered too (advertising_campaign_journeys_test.dart); the range ends at M-243.
+      expect(const ScreenRoute(244).isAdvertising, isFalse);
     });
 
     testWidgets('advertiser list opens the read-only dashboard', (

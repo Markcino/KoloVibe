@@ -273,7 +273,11 @@ jobs:
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          flutter build appbundle --release --dart-define=KOLOVIBE_API_URL=https://api.invalid/api/v1
+          # Audit MB-08: release Dart code is obfuscated; its symbols go to a separate directory (kept with a real
+          # release to read crash stacks, discarded here with the throwaway bundle).
+          flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/android \
+            --dart-define=KOLOVIBE_API_URL=https://api.invalid/api/v1
+          test -n "$(ls -A build/symbols/android)"
           bundle=build/app/outputs/bundle/release/app-release.aab
           test -s "$bundle"
           # Write the report to a file: grep -q on a pipe can end jarsigner early (SIGPIPE) under pipefail, and
@@ -284,7 +288,9 @@ jobs:
           grep -q "CN=KoloVibe CI verification only" "$report"
       - name: Discard the throwaway key and the bundle
         if: always()
-        run: rm -f "$RUNNER_TEMP/ci-throwaway-upload.jks" "$RUNNER_TEMP/jarsigner-verify.txt" apps/mobile/build/app/outputs/bundle/release/app-release.aab
+        run: |
+          rm -f "$RUNNER_TEMP/ci-throwaway-upload.jks" "$RUNNER_TEMP/jarsigner-verify.txt" apps/mobile/build/app/outputs/bundle/release/app-release.aab
+          rm -rf apps/mobile/build/symbols
   ios-release-build:
     # C1: prove the iOS release build compiles. No code signing, no archive, no upload: signing uses the owner's
     # Apple Developer team, which is not configured here, and store publication needs separate owner approval.
@@ -320,7 +326,10 @@ jobs:
         working-directory: apps/mobile
         run: |
           set -euo pipefail
-          flutter build ios --release --no-codesign --dart-define=KOLOVIBE_API_URL=https://api.invalid/api/v1
+          # Audit MB-08: obfuscated Dart code with separate symbols, as for Android.
+          flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/symbols/ios \
+            --dart-define=KOLOVIBE_API_URL=https://api.invalid/api/v1
+          test -n "$(ls -A build/symbols/ios)"
           test -d build/ios/iphoneos/Runner.app
   osv:
     name: Python and Flutter dependency advisories / osv-scan
