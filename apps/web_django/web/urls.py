@@ -11,6 +11,7 @@ from . import creator_views
 from . import edit_views
 from . import restriction_views
 from . import privacy_views, rights_holder_views, event_replay_views, comment_views, photo_views, planned_views
+from . import event_views
 
 handler400 = views.error_400
 handler403 = views.error_403
@@ -58,10 +59,12 @@ urlpatterns = [
          name="finance-allocation-runs"),
     path("admin/finance/reconciliation/", planned_views.planned, {"page": "finance-reconciliation"},
          name="finance-reconciliation"),
-    # C2 Events and Advertising review pages (#317 follow-up): "not available" until their Gateway routes can succeed.
-    path("admin/events/refunds/", planned_views.planned, {"page": "events-refunds"}, name="events-refunds"),
-    path("admin/events/tickets/revocation/", planned_views.planned, {"page": "events-ticket-revocation"},
-         name="events-ticket-revocation"),
+    # C2 Events review pages (#317): read-only, over the Events staff reads the Gateway serves (DOC-205 `local`).
+    path("admin/events/refunds/", event_views.refunds, name="events-refunds"),
+    path("admin/events/refunds/<uuid:target_id>/", event_views.refund, name="events-refund"),
+    path("admin/events/tickets/revocation/", event_views.ticket_revocation, name="events-ticket-revocation"),
+    path("admin/events/tickets/<uuid:target_id>/", event_views.ticket, name="events-ticket"),
+    # C2 Advertising review page: "not available" until its Gateway routes exist.
     path("admin/advertising/fraud/", planned_views.planned, {"page": "advertising-fraud"}, name="advertising-fraud"),
     path("admin/points/", views.points, name="points"),
     path("admin/audit/", views.audit, name="audit"),

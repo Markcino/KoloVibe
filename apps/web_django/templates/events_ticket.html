@@ -1,0 +1,17 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="detail-header"><p class="eyebrow">Events · enforcement</p><h1>{{ title }}</h1>
+<span class="status-chip" data-state="{{ ticket.state }}">{{ ticket.state|human_label }}</span></div>
+<a class="button button-outline" href="{% url 'events-ticket-revocation' %}"><span class="icon-flip">{% include 'icon.html' with name='arrow' %}</span>Ticket revocation</a></div>
+<section class="panel" aria-labelledby="ticket-title"><div class="section-heading"><div><p class="eyebrow">Ticket</p><h2 id="ticket-title">{{ ticket.event_title }}</h2></div><span class="status-chip">Read audited</span></div>
+<dl><dt>Ticket</dt><dd><code>{{ ticket.id }}</code></dd>
+<dt>Version</dt><dd>{{ ticket.version }} <span class="supporting-text">(the version a revocation must name)</span></dd>
+<dt>Admission</dt><dd>{{ ticket.admission_state|human_label }}</dd>
+<dt>Event starts</dt><dd><time datetime="{{ ticket.starts_at }}">{{ ticket.starts_at|utc_stamp }}</time></dd>
+<dt>Event</dt><dd><code>{{ ticket.event_id }}</code></dd>
+<dt>Ticket type</dt><dd><code>{{ ticket.ticket_type_id }}</code></dd>
+<dt>Order</dt><dd><code>{{ ticket.order_id }}</code></dd>
+<dt>Buyer and credential</dt><dd><span class="supporting-text">Not shown to staff.</span></dd></dl></section>
+<section class="panel"><h2>Revocation is not available yet</h2><ul>{% for gap in gaps %}<li>{{ gap }}</li>{% endfor %}</ul></section>
+{% endblock %}
