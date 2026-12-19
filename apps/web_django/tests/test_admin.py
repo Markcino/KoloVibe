@@ -1,7 +1,9 @@
 """Admin-only boundaries, queue contracts, mutations, and failure states."""
 
+import re
 import secrets
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -11,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from web import staging_session
+from web.admin_contracts import AUDIT_PRODUCERS, STATUSES
 from web.api_contracts import ACTIONS, valid_queue_page
 from web.models import WebCredential
 
@@ -582,6 +585,40 @@ class AdminConsoleTests(TestCase):
             self.assertEqual(self.client.get("/admin/audit/?actor_id=someone").status_code, 400)
             api.assert_called_once()
 
+
+    def test_audit_accepts_every_producer_audit_stores_including_events_and_advertising(self):
+        """WC-01: one Events or Advertising record used to make the whole page (and the dashboard panel) invalid."""
+        self.login("administrator")
+        records = [{"id": str(uuid.uuid4()), "kind": "staff.action", "producer": producer, "subject_type": None,
+                    "occurred_at": f"2026-11-21T10:{minute:02d}:00Z"}
+                   for minute, producer in reversed(list(enumerate(("events", "advertising", "identity"))))]
+        with patch("web.views._api", side_effect=[(200, self.account), (200, {"items": records, "next_cursor": None})]):
+            response = self.client.get("/admin/audit/?producer=events")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<option value="events" selected>Events</option>', html=True)
+        self.assertContains(response, '<option value="advertising">Advertising</option>', html=True)
+        self.assertContains(response, "<td data-label=\"Producer\">Advertising</td>", html=True)
+        totals = {kind: {state: 0 for state in states} for kind, states in STATUSES.items()}
+        holds = {"total": 0, "items": [], "next_cursor": None}
+        table = {"/me": (200, self.account), "/moderation/totals": (200, totals),
+                 "/engagement/fraud-holds": (200, holds), "/admin/audit": (200, {"items": records, "next_cursor": None})}
+        with patch("web.views._api", side_effect=self.routes(table)):
+            response = self.client.get("/admin/")
+        self.assertEqual(response.context["recent_events"], records)
+        records[0]["producer"] = "unknown"
+        with patch("web.views._api", side_effect=[(200, self.account), (200, {"items": records, "next_cursor": None})]):
+            self.assertEqual(self.client.get("/admin/audit/").status_code, 503)
+
+    def test_audit_producers_match_the_producers_audit_stores(self):
+        """The console's list is Audit's own (services/audit/service/models.py), so the two cannot drift."""
+        source = (Path(__file__).resolve().parents[3] / "services" / "audit" / "service" / "models.py").read_text()
+        choices = re.search(r'producer = models\.CharField\(max_length=32, choices=\[\(name, name\) for name in \(([^)]*)\)\]',
+                            source)
+        check = re.search(r"producer__in=\[([^\]]*)\]", source)
+        self.assertIsNotNone(choices)
+        self.assertIsNotNone(check)
+        for found in (choices.group(1), check.group(1)):
+            self.assertEqual(tuple(re.findall(r'"([a-z_]+)"', found)), AUDIT_PRODUCERS)
 
     def test_audit_datetime_local_filters_are_sent_as_utc_and_redisplayed(self):
         self.login("moderator")

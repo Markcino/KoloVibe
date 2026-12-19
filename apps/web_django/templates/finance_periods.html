@@ -1,0 +1,24 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Finance · sandbox book</p><h1>{{ title }}</h1><p class="supporting-text">Sandbox periods, oldest first{% if book %}, for book <code>{{ book }}</code>{% endif %}. A holder of fin_preparer requests a close once the earliest close time has passed; a different holder of fin_approver approves it. A closed period is never reopened.</p></div></div>
+{% include 'finance_tabs.html' %}
+{% if book %}<nav class="status-actions" aria-label="Book filter"><a class="button button-outline" href="{% url 'finance-periods' %}">All sandbox books</a></nav>{% endif %}
+<div class="table-scroll" role="region" aria-label="Finance periods" tabindex="0">
+<table><caption>Sandbox periods</caption>
+<thead><tr><th scope="col">Period</th><th scope="col">Book</th><th scope="col">Runs</th><th scope="col">Status</th><th scope="col">Earliest close</th><th scope="col">Close</th></tr></thead>
+<tbody>{% for item in items %}<tr>
+<td data-label="Period">{{ item.label }}</td>
+<td data-label="Book"><a href="{% url 'finance-periods' %}?book={{ item.book_id }}"><code title="{{ item.book_id }}">{{ item.book_id|slice:':8' }}</code></a></td>
+<td data-label="Runs"><time datetime="{{ item.starts_at }}">{{ item.starts_at|utc_stamp }}</time> to <time datetime="{{ item.ends_at }}">{{ item.ends_at|utc_stamp }}</time></td>
+<td data-label="Status"><span class="status-chip" data-state="{{ item.state }}">{{ item.state|title }}</span>{% if item.closed_at %} <time datetime="{{ item.closed_at }}">{{ item.closed_at|utc_stamp }}</time>{% endif %}</td>
+<td data-label="Earliest close"><time datetime="{{ item.earliest_close_at }}">{{ item.earliest_close_at|utc_stamp }}</time></td>
+<td data-label="Close">{% if item.op %}<form method="post" action="{% url 'finance-period-close' item.id %}" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ item.intent }}"><input type="hidden" name="op" value="{{ item.op }}">
+<label>Confirm your password<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label>
+<button type="submit">{% if item.op == 'close-request' %}Request close{% else %}Approve close{% endif %}</button></form>
+{% elif item.state == 'open' %}<span class="supporting-text">Not yet: the earliest close time has not passed</span>
+{% elif item.state == 'closing' %}<span class="supporting-text">You requested this close; a different person must approve it</span>
+{% else %}<span class="supporting-text">Closed</span>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="6">No sandbox periods.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

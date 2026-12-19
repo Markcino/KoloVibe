@@ -6,7 +6,7 @@
 <section class="panel" aria-labelledby="find-title"><div class="section-heading"><div><p class="eyebrow">Find</p><h2 id="find-title">Open a ticket</h2></div></div>
 <form method="get" class="assign-form"><label>Ticket ID<input type="text" name="ticket" maxlength="36" autocomplete="off" required pattern="[0-9a-fA-F-]{36}"></label><button type="submit" class="button-outline">Open</button></form>
 </section>
-<section class="panel"><div class="empty-state">{% include 'icon.html' with name='shield' %}<h2>Revocation is not available yet</h2><p>The route is built but cannot succeed, so this page offers no way to revoke a ticket.</p></div></section>
+<section class="panel"><div class="empty-state">{% include 'icon.html' with name='shield' %}<h2>Revocation is not available yet</h2><p>The route is built and the Gateway attests its Events step-up proof, but the console has no revocation form yet, so this page offers no way to revoke a ticket.</p></div></section>
 {% if links %}<section class="panel"><h2>Related pages</h2><ul>{% for name, label in links %}<li><a href="{% url name %}">{{ label }}</a></li>{% endfor %}</ul></section>{% endif %}
 <div class="table-scroll" role="region" aria-label="Operations this page waits for" tabindex="0">
 <table><caption>Contract operations this page waits for (DOC-205)</caption>
@@ -15,7 +15,7 @@
 <td data-label="Operation"><code>{{ operation.method }} {{ operation.path }}</code></td>
 <td data-label="Contract ID"><code>{{ operation.operation_id }}</code></td>
 <td data-label="Needs">MFA and {{ operation.grants }}</td>
-<td data-label="Status"><span class="status-chip">Built, cannot succeed yet</span></td>
+<td data-label="Status"><span class="status-chip">Built, not offered here yet</span></td>
 </tr>{% endfor %}</tbody>
 </table></div>
 <section class="panel"><h2>What is missing</h2><ul>{% for gap in gaps %}<li>{{ gap }}</li>{% endfor %}</ul></section>

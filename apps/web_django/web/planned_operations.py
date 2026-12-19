@@ -3,7 +3,7 @@
 Plain data, with no Django import, so `scripts/test_console_planned_operations.py` can check every operation listed
 here against DOC-205 without a Django project: a listed operation must exist in the contract with the same method,
 operationId, roles and grants, and must still carry the
-`x-implementation` marker the entry names (`planned`, or `local` for a built route that still cannot succeed, with
+`x-implementation` marker the entry names (`planned`, or `local` for a built route the page does not offer yet, with
 the reason in the page's gaps). When an operation is built, that test fails
 and the page must be rewritten to call it.
 
@@ -14,9 +14,9 @@ a built read as something it waits for. A page with no `reads` is served by `pla
 decides or stores financial data.
 """
 
-FINANCE_GRANTS = ("Finance-owned grants (DR-FIN-41); no Finance grant store exists yet, and grant assignment needs "
-                  "two administrators (DR-FIN-06, P6), which the owner has not yet decided. Until then nobody can hold "
-                  "a grant, so these reads stay closed.")
+FINANCE_GRANTS = ("Each read will need a Finance-owned grant (DR-FIN-41). Grants exist now (PR #467): administrators "
+                  "request and decide them on the Finance grants pages, two administrators per change with Identity "
+                  "step-up (DEC-P2-30 P6). Holding a grant does not open this page until its read is built.")
 
 FINANCE_PAGES = (
     ("finance-journals", "Ledger journals"),
@@ -24,19 +24,30 @@ FINANCE_PAGES = (
     ("finance-reconciliation", "Sandbox payment reconciliation"),
 )
 
+# Built Finance pages (web/finance_views.py, audit WC-02): the DOC-205 operations each calls through the Gateway's
+# `finance` routes. `scripts/test_console_planned_operations.py` checks them against DOC-205 and the Gateway route
+# table like the planned ones. Writes need Identity step-up for Finance's action digest, obtained per write.
+FINANCE_BUILT = {
+    "finance-grants": (
+        ("GET", "/admin/finance/grants", "p2_get_admin_finance_grants", "administrator", "local"),
+        ("POST", "/admin/finance/grants", "p2_post_admin_finance_grants", "administrator and step-up", "local"),
+    ),
+    "finance-grant-changes": (
+        ("GET", "/admin/finance/grant-changes", "p2_get_admin_finance_grant_changes", "administrator", "local"),
+        ("POST", "/admin/finance/grant-changes/{id}/decision", "p2_post_admin_finance_grant_changes_id_decision",
+         "administrator and step-up", "local"),
+    ),
+    "finance-periods": (
+        ("GET", "/admin/finance/periods", "p2_get_admin_finance_periods",
+         "fin_preparer, fin_approver or fin_auditor", "local"),
+        ("POST", "/admin/finance/periods/{id}/close-request", "p2_post_admin_finance_periods_id_close_request",
+         "fin_preparer and step-up", "local"),
+        ("POST", "/admin/finance/periods/{id}/close-approval", "p2_post_admin_finance_periods_id_close_approval",
+         "fin_approver and step-up", "local"),
+    ),
+}
+
 PAGES = {
-    "finance": {
-        "title": "Finance",
-        "eyebrow": "Finance · sandbox book",
-        "roles": ("administrator",),
-        "summary": ("Read-only Finance pages for staff who hold a Finance grant. Finance keeps the only monetary "
-                    "ledger, and the sandbox book holds no real money. Approvals, releases, adjustments and grant "
-                    "changes are not part of the console yet."),
-        "links": FINANCE_PAGES,
-        "operations": (),
-        "gaps": (FINANCE_GRANTS,
-                 "The Gateway `finance` capability is closed and routes no `/admin/finance/*` operation."),
-    },
     "finance-journals": {
         "title": "Ledger journals",
         "eyebrow": "Finance · sandbox book",
@@ -99,9 +110,9 @@ PAGES = {
             ("GET", "/admin/refunds/{id}", "p2_get_admin_refunds_id", "refund_review", "local"),
         ),
         "operations": (),
-        "gaps": ("Claiming and deciding a refund (p2_post_admin_refunds_id_claim and p2_post_admin_refunds_id_decision) "
-                 "need a step-up proof that the Gateway does not attest for Events yet, so Events refuses them with "
-                 "403 step_up_required and this page offers no form.",
+        "gaps": ("The console has no claim or decision form yet (audit WC-04). The routes are built "
+                 "(p2_post_admin_refunds_id_claim and p2_post_admin_refunds_id_decision): Identity issues their "
+                 "step-up proof and the Gateway consumes and attests it for Events (PR #455).",
                  "Each read needs an active Events `refund_review` grant, checked by Events."),
     },
     "events-ticket-revocation": {
@@ -109,9 +120,9 @@ PAGES = {
         "eyebrow": "Events · enforcement",
         "roles": ("moderator", "administrator"),
         "summary": ("Revoke one issued ticket, so that its next scan answers revoked. Revocation starts no refund. "
-                    "Events and the Gateway already have the route (#320); it cannot succeed yet, so the console "
-                    "offers no form. You can open a ticket by its ID to see its state and the version a revocation "
-                    "would name."),
+                    "Events and the Gateway have the route (#320), with the Events step-up proof the Gateway attests "
+                    "(PR #455), but the console offers no revocation form yet. You can open a ticket by its ID to see "
+                    "its state and the version a revocation would name."),
         "links": (("events-refunds", "Refund review"),),
         "reads": (
             ("GET", "/admin/tickets/{id}", "p2_get_admin_tickets_id", "fraud_review", "local"),
@@ -120,8 +131,9 @@ PAGES = {
             ("POST", "/admin/tickets/{id}/revoke", "p2_post_admin_tickets_id_revoke", "fraud_review and step-up",
              "local"),
         ),
-        "gaps": ("Step-up: the Gateway attests no Events step-up proof yet, so Events refuses every revocation with "
-                 "403 step_up_required.",
+        "gaps": ("The console has no revocation form yet (audit WC-04). Revocation needs a fresh Identity step-up "
+                 "proof for p2_post_admin_tickets_id_revoke, which the Gateway consumes and attests for Events "
+                 "(PR #455).",
                  "The reason codes come from the Events enforcement vocabulary, which is Events policy "
                  "configuration the console does not read yet.",
                  "Each ticket read and each revocation needs an active Events `fraud_review` grant covering the "
@@ -141,4 +153,36 @@ PAGES = {
         "gaps": ("Advertising fraud signals (#322, PR #449) are not merged, and no Gateway route reads them.",
                  "Each read needs an active Advertising `ad_fraud` grant, checked by Advertising."),
     },
+}
+
+# Gateway admin routes (services/gateway/service/routes/*.py) that no console page calls yet, each with the audit
+# finding that tracks it. `scripts/test_console_planned_operations.py` fails when the Gateway routes an `admin/*` path
+# that no console module calls and this list does not name, and when a path listed here is no longer routed or is now
+# called, so the list cannot silently go stale. Paths use `{}` for every path parameter.
+GATEWAY_GAPS = {
+    # WC-04: refund claim and decision, ticket revocation (Events step-up attested by the Gateway since PR #455).
+    "/admin/refunds/{}/claim": "WC-04", "/admin/refunds/{}/decision": "WC-04", "/admin/tickets/{}/revoke": "WC-04",
+    # WC-05: Events administration.
+    "/admin/event-grants": "WC-05", "/admin/event-grants/{}": "WC-05",
+    "/admin/organizers/verification": "WC-05", "/admin/organizers/verification/{}": "WC-05",
+    "/admin/organizers/verification/{}/claim": "WC-05", "/admin/organizers/verification/{}/decision": "WC-05",
+    "/admin/organizers/{}/restrict": "WC-05", "/admin/organizers/{}/suspend": "WC-05",
+    "/admin/organizers/{}/restore": "WC-05",
+    "/admin/events/review": "WC-05", "/admin/events/review/{}": "WC-05", "/admin/events/review/{}/claim": "WC-05",
+    "/admin/events/review/{}/decision": "WC-05",
+    "/admin/events/{}/suspend": "WC-05", "/admin/events/{}/restore": "WC-05", "/admin/events/{}/cancel": "WC-05",
+    # WC-06: Advertising review.
+    "/admin/ad-grants": "WC-06", "/admin/ad-grants/{}": "WC-06",
+    "/admin/advertisers/verification": "WC-06", "/admin/advertisers/verification/{}": "WC-06",
+    "/admin/advertisers/verification/{}/claim": "WC-06", "/admin/advertisers/verification/{}/decision": "WC-06",
+    "/admin/advertisers/{}/suspend": "WC-06", "/admin/advertisers/{}/restore": "WC-06",
+    "/admin/campaigns/review": "WC-06", "/admin/campaigns/review/{}": "WC-06",
+    "/admin/campaigns/review/{}/claim": "WC-06", "/admin/campaigns/review/{}/decision": "WC-06",
+    "/admin/creatives/review": "WC-06", "/admin/creatives/review/{}": "WC-06",
+    "/admin/creatives/review/{}/claim": "WC-06", "/admin/creatives/review/{}/decision": "WC-06",
+    # WC-07: notification administration.
+    "/admin/notifications/metrics": "WC-07", "/admin/notifications/templates/{}": "WC-07",
+    "/admin/notifications/channels/{}": "WC-07",
+    # Comment configuration (FP-CM): an administrator route with no console page; not named in audit 03.
+    "/admin/comments/configuration": "no finding yet",
 }

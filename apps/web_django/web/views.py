@@ -493,7 +493,7 @@ def _audit_bound(raw):
 @privileged
 @require_GET
 def audit(request):
-    from .admin_contracts import valid_audit_page
+    from .admin_contracts import AUDIT_PRODUCERS, valid_audit_page
     if (set(request.GET) - {"cursor", "kind", "producer", "since", "until"}
             or any(len(request.GET.getlist(key)) != 1 or len(request.GET[key]) > 100 for key in request.GET)):
         return error_page(request, status=400)
@@ -511,7 +511,7 @@ def audit(request):
     if not valid_audit_page(page) or page["next_cursor"] is not None and page["next_cursor"] == values.get("cursor"):
         return error_page(request)
     next_query = urlencode({**values, "cursor": page["next_cursor"]}) if page["next_cursor"] else None
-    return _render(request, "audit.html", {"items": page["items"], "next_query": next_query, "filters": display, "producers": ["identity", "moderation", "creators", "content", "points", "audit", "business"]})
+    return _render(request, "audit.html", {"items": page["items"], "next_query": next_query, "filters": display, "producers": AUDIT_PRODUCERS})
 
 
 @privileged

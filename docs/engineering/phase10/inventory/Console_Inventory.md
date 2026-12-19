@@ -1,6 +1,6 @@
 # Administrator and moderator dashboard inventory (generated)
 
-Source: `apps/web_django/web/urls.py`. 54 route declarations (some are generated in loops over a kind), 56 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
+Source: `apps/web_django/web/urls.py`. 59 route declarations (some are generated in loops over a kind), 61 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
 
 | Path | Route name | View |
 | --- | --- | --- |
@@ -34,7 +34,12 @@ Source: `apps/web_django/web/urls.py`. 54 route declarations (some are generated
 | /admin/ |  | views.dashboard |
 | /admin/moderation/previews/<uuid:preview_id>/ |  | views.reviewer_preview |
 | /admin/fraud/ |  | views.fraud_holds |
-| /admin/finance/ |  | planned_views.planned |
+| /admin/finance/ |  | finance_views.overview |
+| /admin/finance/grants/ |  | finance_views.grants |
+| /admin/finance/grant-changes/ |  | finance_views.grant_changes |
+| /admin/finance/grant-changes/<uuid:target_id>/decision/ |  | finance_views.grant_change_decision |
+| /admin/finance/periods/ |  | finance_views.periods |
+| /admin/finance/periods/<uuid:target_id>/close/ |  | finance_views.period_close |
 | /admin/finance/journals/ |  | planned_views.planned |
 | /admin/finance/allocation-runs/ |  | planned_views.planned |
 | /admin/finance/reconciliation/ |  | planned_views.planned |
@@ -61,4 +66,4 @@ Source: `apps/web_django/web/urls.py`. 54 route declarations (some are generated
 
 ## Templates
 
-account.html, account_form.html, account_holds.html, admin_nav.html, audit.html, base.html, base_admin.html, business_categories.html, business_confirm.html, business_decision_form.html, business_grants.html, business_overview.html, business_profile.html, business_queue.html, business_report.html, business_result.html, business_tabs.html, business_verification.html, comment_confirm.html, comment_queue.html, comment_report.html, comment_result.html, creator_confirm.html, creator_revoke_confirm.html, creators.html, dashboard.html, decision_confirm.html, decision_result.html, edit_detail.html, edit_list.html, edit_result.html, event_replay.html, events_refund.html, events_refunds.html, events_refused.html, events_ticket.html, events_ticket_revocation.html, form.html, fraud.html, icon.html, measures_appeals.html, measures_creator.html, measures_find.html, moderation_detail.html, moderation_list.html, moderator_invitation.html, photo_queue.html, photo_review.html, planned.html, points_review.html, privacy_requests.html, rights_holders.html, sessions.html, status.html, team.html, unavailable.html
+account.html, account_form.html, account_holds.html, admin_nav.html, audit.html, base.html, base_admin.html, business_categories.html, business_confirm.html, business_decision_form.html, business_grants.html, business_overview.html, business_profile.html, business_queue.html, business_report.html, business_result.html, business_tabs.html, business_verification.html, comment_confirm.html, comment_queue.html, comment_report.html, comment_result.html, creator_confirm.html, creator_revoke_confirm.html, creators.html, dashboard.html, decision_confirm.html, decision_result.html, edit_detail.html, edit_list.html, edit_result.html, event_replay.html, events_refund.html, events_refunds.html, events_refused.html, events_ticket.html, events_ticket_revocation.html, finance_grant_changes.html, finance_grants.html, finance_overview.html, finance_periods.html, finance_tabs.html, form.html, fraud.html, icon.html, measures_appeals.html, measures_creator.html, measures_find.html, moderation_detail.html, moderation_list.html, moderator_invitation.html, photo_queue.html, photo_review.html, planned.html, points_review.html, privacy_requests.html, rights_holders.html, sessions.html, status.html, team.html, unavailable.html
