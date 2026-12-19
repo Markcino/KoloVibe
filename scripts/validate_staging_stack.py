@@ -60,6 +60,8 @@ def validate(stack, profile=ORACLE_PROFILE):
             raise ValueError("Staging services must not publish ports or mount host paths")
         if service["user"] != "10001:10001" or not service.get("read_only"):
             raise ValueError("Staging requires a non-root read-only runtime")
+        if service.get("cap_drop") != ["ALL"] or service.get("security_opt") != ["no-new-privileges:true"]:
+            raise ValueError("Staging services must drop every capability and forbid privilege gain")
         environment = service["environment"]
         if (environment["KOLOVIBE_ENV"] != "staging" or environment["DJANGO_DEBUG"] != "0"
                 or environment["KOLOVIBE_STAGING_ACCOUNTS"] != "0"

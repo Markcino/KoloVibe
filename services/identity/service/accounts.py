@@ -48,8 +48,12 @@ CODE_ACCOUNT_FAILURES = 10   # wrong guesses per address and purpose across all 
 CODE_ORIGIN_FAILURES = 40    # wrong guesses per trusted network origin in 15 minutes
 CODE_ORIGIN_SENDS = 20       # code emails requested per trusted network origin per hour
 CODE_HOUR = timedelta(hours=1)
-LOGIN_LIMIT = 5
+LOGIN_LIMIT = 5              # failed sign-ins per account and origin in LOGIN_WINDOW
 LOGIN_WINDOW = timedelta(minutes=15)
+# Failed sign-ins per trusted network origin, across all accounts, in LOGIN_WINDOW (SEC-01). This reuses the
+# existing per-origin failure budget for codes (same 15-minute window) rather than introducing a new policy value;
+# it is an engineering default, not an owner decision.
+LOGIN_ORIGIN_FAILURES = CODE_ORIGIN_FAILURES
 ACCESS_SALT = "kolovibe.identity.access.v1"
 REAUTH_SECONDS = 300
 logger = logging.getLogger(__name__)
@@ -217,6 +221,8 @@ def _origin(data):
     value = data.get("origin")
     if value is None:
         return None
+    if not isinstance(value, str):  # ipaddress would accept an integer; the Gateway only sends text
+        raise ValueError("Invalid origin")
     try:
         return str(ipaddress.ip_address(value))
     except (TypeError, ValueError):
@@ -675,20 +681,36 @@ def update_profile(request):
 
 @require_POST
 def login(request):
+    """Password sign-in with two failure budgets (SEC-01).
+
+    * Per account and origin: LOGIN_LIMIT failures in LOGIN_WINDOW. Keyed on the Gateway-forwarded trusted origin, so
+      a caller elsewhere cannot lock a person out of their own network. With no trusted origin (the edge does not
+      vouch for one) the key falls back to the peer address, which makes it a per-account limit as before.
+    * Per trusted origin, across accounts: LOGIN_ORIGIN_FAILURES in LOGIN_WINDOW, against password spraying and
+      credential stuffing. A success never resets it, so one valid account cannot clear a spray budget.
+
+    Both are checked before the password is examined and both count unknown accounts, so the responses do not reveal
+    whether an address is registered.
+    """
     try:
-        data = _body(request, {"email", "password"})
+        data = _body(request, {"email", "password", "origin"})
         email, password = data["email"], data["password"]
         if not isinstance(email, str) or not isinstance(password, str):
             raise ValueError("Invalid credentials")
         email = email.strip().casefold()
         if len(email) > 254 or len(password) > 128:
             raise ValueError("Invalid credentials")
+        origin = _origin(data)
     except (KeyError, ValueError, json.JSONDecodeError):
         return _error("Invalid credentials", 401)
-    key = _throttle_key(email, request.META.get("REMOTE_ADDR", ""))
+    key = _throttle_key(email, origin if origin is not None else request.META.get("REMOTE_ADDR", ""))
+    origin_key = _guard_key("login-origin", origin) if origin is not None else None
     now = timezone.now()
     maybe_purge()  # anonymous attempts create throttle rows; keep the table bounded
     with transaction.atomic():
+        if origin_key is not None and _bucket_full(origin_key, LOGIN_ORIGIN_FAILURES, now, LOGIN_WINDOW):
+            record("login.throttled")
+            return _error("Too many attempts", 429)
         throttle, _ = LoginThrottle.objects.select_for_update().get_or_create(
             key=key, defaults={"window_started_at": now})
         if now - throttle.window_started_at >= LOGIN_WINDOW:
@@ -701,6 +723,8 @@ def login(request):
         if account is None or not account.is_active:
             throttle.failures += 1
             throttle.save(update_fields=["failures", "window_started_at"])
+            if origin_key is not None:
+                _bucket_add(origin_key, now, LOGIN_WINDOW)
             record("login.failed")
             return _error("Invalid credentials", 401)
         if ((account.is_staff or account.is_superuser)
