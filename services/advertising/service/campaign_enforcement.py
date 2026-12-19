@@ -1,7 +1,7 @@
 """Campaign suspension and restoration by independent staff (AD-R-026, AD-R-050 to 053).
 
-The two action-bound step-up operations are local service operations only. They do not create routes, schedule work
-or open delivery. A moderator needs an active `ad_review` or `ad_fraud` grant; an administrator has platform
+The two action-bound step-up operations are routed by the Gateway behind the closed advertising_admin flag (audit
+BE-03), which attests their step-up proof (audit BE-04). They do not schedule work or open delivery. A moderator needs an active `ad_review` or `ad_fraud` grant; an administrator has platform
 authority. Past or current advertiser members are always refused. Restoration is by a different actor and rechecks
 today's policy, standing and approved creative before returning to the exact prior permitted state.
 """

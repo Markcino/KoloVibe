@@ -1,6 +1,6 @@
 """One appeal per rejected creative version, and an independent administrator decision (AD-R-023).
 
-Appeals are local service operations; no Gateway route is added. They retain the immutable version, create an
+Both operations are routed by the Gateway behind the closed Advertising flags (audit BE-03). They retain the immutable version, create an
 append-only appeal decision and never enable live delivery.
 """
 from django.db import transaction

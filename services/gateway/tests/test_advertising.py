@@ -8,7 +8,7 @@ from uuid import uuid4
 from django.http import JsonResponse
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
-from service.advertising import OPERATIONS, advertising_endpoint as events_endpoint
+from service.advertising import OPERATIONS, STEP_UP, advertising_endpoint as events_endpoint
 from service.routes import advertising as event_routes
 from .test_videos import Response as _Response
 
@@ -50,8 +50,7 @@ class EventsGatewayTests(SimpleTestCase):
         peer.return_value = Response(json.dumps({"id": "x"}).encode(), status=202)
         organizer = uuid4()
         response = self.call({"POST": "advertiser_close"}, body={"version": 1},
-                             headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "t" * 40},
-                             advertiser_id=organizer)
+                             headers={"HTTP_IDEMPOTENCY_KEY": KEY}, advertiser_id=organizer)
         self.assertEqual(response.status_code, 202)
         self.assertEqual(peer.call_args.args[:2], ("advertising", "/internal/advertising/advertiser_close"))
         envelope = json.loads(peer.call_args.kwargs["payload"])
@@ -110,8 +109,7 @@ class EventsGatewayTests(SimpleTestCase):
         self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {})
         advertiser = str(uuid4())
         self.call({"POST": "advertiser_suspend"}, body={"version": 1, "reason_code": "policy_breach"},
-                  headers={"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_X_STEP_UP_TOKEN": "client-sent"},
-                  advertiser_id=advertiser)
+                  headers={"HTTP_IDEMPOTENCY_KEY": KEY}, advertiser_id=advertiser)
         envelope = json.loads(peer.call_args.kwargs["payload"])
         self.assertEqual((envelope["step_up"], envelope["data"]["advertiser_id"]), (None, advertiser))
 
@@ -327,4 +325,196 @@ class AdSignalGatewayTests(SimpleTestCase):
     def test_anonymous_never_reaches_advertising(self, peer):
         for operation in ("ad_impression", "ad_click"):
             self.assertEqual(self.call(operation, {}, decision_id=uuid4()).status_code, 401)
+        peer.assert_not_called()
+
+
+TOKEN = "s" * 43
+PROOF = "p" * 64
+
+
+def advertising_digest(operation_id, command):
+    """services/advertising/service/step_up.action_digest, written out independently of the Gateway helper."""
+    import hashlib
+    canonical = json.dumps({"operation": operation_id, "command": command}, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=False)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+@patch("service.business.signed_internal_request")
+@patch("service.events._invoke")
+@patch("service.events.authenticated_actor", return_value=(ACTOR, "creator"))
+@patch("service.events.principal", return_value=(ACTOR, "administrator"))
+class AdvertisingStepUpAttestationTests(SimpleTestCase):
+    """Audit BE-04: the Gateway attests Identity proofs bound to the exact Advertising operation, object and command."""
+    call = EventsGatewayTests.call
+    # operation, HTTP method, DOC-205 purpose, the path ids, the resource path id (or None), the body
+    CASES = (
+        ("member_update", "PATCH", "p2_patch_advertisers_id_members_member", ("advertiser_id", "member_id"),
+         "advertiser_id", {"role": "analyst", "version": 1}),
+        ("member_remove", "DELETE", "p2_delete_advertisers_id_members_member", ("advertiser_id", "member_id"),
+         "advertiser_id", None),
+        ("advertiser_close", "POST", "p2_post_advertisers_id_close", ("advertiser_id",), "advertiser_id",
+         {"version": 1}),
+        ("advertiser_suspend", "POST", "p2_post_admin_advertisers_id_suspend", ("advertiser_id",), "advertiser_id",
+         {"version": 1, "reason_code": "policy_breach"}),
+        ("advertiser_restore", "POST", "p2_post_admin_advertisers_id_restore", ("advertiser_id",), "advertiser_id",
+         {"version": 2, "reason_code": "appeal_upheld"}),
+        ("campaign_suspend", "POST", "p2_post_admin_campaigns_id_suspend", ("campaign_id",), "campaign_id",
+         {"version": 1, "reason_code": "fraud_signal"}),
+        ("campaign_restore", "POST", "p2_post_admin_campaigns_id_restore", ("campaign_id",), "campaign_id",
+         {"version": 2, "reason_code": "appeal_upheld"}),
+        ("campaign_budget_change", "POST", "p2_post_advertisers_id_campaigns_campaign_budget",
+         ("advertiser_id", "campaign_id"), "campaign_id",
+         {"version": 1, "budget": {"currency": "USD", "amount_minor": 5000}}),
+        ("campaign_rate_set", "POST", "p2_post_admin_campaigns_id_rate", ("campaign_id",), "campaign_id",
+         {"version": 1, "micro_minor_per_impression": 1500}),
+        ("grant_list", "GET", "p2_get_admin_ad_grants", (), None, None),
+        ("grant_create", "POST", "p2_post_admin_ad_grants", (), None,
+         {"account_id": str(uuid4()), "grant": "ad_review", "reason_code": "pilot_cohort"}),
+        ("grant_revoke", "DELETE", "p2_delete_admin_ad_grants_id", ("grant_id",), "grant_id", None),
+    )
+
+    def headers(self, proof=PROOF):
+        return {"HTTP_IDEMPOTENCY_KEY": KEY, "HTTP_AUTHORIZATION": f"Bearer {TOKEN}", "HTTP_X_STEP_UP_TOKEN": proof}
+
+    def identity(self, invoke, *, account=ACTOR, **override):
+        def answer(path, payload, ok):
+            body = {"account_id": account, "purpose": payload["purpose"], "resource_id": payload["resource_id"],
+                    "action_digest": payload["action_digest"], **override}
+            return JsonResponse(body)
+        invoke.side_effect = answer
+
+    def test_the_table_covers_exactly_the_cases(self, principal, actor, invoke, peer):
+        self.assertEqual({case[0]: (case[2], case[4]) for case in self.CASES}, STEP_UP)
+
+    def test_a_proof_is_consumed_for_this_operation_object_and_command_and_attested(self, principal, actor, invoke,
+                                                                                   peer):
+        self.identity(invoke)
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        for operation, method, purpose, fields, resource_field, body in self.CASES:
+            with self.subTest(operation):
+                ids = {field: uuid4() for field in fields}
+                response = self.call({method: operation}, method=method, body=body, headers=self.headers(), **ids)
+                self.assertEqual(response.status_code, 202)
+                command = {**(body or {}), **{field: str(value) for field, value in ids.items()}}
+                digest = advertising_digest(purpose, command)
+                resource = None if resource_field is None else str(ids[resource_field])
+                path, payload, ok = invoke.call_args.args
+                self.assertEqual(path, "/internal/auth/step-up/consume")
+                self.assertEqual(payload, {"access_token": TOKEN, "step_up_token": PROOF, "purpose": purpose,
+                                           "audience": "advertising", "resource_id": resource,
+                                           "action_digest": digest})
+                envelope = json.loads(peer.call_args.kwargs["payload"])
+                self.assertEqual(peer.call_args.args[:2], ("advertising", f"/internal/advertising/{operation}"))
+                self.assertEqual(envelope["data"], command)
+                self.assertEqual(envelope["step_up"], {"purpose": purpose, "resource_id": resource,
+                                                       "action_digest": digest})
+
+    def test_identity_refusal_or_a_foreign_or_mismatched_answer_forwards_nothing(self, principal, actor, invoke,
+                                                                                 peer):
+        campaign = uuid4()
+        body = {"version": 1, "reason_code": "fraud_signal"}
+
+        def suspend():
+            return self.call({"POST": "campaign_suspend"}, body=body, headers=self.headers(),
+                             campaign_id=campaign).status_code
+
+        invoke.side_effect = None
+        invoke.return_value = JsonResponse({"detail": "Step-up required"}, status=403)
+        self.assertEqual(suspend(), 403)
+        invoke.return_value = JsonResponse({"detail": "Invalid session"}, status=401)
+        self.assertEqual(suspend(), 401)
+        invoke.return_value = JsonResponse({"detail": "x"}, status=500)
+        self.assertEqual(suspend(), 503)
+        self.identity(invoke, account=str(uuid4()))  # a proof of another person
+        self.assertEqual(suspend(), 403)
+        for override in ({"resource_id": str(uuid4())}, {"action_digest": "0" * 64},
+                         {"purpose": "p2_post_admin_campaigns_id_restore"}, {"extra": True}):
+            with self.subTest(override=override):
+                self.identity(invoke, **override)
+                self.assertEqual(suspend(), 503)
+        peer.assert_not_called()
+
+    def test_a_malformed_proof_a_missing_bearer_or_a_refused_principal_never_reaches_identity(self, principal, actor,
+                                                                                              invoke, peer):
+        body = {"version": 1, "micro_minor_per_impression": 1500}
+        for proof in ("short", "x" * 129):
+            self.assertEqual(self.call({"POST": "campaign_rate_set"}, body=body, headers=self.headers(proof),
+                                       campaign_id=uuid4()).status_code, 400)
+        headers = self.headers()
+        del headers["HTTP_AUTHORIZATION"]
+        self.assertEqual(self.call({"POST": "campaign_rate_set"}, body=body, headers=headers,
+                                   campaign_id=uuid4()).status_code, 401)
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)
+        self.assertEqual(self.call({"POST": "campaign_rate_set"}, body=body, headers=self.headers(),
+                                   campaign_id=uuid4()).status_code, 403)
+        invoke.assert_not_called()
+        peer.assert_not_called()
+
+    def test_without_a_proof_advertising_decides_and_other_operations_never_forward_one(self, principal, actor,
+                                                                                        invoke, peer):
+        peer.return_value = Response(b'{"id":"x"}', status=202)
+        headers = self.headers()
+        del headers["HTTP_X_STEP_UP_TOKEN"]
+        self.call({"POST": "campaign_budget_change"}, body={"version": 1, "budget": {}}, headers=headers,
+                  advertiser_id=uuid4(), campaign_id=uuid4())
+        self.assertIsNone(json.loads(peer.call_args.kwargs["payload"])["step_up"])
+        for operation, ids in (("creative_appeal_decide", {"version_id": uuid4()}),
+                               ("campaign_update", {"advertiser_id": uuid4(), "campaign_id": uuid4()})):
+            with self.subTest(operation):
+                self.call({"POST": operation}, body={"version": 1}, headers=self.headers(), **ids)
+                self.assertIsNone(json.loads(peer.call_args.kwargs["payload"])["step_up"])
+        invoke.assert_not_called()
+
+
+class AdvertisingNewRouteTests(SimpleTestCase):
+    """Audit BE-03: the six built operations are routed behind the existing closed flags, and only there."""
+    call = EventsGatewayTests.call
+    TEAM = {"campaign_budget_change": "api/v1/advertisers/<uuid:advertiser_id>/campaigns/<uuid:campaign_id>/budget",
+            "creative_appeal": "api/v1/advertisers/<uuid:advertiser_id>/campaigns/<uuid:campaign_id>/creatives/"
+                               "<uuid:creative_id>/versions/<uuid:version_id>/appeal"}
+    ADMIN = {"campaign_suspend": "api/v1/admin/campaigns/<uuid:campaign_id>/suspend",
+             "campaign_restore": "api/v1/admin/campaigns/<uuid:campaign_id>/restore",
+             "campaign_rate_set": "api/v1/admin/campaigns/<uuid:campaign_id>/rate",
+             "creative_appeal_decide": "api/v1/admin/creatives/appeals/<uuid:version_id>/decision"}
+
+    def routes(self, flags):
+        with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset(flags)):
+            return {p.default_args["operations"].get("POST"): str(p.pattern) for p in event_routes.patterns()}
+
+    def test_team_routes_follow_the_account_flag_and_admin_routes_the_admin_flag(self):
+        self.assertEqual(self.routes(set()), {})
+        team, admin = self.routes({"advertiser_accounts"}), self.routes({"advertising_admin"})
+        for name, url in self.TEAM.items():
+            self.assertEqual(team.get(name), url)
+            self.assertNotIn(name, admin)
+        for name, url in self.ADMIN.items():
+            self.assertEqual(admin.get(name), url)
+            self.assertNotIn(name, team)
+
+    @override_settings(ENVIRONMENT="staging")
+    def test_no_default_staging_capability_opens_them(self):
+        from django.conf import settings
+        self.assertFalse((set(self.TEAM) | set(self.ADMIN))
+                         & set(self.routes(getattr(settings, "STAGING_CAPABILITIES", set()))))
+
+    def test_the_gates_match_the_service_registrations(self):
+        self.assertEqual({name: OPERATIONS[name][:2] for name in (*self.TEAM, *self.ADMIN)},
+                         {"campaign_budget_change": ("customer", False), "creative_appeal": ("customer", False),
+                          "campaign_suspend": ("staff", True), "campaign_restore": ("staff", True),
+                          "campaign_rate_set": ("staff", True), "creative_appeal_decide": ("administrator", True)})
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal", return_value=(ACTOR, "moderator"))
+    def test_the_appeal_decision_is_for_administrators_only(self, principal, peer):
+        self.assertEqual(self.call({"POST": "creative_appeal_decide"}, body={"version": 1},
+                                   headers={"HTTP_IDEMPOTENCY_KEY": KEY}, version_id=uuid4()).status_code, 403)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    def test_anonymous_callers_never_reach_advertising(self, peer):
+        for operation, ids in (("campaign_budget_change", {"advertiser_id": uuid4(), "campaign_id": uuid4()}),
+                               ("campaign_rate_set", {"campaign_id": uuid4()}),
+                               ("creative_appeal_decide", {"version_id": uuid4()})):
+            self.assertEqual(self.call({"POST": operation}, body={}, **ids).status_code, 401, operation)
         peer.assert_not_called()
