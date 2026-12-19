@@ -147,9 +147,9 @@ def ticket_staff_get(ctx, data):
     or past member of it); anyone else gets the same 404 as an unknown id. The projection is the buyer's ticket view:
     no buyer identity and no credential. Every read leaves Audit evidence."""
     fields = parse(data, {"ticket_id": (uuid_text, True)})
+    grant = policy.ticket_revocation_grant()  # the same DEC-P2-30 P5 grant that revocation needs
     ticket = Ticket.objects.select_related("event").filter(pk=fields["ticket_id"]).first()
-    if ticket is None or not authz.may_review(ctx.actor_id, EventsGrant.Kind.FRAUD_REVIEW,
-                                              ticket.event.organizer_id):
+    if ticket is None or not authz.may_review(ctx.actor_id, grant, ticket.event.organizer_id):
         raise not_found()
     view = ticket_view(ticket)
     with transaction.atomic():

@@ -92,11 +92,11 @@ PAGES = {
                     "moves money. Claiming and deciding a request are not part of this page yet."),
         "links": (("events-ticket-revocation", "Ticket revocation"),),
         "operations": (
-            ("GET", "/admin/refunds", "p2_get_admin_refunds", "refund_review", "planned"),
-            ("GET", "/admin/refunds/{id}", "p2_get_admin_refunds_id", "refund_review", "planned"),
+            ("GET", "/admin/refunds", "p2_get_admin_refunds", "refund_review", "local"),
+            ("GET", "/admin/refunds/{id}", "p2_get_admin_refunds_id", "refund_review", "local"),
         ),
-        "gaps": ("The Gateway routes no refund review operation: Events refund review (#319, PR #450) is not "
-                 "merged, and its Gateway routes are not built.",
+        "gaps": ("Events and the Gateway now serve both refund review reads (#319, PRs #450 and #455), but this "
+                 "page does not call them yet.",
                  "Each read needs an active Events `refund_review` grant, checked by Events."),
     },
     "events-ticket-revocation": {
