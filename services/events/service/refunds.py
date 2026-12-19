@@ -15,6 +15,8 @@ refund, ticket and order state only on Finance's signed `refund.settled` / `refu
 - Review (EV-R-063, DR-EV-27). Staff with a `refund_review` grant over the organizer, MFA and step-up on claim and
   decision, never a current or past member of the organizer, never the requester or the buyer. Above the policy's
   threshold (O2: USD 100 / LRD 20,000, starting values) a second, different approver is required.
+- Dispute outcome (DR-EV-28; service/disputes.py). A dispute decided `refund` opens a `dispute` refund for the
+  disputed ticket, under review here like any other, so the same grant, step-up, separation and threshold apply.
 - Organizer cancellation (EV-R-016, EV-R-061, O2). Cancelling an event revokes its issued tickets and creates, for
   every paid order, one automatic full refund including the fee, idempotently (one per order, a database rule).
 
@@ -97,6 +99,12 @@ def _amount(order, tickets, include_fee):
     if amount + _committed(order) > order.total_minor:
         raise conflict("refund_exceeds_payment", "The refund would exceed what was paid")
     return amount, units
+
+
+def _refundable_states(refund):
+    """An unused ticket can be refunded; an admitted one only by a dispute outcome (EVT state machine: "refundable
+    only by a dispute outcome, never by the buyer rule")."""
+    return (TS.ISSUED, TS.ADMITTED) if refund.kind == K.DISPUTE else (TS.ISSUED,)
 
 
 def _needs_second(refund):
@@ -248,6 +256,31 @@ def refund_get(ctx, data):
     return Result(200, refund_view(refund))
 
 
+# ---- a dispute decided `refund` (called inside the dispute decision's transaction) -----------------------------------
+def refund_for_dispute(order, ticket, reason_code, decided_by, now):
+    """Open a `dispute` refund of one ticket's price, waiting for refund review.
+
+    The caller holds the order lock, then the ticket lock. The dispute reviewer is the requester, so they can never
+    approve the money themselves; the refund goes through the ordinary review, threshold and Finance path. The fee is
+    not included: no owner decision returns it on a dispute. Nothing here moves money."""
+    if order.state not in REFUNDABLE_ORDER or order.event.state == Event.State.CANCELLED:
+        raise conflict("state_conflict", "This order cannot be refunded now")
+    if ticket.state not in (TS.ISSUED, TS.ADMITTED):
+        raise conflict("ticket_not_refundable", "Only a valid or admitted ticket can be refunded")
+    if RefundRequestTicket.objects.filter(ticket=ticket, open=True).exists():
+        raise conflict("refund_exists", "A refund is already open for this ticket")
+    amount, units = _amount(order, [ticket], include_fee=False)
+    if amount == 0:
+        raise conflict("ticket_not_refundable", "Nothing was paid for this ticket")
+    refund = RefundRequest.objects.create(
+        order=order, event=order.event, organizer_id=order.organizer_id, account_id=order.account_id,
+        requested_by_account_id=decided_by, kind=K.DISPUTE, state=RS.UNDER_REVIEW, reason_code=reason_code,
+        currency=order.currency, amount_minor=amount, created_at=now)
+    RefundRequestTicket.objects.create(refund=refund, ticket=ticket, ticket_type_id=ticket.ticket_type_id,
+                                       unit_price_minor=units[ticket.pk])
+    return refund
+
+
 # ---- organizer cancellation (called inside the cancellation's transaction) ------------------------------------------
 def refund_cancelled_event(event, actor_id, now):
     """Revoke the event's issued tickets and create one full refund, fee included, for every paid order.
@@ -357,9 +390,9 @@ def refund_review_decide(ctx, data):
     to Finance. Rejection ends it at once and frees its tickets."""
     fields = parse(data, {**REFUND, "outcome": (choice("approve", "reject"), True), "reason_code": (code_text, True),
                           "policy_version": (code_text, True), "version": (version, True)})
-    if fields["reason_code"] not in policy.vocabulary("refund_review_reason_codes"):
+    if fields["reason_code"] not in policy.vocabulary("refund_review_outcome_codes"):
         raise invalid()
-    if fields["policy_version"] != policy.policy_version("refund_review_policy_version"):
+    if fields["policy_version"] != policy.events_refunds_policy_version():
         raise conflict("policy_version_mismatch", "The review policy changed; reload and retry")
     step_up.require(ctx, "p2_post_admin_refunds_id_decision", fields["refund_id"], data)
     now = timezone.now()
@@ -376,7 +409,7 @@ def refund_review_decide(ctx, data):
                    decision_reason_code=fields["reason_code"])
         else:
             tickets = Ticket.objects.select_for_update().filter(refund_items__refund=refund)
-            if tickets.exclude(state=TS.ISSUED).exists():
+            if tickets.exclude(state__in=_refundable_states(refund)).exists():
                 raise conflict("ticket_not_refundable", "A ticket of this refund was used or ended; reject it")
             if _committed(order, exclude=refund) + refund.amount_minor > order.total_minor:
                 raise conflict("refund_exceeds_payment", "The refund would exceed what was paid")

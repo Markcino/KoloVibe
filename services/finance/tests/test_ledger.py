@@ -9,7 +9,7 @@ from service import ledger
 from service.ledger import LedgerError
 from service.models import Book, Journal, Posting
 
-from .support import POLICY, LedgerTestCase, key
+from .support import POLICY, LedgerTestCase, close_period, close_period_approval, key
 
 
 class PostingTests(LedgerTestCase):
@@ -64,9 +64,15 @@ class PostingTests(LedgerTestCase):
         self.assertEqual((Journal.objects.count(), ledger.balance(self.receivable)), (1, 900))
 
     def test_closed_periods_accept_nothing_and_never_reopen(self):
-        ledger.advance_period(self.period)
+        with self.assertRaises(LedgerError) as raised:  # DEC-P2-30 P7: only the two-person close moves a period
+            ledger.advance_period(self.period)
+        self.assertEqual(raised.exception.code, "period_close_unapproved")
+        self.period = close_period(self.period, approve=False)
         self.recognise(10)  # closing still accepts closing entries
-        ledger.advance_period(self.period)
+        with self.assertRaises(LedgerError) as raised:
+            ledger.advance_period(self.period)
+        self.assertEqual(raised.exception.code, "period_close_unapproved")
+        self.period = close_period_approval(self.period)
         with self.assertRaises(LedgerError) as raised:
             self.recognise(10)
         self.assertEqual(raised.exception.code, "period_closed")

@@ -9,6 +9,7 @@ provisions the existing services. This script adds only disposable Finance login
 then reapplies the isolation script so its concrete least-privilege grants can be read back. Tests run as Finance's
 runtime login. Run as an unprivileged OS user with PostgreSQL tools on PATH, as in CI.
 """
+import io
 import json
 import os
 import secrets
@@ -45,7 +46,12 @@ TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_postin
             ("service_allocationrunrevenue", "finance_service_allocationrunrevenue_append_only"),
             ("service_viewssnapshot", "finance_service_viewssnapshot_append_only"),
             ("service_viewssnapshotload", "finance_service_viewssnapshotload_append_only"),
-            ("service_viewssnapshotrow", "finance_service_viewssnapshotrow_append_only")}
+            ("service_viewssnapshotrow", "finance_service_viewssnapshotrow_append_only"),
+            # DEC-P2-30 P6 and P7 (#314): grant changes, grants and the two-person period close (0013).
+            *{(table, f"finance_{table}_append_only") for table in (
+                "service_financegrantchange", "service_financegrantdecision", "service_financegrant",
+                "service_financegrantrevocation", "service_periodcloserequest", "service_periodcloseapproval",
+                "service_financeauthorityaudit")}}
 
 
 def tests():
@@ -58,8 +64,8 @@ def tests():
     from django.db.migrations.executor import MigrationExecutor
     from psycopg import sql
     from test_postgres_foundations import migration_connection
-    from service import ledger, payment_providers, payments
-    from service.models import (Journal, Payment, PaymentProviderOutcome, PaymentProviderSubmission,
+    from service import ledger, payment_providers, payments, refunds
+    from service.models import (Journal, Payment, Refund, RefundFact, RefundTicket, PaymentProviderOutcome, PaymentProviderSubmission,
                                 PaymentReconciliationDayLock, PaymentReconciliationRecord,
                                 PaymentReconciliationRun, PaymentWebhookReceipt, Posting)
 
@@ -199,6 +205,9 @@ def tests():
                 "service_balanceprojection": {"balance_minor", "as_of_seq"},
                 "service_payment": {"state", "version", "journal_id", "failure_code", "settled_at"},
                 "service_paymentfact": {"published_at"},
+                "service_refund": {"state", "version", "journal_id", "failure_class", "settled_at"},
+                "service_refundticket": {"open"},
+                "service_refundfact": {"published_at"},
                 "service_revenuerecord": {"state"},
                 "service_sharingpolicyversion": {
                     "status", "approver_id", "independent_evidence_ref", "effective_from", "effective_until",
@@ -499,6 +508,154 @@ def tests():
             self.assertEqual((len(runs), {run.id for run in runs}, [run.revision for run in runs]),
                              (2, set(ids), [1, 2]))
             self.assertEqual(runs[1].supersedes_id, runs[0].id)
+
+        # ---- issue 319 slice B: sandbox refunds ---------------------------------------------------------------------
+        def refund_policy(self):
+            from django.test import override_settings
+            lines = lambda *spec: [{"account": a, "side": side, "amount": amount} for a, side, amount in spec]  # noqa
+            return override_settings(FINANCE_POLICY={**TEST_POLICY, "refund_reason_codes": ["changed_plans"],
+                                                     "business_event_templates": {
+                payments.TEMPLATE: {"book": self.book.label, "kind": "ticket_payment", "template": "PG-T3",
+                                    "lines": lines(("1100", "debit", "gross"), ("4100", "credit", "platform_fee"),
+                                                   ("2200", "credit", "organizer_payable"))},
+                refunds.TEMPLATE: {"book": self.book.label, "kind": "ticket_refund", "template": "PG-T4",
+                                   "lines": lines(("2200", "debit", "organizer_payable"),
+                                                  ("4100", "debit", "platform_fee"), ("1100", "credit", "refund_total"))},
+            }})
+
+        def refundable(self):
+            """A succeeded 2 x 10.00 payment with a 1.00 buyer-borne fee, and its Events and snapshot answers."""
+            if not ledger.Account.objects.filter(book=self.book, code="2200").exists():
+                ledger.open_account(self.book, code="2200", name="Test payable", type="liability", currency="USD")
+            order, ticket_type = uuid.uuid4(), str(uuid.uuid4())
+            payment = Payment.objects.create(
+                order_id=order, buyer_id=uuid.uuid4(), event_id=uuid.uuid4(), organizer_id=uuid.uuid4(),
+                currency="USD", amount_minor=2100, organizer_payable_minor=2000, platform_fee_minor=100,
+                fee_policy_id=uuid.uuid4(), pricing_snapshot_hash="f" * 64,
+                expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
+            payment = payments.settle(payment.id, "succeeded")
+            snapshot = {"id": str(order), "order_id": str(order), "event_id": str(payment.event_id),
+                        "organizer_id": str(payment.organizer_id), "payer_account_id": str(payment.buyer_id),
+                        "reservation_id": str(uuid.uuid4()), "digest": "f" * 64, "captured_at": "2026-12-01T00:00:00Z",
+                        "currency": "USD", "lines": [{"ticket_type_id": ticket_type, "quantity": 2,
+                                                      "unit_price": {"amount": "10.00", "currency": "USD"}}],
+                        "fee_policy_id": str(payment.fee_policy_id), "refund_policy_id": str(uuid.uuid4())}
+            return payment, snapshot, ticket_type
+
+        def peers(self, snapshot):
+            """One patch for every thread (mock.patch itself is not thread-safe): Events answers by path."""
+            from unittest.mock import patch
+
+            class Answer(io.BytesIO):
+                status = 200
+
+            def answer(audience, path, **kwargs):
+                body = snapshot if "order-pricing" in path else self.pg_events[path.rsplit("/", 1)[1]]
+                return Answer(json.dumps(body).encode())
+            self.pg_events = {}
+            stack = __import__("contextlib").ExitStack()
+            stack.enter_context(patch("service.refunds.internal_client.signed_internal_request", side_effect=answer))
+            stack.enter_context(patch("service.payments.internal_client.signed_internal_request", side_effect=answer))
+            return stack
+
+        @__import__("contextlib").contextmanager
+        def refund_setup(self):
+            with self.refund_policy():
+                payment, snapshot, ticket_type = self.refundable()
+                with self.peers(snapshot):
+                    yield payment, snapshot, ticket_type
+
+        def ask(self, payment, snapshot, ticket_type, tickets):
+            from django.test import RequestFactory
+            refund_id = str(uuid.uuid4())
+            self.pg_events[refund_id] = {
+                "id": refund_id, "order_id": str(payment.order_id), "kind": "buyer_request", "state": "approved",
+                "reason_code": "changed_plans",
+                "tickets": [{"ticket_id": t, "ticket_type_id": ticket_type} for t in sorted(tickets)]}
+            body = json.dumps({"order_id": str(payment.order_id), "payment_id": str(payment.id),
+                               "refund_request_id": refund_id, "ticket_ids": tickets, "reason_code": "changed_plans",
+                               "policy_id": snapshot["refund_policy_id"]}).encode()
+            request = RequestFactory().post("/internal/finance/refund-requests", data=body,
+                                            content_type="application/json")
+            request.service_caller = "events"
+            return refunds.create_request(request)
+
+        def test_concurrent_refunds_of_one_ticket_create_exactly_one(self):
+            with self.refund_setup() as (payment, snapshot, ticket_type):
+                ticket = str(uuid.uuid4())
+                start = threading.Barrier(4)
+
+                def race(_):
+                    close_old_connections()
+                    try:
+                        start.wait()
+                        return self.ask(payment, snapshot, ticket_type, [ticket]).status_code
+                    finally:
+                        close_old_connections()
+                with ThreadPoolExecutor(max_workers=4) as executor:
+                    statuses = sorted(executor.map(race, range(4)))
+            self.assertEqual(statuses, [202, 409, 409, 409])
+            self.assertEqual(RefundTicket.objects.filter(ticket_id=ticket).count(), 1)
+
+        def test_concurrent_refunds_never_exceed_the_tickets_bought(self):
+            with self.refund_setup() as (payment, snapshot, ticket_type):
+                start = threading.Barrier(3)
+
+                def race(_):
+                    close_old_connections()
+                    try:
+                        start.wait()
+                        return self.ask(payment, snapshot, ticket_type, [str(uuid.uuid4())]).status_code
+                    finally:
+                        close_old_connections()
+                with ThreadPoolExecutor(max_workers=3) as executor:
+                    statuses = sorted(executor.map(race, range(3)))
+            self.assertEqual(statuses, [202, 202, 409])  # two tickets of the type were bought
+            self.assertEqual(sum(r.amount_minor for r in Refund.objects.filter(payment=payment)), 2000)
+
+        def test_concurrent_settle_and_fail_apply_exactly_one_outcome(self):
+            with self.refund_setup() as (payment, snapshot, ticket_type):
+                response = self.ask(payment, snapshot, ticket_type, [str(uuid.uuid4())])
+                self.assertEqual(response.status_code, 202)
+                refund_id = json.loads(response.content)["id"]
+                start = threading.Barrier(2)
+
+                def race(outcome):
+                    close_old_connections()
+                    try:
+                        start.wait()
+                        return refunds.settle(refund_id, outcome).state
+                    except ledger.LedgerError as error:
+                        return error.code
+                    finally:
+                        close_old_connections()
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    results = list(executor.map(race, ("settled", "failed")))
+            refund = Refund.objects.get(pk=refund_id)
+            self.assertIn(refund.state, results)
+            self.assertEqual(sorted(results), sorted([refund.state, "refund_settled"]))
+            self.assertEqual(RefundFact.objects.filter(refund=refund).count(), 1)
+
+        def test_refund_rows_refuse_changes_even_for_the_migration_owner(self):
+            with self.refund_setup() as (payment, snapshot, ticket_type):
+                response = self.ask(payment, snapshot, ticket_type, [str(uuid.uuid4())])
+                refund = refunds.settle(json.loads(response.content)["id"], "settled")
+            with self.assertRaises(DatabaseError), transaction.atomic():
+                Refund.objects.filter(pk=refund.pk).update(amount_minor=1)  # runtime: no column privilege
+            with self.assertRaises(DatabaseError), transaction.atomic():
+                Refund.objects.filter(pk=refund.pk).update(state="failed")  # runtime: terminal refunds never change
+            migrator = migration_connection("refund_guards")
+            try:
+                for statement in ("UPDATE service_refund SET amount_minor = 1 WHERE id = %s",
+                                  "UPDATE service_refund SET state = 'failed' WHERE id = %s",
+                                  "DELETE FROM service_refund WHERE id = %s",
+                                  "DELETE FROM service_refundticket WHERE refund_id = %s",
+                                  "UPDATE service_refundfact SET data = '{}' WHERE refund_id = %s"):
+                    with self.subTest(statement=statement), self.assertRaisesRegex(DatabaseError, "append-only"), \
+                            transaction.atomic(using=migrator.alias), migrator.cursor() as cursor:
+                        cursor.execute(statement, [refund.id])
+            finally:
+                migrator.close()
 
     class FinanceMigrations(unittest.TestCase):
         """0003 reverses and reapplies on PostgreSQL over committed journals, as the migration login (disposable only)."""

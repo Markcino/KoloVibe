@@ -256,6 +256,8 @@ class FinanceSnapshotTests(OrderTestCase):
                 self.assertEqual(self.read(order["id"], caller)[0], 403)
         self.assertEqual(self.read(str(uuid4()))[0], 404)
 
-    def test_finance_may_reach_only_the_snapshot_route(self):
+    def test_finance_may_reach_only_the_snapshot_routes(self):
         from service.service_auth import CALLER_PATHS
-        self.assertEqual(CALLER_PATHS["finance"], ("/internal/events/order-pricing/",))
+        # Issue 319 adds the refund request read Finance makes before it accepts a refund.
+        self.assertEqual(CALLER_PATHS["finance"], ("/internal/events/order-pricing/",
+                                                   "/internal/events/refund-requests/"))

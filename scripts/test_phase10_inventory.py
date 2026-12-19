@@ -51,7 +51,7 @@ class InventoryTests(unittest.TestCase):
         result = inventory.screens()
         for route in ("M-153", "M-158", "M-220", "M-420", "M-423"):
             self.assertIn(route, result)
-        self.assertNotIn("| M-155 |", result)
+        self.assertNotIn("| M-157 |", result)
         self.assertNotIn("There are **no** screens", result)
         self.assertIn("not evidence of implementation or acceptance", result)
 

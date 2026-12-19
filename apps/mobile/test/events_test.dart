@@ -14,6 +14,7 @@ import 'package:kolovibe/core/presentation/design_node.dart';
 import 'package:kolovibe/features/events/event_checkout_screens.dart';
 import 'package:kolovibe/features/events/event_discovery_screens.dart';
 import 'package:kolovibe/features/events/event_models.dart';
+import 'package:kolovibe/features/events/event_refund_screens.dart';
 import 'package:kolovibe/features/events/event_screens.dart';
 import 'package:kolovibe/features/events/event_ticket_screens.dart';
 import 'package:kolovibe/features/events/live_events_repository.dart';
@@ -31,6 +32,7 @@ const reservationId = '00000000-0000-4000-8000-0000000000b2';
 const orderId = '00000000-0000-4000-8000-0000000000c2';
 const ownedTicketId = '00000000-0000-4000-8000-0000000000d2';
 const secondTicketId = '00000000-0000-4000-8000-0000000000d3';
+const refundId = '00000000-0000-4000-8000-0000000000e2';
 
 /// A clearly fake pricing snapshot digest: 64 lowercase hex characters (the shape DOC-205 requires), built at runtime
 /// from a repeated pattern so it carries no real hash or secret-like entropy.
@@ -139,11 +141,18 @@ Reply standard(Recorded r) => switch ((r.method, r.path)) {
       _ => failure(404),
     };
 
+/// Clearly fake refund reason codes: the real vocabulary is a pending owner decision (P4) and is never in the app.
+const testReasons = ['test_reason_a', 'test_reason_b'];
+
 class EventsBed {
-  EventsBed({Reply Function(Recorded)? answer, bool signedIn = true})
+  EventsBed(
+      {Reply Function(Recorded)? answer,
+      bool signedIn = true,
+      List<String> reasons = testReasons})
       : harness =
             BusinessHarness(signedIn: signedIn, answer: answer ?? standard) {
-    repository = LiveEventsRepository(harness.account);
+    repository =
+        LiveEventsRepository(harness.account, refundReasonCodes: reasons);
     bed = ScreenBed(harness);
   }
   final BusinessHarness harness;
@@ -187,8 +196,7 @@ void main() {
           () => OwnedTicket.fromJson(
               {...ownedTicketJson(), 'admission_state': 'refunded'}),
           throwsFormatException);
-      expect(
-          () => OwnedTicket.fromJson({...ownedTicketJson(), 'extra': true}),
+      expect(() => OwnedTicket.fromJson({...ownedTicketJson(), 'extra': true}),
           throwsFormatException);
       expect(
           () => OwnedTicket.fromJson({...ownedTicketJson(), 'state': 'other'}),
@@ -705,8 +713,7 @@ void main() {
 
     testWidgets('empty and recoverable error states', (tester) async {
       var fail = true;
-      final events =
-          EventsBed(answer: (_) => fail ? failure(503) : page([]));
+      final events = EventsBed(answer: (_) => fail ? failure(503) : page([]));
       await events.bed.pump(
           tester,
           (c) =>
@@ -770,8 +777,8 @@ void main() {
               ticketId: ownedTicketId));
       expect(find.text('Monrovia Jazz Night'), findsOneWidget);
       expect(find.text('Issued'), findsOneWidget);
-      expect(find.bySemanticsLabel('Event: Monrovia Jazz Night'),
-          findsOneWidget);
+      expect(
+          find.bySemanticsLabel('Event: Monrovia Jazz Night'), findsOneWidget);
       expect(find.text('QR credential unavailable'), findsOneWidget);
       expect(events.requests.single.path, '/tickets/$ownedTicketId');
       noOverflow(tester);
@@ -792,8 +799,8 @@ void main() {
 
     testWidgets('ticket detail retries a recoverable failure', (tester) async {
       var fail = true;
-      final events = EventsBed(
-          answer: (_) => fail ? failure(503) : ok(ownedTicketJson()));
+      final events =
+          EventsBed(answer: (_) => fail ? failure(503) : ok(ownedTicketJson()));
       await events.bed.pump(
           tester,
           (c) => EventOwnedTicketScreen(
@@ -853,6 +860,373 @@ void main() {
     });
   });
 
+  group('M-154 get a new code (issue 320)', () {
+    Future<EventsBed> open(WidgetTester tester,
+        {Reply Function(Recorded)? reissue, String state = 'issued'}) async {
+      var version = 1;
+      final events = EventsBed(answer: (r) {
+        if (r.method == 'POST' &&
+            r.path == '/tickets/$ownedTicketId/credential/reissue') {
+          final reply = reissue?.call(r);
+          if (reply != null) return reply;
+          version++;
+          return ok({...ownedTicketJson(), 'version': version}, 202);
+        }
+        if (r.path == '/tickets/$ownedTicketId') {
+          return ok({
+            ...ownedTicketJson(
+                state: state,
+                admission: state == 'issued' ? 'not_admitted' : state),
+            'version': version
+          });
+        }
+        return standard(r);
+      });
+      await events.bed.pump(
+          tester,
+          (c) => EventOwnedTicketScreen(
+              repository: events.repository,
+              catalog: c,
+              ticketId: ownedTicketId));
+      return events;
+    }
+
+    testWidgets('asks first, sends the version once, then refreshes',
+        (tester) async {
+      final events = await open(tester);
+      await tapKey(tester, 'event-reissue');
+      expect(find.text('Get a new code?'), findsOneWidget);
+      await events.bed.tap(tester, 'Keep current code');
+      expect(events.requests.where((r) => r.method == 'POST'), isEmpty);
+      await tapKey(tester, 'event-reissue');
+      await tapKey(tester, 'event-reissue-confirm');
+      final post = events.requests.singleWhere((r) => r.method == 'POST');
+      expect(post.path, '/tickets/$ownedTicketId/credential/reissue');
+      expect(post.body, {'version': 1});
+      expect(post.headers['Idempotency-Key'], isNotEmpty);
+      expect(find.text('New code ready'), findsOneWidget);
+      // The ticket is read again; the credential itself is never requested.
+      expect(events.requests.last.path, '/tickets/$ownedTicketId');
+      expect(events.requests.where((r) => r.path.endsWith('/credential')),
+          isEmpty);
+      // A second reissue sends the refreshed version with a new key.
+      await tapKey(tester, 'event-reissue');
+      await tapKey(tester, 'event-reissue-confirm');
+      final posts = events.requests.where((r) => r.method == 'POST').toList();
+      expect(posts.last.body, {'version': 2});
+      expect(posts.last.headers['Idempotency-Key'],
+          isNot(posts.first.headers['Idempotency-Key']));
+      noOverflow(tester);
+    });
+
+    testWidgets('a version conflict explains and refreshes the ticket',
+        (tester) async {
+      final events = await open(tester,
+          reissue: (_) => refused(409, 'state_conflict', 'Stale'));
+      await tapKey(tester, 'event-reissue');
+      await tapKey(tester, 'event-reissue-confirm');
+      expect(
+          find.textContaining('changed since you opened it'), findsOneWidget);
+      expect(find.text('New code ready'), findsNothing);
+      expect(events.requests.last.path, '/tickets/$ownedTicketId');
+    });
+
+    testWidgets('a ticket that is no longer valid says so', (tester) async {
+      await open(tester,
+          reissue: (_) => refused(409, 'ticket_not_valid', 'Not valid'));
+      await tapKey(tester, 'event-reissue');
+      await tapKey(tester, 'event-reissue-confirm');
+      expect(find.text('This ticket can no longer get a new code.'),
+          findsOneWidget);
+    });
+
+    testWidgets('unavailable codes are a calm failure', (tester) async {
+      await open(tester,
+          reissue: (_) => refused(503, 'credential_unavailable', 'Off'));
+      await tapKey(tester, 'event-reissue');
+      await tapKey(tester, 'event-reissue-confirm');
+      expect(find.textContaining('not available right now'), findsOneWidget);
+    });
+
+    testWidgets('a ticket that is not issued offers no new code or refund',
+        (tester) async {
+      await open(tester, state: 'admitted');
+      expect(find.byKey(const ValueKey('event-reissue')), findsNothing);
+      expect(find.byKey(const ValueKey('event-ticket-refund')), findsNothing);
+    });
+
+    testWidgets('Request a refund opens M-155 for the ticket\'s order',
+        (tester) async {
+      final events = await open(tester);
+      await tapKey(tester, 'event-ticket-refund');
+      expect(events.bed.last, 'M-155:$orderId');
+    });
+
+    test('repository refuses a bad id or version before sending', () async {
+      final events = EventsBed();
+      await expectLater(events.repository.reissueCredential('bad', 1, key: 'k'),
+          throwsArgumentError);
+      await expectLater(
+          events.repository.reissueCredential(ownedTicketId, 0, key: 'k'),
+          throwsFormatException);
+      expect(events.requests, isEmpty);
+    });
+  });
+
+  group('M-155 and M-156 refunds (issue 319)', () {
+    Map<String, dynamic> termsJson(
+            {String policy = 'refund_until',
+            String? until = '2026-12-19T18:00:00+00:00'}) =>
+        {
+          'event_id': eventId,
+          'policy': policy,
+          'version': 1,
+          'refund_until': until
+        };
+
+    Map<String, dynamic> refundJson(
+            {String state = 'under_review', String kind = 'buyer_request'}) =>
+        {
+          'id': refundId,
+          'state': state,
+          'version': 1,
+          'order_id': orderId,
+          'payment_id': '00000000-0000-4000-8000-0000000000e3',
+          'money': {'amount': '10.00', 'currency': 'USD'},
+          'reason_code': kind == 'event_cancellation'
+              ? 'event_cancelled'
+              : 'test_reason_a',
+          'created_at': '2026-12-05T10:00:00+00:00',
+          'kind': kind,
+          'ticket_ids': [ownedTicketId],
+        };
+
+    Reply refunds(Recorded r, {Reply? terms, Reply? send, Reply? status}) =>
+        switch ((r.method, r.path)) {
+          ('GET', '/orders/$orderId') => ok(orderJson(state: 'paid')),
+          ('GET', '/events/$eventId/refund-terms') => terms ?? ok(termsJson()),
+          ('GET', '/tickets') => page([
+              ownedTicketJson(),
+              ownedTicketJson(
+                  id: secondTicketId, state: 'admitted', admission: 'admitted'),
+            ]),
+          ('POST', '/orders/$orderId/refund-request') =>
+            send ?? ok(refundJson(), 202),
+          ('GET', '/refunds/$refundId') => status ?? ok(refundJson()),
+          _ => standard(r),
+        };
+
+    Future<EventsBed> openRequest(WidgetTester tester,
+        {Reply? terms,
+        Reply? send,
+        List<String> reasons = testReasons,
+        AuditViewport viewport = AuditViewport.standard,
+        double textScale = 1}) async {
+      final events = EventsBed(
+          answer: (r) => refunds(r, terms: terms, send: send),
+          reasons: reasons);
+      await events.bed.pump(
+          tester,
+          (c) => EventRefundRequestScreen(
+              repository: events.repository, catalog: c, orderId: orderId),
+          viewport: viewport,
+          textScale: textScale);
+      return events;
+    }
+
+    testWidgets('shows the terms and fee, then sends chosen tickets and reason',
+        (tester) async {
+      final events = await openRequest(tester);
+      expect(find.textContaining('Refunds are approved at once until'),
+          findsOneWidget);
+      expect(find.text('The platform fee is not refunded'), findsOneWidget);
+      // Only the issued ticket of this order is offered.
+      expect(find.byKey(const ValueKey('refund-ticket-$ownedTicketId')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('refund-ticket-$secondTicketId')),
+          findsNothing);
+      final sendKey = find.byKey(const ValueKey('event-refund-send'));
+      await tester.scrollUntilVisible(sendKey, 200,
+          scrollable: find.byType(Scrollable).first);
+      FilledButton send() => tester.widget<FilledButton>(sendKey);
+      expect(send().onPressed, isNull);
+      await tapKey(tester, 'refund-ticket-$ownedTicketId');
+      expect(send().onPressed, isNull);
+      await tapKey(tester, 'refund-reason-test_reason_a');
+      expect(find.text('Test reason a'), findsOneWidget);
+      await tapKey(tester, 'event-refund-send');
+      final post = events.requests.singleWhere((r) => r.method == 'POST');
+      expect(post.path, '/orders/$orderId/refund-request');
+      expect(post.body, {
+        'ticket_ids': [ownedTicketId],
+        'reason_code': 'test_reason_a'
+      });
+      expect(post.headers['Idempotency-Key'], isNotEmpty);
+      expect(events.bed.last, 'M-156:$refundId');
+      noOverflow(tester);
+    });
+
+    testWidgets('no-refund terms say a request is still reviewed',
+        (tester) async {
+      await openRequest(tester,
+          terms: ok(termsJson(policy: 'no_refund', until: null)));
+      expect(find.textContaining('does not offer refunds'), findsOneWidget);
+    });
+
+    testWidgets('terms the app cannot read become a calm notice',
+        (tester) async {
+      await openRequest(tester, terms: failure(404));
+      expect(find.textContaining('can\'t be shown in the app yet'),
+          findsOneWidget);
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('event-refund-send')), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.byKey(const ValueKey('event-refund-send')), findsOneWidget);
+    });
+
+    testWidgets('without a reason vocabulary refunds are not available yet',
+        (tester) async {
+      final events = await openRequest(tester, reasons: const []);
+      expect(find.text('Refunds aren\'t available yet'), findsOneWidget);
+      expect(find.byKey(const ValueKey('event-refund-send')), findsNothing);
+      expect(events.requests.where((r) => r.method == 'POST'), isEmpty);
+    });
+
+    testWidgets('a 503 policy refusal becomes the calm unavailable state',
+        (tester) async {
+      await openRequest(tester,
+          send: refused(503, 'policy_unavailable', 'No policy'));
+      await tapKey(tester, 'refund-ticket-$ownedTicketId');
+      await tapKey(tester, 'refund-reason-test_reason_b');
+      await tapKey(tester, 'event-refund-send');
+      expect(find.text('Refunds aren\'t available yet'), findsOneWidget);
+      expect(find.byKey(const ValueKey('event-refund-send')), findsNothing);
+    });
+
+    testWidgets('an open refund is explained and a retry reuses the key',
+        (tester) async {
+      final events = await openRequest(tester,
+          send: refused(409, 'refund_exists', 'Exists'));
+      await tapKey(tester, 'refund-ticket-$ownedTicketId');
+      await tapKey(tester, 'refund-reason-test_reason_a');
+      await tapKey(tester, 'event-refund-send');
+      expect(find.text('A refund is already open for one of these tickets.'),
+          findsOneWidget);
+      await tapKey(tester, 'event-refund-send');
+      final posts = events.requests.where((r) => r.method == 'POST').toList();
+      expect(posts, hasLength(2));
+      expect(posts.last.headers['Idempotency-Key'],
+          posts.first.headers['Idempotency-Key']);
+    });
+
+    testWidgets('fits a small phone at 200% text without overflow',
+        (tester) async {
+      await openRequest(tester, viewport: AuditViewport.small, textScale: 2);
+      noOverflow(tester);
+    });
+
+    testWidgets('a paid order links to the refund request', (tester) async {
+      final events = EventsBed(answer: refunds);
+      await events.bed.pump(
+          tester,
+          (c) => EventOrderScreen(
+              repository: events.repository, catalog: c, orderId: orderId));
+      await tapKey(tester, 'event-order-refund');
+      expect(events.bed.last, 'M-155:$orderId');
+    });
+
+    testWidgets('an unpaid order offers no refund', (tester) async {
+      final events = EventsBed();
+      await events.bed.pump(
+          tester,
+          (c) => EventOrderScreen(
+              repository: events.repository, catalog: c, orderId: orderId));
+      expect(find.byKey(const ValueKey('event-order-refund')), findsNothing);
+    });
+
+    for (final (state, label) in const [
+      ('under_review', 'In review'),
+      ('approved', 'Approved'),
+      ('processing', 'Processing'),
+      ('refunded', 'Refunded'),
+      ('rejected', 'Not approved'),
+      ('failed', 'Failed'),
+    ]) {
+      testWidgets('status $state reads "$label"', (tester) async {
+        final events = EventsBed(
+            answer: (r) => refunds(r, status: ok(refundJson(state: state))));
+        await events.bed.pump(
+            tester,
+            (c) => EventRefundStatusScreen(
+                repository: events.repository, catalog: c, refundId: refundId));
+        expect(find.text(label), findsWidgets);
+        expect(find.text('USD 10.00'), findsOneWidget);
+        expect(find.text('The platform fee is not refunded'), findsOneWidget);
+        expect(events.requests.single.path, '/refunds/$refundId');
+      });
+    }
+
+    testWidgets('a cancellation refund says the fee is included',
+        (tester) async {
+      final events = EventsBed(
+          answer: (r) => refunds(r,
+              status: ok(
+                  refundJson(state: 'approved', kind: 'event_cancellation'))));
+      await events.bed.pump(
+          tester,
+          (c) => EventRefundStatusScreen(
+              repository: events.repository, catalog: c, refundId: refundId));
+      expect(find.text('Everything is refunded'), findsOneWidget);
+      expect(find.text('The platform fee is not refunded'), findsNothing);
+      await events.bed.tap(tester, 'Refresh status');
+      expect(events.requests.length, 2);
+      await events.bed.tap(tester, 'View order');
+      expect(events.bed.last, 'M-152:$orderId');
+    });
+
+    testWidgets('another buyer\'s refund is not found', (tester) async {
+      final events = EventsBed(answer: (_) => failure(404));
+      await events.bed.pump(
+          tester,
+          (c) => EventRefundStatusScreen(
+              repository: events.repository, catalog: c, refundId: refundId));
+      expect(find.text('Not found'), findsOneWidget);
+    });
+
+    test('models and repository check shapes strictly', () async {
+      expect(() => RefundView.fromJson({...refundJson(), 'state': 'other'}),
+          throwsFormatException);
+      expect(() => RefundView.fromJson({...refundJson(), 'reviewer': 'x'}),
+          throwsFormatException);
+      expect(() => RefundTerms.fromJson(termsJson(until: null)),
+          throwsFormatException);
+      expect(
+          () => RefundTerms.fromJson(
+              termsJson(policy: 'no_refund', until: '2026-12-19T18:00:00Z')),
+          throwsFormatException);
+      final events = EventsBed(
+          answer: (r) =>
+              refunds(r, status: ok({...refundJson(), 'id': secondTicketId})));
+      await expectLater(
+          events.repository.refund(refundId), throwsFormatException);
+      await expectLater(
+          events.repository
+              .requestRefund(orderId, [ownedTicketId], 'unknown', key: 'k'),
+          throwsFormatException);
+      await expectLater(
+          events.repository.requestRefund(
+              orderId, [ownedTicketId, ownedTicketId], 'test_reason_a',
+              key: 'k'),
+          throwsFormatException);
+      expect(events.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(
+          LiveEventsRepository(events.harness.account,
+                  refundReasonCodes: ['ok_code', 'Bad Code', 'ok_code'])
+              .refundReasonCodes,
+          ['ok_code']);
+    });
+  });
+
   group('flag and routes', () {
     late DesignCatalog catalog;
     setUpAll(() async => catalog = await DesignCatalog.load());
@@ -868,15 +1242,36 @@ void main() {
       expect(EventScreens.first, 145);
       expect(EventScreens.last, 171);
       for (final screen in {
-        145, 146, 147, 148, 149, 150, 151, 152, 153, 154,
-        158, 159, 160, 161, 162, 163, 164, 165, 167, 170, 171,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        167,
+        170,
+        171,
       }) {
         final route = ScreenRoute(screen);
         expect(route.valid && route.isEvents && !route.isBusiness, isTrue,
             reason: 'M-$screen');
       }
       expect(const ScreenRoute(144).isEvents, isFalse);
-      expect(const ScreenRoute(155).valid, isFalse);
+      expect(const ScreenRoute(157).valid, isFalse);
       expect(const ScreenRoute(166).valid, isFalse);
     });
 
@@ -885,7 +1280,7 @@ void main() {
       expect(EventsFeature.enabled, isFalse);
       final closed = AppDependencies.live('https://api.example.test/api/v1');
       expect(closed.liveEvents, isNull);
-      for (var screen = 145; screen <= 154; screen++) {
+      for (var screen = 145; screen <= 156; screen++) {
         expect(
             build(screen, closed, id: eventId), isA<EventsUnavailableScreen>(),
             reason: 'M-$screen');
@@ -909,8 +1304,11 @@ void main() {
       expect(build(151, open), isA<EventMyOrdersScreen>());
       expect(build(152, open, id: orderId), isA<EventOrderScreen>());
       expect(build(153, open), isA<EventMyTicketsScreen>());
-      expect(build(154, open, id: ownedTicketId),
-          isA<EventOwnedTicketScreen>());
+      expect(
+          build(154, open, id: ownedTicketId), isA<EventOwnedTicketScreen>());
+      expect(build(155, open, id: orderId), isA<EventRefundRequestScreen>());
+      expect(build(156, open, id: refundId), isA<EventRefundStatusScreen>());
+      expect(build(155, open), isA<EventDiscoverScreen>());
       // A screen about one thing without its id falls back to discovery.
       expect(build(147, open), isA<EventDiscoverScreen>());
     });

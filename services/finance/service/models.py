@@ -209,6 +209,102 @@ class PaymentFact(models.Model):
                                 name="fin_payment_fact_unpublished")]
 
 
+class Refund(models.Model):
+    """A sandbox refund of named tickets of one succeeded payment (issue 319; DEC-P2-27 O2; DEC-P2-24).
+
+    Its id is the Events refund request id (DOC-205 P2FinanceRefundRequest.refund_request_id), so the
+    `refund.settled` / `refund.failed` facts correlate to exactly one Events request. Every amount is Finance's own:
+    unit prices from the digest-bound pricing snapshot of this payment, bounded by this payment's split and by every
+    refund not failed. `organizer_payable_minor` reverses ticket proceeds payable, `platform_fee_minor` the platform
+    fee (kept on a buyer request, refunded once on an organizer cancellation). Only the sandbox simulator settles it,
+    and a settlement posts exactly one journal. The identifying and monetary columns never change and the state moves
+    only created -> settled or created -> failed (migration 0012)."""
+
+    class State(models.TextChoices):
+        CREATED = "created", "Created"
+        SETTLED = "settled", "Settled"
+        FAILED = "failed", "Failed"
+
+    class Kind(models.TextChoices):
+        BUYER_REQUEST = "buyer_request", "Buyer request"
+        EVENT_CANCELLATION = "event_cancellation", "Event cancellation"
+        DISPUTE = "dispute", "Dispute"
+
+    id = models.UUIDField(primary_key=True)
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
+    order_id = models.UUIDField()
+    kind = models.CharField(max_length=18, choices=Kind.choices)
+    reason_code = models.CharField(max_length=80)
+    policy_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    provider = models.CharField(max_length=16, default="sandbox")
+    currency = models.CharField(max_length=3)
+    amount_minor = models.BigIntegerField()
+    organizer_payable_minor = models.BigIntegerField()
+    platform_fee_minor = models.BigIntegerField()
+    state = models.CharField(max_length=7, choices=State.choices, default=State.CREATED)
+    version = models.PositiveIntegerField(default=1)
+    journal = models.OneToOneField(Journal, null=True, blank=True, on_delete=models.PROTECT, related_name="refund")
+    failure_class = models.CharField(max_length=80, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    settled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(state__in=["created", "settled", "failed"]), name="fin_refund_state"),
+            models.CheckConstraint(condition=Q(kind__in=["buyer_request", "event_cancellation", "dispute"]),
+                                   name="fin_refund_kind"),
+            models.CheckConstraint(condition=Q(provider="sandbox"), name="fin_refund_sandbox_only"),
+            models.CheckConstraint(
+                condition=Q(amount_minor__gt=0, organizer_payable_minor__gte=0, platform_fee_minor__gte=0,
+                            amount_minor=F("organizer_payable_minor") + F("platform_fee_minor")),
+                name="fin_refund_split"),
+            # O2: a buyer request never returns the platform fee; no owner decision returns it on a dispute either.
+            models.CheckConstraint(condition=~Q(kind__in=["buyer_request", "dispute"]) | Q(platform_fee_minor=0),
+                                   name="fin_refund_buyer_keeps_fee"),
+            models.CheckConstraint(condition=Q(state="settled", journal__isnull=False, settled_at__isnull=False)
+                                   | (~Q(state="settled") & Q(journal__isnull=True)), name="fin_refund_journal"),
+            models.CheckConstraint(condition=~Q(state="failed") | ~Q(failure_class=""), name="fin_refund_failure"),
+        ]
+        indexes = [models.Index(fields=["payment", "state"], name="fin_refund_payment_idx")]
+
+
+class RefundTicket(models.Model):
+    """A ticket a refund names, priced from the payment's snapshot. One refund not failed per ticket: `open` ends only
+    when its refund fails, so a later request may name the ticket again."""
+    id = models.BigAutoField(primary_key=True)
+    refund = models.ForeignKey(Refund, on_delete=models.PROTECT, related_name="tickets")
+    ticket_id = models.UUIDField()
+    ticket_type_id = models.UUIDField()
+    unit_price_minor = models.BigIntegerField()
+    open = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["ticket_id"], condition=Q(open=True), name="fin_refund_ticket_open_once"),
+            models.UniqueConstraint(fields=["refund", "ticket_id"], name="fin_refund_ticket_once"),
+            models.CheckConstraint(condition=Q(unit_price_minor__gte=0), name="fin_refund_ticket_price"),
+        ]
+
+
+class RefundFact(models.Model):
+    """The Finance outbox of refund outcomes for Events, like PaymentFact: written with the outcome, the aggregate is
+    the refund, and service/fact_publisher.py sends committed rows. Only `published_at` may ever change."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    type = models.CharField(max_length=64)
+    refund = models.ForeignKey(Refund, on_delete=models.PROTECT, related_name="facts")
+    aggregate_version = models.PositiveIntegerField()
+    occurred_at = models.DateTimeField()
+    data = models.JSONField()
+    payload_hash = models.CharField(max_length=64)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["refund", "aggregate_version"], name="fin_refund_fact_once")]
+        indexes = [models.Index(fields=["occurred_at", "aggregate_version"], condition=Q(published_at__isnull=True),
+                                name="fin_refund_fact_unpublished")]
+
+
 class PaymentProviderSubmission(models.Model):
     """Append-only proof of the deterministic request sent through one approved payment adapter."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -591,4 +687,137 @@ class AllocationLine(models.Model):
                                                adjustment_minor__lte=1,
                                                amount_minor=F("floor_minor") + F("adjustment_minor")),
                                    name="fin_allocation_line_sum"),
+        ]
+
+
+# ---- DEC-P2-30 P6 and P7 (#314): Finance authority grants and period close -------------------------------------------
+# Every table below is insert-only for the runtime role (infra/postgres/schema_isolation.sql grants Finance SELECT and
+# INSERT only, unless a column is named there) and append-only in the database itself (migration 0013). A grant's
+# history is therefore its rows: a change request, one decision, and the grant or revocation the decision created.
+FINANCE_GRANTS = ("fin_preparer", "fin_approver", "fin_releaser", "fin_reconciler", "fin_policy_author",
+                  "fin_policy_approver", "fin_auditor", "fin_fraud")
+GRANT_ENVIRONMENTS = ("sandbox",)  # DR-FIN-07: sandbox and live books stay separate; no live grant can exist yet
+
+
+class FinanceGrantChange(models.Model):
+    """A request by one administrator to grant or revoke one Finance grant (DR-FIN-06, DR-FIN-41; DEC-P2-30 P6).
+
+    It has no effect until a second, different administrator decides it (FinanceGrantDecision). The requester can
+    never be the grant's subject (no self-grant). `request_digest` binds the decision to this exact content."""
+
+    class Action(models.TextChoices):
+        GRANT = "grant", "Grant"
+        REVOKE = "revoke", "Revoke"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    action = models.CharField(max_length=6, choices=Action.choices)
+    account_id = models.UUIDField()
+    grant = models.CharField(max_length=24)
+    environment = models.CharField(max_length=8, default="sandbox")
+    reason_code = models.CharField(max_length=64)
+    requested_by = models.UUIDField()
+    request_digest = models.CharField(max_length=64)
+    requested_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(action__in=["grant", "revoke"]), name="fin_grant_change_action"),
+            models.CheckConstraint(condition=Q(grant__in=FINANCE_GRANTS), name="fin_grant_change_grant"),
+            models.CheckConstraint(condition=Q(environment__in=GRANT_ENVIRONMENTS), name="fin_grant_change_sandbox"),
+            models.CheckConstraint(condition=~Q(requested_by=F("account_id")), name="fin_grant_change_not_self"),
+        ]
+        indexes = [models.Index(fields=["account_id", "grant", "environment"], name="fin_grant_change_subject_idx")]
+
+
+class FinanceGrantDecision(models.Model):
+    """The one decision on a grant change, by a second administrator. The requester and subject are copied from the
+    change so the database itself refuses a decision by either of them (two administrators, no self-approval)."""
+
+    class Outcome(models.TextChoices):
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    change = models.OneToOneField(FinanceGrantChange, primary_key=True, on_delete=models.PROTECT,
+                                  related_name="decision")
+    outcome = models.CharField(max_length=8, choices=Outcome.choices)
+    requested_by = models.UUIDField()
+    account_id = models.UUIDField()
+    decided_by = models.UUIDField()
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(outcome__in=["approved", "rejected"]), name="fin_grant_decision_outcome"),
+            models.CheckConstraint(condition=~Q(decided_by=F("requested_by")) & ~Q(decided_by=F("account_id")),
+                                   name="fin_grant_decision_second_administrator"),
+        ]
+
+
+class FinanceGrant(models.Model):
+    """One Finance grant held by one named account in one book environment, created by an approved grant change.
+    It is active until a FinanceGrantRevocation names it; a later re-grant is a new row."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account_id = models.UUIDField()
+    grant = models.CharField(max_length=24)
+    environment = models.CharField(max_length=8, default="sandbox")
+    change = models.OneToOneField(FinanceGrantChange, on_delete=models.PROTECT, related_name="granted")
+    granted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(grant__in=FINANCE_GRANTS), name="fin_grant_grant"),
+            models.CheckConstraint(condition=Q(environment__in=GRANT_ENVIRONMENTS), name="fin_grant_sandbox"),
+        ]
+        indexes = [models.Index(fields=["account_id", "environment"], name="fin_grant_account_idx")]
+
+
+class FinanceGrantRevocation(models.Model):
+    """Ends one grant, from an approved revoke change. A grant is revoked at most once."""
+    grant = models.OneToOneField(FinanceGrant, primary_key=True, on_delete=models.PROTECT, related_name="revocation")
+    change = models.OneToOneField(FinanceGrantChange, on_delete=models.PROTECT, related_name="revoked")
+    revoked_at = models.DateTimeField(default=timezone.now)
+
+
+class PeriodCloseRequest(models.Model):
+    """A `fin_preparer`'s request to close one period (DR-FIN-13; DEC-P2-30 P7). Moves the period open -> closing."""
+    period = models.OneToOneField(Period, primary_key=True, on_delete=models.PROTECT, related_name="close_request")
+    requested_by = models.UUIDField()
+    requested_at = models.DateTimeField(default=timezone.now)
+
+
+class PeriodCloseApproval(models.Model):
+    """A different `fin_approver`'s approval of the close (DEC-P2-30 P7). Moves the period closing -> closed, once.
+    The requester is copied so the database refuses an approval by the same person."""
+    period = models.OneToOneField(Period, primary_key=True, on_delete=models.PROTECT, related_name="close_approval")
+    requested_by = models.UUIDField()
+    approved_by = models.UUIDField()
+    approved_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=~Q(approved_by=F("requested_by")),
+                                              name="fin_period_close_two_people")]
+
+
+FINANCE_AUTHORITY_AUDIT_KINDS = ("grant_change_requested", "grant_change_approved", "grant_change_rejected",
+                                 "grant_list_read", "period_close_requested", "period_close_approved",
+                                 "period_list_read")
+
+
+class FinanceAuthorityAudit(models.Model):
+    """Append-only evidence of every grant change, period close and staff read, written in the same transaction as the
+    effect. Identifiers and a digest only: no amounts, no personal data."""
+    id = models.BigAutoField(primary_key=True)
+    kind = models.CharField(max_length=32)
+    actor_id = models.UUIDField()
+    subject_type = models.CharField(max_length=16)
+    subject_id = models.UUIDField(null=True, blank=True)
+    account_id = models.UUIDField(null=True, blank=True)
+    detail_digest = models.CharField(max_length=64, blank=True, default="")
+    occurred_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=FINANCE_AUTHORITY_AUDIT_KINDS), name="fin_authority_audit_kind"),
+            models.CheckConstraint(condition=Q(subject_type__in=["grant_change", "grant", "period", "book"]),
+                                   name="fin_authority_audit_subject"),
         ]

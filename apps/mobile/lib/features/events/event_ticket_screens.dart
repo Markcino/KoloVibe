@@ -118,8 +118,7 @@ class _EventMyTicketsScreenState extends State<EventMyTicketsScreen> {
             ? const LiveStateView.loading()
             : _error != null
                 ? LiveStateView.failure(_error!,
-                    onRetry: _load,
-                    onSignIn: () => openEvents(context, 4))
+                    onRetry: _load, onSignIn: () => openEvents(context, 4))
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     children: [
@@ -148,8 +147,7 @@ class _EventMyTicketsScreenState extends State<EventMyTicketsScreen> {
                       if (_moreFailed)
                         KoloInlineState(
                           title: 'Could not load more',
-                          message:
-                              'Check your connection, then try again.',
+                          message: 'Check your connection, then try again.',
                           icon: Icons.error_outline,
                           actionLabel: 'Try again',
                           onAction: () => _load(more: true),
@@ -166,8 +164,9 @@ class _EventMyTicketsScreenState extends State<EventMyTicketsScreen> {
       );
 }
 
-/// M-154 partial: owner-only ticket information. This screen does not request or display a QR credential.
-class EventOwnedTicketScreen extends StatelessWidget {
+/// M-154 partial: owner-only ticket information and "Get a new code" (credential reissue, issue 320). This screen
+/// neither requests nor displays a QR credential, so nothing is cached: a reissue answers the ticket, never the code.
+class EventOwnedTicketScreen extends StatefulWidget {
   const EventOwnedTicketScreen(
       {super.key,
       required this.repository,
@@ -177,30 +176,107 @@ class EventOwnedTicketScreen extends StatelessWidget {
   final DesignCatalog catalog;
   final String ticketId;
 
+  @override
+  State<EventOwnedTicketScreen> createState() => _EventOwnedTicketScreenState();
+}
+
+class _EventOwnedTicketScreenState extends State<EventOwnedTicketScreen> {
+  final _reissue = AttemptKey();
+  bool _busy = false, _reissued = false;
+  Object? _error;
+
   Future<({OwnedTicket ticket, String owner})> _load() async {
-    final ticket = await repository.ticket(ticketId);
-    final owner = repository.account.signedInAccountId;
+    final ticket = await widget.repository.ticket(widget.ticketId);
+    final owner = widget.repository.account.signedInAccountId;
     if (owner == null) throw _expired;
     return (ticket: ticket, owner: owner);
+  }
+
+  Future<void> _getNewCode(
+      OwnedTicket ticket, String owner, VoidCallback reload) async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Get a new code?'),
+        content: const Text(
+            'Your current ticket code stops working at once, including any copy or screenshot of it. Use this if someone else may have your code.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep current code')),
+          FilledButton(
+              key: const ValueKey('event-reissue-confirm'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Get a new code')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (widget.repository.account.signedInAccountId != owner) {
+      setState(() => _error = _expired);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _reissued = false;
+    });
+    try {
+      await widget.repository.reissueCredential(ticket.id, ticket.version,
+          key: _reissue.forContent('${ticket.id}:${ticket.version}'));
+      if (!mounted) return;
+      _reissue.reset();
+      setState(() {
+        _busy = false;
+        _reissued = true;
+      });
+      reload();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      // A stale version or a ticket that changed: show what the ticket is now.
+      if (error is ApiFailure && error.status == 409) {
+        _reissue.reset();
+        reload();
+      }
+    }
+  }
+
+  String _reissueFailure(Object error) {
+    if (error is ApiFailure &&
+        error.status == 409 &&
+        error.code != 'ticket_not_valid') {
+      return 'This ticket changed since you opened it, so it has been refreshed. Try again if you still need a new code.';
+    }
+    if (error is ApiFailure && error.status == 503) {
+      return 'New ticket codes are not available right now. Try again later.';
+    }
+    return eventFailureText(error);
   }
 
   @override
   Widget build(BuildContext context) => EventPage(
         screen: EventScreens.ticket,
-        catalog: catalog,
+        catalog: widget.catalog,
         heading: 'Ticket detail',
         scroll: false,
         child: BusinessLoader<({OwnedTicket ticket, String owner})>(
           load: _load,
           onSignIn: () => signInForEvents(context, EventScreens.ticket,
-              entityId: ticketId),
+              entityId: widget.ticketId),
           builder: (context, result, reload) {
-            if (repository.account.signedInAccountId != result.owner) {
+            if (widget.repository.account.signedInAccountId != result.owner) {
               return LiveStateView.failure(_expired,
-                  onSignIn: () => signInForEvents(
-                      context, EventScreens.ticket, entityId: ticketId));
+                  onSignIn: () => signInForEvents(context, EventScreens.ticket,
+                      entityId: widget.ticketId));
             }
             final ticket = result.ticket;
+            final issued = ticket.state == OwnedTicketState.issued;
+            final error = _error;
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
@@ -213,6 +289,48 @@ class EventOwnedTicketScreen extends StatelessWidget {
                   message: 'The app cannot show a ticket QR code yet.',
                   icon: Icons.qr_code_2,
                 ),
+                if (_reissued)
+                  const KoloNote(
+                    title: 'New code ready',
+                    message:
+                        'Your earlier ticket codes no longer work. Only the new code admits you.',
+                    tone: KoloNoteTone.success,
+                  ),
+                if (issued) ...[
+                  const SizedBox(height: 12),
+                  Semantics(
+                    hint: 'Your current ticket code stops working',
+                    child: OutlinedButton(
+                      key: const ValueKey('event-reissue'),
+                      onPressed: _busy
+                          ? null
+                          : () => _getNewCode(ticket, result.owner, reload),
+                      child: Text(_busy ? 'Working…' : 'Get a new code'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    key: const ValueKey('event-ticket-refund'),
+                    onPressed: () => openEvents(
+                        context, EventScreens.refundRequest,
+                        entityId: ticket.orderId),
+                    child: const Text('Request a refund'),
+                  ),
+                ],
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: KoloInlineState(
+                      title: 'Not done',
+                      message: _reissueFailure(error),
+                      icon: Icons.error_outline,
+                      actionLabel: needsSignIn(error) ? 'Sign in' : null,
+                      onAction: needsSignIn(error)
+                          ? () => signInForEvents(context, EventScreens.ticket,
+                              entityId: widget.ticketId)
+                          : null,
+                    ),
+                  ),
               ],
             );
           },

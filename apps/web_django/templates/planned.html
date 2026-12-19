@@ -1,0 +1,18 @@
+{% extends 'base_admin.html' %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="supporting-text">{{ summary }}</p></div></div>
+<section class="panel"><div class="empty-state">{% include 'icon.html' with name='shield' %}<h2>Not available yet</h2><p>This page shows no data and makes no request: the service that owns it has no staff read route yet. It opens once the operations below are built, reviewed and switched on.</p></div></section>
+{% if links %}<section class="panel"><h2>Related pages</h2><ul>{% for name, label in links %}<li><a href="{% url name %}">{{ label }}</a></li>{% endfor %}</ul></section>{% endif %}
+{% if operations %}<div class="table-scroll" role="region" aria-label="Planned operations" tabindex="0">
+<table><caption>Contract operations this page waits for (DOC-205)</caption>
+<thead><tr><th scope="col">Operation</th><th scope="col">Contract ID</th><th scope="col">Needs</th><th scope="col">Status</th></tr></thead>
+<tbody>{% for operation in operations %}<tr>
+<td data-label="Operation"><code>{{ operation.method }} {{ operation.path }}</code></td>
+<td data-label="Contract ID"><code>{{ operation.operation_id }}</code></td>
+<td data-label="Needs">MFA and {{ operation.grants }}</td>
+<td data-label="Status"><span class="status-chip">{% if operation.built %}Built, cannot succeed yet{% else %}Planned, not built{% endif %}</span></td>
+</tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+<section class="panel"><h2>What is missing</h2><ul>{% for gap in gaps %}<li>{{ gap }}</li>{% endfor %}</ul></section>
+{% endblock %}

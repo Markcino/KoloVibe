@@ -64,6 +64,8 @@ MATRIX = {
     # #322 A5: the decision's own account only (checked with its MAC inside, 404 or a silent 204 otherwise).
     "ad_impression": (("viewer", "creator"), False, None, None),
     "ad_click": (("viewer", "creator"), False, None, None),
+    # DEC-P2-30 P3: staff set a campaign's CPM rate (administrator, or an ad_billing grant), with step-up.
+    "campaign_rate_set": (("moderator", "administrator"), True, None, "p2_post_admin_campaigns_id_rate"),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

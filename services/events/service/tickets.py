@@ -25,7 +25,7 @@ from . import authz, credentials, policy, security_audit, step_up
 from .api import Result, operation
 from .drafts import ORGANIZER, _event, _writable
 from .errors import ApiError, conflict, invalid, not_found
-from .models import (CheckinAssignment, CheckinAttempt, Event, EventRevision, EventsGrant, Order, Organizer,
+from .models import (CheckinAssignment, CheckinAttempt, Event, EventRevision, Order, Organizer,
                      RefundRequest, RefundRequestTicket, Ticket, TicketRevocation)
 from .ticketing import _page
 from .validation import PAGE, code_text, instant, parse, uuid_text, version
@@ -138,6 +138,25 @@ def ticket_credential_reissue(ctx, data):
     return Result(202, ticket_view(ticket))
 
 
+# ---- staff: the ticket a revocation names --------------------------------------------------------------------------
+@operation("ticket_staff_get", roles=authz.STAFF, mfa=True, verified_email=True, budget="review")
+def ticket_staff_get(ctx, data):
+    """One ticket for staff (DOC-205 p2_get_admin_tickets_id): the `version` a revocation must name.
+
+    The same entitlement as revocation (an active `fraud_review` grant covering the ticket's organizer, never a current
+    or past member of it); anyone else gets the same 404 as an unknown id. The projection is the buyer's ticket view:
+    no buyer identity and no credential. Every read leaves Audit evidence."""
+    fields = parse(data, {"ticket_id": (uuid_text, True)})
+    ticket = Ticket.objects.select_related("event").filter(pk=fields["ticket_id"]).first()
+    if ticket is None or not authz.may_review(ctx.actor_id, EventsGrant.Kind.FRAUD_REVIEW,
+                                              ticket.event.organizer_id):
+        raise not_found()
+    view = ticket_view(ticket)
+    with transaction.atomic():
+        security_audit.record("events.ticket_case_read", ctx.actor_id, "organizer", ticket.event.organizer_id)
+    return Result(200, view)
+
+
 # ---- staff: revocation ----------------------------------------------------------------------------------------------
 @operation("ticket_revoke", roles=authz.STAFF, mfa=True, verified_email=True, idempotent=True, budget="admin")
 def ticket_revoke(ctx, data):
@@ -146,16 +165,18 @@ def ticket_revoke(ctx, data):
     Staff only, MFA and step-up, with an active `fraud_review` grant covering the ticket's organizer and no current
     or past membership of it; anyone else gets 404. Only an issued ticket can be revoked: admission already happened,
     and a refunded or revoked ticket is already final. The reason code comes from the staff enforcement vocabulary
-    (DR-EV-13). Revocation starts no refund: a refund is a separate, reviewed request (issue 319)."""
+    (DR-EV-13). Revocation starts no refund: a refund is a separate, reviewed request (issue 319). DEC-P2-30 P5:
+    organizers never revoke a single ticket (they refund buyers by cancelling the event); the policy must say so,
+    and name `fraud_review` as the only staff grant, or every revocation answers 503."""
     fields = parse(data, {"ticket_id": (uuid_text, True), "version": (version, True),
                           "reason_code": (code_text, True)})
     if fields["reason_code"] not in policy.vocabulary("enforcement_reason_codes"):
         raise invalid()
+    grant = policy.ticket_revocation_grant()  # DEC-P2-30 P5: fraud_review staff only, never an organizer
     step_up.require(ctx, "p2_post_admin_tickets_id_revoke", fields["ticket_id"], data)
     with transaction.atomic():
         ticket = Ticket.objects.select_for_update().select_related("event").filter(pk=fields["ticket_id"]).first()
-        if ticket is None or not authz.may_review(ctx.actor_id, EventsGrant.Kind.FRAUD_REVIEW,
-                                                  ticket.event.organizer_id):
+        if ticket is None or not authz.may_review(ctx.actor_id, grant, ticket.event.organizer_id):
             raise not_found()
         if ticket.version != fields["version"]:
             raise conflict("stale_version", "The ticket changed; reload and retry")

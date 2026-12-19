@@ -207,6 +207,8 @@ Source: `apps/mobile/lib/features/events/event_screens.dart`.
 | M-152 | order |
 | M-153 | myTickets |
 | M-154 | ticket |
+| M-155 | refundRequest |
+| M-156 | refundStatus |
 | M-158 | myOrganizers |
 | M-159 | registerOrganizer |
 | M-160 | organizerVerification |
