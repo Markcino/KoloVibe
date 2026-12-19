@@ -131,6 +131,10 @@ The owner approved the Figma parity recommendations D-1 to D-10 ([DEC-P2-28](Own
 
 The owner chose the OD-08 logging and alerting destinations ([DEC-P2-29](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-29--logging-and-alerting-destinations-for-staging-and-production-od-08)): AWS CloudWatch with SNS email for staging, and Grafana Cloud Free for production, which will not run on AWS. Production log shipping stays off until privacy counsel confirms the transfer under #136. Nothing is connected; #145 stays open.
 
+### Owner decisions DEC-P2-30 (13 December 2026)
+
+The owner approved the C2 sandbox values P1 to P7 ([DEC-P2-30](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-30--owner-approval-of-the-c2-sandbox-values-p1-to-p7)): ad decision lifetime, invalid-traffic limits and CPM pricing basis (#322); refund, review and dispute vocabularies and staff-only ticket revocation (#319, #320); Finance controls, grants, periods and creator eligibility (#314, #317). They sit in the `dec_p2_30` block of the provisional policy until each implementation PR moves them into live keys with tests. No live-money gate changes.
+
 ### Phase register
 
 | Phase | Started at | Ended at | Verdict | Completion report | Next phase authorized |

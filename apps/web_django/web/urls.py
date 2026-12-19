@@ -10,7 +10,7 @@ from . import business_views
 from . import creator_views
 from . import edit_views
 from . import restriction_views
-from . import privacy_views, rights_holder_views, event_replay_views, comment_views, photo_views
+from . import privacy_views, rights_holder_views, event_replay_views, comment_views, photo_views, planned_views
 
 handler400 = views.error_400
 handler403 = views.error_403
@@ -51,6 +51,13 @@ urlpatterns = [
     path("admin/", views.dashboard, name="dashboard"),
     path("admin/moderation/previews/<uuid:preview_id>/", views.reviewer_preview, name="reviewer-preview"),
     path("admin/fraud/", views.fraud_holds, name="fraud"),
+    # C2 Finance console (#317): read-only, administrator only, "not available" until Finance has staff read routes.
+    path("admin/finance/", planned_views.planned, {"page": "finance"}, name="finance"),
+    path("admin/finance/journals/", planned_views.planned, {"page": "finance-journals"}, name="finance-journals"),
+    path("admin/finance/allocation-runs/", planned_views.planned, {"page": "finance-allocation-runs"},
+         name="finance-allocation-runs"),
+    path("admin/finance/reconciliation/", planned_views.planned, {"page": "finance-reconciliation"},
+         name="finance-reconciliation"),
     path("admin/points/", views.points, name="points"),
     path("admin/audit/", views.audit, name="audit"),
     path("admin/account/", views.account, name="account"),
