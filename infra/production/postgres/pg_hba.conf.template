@@ -1,0 +1,21 @@
+# KoloVibe production pg_hba.conf. PREPARED, NOT PROVEN. First match wins; anything not listed is refused.
+# TLS only (hostssl), SCRAM-SHA-256 only, one line per approved login and source. No `trust`, no `password`, no `md5`.
+# ${SWARM_NODE_PRIVATE_CIDR}: the verified private node network the db-relay connects from (each node's egress SNATs
+# to its private address). ${PG_STANDBY_PRIVATE_ADDRESS}: the standby, for replication only.
+
+# TYPE      DATABASE        USER                         ADDRESS                                METHOD
+local       all             postgres                                                            peer
+local       all             all                                                                 reject
+
+# Physical replication: the standby only, with its own login.
+hostssl     replication     kolovibe_replicator          ${PG_STANDBY_PRIVATE_ADDRESS}/32       scram-sha-256
+hostssl     replication     kolovibe_replicator          ${PG_PRIMARY_PRIVATE_ADDRESS}/32       scram-sha-256
+
+# Application runtime and migration logins: the production database only, from the private node network only.
+hostssl     ${PROD_DB_NAME} /kolovibe_[a-z]+_app$         ${SWARM_NODE_PRIVATE_CIDR}             scram-sha-256
+hostssl     ${PROD_DB_NAME} /kolovibe_[a-z]+_migrator$    ${SWARM_NODE_PRIVATE_CIDR}             scram-sha-256
+hostssl     ${PROD_DB_NAME} kolovibe_web_app              ${SWARM_NODE_PRIVATE_CIDR}             scram-sha-256
+
+# Everything else, including any non-TLS attempt, is refused explicitly.
+host        all             all                          0.0.0.0/0                              reject
+host        all             all                          ::/0                                   reject

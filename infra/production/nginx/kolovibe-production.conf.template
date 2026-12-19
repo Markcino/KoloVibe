@@ -1,0 +1,124 @@
+# KoloVibe production host Nginx (managers labelled kolovibe.ingress=true). PREPARED, NOT PROVEN.
+# Rendered by scripts/ops/render_production_templates.py: only dollar-brace UPPER_CASE owner inputs are substituted; Nginx's
+# own lower-case variables ($remote_addr, ...) are left alone. Install as /etc/nginx/conf.d/kolovibe.conf (0644 root),
+# then `nginx -t` before any owner-approved reload.
+#
+# Derived from infra/nginx/vm1-kolovibe-staging.conf and staging.conf.template (D12-001, T10_81, T10_87):
+# * every vhost listens on loopback only; the one peer is the local cloudflared connector, so CF-Connecting-IP is
+#   believed from 127.0.0.1 only and then overwritten towards the Gateway;
+# * no Django port is published: Gateway and console are reached through the edge-bridge Unix sockets;
+# * the upstream certificate is verified against the internal CA with the exact service name;
+# * supplied proxy and Cloudflare Access credential headers are discarded; access logs stay off (no tokens in logs).
+
+limit_req_zone $binary_remote_addr zone=kolovibe_api_rate:10m rate=${EDGE_API_RATE_PER_SECOND}r/s;
+limit_req_zone $binary_remote_addr zone=kolovibe_console_rate:10m rate=${EDGE_CONSOLE_RATE_PER_SECOND}r/s;
+limit_conn_zone $binary_remote_addr zone=kolovibe_edge_conn:10m;
+
+upstream kolovibe_private_gateway {
+    server unix:/srv/kolovibe-edge/run/gateway.sock;
+}
+
+upstream kolovibe_private_web {
+    server unix:/srv/kolovibe-edge/run/web.sock;
+}
+
+server_tokens off;
+
+# Unknown host names are refused without a response.
+server {
+    listen 127.0.0.1:80 default_server;
+    server_name _;
+    return 444;
+}
+
+# Mobile API (ordinary users, creators, organizers, advertisers, businesses). No public website is served.
+server {
+    listen 127.0.0.1:80;
+    server_name ${PROD_API_HOSTNAME};
+    set_real_ip_from 127.0.0.1;
+    real_ip_header CF-Connecting-IP;
+    real_ip_recursive off;
+    limit_req zone=kolovibe_api_rate burst=${EDGE_API_BURST} nodelay;
+    limit_conn kolovibe_edge_conn ${EDGE_MAX_CONNECTIONS_PER_CLIENT};
+    limit_req_status 429;
+    limit_conn_status 429;
+    # Media bytes go straight to R2 through signed URLs, so API bodies stay small.
+    client_max_body_size ${EDGE_API_MAX_BODY};
+    access_log off;
+    error_log /var/log/nginx/kolovibe-error.log warn;
+
+    location ~ ^/(api/|health/(live|ready)$) {
+        proxy_pass https://kolovibe_private_gateway;
+        proxy_http_version 1.1;
+        proxy_ssl_trusted_certificate /etc/nginx/kolovibe/internal-ca.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 2;
+        proxy_ssl_name gateway;
+        proxy_ssl_server_name on;
+        proxy_ssl_protocols TLSv1.2 TLSv1.3;
+
+        proxy_set_header Host ${PROD_API_HOSTNAME};
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Proto "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header Forwarded "";
+        # The Gateway trusts only this header (KOLOVIBE_TRUSTED_CLIENT_IP_HEADER): always overwrite it.
+        proxy_set_header CF-Connecting-IP $remote_addr;
+        proxy_set_header True-Client-IP "";
+        proxy_set_header X-Real-IP "";
+        proxy_set_header CF-Access-Client-Id "";
+        proxy_set_header CF-Access-Client-Secret "";
+
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        proxy_redirect off;
+        add_header Cache-Control "no-store" always;
+    }
+    location / { return 404; }
+}
+
+# Privileged administrator and moderator console. Cloudflare Access in front of this hostname is an owner
+# configuration (named staff only); Nginx is not the identity check, the console's own MFA is.
+server {
+    listen 127.0.0.1:80;
+    server_name ${PROD_CONSOLE_HOSTNAME};
+    set_real_ip_from 127.0.0.1;
+    real_ip_header CF-Connecting-IP;
+    real_ip_recursive off;
+    limit_req zone=kolovibe_console_rate burst=${EDGE_CONSOLE_BURST} nodelay;
+    limit_conn kolovibe_edge_conn ${EDGE_MAX_CONNECTIONS_PER_CLIENT};
+    limit_req_status 429;
+    limit_conn_status 429;
+    client_max_body_size ${EDGE_CONSOLE_MAX_BODY};
+    access_log off;
+    error_log /var/log/nginx/kolovibe-console-error.log warn;
+
+    location / {
+        proxy_pass https://kolovibe_private_web;
+        proxy_http_version 1.1;
+        proxy_ssl_trusted_certificate /etc/nginx/kolovibe/internal-ca.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 2;
+        proxy_ssl_name web;
+        proxy_ssl_server_name on;
+        proxy_ssl_protocols TLSv1.2 TLSv1.3;
+
+        proxy_set_header Host ${PROD_CONSOLE_HOSTNAME};
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header Forwarded "";
+        proxy_set_header CF-Connecting-IP $remote_addr;
+        proxy_set_header True-Client-IP "";
+        proxy_set_header X-Real-IP "";
+        proxy_set_header CF-Access-Client-Id "";
+        proxy_set_header CF-Access-Client-Secret "";
+
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        proxy_redirect off;
+        add_header Cache-Control "no-store" always;
+    }
+}

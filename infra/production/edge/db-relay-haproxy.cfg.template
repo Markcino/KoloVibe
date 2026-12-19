@@ -1,0 +1,21 @@
+# db-relay: the only route from the internal data overlay to host PostgreSQL. PREPARED, NOT PROVEN.
+# TCP passthrough; libpq still verifies the server certificate end to end (sslmode=verify-full, SAN kolovibe-db).
+# Exactly one backend: the CURRENT primary. Failover changes this file under change control (a new config version),
+# never by listing both nodes: two writable targets would allow a split brain (architecture section 7).
+global
+    log stdout format raw local0
+    maxconn ${DB_RELAY_MAX_CONNECTIONS}
+
+defaults
+    mode tcp
+    log global
+    timeout connect 5s
+    timeout client 30m
+    timeout server 30m
+
+frontend postgres
+    bind :5432
+    default_backend postgres_primary
+
+backend postgres_primary
+    server primary ${PG_PRIMARY_PRIVATE_ADDRESS}:5432 check inter 5s fall 3 rise 2

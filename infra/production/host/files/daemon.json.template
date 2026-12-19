@@ -1,0 +1,14 @@
+{
+  "icc": false,
+  "no-new-privileges": true,
+  "userland-proxy": false,
+  "live-restore": false,
+  "iptables": true,
+  "ip6tables": true,
+  "experimental": false,
+  "log-driver": "local",
+  "log-opts": {"max-size": "${DOCKER_LOG_MAX_SIZE}", "max-file": "${DOCKER_LOG_MAX_FILES}"},
+  "default-ulimits": {"nofile": {"Name": "nofile", "Soft": ${DOCKER_NOFILE_SOFT}, "Hard": ${DOCKER_NOFILE_HARD}}},
+  "default-address-pools": [{"base": "${DOCKER_LOCAL_ADDRESS_POOL}", "size": 24}],
+  "features": {"buildkit": false}
+}
