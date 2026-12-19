@@ -1035,7 +1035,7 @@ void main() {
       expect(const ScreenRoute(154).isEvents, isTrue);
       expect(const ScreenRoute(153).isNotifications, isFalse);
       expect(const ScreenRoute(154).isNotifications, isFalse);
-      expect(const ScreenRoute(155).valid, isFalse);
+      expect(const ScreenRoute(157).valid, isFalse);
       expect(const ScreenRoute(86).isNotifications, isFalse);
     });
 

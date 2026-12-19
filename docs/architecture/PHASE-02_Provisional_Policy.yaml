@@ -50,10 +50,16 @@ finance:
   separate_currency_pools: true
   ticket_face_value_creator_shareable: false
   eligible_revenue: recognized, collected and reconciled only; unverified revenue is never allocated
-  points_role: immutable non-cash allocation weights only
+  points_role: non-cash; never money and never the creator-pool allocation basis (DEC-P2-27 O11)
   journal: append-only; corrections by reversal and correction runs
   independent_accounting_review_required_before_implementation: true
-  rounding_mode: null
+  rounding_mode: half_even
+  allocation_basis: finalized_qualified_views_per_creator
+  creator_shareable_source_classes: [network_advertising, direct_advertising, sponsorship]
+  allocation_hold_days: 30
+  statements: in_app_only
+  creator_pool_values_reference: DEC-P2-27 O11 sandbox values (issue 314); production values require the independent
+    accounting review (EA-01)
   tax_policy: null
   fx_source_and_rate: null
   reserve_policy: null
@@ -77,6 +83,12 @@ events:
   checkin_closes_minutes_after_end: 120
   ticket_key_rotation_days: 90
   ticket_retired_key_verifies_days_after_last_signed_event: 7
+  # DEC-P2-27 O2 (12 December 2026; DR-EV-25 to DR-EV-27, issue 319): moved with services/events/service/refunds.py.
+  # The second-approver amounts are starting values, in minor units (USD 100.00, LRD 20,000.00).
+  refund_until_minimum_hours_before_start: 24
+  refund_second_approver_above_minor:
+    USD: 10000
+    LRD: 2000000
 advertising:
   mode: test
   formats:
@@ -107,6 +119,12 @@ advertising:
     consent: opt_in_per_purpose_no_ads_without_consent
     placements: {}
     decision_ttl_seconds: null
+  # DR-AD-34 rate thresholds (issue 322). AD-Policies section 4 proposes 30 impressions and 5 clicks per account per
+  # hour as starting values, but DEC-P2-27 does not record numbers, so they stay null: every otherwise valid event is
+  # held for review and none becomes billable until the owner records them.
+  invalid_traffic:
+    max_impressions_per_account_hour: null
+    max_clicks_per_account_hour: null
   personalization: applicable eligibility and consent; initial existing no-IDFA configuration
     preserved
   purchase_channel: staff-mediated invoicing design; store/legal confirmation required;
@@ -245,7 +263,8 @@ dec_p2_27:
   decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-27, 12 December 2026)
   status: Owner-approved values, not yet in live keys unless noted; each implementation PR moves the values it uses
     into the live keys above, with tests. Moved so far - shared_images (O7, issue 384); advertising.delivery
-    (O4 and O5, issue 322). Values marked starting are
+    (O4 and O5, issue 322); finance_sandbox (O11, issue 314) into finance.rounding_mode, allocation_basis,
+    creator_shareable_source_classes, allocation_hold_days and statements. Values marked starting are
     confirmed against staging measurements before production.
   production_enforcement: false
   release_scope:

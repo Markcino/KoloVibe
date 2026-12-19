@@ -216,3 +216,50 @@ class EventsGatewayTests(SimpleTestCase):
     def test_unsupported_methods_answer_json_405(self):
         response = self.call({"GET": "advertiser_get"}, method="PUT")
         self.assertEqual((response.status_code, response["Allow"]), (405, "GET"))
+
+
+class AdDecisionGatewayTests(SimpleTestCase):
+    """#322 A4: the sponsored-item decision route, behind the closed `ad_delivery` capability."""
+
+    def call(self, body, **ids):
+        request = RequestFactory().post("/api/v1/x", json.dumps(body), content_type="application/json")
+        return events_endpoint(request, {"POST": "ad_decision"}, **ids)
+
+    @override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset({"advertiser_accounts",
+                                                                              "advertising_admin"}))
+    def test_staging_never_routes_the_decision(self):
+        routed = {name for pattern in event_routes.patterns() for name in pattern.default_args["operations"].values()}
+        self.assertNotIn("ad_decision", routed)
+
+    @override_settings(ENVIRONMENT="local", LOCAL_ADVERTISING_ENABLED=False)
+    def test_the_local_flag_is_closed_by_default(self):
+        self.assertEqual(event_routes.patterns(), [])
+
+    @override_settings(ENVIRONMENT="local", LOCAL_ADVERTISING_ENABLED=True)
+    def test_the_route_names_the_placement(self):
+        decision = [p for p in event_routes.patterns() if p.default_args["operations"] == {"POST": "ad_decision"}]
+        self.assertEqual([str(p.pattern) for p in decision], ["api/v1/ad-placements/<uuid:placement_id>/decision"])
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(ACTOR, "viewer"))
+    def test_the_actor_is_the_session_and_a_collapsed_slot_passes_through(self, actor, peer):
+        placement = uuid4()
+        body = {"consent_version": 1, "format": "native", "organic_position": 4}
+        peer.return_value = Response(b"", status=204)
+        response = self.call(body, placement_id=placement)
+        self.assertEqual(response.status_code, 204)
+        self.assertIs(actor.call_args.kwargs["require_verified_email"], True)
+        self.assertEqual(peer.call_args.args[:2], ("advertising", "/internal/advertising/ad_decision"))
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual(envelope["actor_id"], ACTOR)
+        self.assertEqual(envelope["data"], {**body, "placement_id": str(placement)})
+        self.assertNotIn("consent", json.dumps(envelope).replace("consent_version", ""))
+        peer.reset_mock()
+        # The client cannot name another placement in the body (Advertising refuses any other unknown field).
+        self.assertEqual(self.call({**body, "placement_id": str(uuid4())}, placement_id=placement).status_code, 400)
+        peer.assert_not_called()
+
+    @patch("service.business.signed_internal_request")
+    def test_anonymous_never_reaches_advertising(self, peer):
+        self.assertEqual(self.call({}, placement_id=uuid4()).status_code, 401)
+        peer.assert_not_called()

@@ -23,9 +23,11 @@ from .delivery_policy import TransientError, consumer_task_base
 QUEUE = "kolovibe.events"
 TASK = "kolovibe.events.domain_event.v1"
 SUCCEEDED, FAILED = "kolovibe.finance.payment.succeeded.v1", "kolovibe.finance.payment.failed.v1"
+REFUND_SETTLED, REFUND_FAILED = "kolovibe.finance.refund.settled.v1", "kolovibe.finance.refund.failed.v1"
 # The same allow-list as service/finance_facts.PRODUCERS (tests/test_domain_worker.py keeps them equal); repeated here
 # so that verification runs before Django and the models load.
-PRODUCERS = {SUCCEEDED: frozenset({"finance"}), FAILED: frozenset({"finance"})}
+PRODUCERS = {SUCCEEDED: frozenset({"finance"}), FAILED: frozenset({"finance"}),
+             REFUND_SETTLED: frozenset({"finance"}), REFUND_FAILED: frozenset({"finance"})}
 PRIVACY_ERASURE = "kolovibe.identity.privacy.erasure_requested.v1"
 PRIVACY_EXPORT = "kolovibe.identity.privacy.export_requested.v1"
 PRIVACY_PRODUCERS = {

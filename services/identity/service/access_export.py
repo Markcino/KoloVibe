@@ -23,7 +23,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import events, notifications
+from . import consents, events, notifications
 from .models import (AccessExport, AccessExportPart, Account, LoginSession, NotificationPreferences, PrivacyRequest,
                      SecurityEvent, TotpFactor)
 from .security_audit import record
@@ -71,6 +71,7 @@ def identity_part(account):
                             for row in SecurityEvent.objects.filter(actor_id=account.id)
                             .order_by("occurred_at")[:MAX_ROWS]],
         **notifications.export_part(account, MAX_ROWS),  # FP-NT NT-R-015
+        **consents.export_part(account),  # DOC-205 P2ConsentState: every grant and withdrawal
     }
 
 

@@ -9,13 +9,15 @@ Two event types have an effect here:
 - `kolovibe.advertising.invoice.issued.v1` creates one revenue record (`direct_advertising`: chart 4200 is revenue
   from advertiser invoices). It is only *recorded*: recognition needs the recognition rule (DR-FIN-12), so nothing is
   posted to the ledger and nothing can be allocated until a later slice recognises, collects and reconciles it.
-- `kolovibe.points.eligible_snapshot.finalized.v1` announces a finalized eligible-Points snapshot: its id, period,
-  rule version and hash. Its rows are weights, loaded and verified separately (service/snapshots.py).
+- `kolovibe.engagement.qualified_views_snapshot.finalized.v1` announces a finalized qualified-views-per-creator
+  snapshot for one calendar month: its id, month ("YYYY-MM"), rule version and hash. Its rows are weights, loaded and
+  verified separately (service/snapshots.py). DEC-P2-27 O11 makes this the allocation basis, never Points, so the
+  earlier `kolovibe.points.eligible_snapshot.finalized.v1` is no longer accepted: it is refused as an unlisted type.
 
 The inbox row and its effect commit in one transaction and the inbox is unique per (producer, event id), so a
 redelivery repeats nothing. The same event id with a different envelope, or a second event that restates a known
-invoice or snapshot differently, is an integrity conflict and changes nothing. The RabbitMQ consumer that calls
-`receive` (catalogue task `kolovibe.finance.domain_event.v1`) is the next slice; nothing here moves money.
+invoice or snapshot differently, is an integrity conflict and changes nothing. The Finance domain worker
+(catalogue task `kolovibe.finance.domain_event.v1`, service/domain_worker.py) calls `receive`; nothing here moves money.
 """
 import re
 from uuid import UUID
@@ -24,13 +26,14 @@ from django.db import IntegrityError, transaction
 
 from . import event_signing, money, policy
 from .event_signing import UnverifiedEvent  # noqa: F401  (re-exported: a terminal refusal for the consumer)
-from .models import InboxEvent, PointsSnapshot, RevenueRecord
+from .models import InboxEvent, RevenueRecord, ViewsSnapshot
 
 AUDIENCE = "finance"
 INVOICE_ISSUED = "kolovibe.advertising.invoice.issued.v1"
-SNAPSHOT_FINALIZED = "kolovibe.points.eligible_snapshot.finalized.v1"
+VIEWS_SNAPSHOT_FINALIZED = "kolovibe.engagement.qualified_views_snapshot.finalized.v1"
 # Event type -> the only producer allowed to send it (catalogue producer/consumer rows for consumer `finance`).
-PRODUCERS = {INVOICE_ISSUED: frozenset({"advertising"}), SNAPSHOT_FINALIZED: frozenset({"points"})}
+PRODUCERS = {INVOICE_ISSUED: frozenset({"advertising"}), VIEWS_SNAPSHOT_FINALIZED: frozenset({"engagement"})}
+PERIOD = re.compile(r"(20[0-9]{2})-(0[1-9]|1[0-2])")
 HEX64 = re.compile(r"[a-f0-9]{64}")
 RULE_VERSION = re.compile(r"[a-z][a-z0-9_]{0,79}")
 
@@ -77,11 +80,13 @@ def _invoice(data):
 
 
 def _snapshot(data):
-    if not isinstance(data, dict) or set(data) != {"snapshot_id", "period_id", "rule_version", "snapshot_hash"}:
+    if not isinstance(data, dict) or set(data) != {"snapshot_id", "period", "rule_version", "snapshot_hash"}:
         raise InvalidEvent("snapshot")
     if not isinstance(data["rule_version"], str) or not RULE_VERSION.fullmatch(data["rule_version"]):
         raise InvalidEvent("rule_version")
-    return {"snapshot_id": _uuid(data["snapshot_id"]), "period_id": _uuid(data["period_id"]),
+    if not isinstance(data["period"], str) or not PERIOD.fullmatch(data["period"]):
+        raise InvalidEvent("period")
+    return {"snapshot_id": _uuid(data["snapshot_id"]), "period": data["period"],
             "rule_version": data["rule_version"], "snapshot_hash": _hash(data["snapshot_hash"])}
 
 
@@ -100,17 +105,19 @@ def _record_invoice(inbox, producer, fact):
 
 
 def _record_snapshot(inbox, producer, fact):
-    existing = PointsSnapshot.objects.filter(snapshot_id=fact["snapshot_id"]).first()
+    existing = ViewsSnapshot.objects.filter(snapshot_id=fact["snapshot_id"]).first()
     if existing is not None:
-        if (existing.period_id, existing.rule_version, existing.snapshot_hash) != (
-                fact["period_id"], fact["rule_version"], fact["snapshot_hash"]):
+        if (existing.period, existing.rule_version, existing.snapshot_hash) != (
+                fact["period"], fact["rule_version"], fact["snapshot_hash"]):
             raise EventConflict("snapshot_conflict")  # a finalized snapshot never changes
         return "duplicate"
-    PointsSnapshot.objects.create(inbox_event=inbox, **fact)
+    if ViewsSnapshot.objects.filter(period=fact["period"]).exists():
+        raise EventConflict("period_snapshot_conflict")  # one finalized snapshot per month
+    ViewsSnapshot.objects.create(inbox_event=inbox, **fact)
     return "accepted"
 
 
-HANDLERS = {INVOICE_ISSUED: (_invoice, _record_invoice), SNAPSHOT_FINALIZED: (_snapshot, _record_snapshot)}
+HANDLERS = {INVOICE_ISSUED: (_invoice, _record_invoice), VIEWS_SNAPSHOT_FINALIZED: (_snapshot, _record_snapshot)}
 
 
 def receive(event_id, event_type, envelope, signature, *, now=None):

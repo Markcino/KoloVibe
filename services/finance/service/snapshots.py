@@ -1,4 +1,8 @@
-"""Load a finalized eligible-Points snapshot's weights (P5-02, #314; Decision J; DEC-P2-05; FIN design 10 BasisProvider).
+"""Load a finalized basis snapshot's weights (P5-02, #314; FIN design 10 BasisProvider; DEC-P2-27 O11).
+
+DEC-P2-27 O11 makes the allocation basis finalized qualified views per creator, never Points: `load_views` is the only
+loader a run can use. The Points loader below is retained for snapshots announced before O11 and is never read by the
+engine.
 
 Points signs only the snapshot's id, period, rule version and hash (`kolovibe.points.eligible_snapshot.finalized.v1`,
 service/inbox.py). The rows arrive separately; they are stored only when they reproduce the signed hash exactly, all
@@ -81,6 +85,67 @@ def load(snapshot_id, raw_rows):
             return loaded
     except IntegrityError:  # a concurrent load of the same verified rows won
         existing = PointsSnapshotLoad.objects.filter(snapshot=snapshot).first()
+        if existing is None:
+            raise
+        return existing
+
+
+# ---- qualified views per creator (DEC-P2-27 O11: the allocation basis; never Points) --------------------------------
+def views_digest(snapshot_id, period, rule_version, rows):
+    """SHA-256 of the canonical views snapshot: its identity, its month and every (creator account id, qualified
+    views) pair in account order. Finance's proposed verification rule, to be agreed with Engagement's read contract."""
+    ordered = sorted([str(account), views] for account, views in rows)
+    return hashlib.sha256(canonical({"snapshot_id": str(snapshot_id), "period": period, "rule_version": rule_version,
+                                     "rows": ordered})).hexdigest()
+
+
+def _views_rows(raw):
+    if not isinstance(raw, list) or len(raw) > MAX_ROWS:
+        raise SnapshotRefused("snapshot_rows_invalid")
+    rows, seen = [], set()
+    for row in raw:
+        if not isinstance(row, dict) or set(row) != {"creator_account_id", "qualified_views"}:
+            raise SnapshotRefused("snapshot_rows_invalid")
+        try:
+            account = UUID(row["creator_account_id"])
+        except (ValueError, TypeError, AttributeError):
+            raise SnapshotRefused("snapshot_rows_invalid") from None
+        views = row["qualified_views"]
+        if str(account) != row["creator_account_id"] or type(views) is not int or not 0 < views <= MAX_POINTS:
+            raise SnapshotRefused("snapshot_rows_invalid")
+        if account in seen:
+            raise SnapshotRefused("snapshot_rows_duplicate")
+        seen.add(account)
+        rows.append((account, views))
+    if sum(views for _, views in rows) > MAX_TOTAL:
+        raise SnapshotRefused("snapshot_rows_invalid")
+    return rows
+
+
+def load_views(snapshot_id, raw_rows):
+    """Verify `raw_rows` ([{"creator_account_id", "qualified_views"}]) against the signed hash and store them once.
+    Loading the same rows again returns the existing load; anything that does not reproduce the hash is refused."""
+    from .models import ViewsSnapshot, ViewsSnapshotLoad, ViewsSnapshotRow
+
+    snapshot = ViewsSnapshot.objects.filter(snapshot_id=snapshot_id).first()
+    if snapshot is None:
+        raise SnapshotRefused("snapshot_unknown")
+    rows = _views_rows(raw_rows)
+    if views_digest(snapshot.snapshot_id, snapshot.period, snapshot.rule_version, rows) != snapshot.snapshot_hash:
+        raise SnapshotRefused("snapshot_hash_mismatch")
+    existing = ViewsSnapshotLoad.objects.filter(snapshot=snapshot).first()
+    if existing is not None:
+        return existing
+    try:
+        with transaction.atomic():
+            loaded = ViewsSnapshotLoad.objects.create(snapshot=snapshot, row_count=len(rows),
+                                                      total_views=sum(views for _, views in rows))
+            ViewsSnapshotRow.objects.bulk_create(
+                [ViewsSnapshotRow(snapshot=snapshot, creator_account_id=account, qualified_views=views)
+                 for account, views in sorted(rows)])
+            return loaded
+    except IntegrityError:
+        existing = ViewsSnapshotLoad.objects.filter(snapshot=snapshot).first()
         if existing is None:
             raise
         return existing
