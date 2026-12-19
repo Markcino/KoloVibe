@@ -49,7 +49,7 @@ def backwards(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("service", "0012_views_basis_and_allocation_period"),
+        ("service", "0013_sandbox_refunds"),
     ]
 
     operations = [

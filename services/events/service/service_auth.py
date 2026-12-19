@@ -17,8 +17,9 @@ from django.http import JsonResponse
 # caller -> exact paths ("/x") or path prefixes ("/x/") that caller may reach on this service.
 CALLER_PATHS = {
     "gateway": ('/internal/probe', '/internal/events/'),
-    # E5b (DEC-P2-24): Finance reads one order's frozen pricing snapshot; the view also refuses every other caller.
-    "finance": ('/internal/events/order-pricing/',),
+    # E5b (DEC-P2-24): Finance reads one order's frozen pricing snapshot, and (issue 319) one refund request before
+    # it accepts it; each view also refuses every other caller.
+    "finance": ('/internal/events/order-pricing/', '/internal/events/refund-requests/'),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)
