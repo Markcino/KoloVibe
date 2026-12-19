@@ -102,40 +102,35 @@ PAGES = {
         "title": "Refund review",
         "eyebrow": "Events · review queue",
         "roles": ("moderator", "administrator"),
-        "summary": ("Buyer refund requests waiting for staff review, oldest first. Finance settles every refund; the "
-                    "console never moves money. Claiming and deciding a request are not part of this page yet."),
+        "summary": ("Buyer refund requests waiting for staff review, oldest first. Open one to claim it and decide "
+                    "it; both need your password for exactly that action. Finance settles every refund; the console "
+                    "never moves money."),
         "links": (("events-ticket-revocation", "Ticket revocation"),),
         "reads": (
             ("GET", "/admin/refunds", "p2_get_admin_refunds", "refund_review", "local"),
             ("GET", "/admin/refunds/{id}", "p2_get_admin_refunds_id", "refund_review", "local"),
         ),
         "operations": (),
-        "gaps": ("The console has no claim or decision form yet (audit WC-04). The routes are built "
-                 "(p2_post_admin_refunds_id_claim and p2_post_admin_refunds_id_decision): Identity issues their "
-                 "step-up proof and the Gateway consumes and attests it for Events (PR #455).",
-                 "Each read needs an active Events `refund_review` grant, checked by Events."),
+        "gaps": ("Claiming and deciding (p2_post_admin_refunds_id_claim and p2_post_admin_refunds_id_decision) are "
+                 "offered on each refund's page with an Identity step-up proof that the Gateway consumes and attests "
+                 "for Events (PR #455; audit WC-04).",
+                 "Each read needs an active Events `refund_review` grant, checked by Events. An administrator gives "
+                 "it on the Events grants page."),
     },
     "events-ticket-revocation": {
         "title": "Ticket revocation",
         "eyebrow": "Events · enforcement",
         "roles": ("moderator", "administrator"),
         "summary": ("Revoke one issued ticket, so that its next scan answers revoked. Revocation starts no refund. "
-                    "Events and the Gateway have the route (#320), with the Events step-up proof the Gateway attests "
-                    "(PR #455), but the console offers no revocation form yet. You can open a ticket by its ID to see "
-                    "its state and the version a revocation would name."),
-        "links": (("events-refunds", "Refund review"),),
+                    "Open a ticket by its ID to see its state and the version a revocation names, then revoke it "
+                    "from the ticket page with your password (Identity step-up, attested by the Gateway for Events)."),
+        "links": (("events-refunds", "Refund review"), ("events-enforcement", "Events enforcement")),
         "reads": (
             ("GET", "/admin/tickets/{id}", "p2_get_admin_tickets_id", "fraud_review", "local"),
         ),
-        "operations": (
-            ("POST", "/admin/tickets/{id}/revoke", "p2_post_admin_tickets_id_revoke", "fraud_review and step-up",
-             "local"),
-        ),
-        "gaps": ("The console has no revocation form yet (audit WC-04). Revocation needs a fresh Identity step-up "
-                 "proof for p2_post_admin_tickets_id_revoke, which the Gateway consumes and attests for Events "
-                 "(PR #455).",
-                 "The reason codes come from the Events enforcement vocabulary, which is Events policy "
-                 "configuration the console does not read yet.",
+        "operations": (),
+        "gaps": ("The reason codes come from the Events enforcement vocabulary, which is Events policy "
+                 "configuration the console does not read: enter the code you cite, and Events refuses any other.",
                  "Each ticket read and each revocation needs an active Events `fraud_review` grant covering the "
                  "ticket's organizer, checked by Events."),
     },
@@ -160,17 +155,6 @@ PAGES = {
 # that no console module calls and this list does not name, and when a path listed here is no longer routed or is now
 # called, so the list cannot silently go stale. Paths use `{}` for every path parameter.
 GATEWAY_GAPS = {
-    # WC-04: refund claim and decision, ticket revocation (Events step-up attested by the Gateway since PR #455).
-    "/admin/refunds/{}/claim": "WC-04", "/admin/refunds/{}/decision": "WC-04", "/admin/tickets/{}/revoke": "WC-04",
-    # WC-05: Events administration.
-    "/admin/event-grants": "WC-05", "/admin/event-grants/{}": "WC-05",
-    "/admin/organizers/verification": "WC-05", "/admin/organizers/verification/{}": "WC-05",
-    "/admin/organizers/verification/{}/claim": "WC-05", "/admin/organizers/verification/{}/decision": "WC-05",
-    "/admin/organizers/{}/restrict": "WC-05", "/admin/organizers/{}/suspend": "WC-05",
-    "/admin/organizers/{}/restore": "WC-05",
-    "/admin/events/review": "WC-05", "/admin/events/review/{}": "WC-05", "/admin/events/review/{}/claim": "WC-05",
-    "/admin/events/review/{}/decision": "WC-05",
-    "/admin/events/{}/suspend": "WC-05", "/admin/events/{}/restore": "WC-05", "/admin/events/{}/cancel": "WC-05",
     # WC-06: Advertising review.
     "/admin/ad-grants": "WC-06", "/admin/ad-grants/{}": "WC-06",
     "/admin/advertisers/verification": "WC-06", "/admin/advertisers/verification/{}": "WC-06",
@@ -183,9 +167,6 @@ GATEWAY_GAPS = {
     # WC-06 (PR #471): campaign enforcement and creative appeal decisions, with Identity step-up.
     "/admin/campaigns/{}/rate": "WC-06", "/admin/campaigns/{}/suspend": "WC-06", "/admin/campaigns/{}/restore": "WC-06",
     "/admin/creatives/appeals/{}/decision": "WC-06",
-    # WC-04 (PR #472): ticket dispute queue, claim and decision, with Identity step-up.
-    "/admin/disputes": "WC-04", "/admin/disputes/{}": "WC-04", "/admin/disputes/{}/claim": "WC-04",
-    "/admin/disputes/{}/decision": "WC-04",
     # WC-07: notification administration.
     "/admin/notifications/metrics": "WC-07", "/admin/notifications/templates/{}": "WC-07",
     "/admin/notifications/channels/{}": "WC-07",

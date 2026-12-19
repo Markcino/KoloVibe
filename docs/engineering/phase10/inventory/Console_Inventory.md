@@ -1,6 +1,6 @@
 # Administrator and moderator dashboard inventory (generated)
 
-Source: `apps/web_django/web/urls.py`. 59 route declarations (some are generated in loops over a kind), 61 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
+Source: `apps/web_django/web/urls.py`. 68 route declarations (some are generated in loops over a kind), 67 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
 
 | Path | Route name | View |
 | --- | --- | --- |
@@ -44,9 +44,18 @@ Source: `apps/web_django/web/urls.py`. 59 route declarations (some are generated
 | /admin/finance/allocation-runs/ |  | planned_views.planned |
 | /admin/finance/reconciliation/ |  | planned_views.planned |
 | /admin/events/refunds/ |  | event_views.refunds |
-| /admin/events/refunds/<uuid:target_id>/ |  | event_views.refund |
+| /admin/events/refunds/<uuid:target_id>/ |  | events_admin_views.case |
 | /admin/events/tickets/revocation/ |  | event_views.ticket_revocation |
 | /admin/events/tickets/<uuid:target_id>/ |  | event_views.ticket |
+| /admin/events/ |  | events_admin_views.hub |
+| /admin/events/disputes/ |  | events_admin_views.queue |
+| /admin/events/disputes/<uuid:target_id>/ |  | events_admin_views.case |
+| /admin/events/organizers/verification/ |  | events_admin_views.queue |
+| /admin/events/organizers/verification/<uuid:target_id>/ |  | events_admin_views.case |
+| /admin/events/review/ |  | events_admin_views.queue |
+| /admin/events/review/<uuid:target_id>/ |  | events_admin_views.case |
+| /admin/events/enforcement/ |  | events_admin_views.enforcement |
+| /admin/events/grants/ |  | events_admin_views.grants |
 | /admin/advertising/fraud/ |  | planned_views.planned |
 | /admin/points/ |  | views.points |
 | /admin/audit/ |  | views.audit |
@@ -66,4 +75,4 @@ Source: `apps/web_django/web/urls.py`. 59 route declarations (some are generated
 
 ## Templates
 
-account.html, account_form.html, account_holds.html, admin_nav.html, audit.html, base.html, base_admin.html, business_categories.html, business_confirm.html, business_decision_form.html, business_grants.html, business_overview.html, business_profile.html, business_queue.html, business_report.html, business_result.html, business_tabs.html, business_verification.html, comment_confirm.html, comment_queue.html, comment_report.html, comment_result.html, creator_confirm.html, creator_revoke_confirm.html, creators.html, dashboard.html, decision_confirm.html, decision_result.html, edit_detail.html, edit_list.html, edit_result.html, event_replay.html, events_refund.html, events_refunds.html, events_refused.html, events_ticket.html, events_ticket_revocation.html, finance_grant_changes.html, finance_grants.html, finance_overview.html, finance_periods.html, finance_tabs.html, form.html, fraud.html, icon.html, measures_appeals.html, measures_creator.html, measures_find.html, moderation_detail.html, moderation_list.html, moderator_invitation.html, photo_queue.html, photo_review.html, planned.html, points_review.html, privacy_requests.html, rights_holders.html, sessions.html, status.html, team.html, unavailable.html
+account.html, account_form.html, account_holds.html, admin_nav.html, audit.html, base.html, base_admin.html, business_categories.html, business_confirm.html, business_decision_form.html, business_grants.html, business_overview.html, business_profile.html, business_queue.html, business_report.html, business_result.html, business_tabs.html, business_verification.html, comment_confirm.html, comment_queue.html, comment_report.html, comment_result.html, creator_confirm.html, creator_revoke_confirm.html, creators.html, dashboard.html, decision_confirm.html, decision_result.html, edit_detail.html, edit_list.html, edit_result.html, event_replay.html, events_refunds.html, events_refused.html, events_ticket.html, events_ticket_revocation.html, finance_grant_changes.html, finance_grants.html, finance_overview.html, finance_periods.html, finance_tabs.html, form.html, fraud.html, icon.html, measures_appeals.html, measures_creator.html, measures_find.html, moderation_detail.html, moderation_list.html, moderator_invitation.html, photo_queue.html, photo_review.html, planned.html, points_review.html, privacy_requests.html, rights_holders.html, sessions.html, staff_case.html, staff_confirm.html, staff_enforcement.html, staff_grants.html, staff_hub.html, staff_queue.html, staff_value.html, status.html, team.html, unavailable.html

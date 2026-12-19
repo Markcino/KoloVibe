@@ -11,7 +11,7 @@ from . import creator_views
 from . import edit_views
 from . import restriction_views
 from . import privacy_views, rights_holder_views, event_replay_views, comment_views, photo_views, planned_views
-from . import event_views, finance_views
+from . import event_views, events_admin_views, finance_views
 
 handler400 = views.error_400
 handler403 = views.error_403
@@ -68,9 +68,25 @@ urlpatterns = [
          name="finance-reconciliation"),
     # C2 Events review pages (#317): read-only, over the Events staff reads the Gateway serves (DOC-205 `local`).
     path("admin/events/refunds/", event_views.refunds, name="events-refunds"),
-    path("admin/events/refunds/<uuid:target_id>/", event_views.refund, name="events-refund"),
+    path("admin/events/refunds/<uuid:target_id>/", events_admin_views.case, {"review": "refunds"},
+         name="events-refund"),
     path("admin/events/tickets/revocation/", event_views.ticket_revocation, name="events-ticket-revocation"),
     path("admin/events/tickets/<uuid:target_id>/", event_views.ticket, name="events-ticket"),
+    # Events administration (audit WC-04, WC-05): review queues with claim and decision, enforcement and grants
+    # over the Gateway's `event_admin` routes; step-up writes take an Identity proof for the exact command.
+    path("admin/events/", events_admin_views.hub, name="events"),
+    path("admin/events/disputes/", events_admin_views.queue, {"review": "disputes"}, name="events-disputes"),
+    path("admin/events/disputes/<uuid:target_id>/", events_admin_views.case, {"review": "disputes"},
+         name="events-dispute"),
+    path("admin/events/organizers/verification/", events_admin_views.queue, {"review": "verification"},
+         name="events-organizer-verification"),
+    path("admin/events/organizers/verification/<uuid:target_id>/", events_admin_views.case,
+         {"review": "verification"}, name="events-organizer-verification-case"),
+    path("admin/events/review/", events_admin_views.queue, {"review": "review"}, name="events-review"),
+    path("admin/events/review/<uuid:target_id>/", events_admin_views.case, {"review": "review"},
+         name="events-review-case"),
+    path("admin/events/enforcement/", events_admin_views.enforcement, name="events-enforcement"),
+    path("admin/events/grants/", events_admin_views.grants, name="events-grants"),
     # C2 Advertising review page: "not available" until its Gateway routes exist.
     path("admin/advertising/fraud/", planned_views.planned, {"page": "advertising-fraud"}, name="advertising-fraud"),
     path("admin/points/", views.points, name="points"),

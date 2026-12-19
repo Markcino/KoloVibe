@@ -1,0 +1,7 @@
+{% extends 'base_admin.html' %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="supporting-text">{{ summary }}</p></div></div>
+<section class="panel" aria-labelledby="hub-title"><h2 id="hub-title">Pages</h2>
+<ul>{% for url, label, note in links %}<li><a href="{% url url %}">{{ label }}</a> <span class="supporting-text">{{ note }}</span></li>{% endfor %}</ul></section>
+{% endblock %}

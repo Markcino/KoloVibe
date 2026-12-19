@@ -1,0 +1,36 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="supporting-text">{{ summary }}</p></div>
+<a class="button button-outline" href="{% url hub %}">All pages</a></div>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<section class="panel" aria-labelledby="list-title"><h2 id="list-title">Grants</h2>
+{% if items is None %}<p class="supporting-text">Reading the grant list needs a fresh password confirmation each time.</p>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ list_intent }}"><input type="hidden" name="form" value="list">
+<label>Confirm your password<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label>
+<p><button type="submit">Show grants</button></p></form>
+{% else %}<div class="table-scroll" role="region" aria-label="Grants" tabindex="0"><table><caption>Grants, in ID order</caption>
+<thead><tr><th scope="col">Grant ID</th><th scope="col">Account</th><th scope="col">Grant</th><th scope="col">{{ store.scope_noun|capfirst }}</th><th scope="col">State</th><th scope="col">Expires</th><th scope="col">Revoke</th></tr></thead>
+<tbody>{% for item in items %}<tr><td data-label="Grant ID"><code>{{ item.id }}</code></td>
+<td data-label="Account"><code>{{ item.account_id }}</code>{% if item.own %} <span class="status-chip">You</span>{% endif %}</td>
+<td data-label="Grant"><code>{{ item.grant }}</code></td>
+<td data-label="{{ store.scope_noun|capfirst }}">{% if item.scope_id %}<code>{{ item.scope_id }}</code>{% else %}<span class="supporting-text">Every {{ store.scope_noun }}</span>{% endif %}</td>
+<td data-label="State"><span class="status-chip" data-state="{{ item.state }}">{{ item.state|human_label }}</span></td>
+<td data-label="Expires">{% if item.expires_at %}<time datetime="{{ item.expires_at }}">{{ item.expires_at|utc_stamp }}</time>{% else %}<span class="supporting-text">No expiry</span>{% endif %}</td>
+<td data-label="Revoke">{% if item.intent %}<form method="post">{% csrf_token %}<input type="hidden" name="intent" value="{{ item.intent }}"><input type="hidden" name="form" value="revoke"><input type="hidden" name="grant_id" value="{{ item.id }}"><button class="button-outline" type="submit">Revoke</button></form>{% else %}<span class="supporting-text">Not active</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7">No grants.</td></tr>{% endfor %}</tbody></table></div>
+{% if next_intent %}<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ next_intent }}"><input type="hidden" name="form" value="list"><label>Confirm your password for the next page<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label><p><button type="submit">Next page</button></p></form>{% endif %}{% endif %}</section>
+<section class="panel" aria-labelledby="create-title"><h2 id="create-title">Create a grant</h2>
+<p class="supporting-text">You cannot grant to yourself. A reviewer grant is refused for an account that is or was a member of the {{ store.scope_noun }} in scope. You confirm your password on the next step.</p>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ create_intent }}"><input type="hidden" name="form" value="create">
+<label>Account ID<input name="account_id" maxlength="36" required spellcheck="false" pattern="\s*[0-9a-fA-F-]{36}\s*"></label>
+<label>Grant<select name="grant" required>{% for kind in kinds %}<option value="{{ kind }}">{{ kind }}</option>{% endfor %}</select></label>
+<label>{{ store.scope_noun|capfirst }} ID (optional; leave empty for every {{ store.scope_noun }})<input name="scope_id" maxlength="36" spellcheck="false"></label>
+<label>Expires (optional; ISO 8601 with offset, for example 2027-01-31T00:00:00+00:00)<input name="expires_at" maxlength="40" spellcheck="false"></label>
+<label>Reason code<input name="reason_code" maxlength="80" required spellcheck="false" pattern="[a-z][a-z0-9_]{0,79}"></label>
+<p><button type="submit">Continue</button></p></form></section>
+<section class="panel" aria-labelledby="revoke-title"><h2 id="revoke-title">Revoke a grant by ID</h2>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ revoke_intent }}"><input type="hidden" name="form" value="revoke">
+<label>Grant ID<input name="grant_id" maxlength="36" required spellcheck="false"></label><p><button type="submit">Continue</button></p></form></section>
+{% endblock %}
