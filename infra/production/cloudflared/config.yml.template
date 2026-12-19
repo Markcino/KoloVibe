@@ -1,0 +1,33 @@
+# Cloudflare Tunnel (cloudflared) on each ingress manager, run by systemd as the unprivileged `cloudflared` user.
+# PREPARED, NOT PROVEN. Rendered by scripts/ops/render_production_templates.py and installed as
+# /etc/cloudflared/config.yml (0640 root:cloudflared). The tunnel credentials file is written by the operator from
+# the Cloudflare dashboard/CLI (owner account) as /etc/cloudflared/<tunnel id>.json (0400 cloudflared); it is never
+# committed or rendered here. Two connectors (one per ingress manager) share one tunnel for connector redundancy.
+#
+# The connector dials OUT to Cloudflare (7844 TCP/UDP); no inbound 80/443 is opened on any host (architecture section 6).
+tunnel: ${CLOUDFLARE_TUNNEL_ID}
+credentials-file: /etc/cloudflared/${CLOUDFLARE_TUNNEL_ID}.json
+protocol: quic
+no-autoupdate: true
+metrics: 127.0.0.1:20241
+loglevel: info
+
+ingress:
+  - hostname: ${PROD_API_HOSTNAME}
+    service: http://127.0.0.1:80
+    originRequest:
+      httpHostHeader: ${PROD_API_HOSTNAME}
+      connectTimeout: 10s
+      noHappyEyeballs: true
+  - hostname: ${PROD_CONSOLE_HOSTNAME}
+    service: http://127.0.0.1:80
+    originRequest:
+      httpHostHeader: ${PROD_CONSOLE_HOSTNAME}
+      connectTimeout: 10s
+      # Cloudflare Access protects this hostname at the edge (owner configuration, OWNER_INPUTS item CF-ACCESS).
+      access:
+        required: true
+        teamName: ${CLOUDFLARE_ACCESS_TEAM_NAME}
+        audTag: [${CLOUDFLARE_ACCESS_CONSOLE_AUD}]
+  # Anything else is refused at the connector.
+  - service: http_status:404

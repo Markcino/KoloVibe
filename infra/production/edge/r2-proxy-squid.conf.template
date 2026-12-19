@@ -1,0 +1,18 @@
+# R2 egress proxy: the media worker's only route to Cloudflare R2 (CONNECT to one host on 443). PREPARED, NOT PROVEN.
+# Carries the staging control (kolovibe-r2-proxy) into production (audit OPS-18).
+http_port 3128
+acl r2_endpoint dstdomain ${PROD_R2_ENDPOINT_HOST}
+acl ssl_port port 443
+acl CONNECT method CONNECT
+http_access deny !CONNECT
+http_access deny CONNECT !ssl_port
+http_access allow CONNECT r2_endpoint
+http_access deny all
+# No caching, no request logging of object keys.
+cache deny all
+access_log none
+cache_log stdio:/dev/stderr
+pid_filename /var/run/squid/squid.pid
+coredump_dir /tmp
+via off
+forwarded_for delete

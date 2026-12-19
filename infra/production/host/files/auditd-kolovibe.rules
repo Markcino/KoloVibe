@@ -1,0 +1,25 @@
+# CIS Docker Benchmark 1.1.3-1.1.18 and CIS Ubuntu 6.3: audit the container runtime and identity files.
+# /etc/audit/rules.d/60-kolovibe.rules
+-w /usr/bin/dockerd -k docker
+-w /usr/bin/containerd -k docker
+-w /usr/bin/runc -k docker
+-w /var/lib/docker -k docker
+-w /etc/docker -k docker
+-w /etc/default/docker -k docker
+-w /etc/docker/daemon.json -k docker
+-w /usr/lib/systemd/system/docker.service -k docker
+-w /usr/lib/systemd/system/docker.socket -k docker
+-w /run/containerd -k docker
+-w /etc/containerd/config.toml -k docker
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/sudoers -p wa -k scope
+-w /etc/sudoers.d -p wa -k scope
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d -p wa -k sshd
+-w /etc/nginx -p wa -k edge
+-w /etc/cloudflared -p wa -k edge
+-w /etc/postgresql -p wa -k database
+-w /etc/pgbackrest -p wa -k database
+-w /etc/kolovibe -p wa -k kolovibe

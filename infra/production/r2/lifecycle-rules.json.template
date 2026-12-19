@@ -1,0 +1,11 @@
+{
+  "_comment": "KoloVibe production R2 media bucket lifecycle (OD-07/D-10). PREPARED, NOT APPLIED. Rendered by scripts/ops/render_production_templates.py and applied by the owner (Cloudflare dashboard, wrangler r2 bucket lifecycle, or the R2 lifecycle API) under change control. Only the provably safe rule is here: aborting incomplete multipart uploads. Originals (originals/<id>.mp4), derivatives (images/derivatives/, playback/, posters/) have NO age-based expiry: an abandoned single-part upload cannot be told apart from a live original by prefix or age, so it is removed by the Content cleanup command behind a closed flag (D-10), never by a bucket rule. Retention of every other object stays until a reviewed retention purge (#136). Strip _comment before applying if the tool rejects unknown keys.",
+  "rules": [
+    {
+      "id": "kolovibe-abort-incomplete-multipart",
+      "enabled": true,
+      "conditions": {"prefix": ""},
+      "abortMultipartUploadsTransition": {"condition": {"type": "Age", "maxAge": ${R2_ABORT_MULTIPART_MAX_AGE_SECONDS}}}
+    }
+  ]
+}
