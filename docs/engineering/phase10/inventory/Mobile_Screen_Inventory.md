@@ -1,6 +1,6 @@
 # Mobile screen inventory (generated)
 
-Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **190 distinct route identifiers recorded**; 154 Dart source files; 71 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
+Sources: `docs/mobile-design-coverage.md` (108 original designed routes) and the domain registries imported by `apps/mobile/lib/app/screen_route.dart`. **188 distinct route identifiers recorded**; 155 Dart source files; 72 test files. A route declaration is not evidence of implementation or acceptance: routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. Inspect the builders in `apps/mobile/lib/app/routes/` for behavior; do not infer missing numeric routes are built.
 
 'Binding mode' and 'Endpoint' are copied from the coverage register's binding tables (latest wins); 'Visual class' from its 20 November review. They are historical records, not a fresh assessment. This generator does not run widgets, inspect Figma, or verify device, accessibility or staging acceptance.
 

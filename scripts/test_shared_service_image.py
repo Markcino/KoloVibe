@@ -146,14 +146,17 @@ class ImageSecurityContractTests(unittest.TestCase):
     def test_the_scan_config_has_no_exceptions(self):
         config = (ROOT / ".grype.yaml").read_text()
         rules = yaml.safe_load(config)
-        # No finding may be ignored without a new, reviewed owner decision.
-        self.assertEqual(rules, {"ignore": []})
+        # No finding may be ignored without a new, reviewed owner decision. The only rules are DEC-P2-31's exact FFmpeg
+        # CVEs (scripts/test_ffmpeg_risk_acceptance.py checks them against the dated evidence and its expiry).
+        self.assertEqual(set(rules), {"ignore"})
+        self.assertTrue(all(rule["package"] == {"name": "ffmpeg", "version": "9.1-r0", "type": "apk"}
+                            for rule in rules["ignore"]))
         self.assertIn("scripts/check_ffmpeg_scan_exceptions.py", self.workflow)  # the CI step that checks the premises
         # CI continues to verify the minimal binary has no network protocols.
         media_job = self.workflow[self.workflow.index("  media-image-build:"):self.workflow.index("  build-and-verify:")]
         for needle in ("rtsp", "http", "tcp", '= "file pipe "'):
             self.assertIn(needle, media_job)
-        self.assertNotRegex(config, r"(?m)^# Expires: ")  # the retired FFmpeg exception carries no live expiry
+        self.assertRegex(config, r"(?m)^# Expires: 2027-01-01\b")  # DEC-P2-31 carries a live expiry
         # The gate steps themselves stay exactly as strict, and name no configuration file.
         for name in ("Scan local image vulnerabilities", "Scan media image vulnerabilities"):
             start = self.workflow.index(name)

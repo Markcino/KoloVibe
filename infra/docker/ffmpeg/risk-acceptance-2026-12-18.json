@@ -1,0 +1,30 @@
+{
+  "purpose": "Owner risk acceptance for High FFmpeg findings in the media worker image that have no fixed Alpine package yet.",
+  "decision": "Mark Gbalazeh accepted the risk on 18 December 2026 (project thread, 22:23 UTC) after being told that the findings are in Alpine's ffmpeg 9.1-r0 and no fixed version exists. This is DEC-P2-31.",
+  "scope": "Exactly these CVE ids, on exactly this package name, version and type. Any other finding, a different FFmpeg version, or a new CVE still fails the scan.",
+  "evidence_quality": "The list is the High findings that Grype reported for kolovibe/media-worker:ci in CI run 50366576089, job 155382182721, on 18 December 2026. Grype listed no fixed version for any of them. The components affected were not researched; this is a time-limited acceptance, not a proof that the code is absent from the minimal build.",
+  "compensating_controls": [
+    "The media worker runs FFmpeg as a minimal build (--disable-everything, --disable-network, a short decoder and encoder allowlist), checked against the built binary in CI.",
+    "FFmpeg runs only on uploads from approved creators, after the video upload checks, inside the worker sandbox.",
+    "Media processing is not deployed to production."
+  ],
+  "expires": "2027-01-01",
+  "on_expiry": "CI fails on and after this date until the rules are removed (a patched FFmpeg ships) or the owner renews the acceptance.",
+  "package": {
+    "name": "ffmpeg",
+    "version": "9.1-r0",
+    "type": "apk"
+  },
+  "cves": [
+    "CVE-2026-151019",
+    "CVE-2026-151021",
+    "CVE-2026-151025",
+    "CVE-2026-151029",
+    "CVE-2026-151034",
+    "CVE-2026-151035",
+    "CVE-2026-151036",
+    "CVE-2026-151040",
+    "CVE-2026-151041",
+    "CVE-2026-151042"
+  ]
+}
