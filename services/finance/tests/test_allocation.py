@@ -1,11 +1,11 @@
-"""P5-02 (#314): creator-pool allocation from a finalized Points snapshot (FIN design 5.3; FN-R-030 to FN-R-034,
-FN-R-040; Decision J; DEC-P2-05, DEC-P2-17).
+"""P5-02 (#314): creator-pool allocation from a finalized qualified-views snapshot (FIN design 5.3; FN-R-030 to
+FN-R-034, FN-R-040; Decision J; DEC-P2-05, DEC-P2-17, DEC-P2-27 O11).
 
-Every policy value here is an obviously artificial sandbox fixture, not a recommendation. The one exception is the
-test that loads the provisional 40/60 owner direction to show it cannot be activated while the other rules are open.
+The O11 sandbox values (half-even rounding, the qualified-views basis, the shareable classes and the 30-day hold) are
+the policy file's `creator_pool` object (support.CREATOR_POOL), checked against the provisional policy's live keys.
 Revenue records are stepped to reconciled directly because no reconciliation slice exists yet; that stands in for it.
-The allocation period, ledger cut-off and payee-eligibility snapshot (DR-FIN-13, DR-FIN-16) are undecided, so the
-engine refuses every run on its own; AllocationTestCase stands in for them, and UndecidedInputTests proves the refusal.
+The payee-eligibility snapshot (DR-FIN-16) and the approver's authority (DR-FIN-06/41) are not built, so the engine and
+approval refuse on their own; AllocationTestCase stands in for them, and UndecidedInputTests proves the refusal.
 """
 import random
 import re
@@ -15,18 +15,22 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.db import DatabaseError, IntegrityError, transaction
+from django.test import override_settings
 from django.utils import timezone
-from service import allocation, inbox, sharing_policy, snapshots
+from service import allocation, inbox, ledger, sharing_policy, snapshots
 from service.models import (AllocationLine, AllocationRun, AllocationRunRevenue, Journal, PointsSnapshotRow, Posting,
-                            RevenueRecord, SharingPolicyVersion)
+                            RevenueRecord, SharingPolicyVersion, ViewsSnapshotRow)
 
 from .signing import SignedEvents
-from .support import LedgerTestCase
+from .support import CREATOR_POOL, POLICY, LedgerTestCase
 
+ROOT = Path(__file__).resolve().parents[3]
 NA = {"not_applicable": "sandbox_fixture_only"}
+# O11 values where O11 decides; the share is an artificial fixture (the 40/60 direction is tested separately).
 FIXTURE = {"creator_share_bps": 5000, "platform_share_bps": 5000, "shareable_classes": ["direct_advertising"],
-           "pool_rounding": "half_up", "allocation_method": sharing_policy.ALLOCATION_METHOD,
-           "net_revenue_policy": NA, "reserve_policy": NA, "tax_policy": NA, "fx_policy": NA, "hold_policy": NA,
+           "pool_rounding": "half_even", "allocation_method": sharing_policy.ALLOCATION_METHOD,
+           "allocation_basis": "finalized_qualified_views_per_creator", "hold_policy": {"hold_days": 30},
+           "net_revenue_policy": NA, "reserve_policy": NA, "tax_policy": NA, "fx_policy": NA,
            "minimum_allocation": NA}
 AUTHOR, APPROVER = uuid.UUID(int=1), uuid.UUID(int=2)
 A, B, C = (uuid.UUID(f"00000000-0000-4000-8000-00000000000{n}") for n in (1, 2, 3))
@@ -36,37 +40,53 @@ class _Rollback(Exception):
     pass
 
 
+def previous_month(month):
+    year, number = int(month[:4]), int(month[5:7])
+    return f"{year - 1}-12" if number == 1 else f"{year}-{number - 1:02d}"
+
+
 class AllocationTestCase(SignedEvents, LedgerTestCase):
     stand_in_for_undecided_inputs = True
 
     def setUp(self):
         super().setUp()
         self.now = timezone.now()
+        self.month = self.now.strftime("%Y-%m")
+        self.pool_book = ledger.create_sandbox_book("sandbox-creator-pool", "USD")
+        self.month_period = self.closed_period(self.month)
         self.approvals = 0
         if self.stand_in_for_undecided_inputs:
-            for name in ("require_period_cutoff", "require_eligibility_snapshot"):
-                patcher = patch.object(allocation, name)
-                patcher.start()
-                self.addCleanup(patcher.stop)
+            patcher = patch.object(allocation, "require_eligibility_snapshot")
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def closed_period(self, month, close=True):
+        starts, ends = allocation.month_bounds(month)
+        period = ledger.open_period(self.pool_book, month, starts, ends)
+        if close:
+            ledger.advance_period(period)
+            period = ledger.advance_period(period)
+        return period
 
     def policy(self, label="fixture-1", **changes):
         """An approved sandbox-fixture version. Approval authority (grants, step-up) is not built, so the test stands
         in for it; every other approval rule still runs. Each new version starts 10 s after the previous one and
         supersedes it from then on."""
+        start = changes.pop("_start", None)
         version = sharing_policy.draft({**FIXTURE, **changes}, label=label, author_id=AUTHOR)
         sharing_policy.submit(version.id, actor_id=AUTHOR)
         self.approvals += 1
         with patch.object(sharing_policy, "require_approver"):
             return sharing_policy.approve(version.id, approver_id=APPROVER, evidence_ref="test-evidence:fixture",
-                                          effective_from=self.now + timedelta(seconds=10 * self.approvals),
+                                          effective_from=start or self.now + timedelta(seconds=10 * self.approvals),
                                           now=self.now)
 
-    def snapshot(self, rows):
-        snapshot_id, period_id = uuid.uuid4(), uuid.uuid4()
-        pairs = [(uuid.UUID(row["account_id"]), row["eligible_points"]) for row in rows]
-        digest = snapshots.row_digest(snapshot_id, period_id, "points_rules_v1", pairs)
-        inbox.receive(*self.snapshot_event(snapshot_id, period_id, digest))
-        snapshots.load(snapshot_id, rows)
+    def snapshot(self, rows, month=None):
+        snapshot_id, month = uuid.uuid4(), month or self.month
+        pairs = [(uuid.UUID(row["creator_account_id"]), row["qualified_views"]) for row in rows]
+        digest = snapshots.views_digest(snapshot_id, month, "qualified_views_v1", pairs)
+        inbox.receive(*self.snapshot_event(snapshot_id, month, digest))
+        snapshots.load_views(snapshot_id, rows)
         return snapshot_id
 
     def records(self, *amounts, currency="USD", reconciled=True):
@@ -81,12 +101,12 @@ class AllocationTestCase(SignedEvents, LedgerTestCase):
             ids.append(record.id)
         return ids
 
-    def compute(self, version, snapshot_id, ids, key="allocation-run-000001", currency="USD", later=True, at=None):
-        """By default, 1 s into `version`'s own window; `later=False` is before any version starts."""
-        if at is None:
-            at = (version.effective_from or self.now) + timedelta(seconds=1) if later else self.now
-        return allocation.compute(policy_version_id=version.id, snapshot_id=snapshot_id, currency=currency,
-                                  revenue_record_ids=ids, idempotency_key=key, now=at)
+    def compute(self, version, snapshot_id, ids, key="allocation-run-000001", currency="USD", at=None, period=None):
+        """By default, one second after the month's period ends (the latest approved version is then in force)."""
+        period = period or self.month_period
+        return allocation.compute(policy_version_id=version.id, period_id=period.id, snapshot_id=snapshot_id,
+                                  currency=currency, revenue_record_ids=ids, idempotency_key=key,
+                                  now=at or period.ends_at + timedelta(seconds=1))
 
     def refused(self, code, **kwargs):
         with self.assertRaises(allocation.AllocationRefused) as caught:
@@ -96,7 +116,7 @@ class AllocationTestCase(SignedEvents, LedgerTestCase):
 
 
 def rows(*pairs):
-    return [{"account_id": str(account), "eligible_points": points} for account, points in pairs]
+    return [{"creator_account_id": str(account), "qualified_views": views} for account, views in pairs]
 
 
 class LargestRemainderTests(LedgerTestCase):
@@ -117,46 +137,52 @@ class LargestRemainderTests(LedgerTestCase):
             self.assertEqual(allocation.largest_remainder(123457, shuffled), expected)
         self.assertEqual(sum(line[-1] for line in expected), 123457)
 
-    def test_points_have_no_money_value_only_proportions(self):
-        weights = [(A, 3), (B, 5), (C, 11)]
-        scaled = [(account, points * 1000003) for account, points in weights]
-        amounts = [line[-1] for line in allocation.largest_remainder(9999, weights)]
-        self.assertEqual([line[-1] for line in allocation.largest_remainder(9999, scaled)], amounts)
-        self.assertEqual([line[-1] for line in allocation.largest_remainder(0, weights)], [0, 0, 0])
+    def test_views_have_no_money_value_only_proportions(self):
+        small = allocation.largest_remainder(999, [(A, 1), (B, 2)])
+        large = allocation.largest_remainder(999, [(A, 1000), (B, 2000)])
+        self.assertEqual([line[-1] for line in small], [line[-1] for line in large])
 
     def test_zero_total_weight_is_refused(self):
         with self.assertRaises(allocation.AllocationRefused):
             allocation.largest_remainder(100, [])
 
+    def test_month_bounds_are_one_utc_calendar_month(self):
+        starts, ends = allocation.month_bounds("2026-12")
+        self.assertEqual((starts.isoformat(), ends.isoformat()),
+                         ("2026-12-01T00:00:00+00:00", "2027-01-01T00:00:00+00:00"))
+        self.assertEqual(allocation.month_bounds("2027-02")[1].isoformat(), "2027-03-01T00:00:00+00:00")
+
 
 class AllocationRunTests(AllocationTestCase):
-    def test_a_run_splits_reconciled_revenue_and_conserves_every_minor_unit(self):
+    def test_a_run_splits_reconciled_revenue_conserves_every_minor_unit_and_holds_it(self):
         version = self.policy()
         snapshot_id = self.snapshot(rows((A, 1), (B, 1), (C, 1)))
-        ids = self.records("6.00", "4.01")  # R = 1001; pool = 1001 x 5000 / 10000 = 500.5 -> half_up 501
-        run = self.compute(version, snapshot_id, ids)
+        ids = self.records("6.00", "4.01")  # R = 1001; pool = 1001 x 5000 / 10000 = 500.5 -> half-even 500
+        at = self.month_period.ends_at + timedelta(seconds=1)
+        run = self.compute(version, snapshot_id, ids, at=at)
         self.assertEqual((run.revenue_total_minor, run.creator_pool_minor, run.platform_share_minor),
-                         (1001, 501, 500))
+                         (1001, 500, 501))
         lines = {line.account_id: line.amount_minor for line in run.lines.all()}
-        self.assertEqual(lines, {A: 167, B: 167, C: 167})
+        self.assertEqual(lines, {A: 167, B: 167, C: 166})
         self.assertEqual(sum(lines.values()), run.creator_pool_minor)
-        self.assertEqual(run.total_weight, 3)
+        self.assertEqual((run.total_weight, run.period_id, run.basis_snapshot_id), (3, self.month_period.id,
+                                                                                    snapshot_id))
+        self.assertEqual((run.hold_days, run.hold_until), (30, at + timedelta(days=30)))  # O11: 30-day hold
         self.assertEqual(allocation.recompute_hash(run), run.run_hash)
         self.assertEqual(set(run.revenue.values_list("revenue_record_id", flat=True)), set(ids))
         # Nothing is posted: review, approval and the T5 journal are later slices.
         self.assertEqual((Journal.objects.count(), Posting.objects.count()), (0, 0))
 
-    def test_the_pool_rounds_once_in_the_policys_own_mode(self):
-        ids = {mode: self.records("10.01") for mode in ("half_up", "half_even", "down")}
+    def test_the_pool_rounds_half_even_once(self):
         snapshot_id = self.snapshot(rows((A, 2), (B, 1)))
-        expected = {"half_up": 501, "half_even": 500, "down": 500}  # 1001 x 5000 / 10000 = 500.5
-        for n, (mode, records) in enumerate(ids.items()):
-            run = self.compute(self.policy(f"fixture-{mode}", pool_rounding=mode), snapshot_id, records,
-                               key=f"allocation-run-rounding-{n}")
-            with self.subTest(mode=mode):
-                self.assertEqual(run.creator_pool_minor, expected[mode])
-                self.assertEqual(run.creator_pool_minor + run.platform_share_minor, 1001)
-                self.assertEqual(sum(run.lines.values_list("amount_minor", flat=True)), run.creator_pool_minor)
+        version = self.policy()
+        usd = self.compute(version, snapshot_id, self.records("10.01"))  # 500.5 -> 500 (even)
+        lrd = self.compute(version, snapshot_id, self.records("10.03", currency="LRD"), currency="LRD",
+                           key="allocation-run-000002")  # 501.5 -> 502 (even)
+        self.assertEqual((usd.creator_pool_minor, lrd.creator_pool_minor), (500, 502))
+        for run, total in ((usd, 1001), (lrd, 1003)):
+            self.assertEqual(run.creator_pool_minor + run.platform_share_minor, total)
+            self.assertEqual(sum(run.lines.values_list("amount_minor", flat=True)), run.creator_pool_minor)
 
     def test_the_same_inputs_in_any_order_reproduce_the_same_run_hash(self):
         version = self.policy()
@@ -176,7 +202,7 @@ class AllocationRunTests(AllocationTestCase):
         self.assertEqual(len(set(hashes)), 1)
         self.assertEqual(AllocationRun.objects.count(), 0)
 
-    def test_a_run_is_computed_once_per_key_and_a_record_enters_one_run(self):
+    def test_a_run_is_computed_once_per_key_and_once_per_period_and_currency(self):
         version = self.policy()
         snapshot_id = self.snapshot(rows((A, 1), (B, 3)))
         ids = self.records("5.00", "7.00")
@@ -185,21 +211,56 @@ class AllocationRunTests(AllocationTestCase):
         self.assertEqual((AllocationRun.objects.count(), AllocationLine.objects.count(),
                           AllocationRunRevenue.objects.count()), (1, 2, 2))
         self.refused("idempotency_conflict", version=version, snapshot_id=snapshot_id, ids=ids[:1])
-        self.refused("revenue_already_allocated", version=version, snapshot_id=snapshot_id, ids=ids[:1],
-                     key="allocation-run-000002")
+        self.refused("period_already_allocated", version=version, snapshot_id=snapshot_id,
+                     ids=self.records("1.00"), key="allocation-run-000002")
+        with self.assertRaises(IntegrityError), transaction.atomic():  # a record enters at most one run
+            AllocationRunRevenue.objects.create(run=run, revenue_record_id=ids[0])
         self.assertEqual(AllocationRun.objects.count(), 1)
 
     def test_a_run_and_its_lines_can_never_be_edited_or_deleted(self):
         run = self.compute(self.policy(), self.snapshot(rows((A, 1))), self.records("1.00"))
         attempts = (lambda: AllocationRun.objects.filter(pk=run.pk).update(creator_pool_minor=1),
+                    lambda: AllocationRun.objects.filter(pk=run.pk).update(hold_until=self.now),
+                    lambda: AllocationRun.objects.filter(pk=run.pk).delete(),
                     lambda: AllocationLine.objects.filter(run=run).update(amount_minor=1),
                     lambda: AllocationLine.objects.filter(run=run).delete(),
                     lambda: AllocationRunRevenue.objects.filter(run=run).delete(),
-                    lambda: PointsSnapshotRow.objects.update(eligible_points=99))
+                    lambda: ViewsSnapshotRow.objects.update(qualified_views=99),
+                    lambda: ViewsSnapshotRow.objects.all().delete())
         for attempt in attempts:
             with self.assertRaises((IntegrityError, DatabaseError)), transaction.atomic():
                 attempt()
         self.assertEqual(AllocationRun.objects.get().creator_pool_minor, 50)
+
+
+class PeriodCutoffTests(AllocationTestCase):
+    def setUp(self):
+        super().setUp()
+        self.version = self.policy()
+
+    def test_a_run_needs_its_closed_period_to_be_the_snapshot_month_and_to_have_ended(self):
+        snapshot_id, ids = self.snapshot(rows((A, 1))), self.records("10.00")
+        self.refused("period_not_ended", version=self.version, snapshot_id=snapshot_id, ids=ids,
+                     at=self.month_period.ends_at - timedelta(seconds=1))
+        earlier = self.closed_period(previous_month(self.month))
+        self.refused("period_mismatch", version=self.version, snapshot_id=snapshot_id, ids=ids, period=earlier,
+                     at=self.month_period.ends_at + timedelta(seconds=1))
+        self.assertEqual(AllocationRun.objects.count(), 0)
+
+    def test_an_open_or_closing_period_is_refused(self):
+        month = previous_month(self.month)
+        snapshot_id = self.snapshot(rows((A, 1)), month=month)
+        period = self.closed_period(month, close=False)
+        for _ in range(2):
+            self.refused("period_not_closed", version=self.version, snapshot_id=snapshot_id,
+                         ids=self.records("1.00"), period=period, at=self.month_period.ends_at + timedelta(seconds=1))
+            ledger.advance_period(period)
+
+    def test_revenue_recorded_after_the_period_end_waits_for_a_later_period(self):
+        month = previous_month(self.month)
+        snapshot_id, period = self.snapshot(rows((A, 1)), month=month), self.closed_period(month)
+        self.refused("revenue_after_cutoff", version=self.version, snapshot_id=snapshot_id, ids=self.records("1.00"),
+                     period=period, at=self.month_period.ends_at + timedelta(seconds=1))
 
 
 class FailClosedTests(AllocationTestCase):
@@ -217,12 +278,15 @@ class FailClosedTests(AllocationTestCase):
 
     def test_an_approved_policy_is_not_used_before_it_takes_effect(self):
         self.refused("policy_not_effective", version=self.policy(), snapshot_id=self.snapshot_id, ids=self.ids,
-                     later=False)
+                     at=self.now)
 
     def test_a_snapshot_whose_rows_are_not_verified_cannot_be_used(self):
         snapshot_id = uuid.uuid4()
-        inbox.receive(*self.snapshot_event(snapshot_id, uuid.uuid4(), "ab" * 32))
+        inbox.receive(*self.snapshot_event(snapshot_id, previous_month(self.month), "ab" * 32))
         self.refused("snapshot_not_verified", version=self.policy(), snapshot_id=snapshot_id, ids=self.ids)
+
+    def test_a_points_snapshot_id_is_not_a_basis(self):
+        self.refused("snapshot_unknown", version=self.policy(), snapshot_id=uuid.uuid4(), ids=self.ids)
 
     def test_only_reconciled_revenue_of_a_shareable_class_in_the_run_currency_enters_a_pool(self):
         version = self.policy()
@@ -232,40 +296,55 @@ class FailClosedTests(AllocationTestCase):
         self.refused("currency_mismatch", version=version, snapshot_id=self.snapshot_id, ids=self.ids + lrd)
         sponsorship_only = self.policy("fixture-sponsorship", shareable_classes=["sponsorship"])
         self.refused("revenue_not_shareable", version=sponsorship_only, snapshot_id=self.snapshot_id, ids=self.ids)
-        self.refused("revenue_unknown", version=version, snapshot_id=self.snapshot_id, ids=[uuid.uuid4()])
-        self.refused("currency_not_approved", version=version, snapshot_id=self.snapshot_id, ids=self.ids,
+        self.refused("revenue_unknown", version=sponsorship_only, snapshot_id=self.snapshot_id, ids=[uuid.uuid4()])
+        self.refused("currency_not_approved", version=sponsorship_only, snapshot_id=self.snapshot_id, ids=self.ids,
                      currency="EUR")
         self.assertEqual(AllocationRun.objects.count(), 0)
 
-    def test_points_alone_never_produce_money(self):
+    def test_views_alone_never_produce_money(self):
         self.refused("no_revenue", version=self.policy(), snapshot_id=self.snapshot_id, ids=[])
         self.assertEqual(AllocationRun.objects.count(), 0)
 
-    def test_a_snapshot_with_no_eligible_weight_allocates_nothing(self):
-        self.refused("zero_eligible_weight", version=self.policy(), snapshot_id=self.snapshot(rows()), ids=self.ids)
+    def test_a_snapshot_with_no_views_allocates_nothing(self):
+        snapshot_id = self.snapshot(rows(), month=previous_month(self.month))
+        self.refused("zero_eligible_weight", version=self.policy(), snapshot_id=snapshot_id, ids=self.ids,
+                     period=self.closed_period(previous_month(self.month)),
+                     at=self.month_period.ends_at + timedelta(seconds=1))
+
+    def test_a_change_to_the_owner_approved_values_stops_every_run_of_an_older_version(self):
+        version = self.policy()
+        changed = {**POLICY, "creator_pool": {**CREATOR_POOL, "allocation_hold_days": 45}}
+        with override_settings(FINANCE_POLICY=changed):
+            refused = self.refused("parameter_not_approved", version=version, snapshot_id=self.snapshot_id,
+                                   ids=self.ids)
+        self.assertEqual(refused.detail, ("hold_policy",))
+        with override_settings(FINANCE_POLICY={"currencies": POLICY["currencies"]}):
+            self.refused("policy_file_unavailable", version=version, snapshot_id=self.snapshot_id, ids=self.ids)
         self.assertEqual(AllocationRun.objects.count(), 0)
 
 
 class SnapshotLoadTests(AllocationTestCase):
     def test_rows_load_only_when_they_reproduce_the_signed_hash(self):
-        snapshot_id, period_id = uuid.uuid4(), uuid.uuid4()
+        snapshot_id, month = uuid.uuid4(), self.month
         good = rows((A, 10), (B, 20))
-        digest = snapshots.row_digest(snapshot_id, period_id, "points_rules_v1",
-                                      [(uuid.UUID(r["account_id"]), r["eligible_points"]) for r in good])
-        inbox.receive(*self.snapshot_event(snapshot_id, period_id, digest))
+        digest = snapshots.views_digest(snapshot_id, month, "qualified_views_v1",
+                                        [(uuid.UUID(r["creator_account_id"]), r["qualified_views"]) for r in good])
+        inbox.receive(*self.snapshot_event(snapshot_id, month, digest))
         for bad, code in ((rows((A, 10), (B, 21)), "snapshot_hash_mismatch"), (rows((A, 10)), "snapshot_hash_mismatch"),
                           (rows((A, 10), (A, 20)), "snapshot_rows_duplicate"), (rows((A, 0)), "snapshot_rows_invalid"),
-                          (rows((A, 1.5)), "snapshot_rows_invalid"), ([{"account_id": str(A)}], "snapshot_rows_invalid")):
+                          (rows((A, 1.5)), "snapshot_rows_invalid"),
+                          ([{"creator_account_id": str(A)}], "snapshot_rows_invalid"),
+                          ([{"account_id": str(A), "eligible_points": 10}], "snapshot_rows_invalid")):
             with self.subTest(bad=bad), self.assertRaises(snapshots.SnapshotRefused) as caught:
-                snapshots.load(snapshot_id, bad)
+                snapshots.load_views(snapshot_id, bad)
             self.assertEqual(caught.exception.code, code)
-        self.assertEqual(PointsSnapshotRow.objects.count(), 0)
-        loaded = snapshots.load(snapshot_id, list(reversed(good)))
-        self.assertEqual((loaded.row_count, loaded.total_points), (2, 30))
-        self.assertEqual(snapshots.load(snapshot_id, good).pk, loaded.pk)
-        self.assertEqual(PointsSnapshotRow.objects.count(), 2)
+        self.assertEqual(ViewsSnapshotRow.objects.count(), 0)
+        loaded = snapshots.load_views(snapshot_id, list(reversed(good)))
+        self.assertEqual((loaded.row_count, loaded.total_views), (2, 30))
+        self.assertEqual(snapshots.load_views(snapshot_id, good).pk, loaded.pk)
+        self.assertEqual(ViewsSnapshotRow.objects.count(), 2)
         with self.assertRaises(snapshots.SnapshotRefused):
-            snapshots.load(uuid.uuid4(), good)
+            snapshots.load_views(uuid.uuid4(), good)
 
 
 class SharingPolicyTests(AllocationTestCase):
@@ -292,6 +371,23 @@ class SharingPolicyTests(AllocationTestCase):
         self.assertEqual(refused.code, "parameter_not_approved")
         self.assertEqual(set(refused.parameters), set(sharing_policy.PARAMETERS) - {"creator_share_bps",
                                                                                      "platform_share_bps"})
+
+    def test_a_version_must_agree_with_the_owner_approved_o11_values(self):
+        cases = {"pool_rounding": "half_up", "shareable_classes": ["direct_advertising", "ticket_platform_fee"],
+                 "hold_policy": {"hold_days": 10}}
+        with patch.object(sharing_policy, "require_approver"):
+            for n, (name, value) in enumerate(cases.items()):
+                with self.subTest(name=name):
+                    refused = self.approve(self.submitted(f"disagrees-{n}", **{name: value}))
+                    self.assertEqual((refused.code, refused.parameters), ("parameter_not_approved", (name,)))
+            with override_settings(FINANCE_POLICY={"currencies": POLICY["currencies"]}):
+                self.assertEqual(self.approve(self.submitted("no-file")).code, "policy_file_unavailable")
+        # Every O11 shareable class may be listed; ticket face value can never be, whatever the file says.
+        self.policy("all-o11-classes", shareable_classes=list(CREATOR_POOL["shareable_source_classes"]))
+        for classes in (["ticket_face_value"], ["sponsorship", "ticket_face_value"]):
+            with self.assertRaises(sharing_policy.PolicyRefused) as caught:
+                sharing_policy.draft({**FIXTURE, "shareable_classes": classes}, label="face-value", author_id=AUTHOR)
+            self.assertEqual(caught.exception.code, "parameter_unsupported")
 
     def test_approval_fails_closed_until_finance_grants_and_step_up_exist(self):
         self.assertEqual(self.approve(self.submitted()).code, "approver_authority_unavailable")
@@ -320,7 +416,8 @@ class SharingPolicyTests(AllocationTestCase):
             self.assertEqual(caught.exception.code, "policy_malformed")
         unsupported = {"creator_share_bps": 40.0, "pool_rounding": "bankers", "reserve_policy": {"basis_points": 500},
                        "tax_policy": 0, "fx_policy": {"rate": "1.00"}, "shareable_classes": ["ticket_face_value"],
-                       "allocation_method": "pro_rata_floor"}
+                       "allocation_method": "pro_rata_floor", "allocation_basis": "eligible_points",
+                       "hold_policy": {"hold_days": 0}}
         for name, value in unsupported.items():
             with self.subTest(name=name), self.assertRaises(sharing_policy.PolicyRefused) as caught:
                 sharing_policy.draft({**FIXTURE, name: value}, label=f"bad-{name}", author_id=AUTHOR)
@@ -390,25 +487,24 @@ class ApprovalImmutabilityTests(AllocationTestCase):
 class PolicyInForceTests(AllocationTestCase):
     """Review finding 2: exactly one version is in force at any instant, and only it can be used."""
 
-    def setUp(self):
-        super().setUp()
-        self.snapshot_id = self.snapshot(rows((A, 1), (B, 1)))
-
     def test_approval_supersedes_the_previous_version_at_the_new_start(self):
-        old, new = self.policy("old"), self.policy("new", creator_share_bps=2000, platform_share_bps=8000)
+        snapshot_id = self.snapshot(rows((A, 1), (B, 1)))
+        end = self.month_period.ends_at
+        old = self.policy("old")
+        new = self.policy("new", creator_share_bps=2000, platform_share_bps=8000, _start=end + timedelta(days=1))
         old.refresh_from_db()
         self.assertEqual((old.status, old.effective_until), ("superseded", new.effective_from))
-        self.assertEqual(sharing_policy.in_force(old.effective_from + timedelta(seconds=1)).pk, old.pk)
+        self.assertEqual(sharing_policy.in_force(end).pk, old.pk)
         self.assertEqual(sharing_policy.in_force(new.effective_from).pk, new.pk)
         self.assertIsNone(sharing_policy.in_force(self.now))
         # The old version applies only inside its window; the new one only inside its own.
-        self.refused("policy_not_in_force", version=old, snapshot_id=self.snapshot_id, ids=self.records("10.00"),
-                     at=new.effective_from + timedelta(seconds=1))
-        self.refused("policy_not_effective", version=new, snapshot_id=self.snapshot_id, ids=self.records("10.00"),
-                     at=old.effective_from + timedelta(seconds=1))
-        run = self.compute(old, self.snapshot_id, self.records("10.00"), key="allocation-run-old-window")
+        in_new = new.effective_from + timedelta(seconds=1)
+        self.refused("policy_not_in_force", version=old, snapshot_id=snapshot_id, ids=self.records("10.00"), at=in_new)
+        self.refused("policy_not_effective", version=new, snapshot_id=snapshot_id, ids=self.records("10.00"))
+        run = self.compute(old, snapshot_id, self.records("10.00"), key="allocation-run-old-window")
         self.assertEqual(run.creator_pool_minor, 500)
-        run = self.compute(new, self.snapshot_id, self.records("10.00"), key="allocation-run-new-window")
+        run = self.compute(new, snapshot_id, self.records("10.00", currency="LRD"), currency="LRD", at=in_new,
+                           key="allocation-run-new-window")
         self.assertEqual(run.creator_pool_minor, 200)
 
     def test_a_new_version_must_start_after_the_one_it_replaces_and_two_cannot_be_approved(self):
@@ -430,15 +526,13 @@ class PolicyInForceTests(AllocationTestCase):
 
 
 class UndecidedInputTests(AllocationTestCase):
-    """Review finding 3: the engine refuses on its own while the period, ledger cut-off and payee-eligibility snapshot
-    (FIN design 5.3; DR-FIN-13, DR-FIN-16) are undecided, even with reconciled revenue and an approved policy."""
+    """The engine refuses on its own while the payee-eligibility snapshot (FIN design 5.3; DR-FIN-16) is not built,
+    even with reconciled revenue, a closed period, a verified views snapshot and an approved policy."""
     stand_in_for_undecided_inputs = False
 
-    def test_every_run_is_refused_until_the_period_cutoff_and_eligibility_exist(self):
+    def test_every_run_is_refused_until_the_eligibility_snapshot_exists(self):
         version, snapshot_id, ids = self.policy(), self.snapshot(rows((A, 1))), self.records("10.00")
-        self.refused("period_cutoff_undecided", version=version, snapshot_id=snapshot_id, ids=ids)
-        with patch.object(allocation, "require_period_cutoff"):
-            self.refused("eligibility_snapshot_unavailable", version=version, snapshot_id=snapshot_id, ids=ids)
+        self.refused("eligibility_snapshot_unavailable", version=version, snapshot_id=snapshot_id, ids=ids)
         self.assertEqual((AllocationRun.objects.count(), AllocationRunRevenue.objects.count()), (0, 0))
 
 
@@ -461,16 +555,91 @@ class RevenueStateTests(AllocationTestCase):
         self.refused("revenue_out_of_range", version=version, snapshot_id=snapshot_id, ids=ids)
 
 
-class NoPointsToCashTests(LedgerTestCase):
-    """Decision J: Points are relative weights, never money. Finance has no rate, value or conversion for a point."""
-    FORBIDDEN = re.compile(r"(points?_(to|per)_(cash|money|usd|lrd|minor)|(cash|money|value|rate|price)_per_point"
-                           r"|point_(value|rate|price)|redeem)", re.IGNORECASE)
+class CreatorPoolPolicyFileTests(LedgerTestCase):
+    """The test file's `creator_pool` is the DEC-P2-27 O11 block, moved into the provisional policy's live keys."""
 
-    def test_no_finance_source_defines_a_points_to_money_path(self):
+    def test_the_o11_values_are_the_live_finance_keys(self):
+        import yaml
+
+        document = yaml.safe_load((ROOT / "docs/architecture/PHASE-02_Provisional_Policy.yaml").read_text())
+        live, approved = document["finance"], document["dec_p2_27"]["finance_sandbox"]
+        self.assertEqual(live["rounding_mode"], CREATOR_POOL["rounding_mode"])
+        self.assertEqual(live["allocation_basis"], CREATOR_POOL["allocation_basis"])
+        self.assertEqual(live["creator_shareable_source_classes"], CREATOR_POOL["shareable_source_classes"])
+        self.assertEqual(live["allocation_hold_days"], CREATOR_POOL["allocation_hold_days"])
+        self.assertEqual(live["statements"], CREATOR_POOL["statements"])
+        self.assertFalse(live["ticket_face_value_creator_shareable"])
+        self.assertEqual((approved["rounding_mode"], approved["allocation_basis"], approved["allocation_hold_days"],
+                          approved["statements"]), (live["rounding_mode"], live["allocation_basis"],
+                                                    live["allocation_hold_days"], live["statements"]))
+        names = {"network_ads": "network_advertising", "direct_ads": "direct_advertising", "sponsorship": "sponsorship"}
+        self.assertEqual([names[item] for item in approved["shareable_sources"]],
+                         live["creator_shareable_source_classes"])
+
+    def test_a_malformed_or_partial_creator_pool_block_is_unavailable(self):
+        from service import policy
+
+        for broken in ({}, {**CREATOR_POOL, "rounding_mode": None}, {**CREATOR_POOL, "allocation_hold_days": "30"},
+                       {**CREATOR_POOL, "allocation_basis": "eligible_points"},
+                       {**CREATOR_POOL, "shareable_source_classes": ["ticket_face_value"]},
+                       {**CREATOR_POOL, "statements": "email"}, {k: v for k, v in CREATOR_POOL.items()
+                                                                 if k != "decision_reference"}):
+            with self.subTest(broken=broken), override_settings(FINANCE_POLICY={**POLICY, "creator_pool": broken}), \
+                    self.assertRaises(policy.PolicyUnavailable):
+                policy.creator_pool_rules()
+        self.assertEqual(policy.creator_pool_rules()["allocation_hold_days"], 30)
+
+
+class DomainWorkerRoutingTests(SignedEvents, LedgerTestCase):
+    def setUp(self):
+        super().setUp()
+        import os
+        patcher = patch.dict(os.environ, {  # the same local, unconnected broker settings as test_privacy
+            "KOLOVIBE_RABBITMQ_URL": "amqps://finance:p@localhost:5671/kv",
+            "KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "2", "KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS": "3",
+            "KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS": "4", "KOLOVIBE_DEAD_LETTER_MODE": "log"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_the_worker_routes_signed_revenue_and_views_facts_to_the_inbox(self):
+        from service import domain_worker
+
+        self.assertEqual(domain_worker.INBOX_PRODUCERS, inbox.PRODUCERS)
+        message = self.invoice("2.50")
+        self.assertEqual(domain_worker.receive_event.run(*message), "accepted")
+        self.assertEqual(domain_worker.receive_event.run(*message), "replayed")
+        snapshot = self.snapshot_event(uuid.uuid4(), "2026-10", "ab" * 32)
+        self.assertEqual(domain_worker.receive_event.run(*snapshot), "accepted")
+        from service import event_signing
+        with self.assertRaises(event_signing.UnverifiedEvent):
+            domain_worker.receive_event.run(*self.points_snapshot_event(uuid.uuid4(), uuid.uuid4(), "ab" * 32))
+
+    def test_a_missing_policy_file_is_retried_never_guessed(self):
+        from service import domain_worker, policy
+
+        with override_settings(FINANCE_POLICY={}), self.assertRaises(policy.PolicyUnavailable):
+            domain_worker.receive_event.run(*self.invoice("2.50"))
+        self.assertEqual(RevenueRecord.objects.count(), 0)
+
+
+class NoPointsToCashTests(LedgerTestCase):
+    """Decision J and O11: Points and views are relative weights at most, never money."""
+    FORBIDDEN = re.compile(r"(points?_(to|per)_(cash|money|usd|lrd|minor)"
+                           r"|(cash|money|value|rate|price)_per_(point|view)"
+                           r"|(point|view)_(value|rate|price)|redeem)", re.IGNORECASE)
+
+    def test_no_finance_source_defines_a_points_or_views_to_money_path(self):
         source = Path(__file__).resolve().parents[1] / "service"
         offenders = [str(path) for path in source.rglob("*.py") if self.FORBIDDEN.search(path.read_text())]
         self.assertEqual(offenders, [])
 
     def test_a_snapshot_row_holds_a_weight_and_no_money_field(self):
-        fields = {field.name for field in PointsSnapshotRow._meta.get_fields()}
-        self.assertEqual(fields, {"id", "snapshot", "account_id", "eligible_points"})
+        self.assertEqual({field.name for field in ViewsSnapshotRow._meta.get_fields()},
+                         {"id", "snapshot", "creator_account_id", "qualified_views"})
+        self.assertEqual({field.name for field in PointsSnapshotRow._meta.get_fields()},
+                         {"id", "snapshot", "account_id", "eligible_points"})
+
+    def test_the_engine_never_reads_points(self):
+        source = (Path(__file__).resolve().parents[1] / "service" / "allocation.py").read_text()
+        self.assertNotIn("PointsSnapshot", source)
+        self.assertNotIn("eligible_points", source)

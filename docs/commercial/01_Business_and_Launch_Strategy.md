@@ -37,7 +37,7 @@ All figures come from authoritative public sources and were read on **3 December
 **What this means for planning.** These are inferences, not facts.
 
 - About a third of people use the Internet (World Bank), and network coverage is far wider than use. Growth therefore depends on people who are already online, mostly in towns. KoloVibe is not a channel for reaching first-time Internet users.
-- With a young population, the age rating and minimum-age decisions (DST-D3) matter a lot. Marketing must not target children until the owner and legal review have set them.
+- With a young population, the age decision matters a lot. The owner set the pilot audience at 18 and over, with an age gate at sign-up and no child-directed features (DEC-P2-27 O12). Marketing must never target or appeal to people under 18, including in school settings.
 - Data cost and network quality are likely barriers. The app already says honestly when a connection is slow [C-05]. It must not promise to save data [C-33].
 - Two currencies circulate. Any future price, ticket or payout copy must show the currency explicitly. There is no such copy at launch [C-26, C-35].
 
@@ -104,7 +104,7 @@ Each stage opens only through the gates named. Marketing never moves a gate.
 | Over-claiming before features work | Claims register, release gate, and a marketing self-check before each publication |
 | Implying that points or views pay | Banned phrasings (claims register section 3); review by a Finance or Legal role |
 | Collecting personal data outside the app (interest lists, pilot sign-ups) | No public forms (FP-X-02). Any off-app list needs the privacy specialist's review and an approved retention period (#136) |
-| Targeting minors | No youth-targeted campaigns until the DST-D3 minimum age and rating are set |
+| Targeting minors | Never. The audience is 18+ (O12); no campaign, channel or venue aimed at people under 18 |
 | Spending without authorization | All budget lines are **[OWNER INPUT REQUIRED]**. These documents authorize no spend |
 | Local credibility | Liberian reviewer panel, creator consent for every showcase, no invented testimonials |
 

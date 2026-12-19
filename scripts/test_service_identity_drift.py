@@ -45,7 +45,9 @@ class ServiceIdentityDriftTests(unittest.TestCase):
                                                 "content": ("/internal/auth/image-session",
                                                             "/internal/avatar/authority"),
                                                 # D-10: Moderation reviews profile photos through one door only.
-                                                "moderation": ("/internal/moderation/profile-photos",)})
+                                                "moderation": ("/internal/moderation/profile-photos",),
+                                                # DEC-P2-27 O5: Advertising reads one advertising purpose consent.
+                                                "advertising": ("/internal/consents/advertising",)})
         # FP-NT: Engagement and Content read one creator's account for their notification-context answers.
         self.assertEqual(set(policies["creators"]), {"gateway", "engagement", "content"})
         for caller in ("engagement", "content"):

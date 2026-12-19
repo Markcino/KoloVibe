@@ -38,7 +38,14 @@ TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_postin
             ("service_paymentreconciliationrun",
              "finance_service_paymentreconciliationrun_append_only"),
             ("service_paymentreconciliationrecord",
-             "finance_service_paymentreconciliationrecord_append_only")}
+             "finance_service_paymentreconciliationrecord_append_only"),
+            # P5-02 (#314): allocation runs (0006, kept through the 0012 ALTERs) and the O11 views basis (0012).
+            ("service_allocationrun", "finance_service_allocationrun_append_only"),
+            ("service_allocationline", "finance_service_allocationline_append_only"),
+            ("service_allocationrunrevenue", "finance_service_allocationrunrevenue_append_only"),
+            ("service_viewssnapshot", "finance_service_viewssnapshot_append_only"),
+            ("service_viewssnapshotload", "finance_service_viewssnapshotload_append_only"),
+            ("service_viewssnapshotrow", "finance_service_viewssnapshotrow_append_only")}
 
 
 def tests():
@@ -117,6 +124,51 @@ def tests():
             finally:
                 migrator.close()
             self.assertLessEqual(TRIGGERS, triggers())
+
+        def test_a_views_basis_and_its_allocation_run_are_append_only_on_postgresql(self):
+            # Everything is rolled back at the end, so the migration round trip below still starts from no run.
+            class Rollback(Exception):
+                pass
+
+            try:
+                with transaction.atomic():
+                    from service.models import (AllocationRun, InboxEvent, SharingPolicyVersion, ViewsSnapshot,
+                                                ViewsSnapshotRow)
+                    inbox = InboxEvent.objects.create(producer="engagement", event_id=uuid.uuid4(), type="pg-test",
+                                                      envelope_digest="0" * 64)
+                    snapshot = ViewsSnapshot.objects.create(snapshot_id=uuid.uuid4(), period="2026-12",
+                                                            rule_version="qualified_views_v1", snapshot_hash="a" * 64,
+                                                            inbox_event=inbox)
+                    ViewsSnapshotRow.objects.create(snapshot=snapshot, creator_account_id=uuid.uuid4(),
+                                                    qualified_views=3)
+                    version = SharingPolicyVersion.objects.create(label="pg-" + uuid.uuid4().hex, parameters={},
+                                                                  content_hash="b" * 64, author_id=uuid.uuid4())
+                    now = datetime.now(timezone.utc)
+                    run = AllocationRun.objects.create(
+                        idempotency_key="pg-run-" + uuid.uuid4().hex, policy_version=version, policy_hash="b" * 64,
+                        period=self.period, basis_snapshot=snapshot, snapshot_hash="a" * 64, currency="USD",
+                        hold_days=30, hold_until=now + timedelta(days=30), revenue_total_minor=10,
+                        creator_pool_minor=5, platform_share_minor=5, total_weight=3, inputs_hash="c" * 64,
+                        run_hash="d" * 64, computed_at=now)
+                    attempts = (lambda: AllocationRun.objects.filter(pk=run.pk).update(hold_until=now),
+                                lambda: AllocationRun.objects.filter(pk=run.pk).delete(),
+                                lambda: ViewsSnapshot.objects.filter(pk=snapshot.pk).update(snapshot_hash="e" * 64),
+                                lambda: ViewsSnapshotRow.objects.filter(snapshot=snapshot).update(qualified_views=9))
+                    for attempt in attempts:
+                        with self.assertRaises(DatabaseError), transaction.atomic():
+                            attempt()
+                    with self.assertRaises(IntegrityError), transaction.atomic():  # one run per period and currency
+                        AllocationRun.objects.create(
+                            idempotency_key="pg-run-" + uuid.uuid4().hex, policy_version=version, policy_hash="b" * 64,
+                            period=self.period, basis_snapshot=snapshot, snapshot_hash="a" * 64, currency="USD",
+                            hold_days=30, hold_until=now + timedelta(days=30), revenue_total_minor=10,
+                            creator_pool_minor=5,
+                            platform_share_minor=5, total_weight=3, inputs_hash="c" * 64, run_hash="d" * 64,
+                            computed_at=now)
+                    self.assertEqual(AllocationRun.objects.get(pk=run.pk).hold_days, 30)
+                    raise Rollback
+            except Rollback:
+                pass
 
         def test_runtime_has_no_access_to_another_service_schema_or_money_table(self):
             with connection.cursor() as cursor:

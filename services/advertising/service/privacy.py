@@ -10,7 +10,7 @@ from .events import (
     accept_once, record_reply,
 )
 from .models import (
-    AdDecision, Advertiser, AdvertiserInvitation, AdvertiserMembership, AdvertisingGrant, AuditEvent, Campaign,
+    AdDecision, AdEvent, Advertiser, AdvertiserInvitation, AdvertiserMembership, AdvertisingGrant, AuditEvent, Campaign,
     CampaignBudgetChange, CampaignReviewDecision, CampaignStateEvent, Creative, CreativeAppeal,
     CreativeAppealDecision, CreativeReviewDecision, CreativeVersion, VerificationDecision,
     VerificationCase, VerificationEvidence,
@@ -134,6 +134,10 @@ def export(event_id, payload):
             "ad_decisions": (
                 AdDecision.objects.filter(account_id=account_id),
                 ("id", "placement_key", "issued_at"),
+            ),
+            "ad_events": (
+                AdEvent.objects.filter(decision__account_id=account_id),
+                ("id", "decision_id", "kind", "received_at", "outcome"),
             ),
             "creative_versions": (
                 CreativeVersion.objects.filter(created_by_account_id=account_id),

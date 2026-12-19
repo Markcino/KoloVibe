@@ -39,7 +39,8 @@ Widget? discoveryRoute(RouteContext context) {
           advertising: deps.liveAdvertising != null,
           creatorOnboarding: deps.creatorOnboardingEnabled,
           notifications: deps.liveNotifications != null,
-          notificationsRepository: deps.liveNotifications),
+          notificationsRepository: deps.liveNotifications,
+          ads: deps.sponsoredAds),
     // M-018 is the account's Following feed; M-024 is the public feed.
     18 || 24 when deps.liveVideos != null => VerticalVideoFeed(
         repository: deps.liveVideos!,

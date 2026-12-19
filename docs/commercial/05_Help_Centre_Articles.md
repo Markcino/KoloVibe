@@ -1,6 +1,6 @@
 # Help-centre article drafts
 
-**Status: DRAFT — NOT PUBLISHED.** There is no public help website (FP-X-02). These articles are the source text for the support team's replies and for any in-app help the owner later approves. Each article lists its claim IDs, and an article may be used only when its claims are available in the user's build ([register](Claims_to_Evidence.md)).
+**Status: DRAFT — NOT PUBLISHED, pending owner approval ([launch approval checklist](LAUNCH_APPROVAL_CHECKLIST.md)). Updated 13 December 2026 (A1 age step, A4, B4, E1 and F1).** There is no public help website (FP-X-02). These articles are the source text for the support team's replies and for any in-app help the owner later approves. Each article lists its claim IDs, and an article may be used only when its claims are available in the user's build ([register](Claims_to_Evidence.md)).
 
 The menu paths follow the screens on `main` (for example the deletion path in `apps/policies/delete-account.md`). Re-check every path against the release build before use. Values marked `[verify at release]` are code constants that may change.
 
@@ -8,11 +8,13 @@ The menu paths follow the screens on `main` (for example the deletion path in `a
 
 ## A. Getting started
 
-### A1. Create your account [C-16, C-18]
+### A1. Create your account [C-16, C-18, C-42]
+
+KoloVibe is for people aged 18 and over.
 
 1. Open KoloVibe and tap **Create account**.
 2. Read the Terms of Service and the Privacy Notice. You can open both before you sign up.
-3. Enter your email address and choose a password.
+3. Enter your email address, choose a password and enter your date of birth. KoloVibe uses it only to check that you are 18 or over and does not keep it. *(Use the "does not keep it" sentence only after the release build is checked, C-42.)*
 4. Choose whether you want marketing messages. This is separate and optional, and you can change it later in Settings.
 5. Open the verification email we send you and follow the link.
 
@@ -25,6 +27,10 @@ On the sign-in screen, tap **Forgot password** and follow the email instructions
 ### A3. See where you're signed in [C-17]
 
 Open **Active sessions** (from your account, through **Review sessions**). You'll see the devices signed in to your account, and you can tap **End session** on any of them. If you see a device you don't recognize, sign it out and change your password.
+
+### A4. The app says I can't create an account [C-42]
+
+KoloVibe is only for people aged 18 and over. If the date of birth you entered shows you are under 18, the app cannot create an account and saves nothing. If you are 18 or over and entered the wrong date by mistake, leave the sign-up screen and start again. Never enter a false date of birth. Support cannot change this check.
 
 ---
 
@@ -53,9 +59,11 @@ This version plays one video quality and has no data-saving mode, and normal car
 - Tap **Follow** on a creator's profile.
 - **Share** creates a link. Friends with KoloVibe installed will open it in the app. [Store fallback once listings are live: C-40]
 
-### B4. Search [C-02]
+### B4. Search [C-02, C-44]
 
 Use search to find creators by name.
+
+*Add only when C-44 is enabled:* Recent searches stay on your phone, are kept for 14 days, and can be cleared. Tap **Clear** under the list to remove them. Signing out also removes them.
 
 ---
 
@@ -119,7 +127,7 @@ You'll see the claim in Creator Studio. If you believe it's wrong, you can dispu
 
 ### E1. Marketing and notification choices [C-18, C-21]
 
-Go to **Settings › Notifications** to choose what you hear about. Marketing messages stay off unless you turn them on. *Push notifications are not available in this version.*
+Go to **Settings › Notifications** to choose what you hear about. Marketing messages stay off unless you turn them on. KoloVibe does not send SMS messages, so treat any text message that claims to be from KoloVibe as a possible scam. *Push notifications are not available in this version.*
 
 ### E2. Download a copy of your data [C-20] — PUBLISH ONLY WHEN ENABLED
 
@@ -145,11 +153,11 @@ No longer have the app? Email [privacy contact address — OWNER INPUT REQUIRED]
 
 In this version, KoloVibe does **not**:
 
-- pay creators or viewers, or offer points you can cash out;
+- pay creators or viewers (Points are never money);
 - sell event tickets or take payments;
 - run ads, or sell ad space in the app;
-- send push notifications;
-- have comments on videos;
+- send push notifications or SMS messages;
+- have comments on videos (until they are switched on);
 - offer offline downloads or a data-saving mode;
 - offer live streaming.
 

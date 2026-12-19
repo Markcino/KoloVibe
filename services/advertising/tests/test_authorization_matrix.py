@@ -61,6 +61,9 @@ MATRIX = {
     "creative_review_decide": (("moderator", "administrator"), True, None, None),
     # #322 A4: any signed-in customer with a verified email; consent and eligibility are decided inside.
     "ad_decision": (("viewer", "creator"), False, None, None),
+    # #322 A5: the decision's own account only (checked with its MAC inside, 404 or a silent 204 otherwise).
+    "ad_impression": (("viewer", "creator"), False, None, None),
+    "ad_click": (("viewer", "creator"), False, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

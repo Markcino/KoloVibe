@@ -1,8 +1,9 @@
 """Finance policy values, read from the reviewed policy file only (settings.FINANCE_POLICY).
 
 DEC-P2-05 approves USD and LRD for the sandbox; the list and each minor-unit exponent still come from the file, so
-the code holds no currency. A missing or malformed value refuses ledger set-up. Every financial parameter that is not
-approved (rounding, tax, FX, reserve) has no reader at all, so nothing can use it by accident.
+the code holds no currency. A missing or malformed value refuses ledger set-up. DEC-P2-27 O11 approves the sandbox
+creator-pool values (`creator_pool_rules`). Every financial parameter that is not approved (tax, FX, reserve, net
+revenue, payout minimums for LRD) has no reader at all, so nothing can use it by accident.
 """
 import re
 
@@ -75,3 +76,33 @@ def ticket_fee_policy(policy_id):
                        for code, amount in entry["fixed_minor"].items())):
         raise PolicyUnavailable("ticket_fee_policies")
     return dict(entry)
+
+
+# DEC-P2-27 O11 (sandbox values; production values need the independent accountant's review, EA-01). The engine
+# implements exactly one basis, and the shareable classes can never include ticket face value (an organizer liability).
+CREATOR_POOL_KEYS = {"decision_reference", "rounding_mode", "allocation_basis", "shareable_source_classes",
+                     "allocation_hold_days", "statements"}
+CREATOR_POOL_ROUNDING = ("half_up", "half_even", "down")
+CREATOR_POOL_BASES = ("finalized_qualified_views_per_creator",)
+CREATOR_POOL_CLASSES = ("network_advertising", "direct_advertising", "sponsorship", "ticket_platform_fee", "other")
+STATEMENT_CHANNELS = ("in_app_only",)
+
+
+def creator_pool_rules():
+    """The owner-approved creator-pool values from the file's `creator_pool` object, or unavailable.
+
+    `{decision_reference, rounding_mode, allocation_basis, shareable_source_classes, allocation_hold_days,
+    statements}`. Every key is required and nothing is defaulted; an approved sharing-policy version must agree with
+    these values, or the engine refuses it (service/sharing_policy.py)."""
+    raw = settings.FINANCE_POLICY.get("creator_pool")
+    classes = raw.get("shareable_source_classes") if isinstance(raw, dict) else None
+    if (not isinstance(raw, dict) or set(raw) != CREATOR_POOL_KEYS
+            or not isinstance(raw["decision_reference"], str) or not 1 <= len(raw["decision_reference"]) <= 80
+            or raw["rounding_mode"] not in CREATOR_POOL_ROUNDING
+            or raw["allocation_basis"] not in CREATOR_POOL_BASES
+            or not isinstance(classes, list) or not 1 <= len(classes) == len(set(classes))
+            or not all(item in CREATOR_POOL_CLASSES for item in classes)
+            or type(raw["allocation_hold_days"]) is not int or not 1 <= raw["allocation_hold_days"] <= 366
+            or raw["statements"] not in STATEMENT_CHANNELS):
+        raise PolicyUnavailable("creator_pool")
+    return {**raw, "shareable_source_classes": list(classes)}

@@ -4,21 +4,23 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 
 ## Open questions for counsel
 
-1. Which law governs these terms, and which courts or what dispute process applies? This depends on the operator's legal entity and country of establishment, which are not decided.
-2. What minimum age may hold an account, and is parental consent needed below a given age? See [child safety and youth protections](child-safety-and-youth-protections.md). Liberian law reportedly defines a child as a person under 18 ([S-LR-3](sources.md), UNVERIFIED).
+1. Which law governs these terms, and which courts or what dispute process applies? The pilot is offered in Liberia. Liberian law is the expected choice, but it depends on the operator's legal entity and country of establishment, which are not decided.
+2. The owner set the audience at 18 and over with an age gate at sign-up (DEC-P2-27 O12, built in PR #425). The Children's Law of 2011 defines a child as a person below 18 ([S-LR-3](sources.md)). Is a declared date of birth, checked and not stored, a sufficient age check, and what should happen to an account later found to belong to a minor?
 3. Are the content licence's scope and duration acceptable, including keeping content after deletion where a legal hold or dispute applies?
 4. What warranty disclaimer and limitation of liability are enforceable for consumers in each place the apps are offered?
-5. Is a click-through acceptance with a stored version and timestamp (Decision B) enough to form a binding contract, and what notice period should apply before a new version takes effect?
+5. Is a click-through acceptance with a stored version and timestamp (Decision B) enough to form a binding contract under the Electronic Transactions Law of 2002, sections 13.3 and 13.5 ([S-LR-6](sources.md))? What notice period should apply before a new version takes effect?
 6. Should the creator, business, advertising, events, monetization and refund terms be schedules to these terms or separate agreements?
 7. Must the copyright contact and the repeat-infringer rule appear in the terms themselves (see [S-US-2](sources.md) if US law applies)?
-8. Do Liberian consumer-protection or electronic-transactions rules require specific wording? This research did not check them.
+8. Do Liberian consumer-protection rules require specific wording? No enacted general consumer-protection act was verified ([S-LR-11](sources.md)); the LTA consumer rules apply to telecommunications licensees ([S-LR-7, S-LR-8](sources.md)).
+9. What must the terms say about court orders to remove content or disclose data under the Cybercrime Act, reportedly sections 21 and 29 ([S-LR-9](sources.md), UNVERIFIED)?
+10. Must the terms state the operator's Liberia Business Registry number or TIN ([S-LR-12, S-LR-13](sources.md))?
 
 ## Status and reconciliation
 
 | Item | Value |
 | --- | --- |
 | Status | Draft for qualified review. Not approved, not published, not legal advice |
-| Prepared | 3 December 2026, `legal-research-compliance-specialist` agent, issue #165 |
+| Prepared | 3 December 2026; updated 13 December 2026 for DEC-P2-27 and DEC-P2-28. `legal-research-compliance-specialist` agent, issue #165 |
 | Qualified reviewer required | Counsel qualified in the governing law, plus consumer-law review for each country where the apps are offered |
 | Text served in the app today | [`terms-2026-11-25.md`](../../services/identity/service/legal_texts/terms-2026-11-25.md), status pending, rendered by the [policies page](../../apps/policies/README.md). **This draft does not replace it.** After counsel approves a text, Identity must publish it as a new versioned document, which is a code change outside this issue, and re-acceptance runs under Decision B |
 | Approved inputs | [Decision B](../planning/Owner_Decisions_A-J_2026-11-25.md): versioned terms, mandatory acceptance, readable before registration, marketing consent kept separate. Decisions E and F. The [mandate](../governance/Full_Application_Mandate_2026-11-27.md) sections 2 and 3 |
@@ -32,8 +34,8 @@ Differences from the served text that counsel should resolve:
 
 - [OWNER DECISION REQUIRED: operator legal name, registered address and country of establishment]
 - [OWNER DECISION REQUIRED: support and legal contact addresses]
-- [OWNER DECISION REQUIRED: minimum account age (FP-DST DST-D3)]
-- [OWNER DECISION REQUIRED: countries where the apps are offered]
+- Minimum account age: **decided, 18 and over** (DEC-P2-27 O12)
+- [OWNER DECISION REQUIRED: countries where the apps are offered beyond the Liberian pilot]
 - [OWNER DECISION REQUIRED: notice period before changed terms take effect]
 
 ---
@@ -42,7 +44,7 @@ Differences from the served text that counsel should resolve:
 
 ### 1. Who provides KoloVibe
 
-KoloVibe is provided by [OWNER DECISION REQUIRED: operator legal name and registered address]. These terms are governed by [COUNSEL: governing law]. You can contact us at [OWNER DECISION REQUIRED: support contact].
+KoloVibe is provided by [OWNER DECISION REQUIRED: operator legal name and registered address]. These terms are governed by [COUNSEL: governing law; the laws of the Republic of Liberia are expected for the pilot]. You can contact us at [OWNER DECISION REQUIRED: support contact].
 
 ### 2. Accepting these terms
 
@@ -52,7 +54,7 @@ Agreeing to receive marketing messages is a separate, optional choice. Accepting
 
 ### 3. Who may use KoloVibe
 
-You must be at least [OWNER DECISION REQUIRED: minimum account age] to create an account. [COUNSEL: whether parental consent or supervision is required for any age band.] Some features have higher age requirements. For example, receiving money from KoloVibe requires a verified account holder aged 18 or over (see the [monetization terms](monetization-terms.md)).
+You must be at least 18 years old to create an account. When you sign up, we ask for your date of birth to check this. We do not keep your date of birth. KoloVibe has no features for children. If we learn that an account belongs to someone under 18, we close it. Receiving money from KoloVibe, once available, also requires a verified account holder (see the [monetization terms](monetization-terms.md)).
 
 ### 4. Your account
 
@@ -62,7 +64,9 @@ Give accurate information, keep your password private and tell us if you think s
 
 KoloVibe is a Flutter app for Android and iOS. It is for short original videos, comments and engagement, a directory of verified local businesses and, as they become available, events and sponsored content. Administrators and moderators use a separate protected console. There is no public KoloVibe website for users. The only public pages are the terms, privacy notice and account-deletion pages.
 
-The following are **not available** at the effective date of this version [COUNSEL and OWNER: update at each version]: live streaming; real payments of any kind; payouts to creators or organizers; paid or live advertising; and the purchase of tickets with real money. Where the app shows these features in a test or preview form, no real money moves.
+The following are **not available** at the effective date of this version [COUNSEL and OWNER: update at each version]: real payments of any kind; payouts to creators or organizers; paid or live advertising; and the purchase of tickets with real money (DEC-P2-27 O1). Where the app shows these features in a test or preview form, no real money moves. Live streaming is not part of KoloVibe.
+
+KoloVibe may send push notifications to phones where you allowed them, and account emails such as sign-in codes. Marketing messages are sent only if you opt in. KoloVibe does not send SMS messages.
 
 ### 6. Your content and your licence to us
 
@@ -84,7 +88,7 @@ If you believe content on KoloVibe infringes your copyright, report it in the ap
 
 ### 10. Points
 
-KoloVibe may award points for eligible activity. Points have no cash value and no fixed monetary value. They cannot be bought, sold, transferred, redeemed or exchanged for money. See the [monetization terms](monetization-terms.md).
+KoloVibe may award points for eligible activity. Points have no cash value and no fixed monetary value. They cannot be bought, sold, transferred, redeemed or exchanged for money, and they never become money. Points do not decide any creator's share of revenue (DEC-P2-27 O11). See the [monetization terms](monetization-terms.md).
 
 ### 11. Businesses, events and advertising
 

@@ -39,6 +39,8 @@ VOCABULARIES = {
     "event_review_reason_codes": 200,
     "event_cancellation_reason_codes": 200,
     "order_cancellation_reason_codes": 200,
+    "refund_request_reason_codes": 200,
+    "refund_review_reason_codes": 200,
 }
 
 
@@ -204,3 +206,24 @@ def ticket_refund_policy_id():
     if not _policy_id(raw):
         raise unavailable()
     return raw
+
+
+# ---- refunds (DEC-P2-27 O2; DR-EV-25 to DR-EV-27) --------------------------------------------------------------------
+def refund_until_minimum():
+    """How long before the start a `refund_until` deadline must fall at the latest (O2: at least 24 hours)."""
+    raw = settings.EVENTS_POLICY.get("refund_until_minimum_hours_before_start")
+    if type(raw) is not int or not 0 <= raw <= 24 * 30:
+        raise unavailable()
+    return timedelta(hours=raw)
+
+
+def refund_second_approver_above(currency):
+    """The amount in minor units above which a reviewed refund needs a second approver (O2: USD 100 / LRD 20,000,
+    starting values). A currency the policy does not name has no threshold, so nothing in it can be approved."""
+    raw = settings.EVENTS_POLICY.get("refund_second_approver_above_minor")
+    if not isinstance(raw, dict) or not 1 <= len(raw) <= 20:
+        raise unavailable()
+    amount = raw.get(currency)
+    if type(amount) is not int or not 0 <= amount <= MAX_FIXED_FEE_MINOR:
+        raise unavailable()
+    return amount
