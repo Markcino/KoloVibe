@@ -84,7 +84,7 @@ class PreflightTests(unittest.TestCase):
             self.assertEqual(report["verdict"], "ok", report["stops"])
             self.assertEqual(report["migrations"]["points"]["pending"], ["0005_audit_evidence"])
             self.assertEqual(len(report["migrations"]["engagement"]["pending"]), 9)
-            self.assertEqual(report["pending_total"], 9)
+            self.assertEqual(report["pending_total"], 10)
         finally:
             with self.admin() as db:  # restore the fixture rows for the other cases (disposable test database)
                 db.execute("""INSERT INTO "engagement".django_migrations (app, name, applied)
