@@ -280,7 +280,8 @@ def login(request):
         data = _body(request, {"email", "password"})
     except (ValueError, UnicodeError):
         return _json({"detail": "Invalid credentials"}, 400)
-    return _invoke("/internal/auth/login", data, {200, 202})
+    # SEC-01: Identity keys its sign-in limits on the edge-vouched origin, never on this gateway's own address.
+    return _invoke("/internal/auth/login", _with_origin(request, data), {200, 202})
 
 
 @require_POST

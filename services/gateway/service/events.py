@@ -200,7 +200,8 @@ def domain_endpoint(service, operations_table, step_up_table=None):
     """Build the one Gateway view for a membership-scoped domain service (Events, Advertising).
 
     `operations_table` maps operation -> (who, verified_email, allowed query parameters); `step_up_table` maps the
-    operations whose Identity step-up proof the Gateway attests -> (purpose, resource path id).
+    operations whose Identity step-up proof the Gateway attests -> (purpose, resource path id, or None when the
+    purpose names no resource).
     """
     step_up_table = step_up_table or {}
 

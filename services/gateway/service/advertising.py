@@ -1,8 +1,12 @@
 """Advertising routes: authenticate, gate and forward through the shared domain endpoint (service/events.py).
 
-All Advertising rules, validation and authorization live in the Advertising service. Step-up attestations are not
-yet issued by Identity, so none is forwarded and the service refuses step-up operations (fail closed). Live
-advertising, purchase channels and billing are not part of this surface.
+All Advertising rules, validation and authorization live in the Advertising service. Step-up (Decision G; audit
+BE-04): for the operations in STEP_UP the Gateway consumes the person's X-Step-Up-Token at Identity for the DOC-205
+operationId, the resource the Advertising service binds and the action digest of the exact command it forwards, and
+attests only what Identity verified (the shared domain endpoint). For every other operation a client-sent token is
+never trusted or forwarded. Whether a proof is required stays the Advertising rule, so an operation still fails
+closed with 403 step_up_required when no proof is attested. Live advertising, purchase channels and charging are not
+part of this surface: the budget change and the rate are sandbox commands that charge, reserve and publish nothing.
 """
 from .events import domain_endpoint
 
@@ -60,6 +64,31 @@ OPERATIONS = {
     # rate-limits each account (budget ad_signal). An impression always answers 204 with no body.
     "ad_impression": ("customer", True, ()),
     "ad_click": ("customer", True, ()),
+    # Audit BE-03: built Advertising operations now routed (closed flags). The budget change is the owner's change of
+    # the configured limit (a raise needs step-up); the rate is a sandbox CPM rate (ad_billing grant). Neither charges.
+    "campaign_budget_change": ("customer", False, ()),
+    "campaign_rate_set": ("staff", True, ()),
+    "campaign_suspend": ("staff", True, ()),
+    "campaign_restore": ("staff", True, ()),
+    "creative_appeal": ("customer", False, ()),
+    "creative_appeal_decide": ("administrator", True, ()),
 }
 
-advertising_endpoint = domain_endpoint("advertising", OPERATIONS)
+# Decision G: operation -> (DOC-205 operationId, which is the Identity purpose, and the path id that is the proof's
+# resource, or None). The resource is the one services/advertising/service passes to step_up.require.
+STEP_UP = {
+    "member_update": ("p2_patch_advertisers_id_members_member", "advertiser_id"),
+    "member_remove": ("p2_delete_advertisers_id_members_member", "advertiser_id"),
+    "advertiser_close": ("p2_post_advertisers_id_close", "advertiser_id"),
+    "advertiser_suspend": ("p2_post_admin_advertisers_id_suspend", "advertiser_id"),
+    "advertiser_restore": ("p2_post_admin_advertisers_id_restore", "advertiser_id"),
+    "campaign_suspend": ("p2_post_admin_campaigns_id_suspend", "campaign_id"),
+    "campaign_restore": ("p2_post_admin_campaigns_id_restore", "campaign_id"),
+    "campaign_budget_change": ("p2_post_advertisers_id_campaigns_campaign_budget", "campaign_id"),
+    "campaign_rate_set": ("p2_post_admin_campaigns_id_rate", "campaign_id"),
+    "grant_list": ("p2_get_admin_ad_grants", None),
+    "grant_create": ("p2_post_admin_ad_grants", None),
+    "grant_revoke": ("p2_delete_admin_ad_grants_id", "grant_id"),
+}
+
+advertising_endpoint = domain_endpoint("advertising", OPERATIONS, STEP_UP)

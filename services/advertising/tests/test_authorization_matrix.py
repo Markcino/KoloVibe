@@ -66,6 +66,9 @@ MATRIX = {
     "ad_click": (("viewer", "creator"), False, None, None),
     # DEC-P2-30 P3: staff set a campaign's CPM rate (administrator, or an ad_billing grant), with step-up.
     "campaign_rate_set": (("moderator", "administrator"), True, None, "p2_post_admin_campaigns_id_rate"),
+    # Audit BE-26: read-only invalid-traffic signal queue (an ad_fraud grant, checked inside).
+    "fraud_signal_queue": (("moderator", "administrator"), True, None, None),
+    "fraud_signal_case": (("moderator", "administrator"), True, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

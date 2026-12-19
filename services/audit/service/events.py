@@ -109,6 +109,7 @@ PRODUCER_KINDS = {
                     "advertising.creative_review_claimed", "advertising.creative_review_decided",
                     "advertising.creative_review_queue_read", "advertising.creative_submitted",
                     "advertising.creative_version_created",
+                    "advertising.fraud_case_read", "advertising.fraud_queue_read",
                     "advertising.advertiser_restored", "advertising.advertiser_suspended",
                     "advertising.advertiser_updated", "advertising.grant_created",
                     "advertising.grant_list_read", "advertising.grant_revoked",

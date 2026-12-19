@@ -54,6 +54,10 @@ x-api: &api
   user: "10001:10001"
   read_only: true
   tmpfs: ["/tmp"]
+  # SEC-08 (CIS Docker 5.3/5.25): no capabilities, as in staging-aws.yml and web-aws.yml. `docker stack deploy`
+  # may ignore security_opt; it is kept for parity with web-aws.yml, and cap_drop is the enforced control.
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   networks: [private, data_private]
   healthcheck: *health
   deploy: *deploy
@@ -64,6 +68,8 @@ services:
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     networks: [private, data_private]
     environment:
       <<: *environment
@@ -95,6 +101,8 @@ services:
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     networks: [private, data_private]
     environment:
       <<: *environment
@@ -117,6 +125,8 @@ services:
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     networks: [private, data_private]
     environment:
       <<: *environment

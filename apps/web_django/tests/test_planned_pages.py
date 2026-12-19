@@ -13,7 +13,8 @@ from django.urls import reverse
 
 from web.planned_operations import PAGES
 
-FINANCE = ("finance", "finance-journals", "finance-allocation-runs", "finance-reconciliation")
+# The Finance hub, grants and periods are real pages now (test_finance_console.py); these three still wait for reads.
+FINANCE = ("finance-journals", "finance-allocation-runs", "finance-reconciliation")
 # The Events pages now call the Gateway (test_event_review.py); only ad fraud is still a planned review page.
 REVIEW = ("advertising-fraud",)
 
@@ -69,7 +70,7 @@ class PlannedPageTests(TestCase):
     def test_the_finance_overview_links_each_finance_page_and_the_nav_offers_it_to_administrators_only(self):
         self.sign_in("administrator")
         response, _ = self.request("get", reverse("finance"))
-        for name in FINANCE[1:]:
+        for name in FINANCE:
             self.assertContains(response, f'href="{reverse(name)}"')
         response, _ = self.request("get", reverse("account"))
         self.assertContains(response, f'href="{reverse("finance")}"')

@@ -19,7 +19,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Tag | Operations |
 | --- | --- |
 | Administration | 25 |
-| Advertising | 78 |
+| Advertising | 79 |
 | Business | 64 |
 | Content | 19 |
 | Creators | 14 |
@@ -91,7 +91,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /ad-placements | Advertising | bearerAuth |  | planned | p2_get_ad_placements | advertising | advertising |
 | GET | /advertisers/{id}/campaigns/{campaign} | Advertising | bearerAuth |  | local | p2_get_advertisers_id_campaigns_campaign | advertising | advertising |
 | PATCH | /advertisers/{id}/campaigns/{campaign} | Advertising | bearerAuth |  | local | p2_patch_advertisers_id_campaigns_campaign | advertising | advertising |
-| POST | /advertisers/{id}/campaigns/{campaign}/budget | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_budget | advertising | advertising |
+| POST | /advertisers/{id}/campaigns/{campaign}/budget | Advertising | bearerAuth |  | local | p2_post_advertisers_id_campaigns_campaign_budget | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/submit | Advertising | bearerAuth |  | local | p2_post_advertisers_id_campaigns_campaign_submit | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/pause | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_pause | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/resume | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_resume | advertising | advertising |
@@ -102,7 +102,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions | Advertising | bearerAuth |  | local | p2_get_advertisers_id_campaigns_campaign_creatives_creative_versions | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions | Advertising | bearerAuth |  | local | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/submit | Advertising | bearerAuth |  | local | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_submit | advertising | advertising |
-| POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/appeal | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_appeal | advertising | advertising |
+| POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/appeal | Advertising | bearerAuth |  | local | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_appeal | advertising | advertising |
 | POST | /advertisers/{id}/campaigns/{campaign}/creatives/{creative}/versions/{version}/media | Advertising | bearerAuth |  | planned | p2_post_advertisers_id_campaigns_campaign_creatives_creative_versions_version_media | advertising | advertising |
 | POST | /ad-placements/{placement}/decision | Advertising | bearerAuth |  | local | p2_post_ad_placements_placement_decision | advertising | advertising |
 | POST | /ad-decisions/{id}/impression | Advertising | bearerAuth |  | local | p2_post_ad_decisions_id_impression | advertising | advertising |
@@ -121,6 +121,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /admin/creatives/review/{id} | Advertising | bearerAuth |  | local | p2_get_admin_creatives_review_id | advertising | advertising |
 | POST | /admin/creatives/review/{id}/claim | Advertising | bearerAuth |  | local | p2_post_admin_creatives_review_id_claim | advertising | advertising |
 | POST | /admin/creatives/review/{id}/decision | Advertising | bearerAuth |  | local | p2_post_admin_creatives_review_id_decision | advertising | advertising |
+| POST | /admin/creatives/appeals/{id}/decision | Advertising | bearerAuth |  | local | p2_post_admin_creatives_appeals_id_decision | advertising | advertising |
 | GET | /admin/ad-fraud | Advertising | bearerAuth |  | planned | p2_get_admin_ad_fraud | advertising | advertising |
 | GET | /admin/ad-fraud/{id} | Advertising | bearerAuth |  | planned | p2_get_admin_ad_fraud_id | advertising | advertising |
 | POST | /admin/ad-fraud/{id}/claim | Advertising | bearerAuth |  | planned | p2_post_admin_ad_fraud_id_claim | advertising | advertising |
@@ -135,9 +136,9 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /admin/ad-billing/corrections/{id}/decision | Advertising | bearerAuth |  | planned | p2_post_admin_ad_billing_corrections_id_decision | advertising | advertising |
 | POST | /admin/advertisers/{id}/suspend | Advertising | bearerAuth |  | local | p2_post_admin_advertisers_id_suspend | advertising | advertising |
 | POST | /admin/advertisers/{id}/restore | Advertising | bearerAuth |  | local | p2_post_admin_advertisers_id_restore | advertising | advertising |
-| POST | /admin/campaigns/{id}/suspend | Advertising | bearerAuth |  | planned | p2_post_admin_campaigns_id_suspend | advertising | advertising |
-| POST | /admin/campaigns/{id}/restore | Advertising | bearerAuth |  | planned | p2_post_admin_campaigns_id_restore | advertising | advertising |
-| POST | /admin/campaigns/{id}/rate | Advertising | bearerAuth |  | planned | p2_post_admin_campaigns_id_rate | advertising | advertising |
+| POST | /admin/campaigns/{id}/suspend | Advertising | bearerAuth |  | local | p2_post_admin_campaigns_id_suspend | advertising | advertising |
+| POST | /admin/campaigns/{id}/restore | Advertising | bearerAuth |  | local | p2_post_admin_campaigns_id_restore | advertising | advertising |
+| POST | /admin/campaigns/{id}/rate | Advertising | bearerAuth |  | local | p2_post_admin_campaigns_id_rate | advertising | advertising |
 | GET | /admin/ad-analytics | Advertising | bearerAuth |  | planned | p2_get_admin_ad_analytics | advertising | advertising |
 | GET | /admin/ad-billing/reconciliation | Advertising | bearerAuth |  | planned | p2_get_admin_ad_billing_reconciliation | advertising | advertising |
 | GET | /admin/ad-placements | Advertising | bearerAuth |  | planned | p2_get_admin_ad_placements | advertising | advertising |

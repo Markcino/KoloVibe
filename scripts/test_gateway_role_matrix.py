@@ -48,6 +48,8 @@ ADMIN_ONLY = {"/api/v1/admin/moderation/assignments", "/api/v1/admin/moderation/
               "/api/v1/admin/rights-holders", "/api/v1/admin/rights-holders/{id}/revoke",
               "/api/v1/admin/event-grants", "/api/v1/admin/event-grants/{id}",
               "/api/v1/admin/ad-grants", "/api/v1/admin/ad-grants/{id}",
+              # Audit BE-03: an administrator decides a creative appeal (AD-R-023), checked again by Advertising.
+              "/api/v1/admin/creatives/appeals/{id}/decision",
               "/api/v1/admin/event-replay",
               # Issues 314 and 317: Finance staff routes are administrator-only at the Gateway and in Finance.
               "/api/v1/admin/finance/grants", "/api/v1/admin/finance/grant-changes",
