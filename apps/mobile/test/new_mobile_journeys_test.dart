@@ -243,9 +243,16 @@ void main() {
         163,
         164,
         165,
+        166,
         167,
+        169,
         170,
         171,
+        172,
+        173,
+        174,
+        175,
+        176,
       }) {
         expect(
           ScreenRoute(screen).valid && ScreenRoute(screen).isEvents,
@@ -254,9 +261,9 @@ void main() {
         );
       }
       expect(const ScreenRoute(157).valid, isFalse);
-      expect(const ScreenRoute(166).valid, isFalse);
+      // M-168 stays out until Events accepts an event image (`image_asset_id` is refused today).
       expect(const ScreenRoute(168).valid, isFalse);
-      expect(const ScreenRoute(174).valid, isFalse);
+      expect(const ScreenRoute(177).valid, isFalse);
     });
 
     testWidgets('organizer list navigates only to its own dashboard', (
