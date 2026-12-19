@@ -152,8 +152,8 @@ DELIVERY_BOUNDS = {
     "impression_visible_ms": (1, 60_000),
     "click_min_dwell_ms": (0, 60_000),
     "billable_hold_hours": (1, 24 * 90),
-    # Not set by DEC-P2-27: how long a server-issued decision may be reported against. The live key stays null until
-    # the owner records it, so delivery answers 503 policy_unavailable rather than guess (AD-Policies 3.1 proposes 5 min).
+    # DEC-P2-30 P1: how long a server-issued decision may be reported against (300 seconds, AD-Policies 3.1). A missing
+    # or null value still answers 503 policy_unavailable rather than guess.
     "decision_ttl_seconds": (1, 3600),
 }
 DELIVERY_FIXED = {"targeting": "contextual_only", "advertising_id": False, "automatic_account_penalty": False,
@@ -185,19 +185,40 @@ def delivery():
     return {**{name: raw[name] for name in DELIVERY_BOUNDS}, "placements": dict(placements)}
 
 
-# ---- Invalid traffic (A5): DR-AD-34 ---------------------------------------------------------------------------------
-# DR-AD-34 points at the starting thresholds in AD-Policies section 4 (for example 30 impressions or 5 clicks per
-# account per hour), but the DEC-P2-27 machine-readable record does not list them. They are read from the policy file
-# only; while absent, every otherwise valid event is `held` for review (never billable), not guessed.
+# ---- Invalid traffic (A5): DR-AD-34, DEC-P2-30 P2 -------------------------------------------------------------------
+# More than 30 impressions or 5 clicks per account per hour are `invalid` and raise an alert (FraudSignal for staff
+# review), never an automatic account penalty. The numbers are read from the policy file only; while the block is
+# absent or malformed, every otherwise valid event is `held` for review (never billable), not guessed.
 INVALID_TRAFFIC_BOUNDS = {"max_impressions_per_account_hour": (1, 10_000), "max_clicks_per_account_hour": (1, 10_000)}
+INVALID_TRAFFIC_FIXED = {"automatic_account_penalty": False}
 
 
 def invalid_traffic():
-    """The DR-AD-34 rate thresholds, or None when the owner has not recorded them (the caller holds the event)."""
+    """The DR-AD-34 rate thresholds, or None when the owner values are not configured (the caller holds the event)."""
     raw = settings.ADVERTISING_POLICY.get("invalid_traffic")
-    if not isinstance(raw, dict) or set(raw) != set(INVALID_TRAFFIC_BOUNDS):
+    if not isinstance(raw, dict) or set(raw) != set(INVALID_TRAFFIC_BOUNDS) | set(INVALID_TRAFFIC_FIXED):
         return None
     for name, (low, high) in INVALID_TRAFFIC_BOUNDS.items():
         if type(raw[name]) is not int or not low <= raw[name] <= high:
             return None
+    if any(raw[name] is not expected for name, expected in INVALID_TRAFFIC_FIXED.items()):
+        return None
+    return {name: raw[name] for name in INVALID_TRAFFIC_BOUNDS}
+
+
+# ---- Pricing (A7, sandbox): DEC-P2-30 P3 -----------------------------------------------------------------------------
+# CPM on valid impressions; staff set the rate per campaign as integer micro-minor units per impression; an invoice
+# line's amount is rounded half-up to minor units once. Every answer is fixed by the decision, so the block must state
+# exactly these values: anything else (or `sandbox_only` false) is policy_unavailable and no line is computed.
+PRICING_FIXED = {"basis": "cpm_valid_impressions", "rate_set_by": "staff_per_campaign",
+                 "unit": "micro_minor_per_impression", "rounding": "half_up_once_per_invoice_line",
+                 "sandbox_only": True}
+
+
+def pricing():
+    raw = settings.ADVERTISING_POLICY.get("pricing")
+    if (not isinstance(raw, dict) or set(raw) != set(PRICING_FIXED)
+            or any(raw[name] != expected or type(raw[name]) is not type(expected)
+                   for name, expected in PRICING_FIXED.items())):
+        raise unavailable()
     return dict(raw)

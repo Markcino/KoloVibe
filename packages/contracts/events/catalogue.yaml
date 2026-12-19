@@ -4066,6 +4066,7 @@ audit_http:
     - advertising.advertiser_updated
     - advertising.campaign_cancelled
     - advertising.campaign_created
+    - advertising.campaign_rate_set
     - advertising.campaign_restored
     - advertising.campaign_review_case_read
     - advertising.campaign_review_claimed

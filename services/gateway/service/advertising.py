@@ -55,6 +55,11 @@ OPERATIONS = {
     # #322 A4 (DEC-P2-27 O4/O5): zero or one sponsored item for a feed or Explore slot. Advertising checks the
     # ads_delivery consent with Identity on every request and answers 204 (slot collapses) for every reason.
     "ad_decision": ("customer", True, ()),
+    # #322 A5 (DEC-P2-27 O4, DEC-P2-30 P1 and P2): impression and click reports against a server-issued decision.
+    # The decision id is the path; Advertising checks the account, the MAC, consent, expiry and invalid traffic, and
+    # rate-limits each account (budget ad_signal). An impression always answers 204 with no body.
+    "ad_impression": ("customer", True, ()),
+    "ad_click": ("customer", True, ()),
 }
 
 advertising_endpoint = domain_endpoint("advertising", OPERATIONS)

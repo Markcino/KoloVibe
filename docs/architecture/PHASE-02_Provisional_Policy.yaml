@@ -106,8 +106,8 @@ advertising:
   organic_items_per_sponsored_placement: 10
   # DEC-P2-27 O4 and O5 (DR-AD-30 to DR-AD-35, DR-AD-40), moved for issue 322; supersedes
   # organic_items_per_sponsored_placement for the feed and Explore. Read whole by services/advertising/service/policy.py
-  # (delivery). placements (ids) are deployment values; decision_ttl_seconds is not an owner value yet, so null fails
-  # closed. Live and paid delivery stay closed constants in services/advertising/service/flags.py.
+  # (delivery). placements (ids) are deployment values. decision_ttl_seconds is DEC-P2-30 P1 (300 seconds, AD-Policies
+  # 3.1), moved for issue 322. Live and paid delivery stay closed constants in services/advertising/service/flags.py.
   delivery:
     first_ad_after_organic_items: 4
     max_one_ad_per_items: 6
@@ -123,13 +123,24 @@ advertising:
     unavailable_slot: collapse
     consent: opt_in_per_purpose_no_ads_without_consent
     placements: {}
-    decision_ttl_seconds: null
-  # DR-AD-34 rate thresholds (issue 322). AD-Policies section 4 proposes 30 impressions and 5 clicks per account per
-  # hour as starting values, but DEC-P2-27 does not record numbers, so they stay null: every otherwise valid event is
-  # held for review and none becomes billable until the owner records them.
+    decision_ttl_seconds: 300
+  # DR-AD-34 rate thresholds: DEC-P2-30 P2, moved for issue 322. An impression or click over the hourly count for its
+  # account is recorded `invalid` (never billable) with an open FraudSignal for staff review and an alert log line;
+  # no account is ever penalized automatically. A missing or malformed block holds every otherwise valid event.
   invalid_traffic:
-    max_impressions_per_account_hour: null
-    max_clicks_per_account_hour: null
+    max_impressions_per_account_hour: 30
+    max_clicks_per_account_hour: 5
+    automatic_account_penalty: false
+  # DEC-P2-30 P3, moved for issue 322: direct campaigns are priced per 1,000 valid impressions (CPM). Staff set the rate
+  # per campaign, held as an integer number of micro-minor units per impression, and an invoice line's amount is
+  # rounded half-up to minor units once. Sandbox invoice lines only: nothing is charged, published or posted, and
+  # Finance stays the only monetary ledger. Read whole by services/advertising/service/policy.py (pricing).
+  pricing:
+    basis: cpm_valid_impressions
+    rate_set_by: staff_per_campaign
+    unit: micro_minor_per_impression
+    rounding: half_up_once_per_invoice_line
+    sandbox_only: true
   personalization: applicable eligibility and consent; initial existing no-IDFA configuration
     preserved
   purchase_channel: staff-mediated invoicing design; store/legal confirmation required;
@@ -358,7 +369,9 @@ dec_p2_27:
 dec_p2_30:
   decision_reference: docs/governance/Owner_Decisions_Phase2_2026-11-30.md (DEC-P2-30, 13 December 2026)
   status: Owner-approved sandbox values, not yet in live keys unless noted; each implementation PR moves the values it
-    uses into the live keys above, with tests.
+    uses into the live keys above, with tests. Moved so far - advertising_delivery, advertising_invalid_traffic and
+    advertising_pricing (P1 to P3, issue 322) into advertising.delivery.decision_ttl_seconds,
+    advertising.invalid_traffic and advertising.pricing.
   production_enforcement: false
   advertising_delivery:
     decision_ttl_seconds: 300
