@@ -454,7 +454,7 @@ class AccountApiTests(TestCase):
                                                    "password": self.password}).status_code, 429)
 
     def login_at(self, email, password, origin=None):
-        body = {"email": email, "password": password}
+        body = dict(email=email, password=password)
         if origin is not None:
             body["origin"] = origin
         return self.post(accounts.login, body)
