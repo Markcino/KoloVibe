@@ -64,6 +64,13 @@ if not isinstance(EVENTS_POLICY, dict):
 # Absent, credentials cannot be shown or checked and both answer 503 (service/credentials.py). Nothing is defaulted.
 _ticket_keys_file = os.environ.get("KOLOVIBE_EVENTS_TICKET_KEYS_FILE")
 EVENTS_TICKET_CREDENTIAL_KEYS = json.loads(Path(_ticket_keys_file).read_text()) if _ticket_keys_file else None
+# Audit BE-06: delivery of approved refunds to Finance (service/finance_refunds.py). Engineering retry defaults, not
+# owner policy: permanent Finance refusals before the delivery stops for an operator, and the exponential backoff
+# between attempts (base and cap, seconds). Each can be set by deployment.
+EVENTS_REFUND_DELIVERY_MAX_REFUSALS = int(os.environ.get("KOLOVIBE_EVENTS_REFUND_DELIVERY_MAX_REFUSALS", "3"))
+EVENTS_REFUND_DELIVERY_BACKOFF_SECONDS = int(os.environ.get("KOLOVIBE_EVENTS_REFUND_DELIVERY_BACKOFF_SECONDS", "60"))
+EVENTS_REFUND_DELIVERY_BACKOFF_MAX_SECONDS = int(os.environ.get("KOLOVIBE_EVENTS_REFUND_DELIVERY_BACKOFF_MAX_SECONDS",
+                                                                "3600"))
 if ENVIRONMENT == "staging":
     from staging_runtime import configure
     configure(globals())

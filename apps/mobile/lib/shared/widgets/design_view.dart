@@ -138,7 +138,10 @@ class DesignView extends StatelessWidget {
                   excludeFromSemantics: true,
                 )
               : Image.asset(asset,
-                  fit: BoxFit.cover, excludeFromSemantics: true);
+                  // The brand mark keeps its whole shape in the square
+                  // emblem slot; photographs fill their frame.
+                  fit: asset == KoloBrand.mark ? BoxFit.contain : BoxFit.cover,
+                  excludeFromSemantics: true);
     } else if (node.kind == 'text') {
       final align = node.style['textAlign'];
       final textAlign = align == 'center'

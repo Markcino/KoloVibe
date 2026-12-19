@@ -16,8 +16,9 @@ What this module does not do:
 - It publishes no event. `kolovibe.advertising.invoice.issued.v1` makes Finance create a revenue record, and that
   record has no sandbox book; issuing invoices is not approved (DEC-P2-30 "sandbox invoices only"). The lines stay
   in Advertising until a reviewed decision wires an issued-invoice fact into a separate Finance sandbox book.
-- Setting a rate is a staff operation with MFA, verified email and step-up; it is not routed by the Gateway, and step-up
-  fails closed until Identity issues Advertising proofs. Computing lines is the `compute_sandbox_invoice_lines` job.
+- Setting a rate is a staff operation with MFA, verified email and step-up. The Gateway routes it behind the closed
+  advertising_admin flag (audit BE-03) and attests its proof (audit BE-04); it charges nothing. Computing lines is the
+  `compute_sandbox_invoice_lines` job.
 """
 from django.db import transaction
 from django.utils import timezone

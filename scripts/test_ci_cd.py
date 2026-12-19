@@ -101,6 +101,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("google/osv-scanner-action/osv-scanner-action@", scanner["uses"])
         self.assertIn("--lockfile=requirements.txt:requirements-dev.txt", scanner["with"]["scan-args"])
         self.assertIn("--lockfile=apps/mobile/pubspec.lock", scanner["with"]["scan-args"])
+        for lock in ("requirements-web.txt", "requirements-media.txt"):  # SEC-03: the web and media image locks
+            self.assertIn("--lockfile=requirements.txt:" + lock, scanner["with"]["scan-args"])
         self.assertFalse(any(step.get("uses", "").startswith("actions/upload-artifact@")
                              for step in osv["steps"] + self.jobs["security"]["steps"]))
         image_steps = self.jobs["image-build"]["steps"]
@@ -115,10 +117,15 @@ class WorkflowTests(unittest.TestCase):
         steps = self.jobs["security"]["steps"]
         audit = next(step for step in steps if step.get("name") == "Dependency vulnerability audit")
         commands = [line.strip() for line in audit["run"].splitlines() if "pip-audit" in line]
-        for lock in ("requirements-dev.txt", "requirements-ci.txt"):
+        # SEC-03: the web console and media worker images install their own locks.
+        locks = ("requirements-dev.txt", "requirements-ci.txt", "requirements-web.txt", "requirements-media.txt")
+        for lock in locks:
             self.assertTrue(any(f"pip-audit -r {lock} " in line and "--no-deps --disable-pip" in line
                                 for line in commands), lock)
-        self.assertEqual(len(commands), 2)
+        self.assertEqual(len(commands), len(locks))
+        sbom = next(step for step in steps if step.get("name") == "Software bill of materials")
+        for lock in locks[:1] + locks[2:]:
+            self.assertIn(f"cyclonedx-py requirements {lock} ", sbom["run"])
         for forbidden in ("|| true", "--ignore-vuln", "--skip-editable", "continue-on-error"):
             self.assertNotIn(forbidden, audit["run"])
             self.assertNotIn(forbidden, str(audit.get("continue-on-error", "")))

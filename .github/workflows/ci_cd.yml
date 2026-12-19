@@ -192,6 +192,8 @@ jobs:
           mkdir -p security-reports
           pip-audit -r requirements-dev.txt --no-deps --disable-pip --format json --output security-reports/python-vulnerabilities.json
           pip-audit -r requirements-ci.txt --no-deps --disable-pip --format json --output security-reports/ci-toolchain-vulnerabilities.json
+          pip-audit -r requirements-web.txt --no-deps --disable-pip --format json --output security-reports/web-vulnerabilities.json
+          pip-audit -r requirements-media.txt --no-deps --disable-pip --format json --output security-reports/media-vulnerabilities.json
       - name: Python static security review
         run: |
           bandit -r services scripts apps/web_django -f json -o security-reports/bandit.json || true
@@ -202,6 +204,10 @@ jobs:
           mkdir -p security-reports
           cyclonedx-py requirements requirements-dev.txt --output-format JSON --output-file security-reports/python-sbom.json
           python -m json.tool security-reports/python-sbom.json >/dev/null
+          cyclonedx-py requirements requirements-web.txt --output-format JSON --output-file security-reports/web-python-sbom.json
+          python -m json.tool security-reports/web-python-sbom.json >/dev/null
+          cyclonedx-py requirements requirements-media.txt --output-format JSON --output-file security-reports/media-python-sbom.json
+          python -m json.tool security-reports/media-python-sbom.json >/dev/null
   flutter:
     name: Flutter static and widget tests
     if: >-
@@ -349,6 +355,8 @@ jobs:
         with:
           scan-args: |-
             --lockfile=requirements.txt:requirements-dev.txt
+            --lockfile=requirements.txt:requirements-web.txt
+            --lockfile=requirements.txt:requirements-media.txt
             --lockfile=apps/mobile/pubspec.lock
   image-build:
     name: Build and scan shared service image

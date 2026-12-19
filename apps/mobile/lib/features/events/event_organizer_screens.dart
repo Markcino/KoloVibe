@@ -7,6 +7,7 @@ import '../business/business_ui.dart';
 import '../organizations/organization_models.dart';
 import 'event_models.dart';
 import 'event_organizer_models.dart';
+import 'event_publishing_screens.dart' show ownerCancellableStates;
 import 'event_screens.dart';
 import 'event_ui.dart';
 import 'live_events_repository.dart';
@@ -519,7 +520,22 @@ class EventOrganizerEventsScreen extends StatelessWidget {
         EventScreens.organizerEvents,
         entityId: organizerId,
       ),
-      header: const EventHeading('My events'),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const EventHeading('My events'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: KoloPillButton(
+              key: const ValueKey('event-create-open'),
+              label: 'Create an event',
+              onPressed: () => openEvents(context, EventScreens.createEvent,
+                  entityId: organizerId),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
       empty: const KoloInlineState(
         title: 'No events yet',
         message: 'Events owned by this organizer appear here.',
@@ -584,13 +600,63 @@ class EventManagedEventScreen extends StatelessWidget {
           ),
           KoloListRow(
             title: 'Order summary',
-            divider: false,
             onTap: () => openEvents(
               context,
               EventScreens.eventOrders,
               entityId: target.encoded,
             ),
           ),
+          KoloListRow(
+            key: const ValueKey('managed-publication'),
+            title: 'Publication review',
+            onTap: () => openEvents(
+              context,
+              EventScreens.publicationReview,
+              entityId: target.encoded,
+            ),
+          ),
+          KoloListRow(
+            key: const ValueKey('managed-checkin-staff'),
+            title: 'Check-in staff',
+            onTap: () => openEvents(
+              context,
+              EventScreens.checkinStaff,
+              entityId: target.encoded,
+            ),
+          ),
+          KoloListRow(
+            key: const ValueKey('managed-scan'),
+            title: 'Scan tickets',
+            onTap: () => openEvents(
+              context,
+              EventScreens.scanTicket,
+              entityId: target.eventId,
+            ),
+          ),
+          KoloListRow(
+            key: const ValueKey('managed-checkin-summary'),
+            title: 'Check-in summary',
+            divider: ownerCancellableStates.contains(event.state) ||
+                event.state == 'in_review',
+            onTap: () => openEvents(
+              context,
+              EventScreens.checkinSummary,
+              entityId: target.eventId,
+            ),
+          ),
+          if (ownerCancellableStates.contains(event.state) ||
+              event.state == 'in_review')
+            KoloListRow(
+              key: const ValueKey('managed-cancel'),
+              title: 'Cancel event',
+              destructive: true,
+              divider: false,
+              onTap: () => openEvents(
+                context,
+                EventScreens.cancelEvent,
+                entityId: target.encoded,
+              ),
+            ),
         ],
       ),
     ),

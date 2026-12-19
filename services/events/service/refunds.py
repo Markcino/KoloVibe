@@ -25,11 +25,12 @@ the same digest-bound snapshot and its own payment record, and the settled fact 
 moves to exception for reconciliation.
 """
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
-from . import authz, limits, policy, security_audit, step_up
+from . import authz, finance_refunds, limits, policy, security_audit, step_up
 from .api import Result, operation
+from .discovery import _visible as public_listings
 from .drafts import ORGANIZER, _event
 from .errors import ApiError, conflict, invalid, not_found
 from .models import (Event, EventRefundTerms, EventsGrant, Order, RefundRequest, RefundRequestTicket, Ticket)
@@ -63,6 +64,11 @@ def _staff_view(refund):
     body = refund_view(refund)
     body["approvals"] = sum(1 for a in (refund.first_approver_account_id, refund.second_approver_account_id) if a)
     body["approvals_required"] = 2 if _needs_second(refund) else 1
+    delivery = finance_refunds.delivery_state(refund)  # audit BE-06: delivery to Finance, for approved refunds
+    if delivery is not None:
+        body["delivery_state"] = delivery
+        if refund.delivery_failure_code:
+            body["delivery_failure_code"] = refund.delivery_failure_code
     return body
 
 
@@ -179,6 +185,25 @@ def event_refund_terms_set(ctx, data):
             terms.save()
         security_audit.record("events.refund_terms_set", ctx.actor_id, "organizer", organizer.id)
     return Result(202, _terms_view(terms))
+
+
+@operation("event_refund_terms_get", roles=authz.CUSTOMER, budget="read")
+def event_refund_terms_get(ctx, data):
+    """Audit BE-20 / MB-07 (DOC-205 p2_get_events_id_refund_terms): the refund terms a buyer reads on M-155.
+
+    Readable while the event is publicly listed (anyone who could buy sees the terms they would buy under), or by an
+    account holding an order for the event (terms do not change after the first order, so a buyer keeps seeing the
+    terms they bought under even after the event stops being listed). Anything else, and an event without terms,
+    answers 404 exactly like an unknown event. The view names the event, policy, version and deadline only."""
+    fields = parse(data, {"event_id": (uuid_text, True)})
+    event_id = fields["event_id"]
+    listed = public_listings().filter(event_id=event_id).exists()
+    if not listed and not Order.objects.filter(event_id=event_id, account_id=ctx.actor_id).exists():
+        raise not_found()
+    terms = EventRefundTerms.objects.filter(event_id=event_id).first()
+    if terms is None:
+        raise not_found()
+    return Result(200, _terms_view(terms))
 
 
 def _latest_start(event):
@@ -336,12 +361,16 @@ REFUND = {"refund_id": (uuid_text, True)}
 
 @operation("refund_review_queue", roles=authz.STAFF, mfa=True, verified_email=True, budget="review")
 def refund_review_queue(ctx, data):
-    fields = parse(data, PAGE)
+    fields = parse(data, {**PAGE, "delivery": (choice("failed"), False)})
     cursor, limit = page_params(fields, limits.PAGE_SIZE)
     everything, scopes = authz.review_scope(ctx.actor_id, GRANT)
     if not everything and not scopes:
         raise ApiError(403, "A refund review grant is required", "review_grant_required")
-    query = (RefundRequest.objects.select_related("order").filter(state=RS.UNDER_REVIEW)
+    if fields.get("delivery") == "failed":  # audit BE-06: approved refunds whose delivery to Finance stopped
+        waiting = Q(state=RS.APPROVED, delivery_failed_at__isnull=False)
+    else:
+        waiting = Q(state=RS.UNDER_REVIEW)
+    query = (RefundRequest.objects.select_related("order").filter(waiting)
              .exclude(requested_by_account_id=ctx.actor_id).exclude(account_id=ctx.actor_id)
              .exclude(organizer__memberships__account_id=ctx.actor_id).order_by("id"))
     if not everything:

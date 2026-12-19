@@ -242,16 +242,6 @@
     ]
   },
   {
-    "asset": "assets/images/1f8b7174a9b11ae6fe9f.svg",
-    "sha256": "1f8b7174a9b11ae6fe9fbce1d04a192e8a16f032cbb61a0495f6ab8b6dffc848",
-    "slots": [
-      {
-        "screen": 1,
-        "node": "8:79828"
-      }
-    ]
-  },
-  {
     "asset": "assets/images/205572ce399df7c12355.svg",
     "sha256": "205572ce399df7c12355d24da75049af91022287b0bef64fa552e1b05e7b6b22",
     "slots": [
@@ -1756,52 +1746,6 @@
       {
         "screen": 42,
         "node": "8:81777"
-      }
-    ]
-  },
-  {
-    "asset": "assets/images/88dfdf7ffa8d70c62080.svg",
-    "sha256": "88dfdf7ffa8d70c62080e8bf2914175a39a41f7f0a1c7f75241ad45cd7e8c85c",
-    "slots": [
-      {
-        "screen": 2,
-        "node": "8:79847"
-      },
-      {
-        "screen": 4,
-        "node": "8:79902"
-      },
-      {
-        "screen": 11,
-        "node": "8:80124"
-      },
-      {
-        "screen": 15,
-        "node": "8:80241"
-      },
-      {
-        "screen": 17,
-        "node": "8:80303"
-      },
-      {
-        "screen": 93,
-        "node": "8:84200"
-      },
-      {
-        "screen": 95,
-        "node": "8:84258"
-      },
-      {
-        "screen": 99,
-        "node": "8:84458"
-      },
-      {
-        "screen": 101,
-        "node": "8:84541"
-      },
-      {
-        "screen": 108,
-        "node": "8:84833"
       }
     ]
   },
@@ -4734,6 +4678,56 @@
       {
         "screen": 93,
         "node": "8:87892"
+      }
+    ]
+  },
+  {
+    "asset": "assets/images/logo.png",
+    "sha256": "0d71a7a03c1be9fb877c888634ec7458e50f6f5175949f787d9c7b8b60c06a53",
+    "slots": [
+      {
+        "screen": 1,
+        "node": "8:79828"
+      },
+      {
+        "screen": 2,
+        "node": "8:79847"
+      },
+      {
+        "screen": 4,
+        "node": "8:79902"
+      },
+      {
+        "screen": 11,
+        "node": "8:80124"
+      },
+      {
+        "screen": 15,
+        "node": "8:80241"
+      },
+      {
+        "screen": 17,
+        "node": "8:80303"
+      },
+      {
+        "screen": 93,
+        "node": "8:84200"
+      },
+      {
+        "screen": 95,
+        "node": "8:84258"
+      },
+      {
+        "screen": 99,
+        "node": "8:84458"
+      },
+      {
+        "screen": 101,
+        "node": "8:84541"
+      },
+      {
+        "screen": 108,
+        "node": "8:84833"
       }
     ]
   }

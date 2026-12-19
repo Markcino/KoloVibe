@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Events check-in (M-174): the organizer team scans ticket QR codes with the camera (mobile_scanner). The
+         camera is optional hardware, so devices without one can still install the app. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- FP-GA / owner decision O4: no advertising ID. The Google Mobile Ads SDK merges this permission
          (https://developers.google.com/admob/android/quick-start); it is removed so the ID is never readable. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>

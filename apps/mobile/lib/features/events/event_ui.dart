@@ -160,6 +160,22 @@ String eventFailureText(Object error) {
         return 'Only unused, valid tickets can be refunded.';
       case 'refund_exceeds_payment':
         return 'This refund would be more than what was paid for the order.';
+      case 'event_time_invalid':
+        return 'The event must start in the future, end after it starts and fit the longest event allowed.';
+      case 'draft_limit':
+        return 'This organizer has as many draft events as it may have. Submit or cancel one first.';
+      case 'organizer_closed':
+        return 'This organizer is closed, so its events cannot be changed.';
+      case 'organizer_suspended':
+        return 'This organizer is suspended, so its events cannot be changed.';
+      case 'organizer_not_verified':
+        return 'Only a verified organizer can publish events.';
+      case 'stale_version':
+        return 'This event has changed since you opened it. Go back and try again.';
+      case 'not_checkin_member':
+        return 'Only an active check-in member of the team can be assigned.';
+      case 'already_assigned':
+        return 'This member is already assigned to the event.';
     }
   }
   return failureText(error);

@@ -233,9 +233,16 @@ Source: `apps/mobile/lib/features/events/event_screens.dart`.
 | M-163 | organizerDashboard |
 | M-164 | organizerVenues |
 | M-165 | organizerEvents |
+| M-166 | createEvent |
 | M-167 | managedEvent |
+| M-169 | publicationReview |
 | M-170 | ticketInventory |
 | M-171 | eventOrders |
+| M-172 | cancelEvent |
+| M-173 | checkinStaff |
+| M-174 | scanTicket |
+| M-175 | checkinResult |
+| M-176 | checkinSummary |
 
 ## Notifications route declarations
 

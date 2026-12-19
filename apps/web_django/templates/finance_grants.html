@@ -1,0 +1,28 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Finance · sandbox book</p><h1>{{ title }}</h1><p class="supporting-text">Finance grants held by administrators, oldest first. Ids, grant names and times only.</p></div></div>
+{% include 'finance_tabs.html' %}
+<nav class="status-actions" aria-label="Grant filter">{% if include_revoked %}<a class="button button-outline" href="{% url 'finance-grants' %}">Active grants only</a>{% else %}<a class="button button-outline" href="{% url 'finance-grants' %}?revoked=1">Include revoked grants</a>{% endif %}</nav>
+<div class="table-scroll" role="region" aria-label="Finance grants" tabindex="0">
+<table><caption>{% if include_revoked %}All Finance grants{% else %}Active Finance grants{% endif %}</caption>
+<thead><tr><th scope="col">Account</th><th scope="col">Grant</th><th scope="col">Book</th><th scope="col">Granted</th><th scope="col">Revoked</th></tr></thead>
+<tbody>{% for item in items %}<tr>
+<td data-label="Account"><code>{{ item.account_id }}</code>{% if item.account_id == me %} <span class="status-chip">You</span>{% endif %}</td>
+<td data-label="Grant"><code>{{ item.grant }}</code></td>
+<td data-label="Book">{{ item.environment|title }}</td>
+<td data-label="Granted"><time datetime="{{ item.granted_at }}">{{ item.granted_at|utc_stamp }}</time></td>
+<td data-label="Revoked">{% if item.revoked_at %}<time datetime="{{ item.revoked_at }}">{{ item.revoked_at|utc_stamp }}</time>{% else %}<span class="supporting-text">Active</span>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="5">No Finance grants.</td></tr>{% endfor %}</tbody>
+</table></div>
+<section class="panel" aria-labelledby="request-title"><h2 id="request-title">Request a grant change</h2>
+<p class="supporting-text">Your request changes nothing on its own: a different administrator must approve it on the Grant changes page. You cannot request a change to your own grants. Sandbox book only.</p>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ intent }}">
+<label>Change<select name="action" required><option value="grant">Grant</option><option value="revoke">Revoke</option></select></label>
+<label>Account ID<input name="account_id" maxlength="36" required spellcheck="false" pattern="\s*[0-9a-fA-F-]{36}\s*"></label>
+<label>Finance grant<select name="grant" required>{% for grant in grants %}<option value="{{ grant }}">{{ grant }}</option>{% endfor %}</select></label>
+<label>Reason code<input name="reason_code" maxlength="64" required spellcheck="false" pattern="[a-z][a-z0-9_]{0,63}"></label>
+<label>Confirm your password<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label>
+<p><button type="submit">Request change</button></p></form></section>
+{% endblock %}

@@ -28,7 +28,9 @@ BUSINESS_DETAILS = {"business-verifications-detail", "business-profiles-detail",
 CONSOLE_CHECKED = {"creators", "moderation-videos-assign", "moderation-reports-assign", "moderation-appeals-assign",
                    "business-categories", "business-grants", "event-replay",
                    # C2 Finance console (#317): DOC-205 `roles=administrator` for every /admin/finance/* operation.
-                   "finance", "finance-journals", "finance-allocation-runs", "finance-reconciliation"}
+                   "finance", "finance-journals", "finance-allocation-runs", "finance-reconciliation",
+                   "finance-grants", "finance-grant-changes", "finance-grant-change-decision", "finance-periods",
+                   "finance-period-close"}
 # Administrator-only page where the console forwards and the gateway and Identity decide (the console surfaces the
 # refusal). Listed explicitly so a change in either direction is a visible decision.
 DELEGATED = {"team"}
@@ -37,7 +39,8 @@ ADMIN_ONLY = CONSOLE_CHECKED | DELEGATED
 POSTING = {"profile-edit", "password-change", "revoke-session", "logout", "team", "creators",
            "moderation-videos-detail", "moderation-reports-detail", "moderation-appeals-detail",
            "moderation-videos-assign", "moderation-reports-assign", "moderation-appeals-assign",
-           "business-categories", "business-grants", "event-replay", "comment-report", "comment-appeal"} | BUSINESS_DETAILS
+           "business-categories", "business-grants", "event-replay", "comment-report", "comment-appeal",
+           "finance-grants", "finance-grant-change-decision", "finance-period-close"} | BUSINESS_DETAILS
 
 
 def route_table():
