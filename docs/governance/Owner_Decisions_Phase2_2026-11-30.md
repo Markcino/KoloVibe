@@ -367,3 +367,19 @@ On 18 December 2026 the CI image scan of the media worker started failing on `ma
 **Follow-up.** Remove the rules as soon as Alpine ships a fixed `ffmpeg`, or as soon as research shows that the affected components are absent from the minimal build (the method of the retired 19 November exceptions). The 1 January 2027 date was set by Claude as a short review date and is the owner's to change. The components behind these CVEs were not researched for this record.
 
 **What this record does not do.** It changes no Phase 2 verdict, deploys nothing and accepts no other finding.
+
+## DEC-P2-32 — Brand mark: the K logo (Figma D-8)
+
+On 19 December 2026 at 11:43 UTC the owner, Mark Allen Gbalazeh, answered "Which logo should KoloVibe use for its app icon and splash?" by choosing "K logo". At 11:55 UTC he asked for the change to be built. This settles the open choice in [DEC-P2-28](#dec-p2-28--owner-approval-of-the-figma-parity-recommendations-d-1-to-d-10) D-8 ("one mark for emblem, launcher and store assets; the owner chooses which mark"). It records his choice as product owner under DEC-P2-01. It is not trademark, legal or store assurance.
+
+| Item | Decision |
+| --- | --- |
+| Brand mark | The owner-supplied K logo (`apps/mobile/assets/images/logo.png`, the same artwork as `apps/web_django/static/images/logo.svg`) is the one mark for the in-app emblem, the launcher icons, the native launch screens and the store assets |
+| Not chosen | The Figma red play mark (`#E02736` rounded square with a white play triangle). The recommendation given with the choice noted that it closely resembles YouTube's app icon |
+| Launch screens | Deep navy `#001539` with the K logo, matching the in-app splash (M-001) background |
+
+**Known limits.**
+- The largest copy of the artwork in the repository and its history is 558 × 569 px. Every copy, including the SVGs, wraps that same picture. The 1024 px store icon is enlarged from it. A vector or 1024 px or larger original from the logo's designer should replace it before store submission (launch checklist O-9).
+- The Figma file still draws the red play mark in its emblem slots. The app now differs from those frames on purpose; updating the Figma frames is a separate design task.
+
+**What this record does not do.** It changes no Phase 2 verdict. It submits nothing to a store and does not accept the iPhone parity gate, which needs a physical-device check of the icon and launch screens.

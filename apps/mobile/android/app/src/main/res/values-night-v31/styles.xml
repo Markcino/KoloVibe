@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and later draw their own launch screen with the launcher
+         icon (the K logo). Its background is the deep navy of the in-app
+         splash (DEC-P2-32, Figma D-8). NormalTheme is inherited unchanged. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">#001539</item>
+    </style>
+</resources>

@@ -135,6 +135,10 @@ The owner chose the OD-08 logging and alerting destinations ([DEC-P2-29](Owner_D
 
 The owner approved the C2 sandbox values P1 to P7 ([DEC-P2-30](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-30--owner-approval-of-the-c2-sandbox-values-p1-to-p7)): ad decision lifetime, invalid-traffic limits and CPM pricing basis (#322); refund, review and dispute vocabularies and staff-only ticket revocation (#319, #320); Finance controls, grants, periods and creator eligibility (#314, #317). They sit in the `dec_p2_30` block of the provisional policy until each implementation PR moves them into live keys with tests. No live-money gate changes.
 
+### Owner decision DEC-P2-32 (19 December 2026)
+
+The owner chose the K logo as the one brand mark for Figma D-8 ([DEC-P2-32](Owner_Decisions_Phase2_2026-11-30.md#dec-p2-32--brand-mark-the-k-logo-figma-d-8)). The in-app emblem and the native launch screens now use it, as the launcher icons already did. A higher-resolution original, the Figma emblem slots and a physical-device check remain.
+
 ### Phase register
 
 | Phase | Started at | Ended at | Verdict | Completion report | Next phase authorized |
