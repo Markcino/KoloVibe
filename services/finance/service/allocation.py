@@ -22,8 +22,8 @@ journal (FIN design 6) come later.
 
 The period cut-off (`require_period_cutoff`) is the ledger period itself: the run names a closed ledger period whose
 bounds are exactly the snapshot's calendar month in UTC (Liberia keeps GMT all year), and it runs only after the
-period's end. When to close a period stays a human decision; the close request and approval routes (DR-FIN-13, who
-may close) are not built. The signed payee-eligibility snapshot (DR-FIN-16; `require_eligibility_snapshot`) is not
+period's end. When to close a period stays a human decision: a fin_preparer requests and a different fin_approver
+approves it, 5 days after month end at the earliest (DEC-P2-30 P7; service/periods.py). The signed payee-eligibility snapshot (DR-FIN-16; `require_eligibility_snapshot`) is not
 built either, so the engine still refuses every run on its own until it is.
 """
 import hashlib
