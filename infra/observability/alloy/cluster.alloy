@@ -1,0 +1,259 @@
+// KoloVibe production collector, cluster scope (Swarm service `alloy-cluster`, one replica).
+//
+// Scrapes the shared components once for the whole cluster: PostgreSQL primary and standby, the three RabbitMQ
+// quorum members, and in-cluster TLS probes (certificate expiry and origin health). External availability is
+// measured by Grafana Cloud Synthetic Monitoring (infra/observability/synthetic/checks.yaml), because an in-cluster
+// probe cannot report a whole-cluster outage.
+//
+// Swarm secret files (owner values, written with printf '%s', never committed):
+//   /run/secrets/kolovibe_grafana_metrics_url, _user, _token   as in node.alloy
+//   /run/secrets/kolovibe_alloy_pg_primary_dsn   postgresql://<monitor role>@<primary>/postgres?sslmode=verify-full
+//   /run/secrets/kolovibe_alloy_pg_standby_dsn   the same for the standby
+// The monitor role is a dedicated login with pg_monitor only (no table access). Its creation belongs to the
+// PostgreSQL production work (OPS-07) and is not done here.
+//
+// Environment (set by the stack from owner values):
+//   KOLOVIBE_CLUSTER_LABEL             short cluster label, e.g. <OWNER_VALUE>
+//   KOLOVIBE_RABBITMQ_TASKS_DNS        Swarm DNS name of the broker tasks, e.g. tasks.<stack>_rabbitmq
+//   KOLOVIBE_PROBE_EDGE_URL            public API health URL through Cloudflare (https://<OWNER_VALUE>/health/live)
+//   KOLOVIBE_PROBE_ORIGIN_URL          origin Nginx health URL inside the cluster, to read the origin certificate
+
+logging {
+  level  = "info"
+  format = "json"
+}
+
+local.file "metrics_url" {
+  filename = "/run/secrets/kolovibe_grafana_metrics_url"
+}
+
+local.file "metrics_user" {
+  filename = "/run/secrets/kolovibe_grafana_metrics_user"
+}
+
+local.file "metrics_token" {
+  filename  = "/run/secrets/kolovibe_grafana_metrics_token"
+  is_secret = true
+}
+
+local.file "pg_primary_dsn" {
+  filename  = "/run/secrets/kolovibe_alloy_pg_primary_dsn"
+  is_secret = true
+}
+
+local.file "pg_standby_dsn" {
+  filename  = "/run/secrets/kolovibe_alloy_pg_standby_dsn"
+  is_secret = true
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = string.trim_space(local.file.metrics_url.content)
+
+    basic_auth {
+      username = string.trim_space(local.file.metrics_user.content)
+      password = local.file.metrics_token.content
+    }
+  }
+
+  external_labels = {
+    environment = "production",
+    cluster     = sys.env("KOLOVIBE_CLUSTER_LABEL"),
+  }
+}
+
+// ---- PostgreSQL (postgres_exporter, built in) -----------------------------------------------------------------
+// Replication lag, WAL archiver state, connections and database size. Backup age comes from the backup job's
+// textfile metrics on the database node (node.alloy), not from here.
+prometheus.exporter.postgres "primary" {
+  data_source_names  = [local.file.pg_primary_dsn.content]
+  enabled_collectors = ["database", "replication", "stat_archiver", "stat_bgwriter"]
+}
+
+prometheus.exporter.postgres "standby" {
+  data_source_names  = [local.file.pg_standby_dsn.content]
+  enabled_collectors = ["database", "replication"]
+}
+
+prometheus.scrape "pg_primary" {
+  targets         = prometheus.exporter.postgres.primary.targets
+  forward_to      = [prometheus.relabel.pg_primary.receiver]
+  scrape_interval = "30s"
+}
+
+prometheus.scrape "pg_standby" {
+  targets         = prometheus.exporter.postgres.standby.targets
+  forward_to      = [prometheus.relabel.pg_standby.receiver]
+  scrape_interval = "30s"
+}
+
+// The exporter's instance label would carry the DSN host. Each role gets a fixed label instead.
+prometheus.relabel "pg_primary" {
+  forward_to = [prometheus.relabel.postgres.receiver]
+
+  rule {
+    target_label = "pg_role"
+    replacement  = "primary"
+  }
+}
+
+prometheus.relabel "pg_standby" {
+  forward_to = [prometheus.relabel.postgres.receiver]
+
+  rule {
+    target_label = "pg_role"
+    replacement  = "standby"
+  }
+}
+
+prometheus.relabel "postgres" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "pg_up|pg_replication_lag_seconds|pg_replication_is_replica|pg_stat_replication_.*|pg_stat_archiver_(archived_count|failed_count|last_archive_age)|pg_database_size_bytes|pg_stat_database_numbackends|pg_settings_max_connections|pg_stat_activity_count"
+    action        = "keep"
+  }
+
+  rule {
+    regex  = "instance|server|job"
+    action = "labeldrop"
+  }
+}
+
+// ---- RabbitMQ (native rabbitmq_prometheus plugin) -------------------------------------------------------------
+discovery.dns "rabbitmq" {
+  names = [sys.env("KOLOVIBE_RABBITMQ_TASKS_DNS")]
+  type  = "A"
+  // rabbitmq_prometheus default port inside the overlay network (delegated technical default).
+  port  = 15692
+}
+
+// Aggregated node metrics: alarms, memory, disk, Raft (quorum) health.
+prometheus.scrape "rabbitmq_node" {
+  targets         = discovery.dns.rabbitmq.targets
+  metrics_path    = "/metrics"
+  forward_to      = [prometheus.relabel.rabbitmq.receiver]
+  scrape_interval = "30s"
+}
+
+// Per-queue depth, so dead-letter queues (`<queue>.deadletter`, DEC-P2-21) can be alerted on by name.
+prometheus.scrape "rabbitmq_queues" {
+  targets         = discovery.dns.rabbitmq.targets
+  metrics_path    = "/metrics/detailed"
+  params          = { "family" = ["queue_coarse_metrics", "queue_consumer_count"] }
+  forward_to      = [prometheus.relabel.rabbitmq.receiver]
+  scrape_interval = "30s"
+}
+
+prometheus.relabel "rabbitmq" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "rabbitmq_(alarms_.*|process_resident_memory_bytes|resident_memory_limit_bytes|disk_space_available_bytes|disk_space_available_limit_bytes|raft_term_total|identity_info|detailed_queue_messages_ready|detailed_queue_messages_unacked|detailed_queue_consumers)|up"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__address__"]
+    regex         = "([^:]+):.*"
+    target_label  = "broker_member"
+    replacement   = "$1"
+  }
+
+  rule {
+    regex  = "instance"
+    action = "labeldrop"
+  }
+}
+
+// ---- TLS and health probes (blackbox, built in) ---------------------------------------------------------------
+// One exporter per probe, so each series carries a fixed `probe` label and never the URL.
+prometheus.exporter.blackbox "edge" {
+  config = "{ modules: { https_2xx: { prober: http, timeout: 10s, http: { method: GET, fail_if_not_ssl: true, valid_status_codes: [200], preferred_ip_protocol: ip4 } } } }"
+
+  target {
+    name    = "edge"
+    address = sys.env("KOLOVIBE_PROBE_EDGE_URL")
+    module  = "https_2xx"
+  }
+}
+
+prometheus.exporter.blackbox "origin" {
+  config = "{ modules: { https_2xx: { prober: http, timeout: 10s, http: { method: GET, fail_if_not_ssl: true, valid_status_codes: [200], preferred_ip_protocol: ip4 } } } }"
+
+  target {
+    name    = "origin"
+    address = sys.env("KOLOVIBE_PROBE_ORIGIN_URL")
+    module  = "https_2xx"
+  }
+}
+
+prometheus.scrape "probe_edge" {
+  targets         = prometheus.exporter.blackbox.edge.targets
+  forward_to      = [prometheus.relabel.probe_edge.receiver]
+  scrape_interval = "60s"
+}
+
+prometheus.scrape "probe_origin" {
+  targets         = prometheus.exporter.blackbox.origin.targets
+  forward_to      = [prometheus.relabel.probe_origin.receiver]
+  scrape_interval = "60s"
+}
+
+prometheus.relabel "probe_edge" {
+  forward_to = [prometheus.relabel.probes.receiver]
+
+  rule {
+    target_label = "probe"
+    replacement  = "edge"
+  }
+}
+
+prometheus.relabel "probe_origin" {
+  forward_to = [prometheus.relabel.probes.receiver]
+
+  rule {
+    target_label = "probe"
+    replacement  = "origin"
+  }
+}
+
+prometheus.relabel "probes" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "probe_success|probe_duration_seconds|probe_http_status_code|probe_ssl_earliest_cert_expiry"
+    action        = "keep"
+  }
+
+  rule {
+    regex  = "instance|target|job"
+    action = "labeldrop"
+  }
+}
+
+prometheus.exporter.self "alloy" { }
+
+prometheus.scrape "alloy" {
+  targets         = prometheus.exporter.self.alloy.targets
+  forward_to      = [prometheus.relabel.alloy.receiver]
+  scrape_interval = "60s"
+}
+
+prometheus.relabel "alloy" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "alloy_build_info|prometheus_remote_storage_samples_failed_total|prometheus_remote_storage_samples_dropped_total"
+    action        = "keep"
+  }
+
+  rule {
+    target_label = "collector"
+    replacement  = "cluster"
+  }
+}
