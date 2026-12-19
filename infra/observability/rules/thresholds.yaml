@@ -1,0 +1,233 @@
+# Alert thresholds and SLO targets for the production rules (OPS-21). Rendered into rendered/kolovibe-rules.yaml by
+#   python3 scripts/render_alert_rules.py          (write)
+#   python3 scripts/render_alert_rules.py --check  (CI: fail if the committed rules are stale or invalid)
+#
+# Every value is configurable. To change one, set `owner_value` (and `owner_ref`, the decision record or issue that
+# approved it) and re-render; never edit the rendered file by hand.
+#
+# decision:
+#   owner-target          a value the owner already set (cited in source). Not invented here.
+#   delegated-technical   a default chosen by the site-reliability engineer under the delegated technical-decision
+#                         rule, with the justification below. Provisional: the owner or the readiness review (#164)
+#                         may replace it, and the load tests (infra/loadtest) are expected to refine it.
+#   owner-required        no default may be invented (an existing owner ruling says so). The rule is NOT rendered
+#                         until `owner_value` is set; the renderer lists it as pending.
+#
+# DEC-P2-29 leaves alert thresholds, escalation and the on-call contact open. These defaults let the rules load and
+# be exercised; they do not close that decision.
+
+slo:
+  availability_target:
+    default: 0.999
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: owner-target
+    source: "DEC-P2-20 keeps 99.9% availability as an unproven production target (architecture section 10)."
+  window_days:
+    default: 30
+    owner_value: null
+    owner_ref: null
+    unit: days
+    decision: delegated-technical
+    source: "A rolling 30-day window is the standard error-budget period of the multi-window burn-rate method (Google SRE Workbook, ch. 5); it gives 43.2 minutes of budget at 99.9%."
+  latency_threshold_ms:
+    default: 1000
+    owner_value: null
+    owner_ref: null
+    unit: milliseconds
+    decision: delegated-technical
+    source: "Phase 11 T10_23 measured p95 of about 1 s on a single-threaded dev server (not representative). 1 s is a bucket boundary of the access-line histogram, so the SLI is exact. Refine from the k6 baseline."
+  latency_target:
+    default: 0.95
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: delegated-technical
+    source: "95% of Gateway requests within the latency threshold matches the p95 the Phase 11 test reported, so the SLO is measurable against existing evidence."
+
+burn_rate:
+  page_fast:
+    default: 14.4
+    owner_value: null
+    owner_ref: null
+    unit: factor
+    decision: delegated-technical
+    source: "SRE Workbook table 5-8: 2% of a 30-day budget in 1 hour (long window 1h, short 5m)."
+  page_slow:
+    default: 6
+    owner_value: null
+    owner_ref: null
+    unit: factor
+    decision: delegated-technical
+    source: "SRE Workbook table 5-8: 5% of the budget in 6 hours (long 6h, short 30m)."
+  ticket_fast:
+    default: 3
+    owner_value: null
+    owner_ref: null
+    unit: factor
+    decision: delegated-technical
+    source: "SRE Workbook table 5-8: 10% of the budget in 1 day (long 1d, short 2h)."
+  ticket_slow:
+    default: 1
+    owner_value: null
+    owner_ref: null
+    unit: factor
+    decision: delegated-technical
+    source: "SRE Workbook table 5-8: 10% of the budget in 3 days (long 3d, short 6h)."
+
+alerts:
+  service_error_ratio:
+    default: 0.05
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: delegated-technical
+    source: "Per-service 5xx above 5% for 10 minutes catches an internal service failing while the Gateway SLO still has budget; low enough to page before users notice widely, high enough to ignore single retries at low traffic."
+  auth_refusal_ratio:
+    default: 0.3
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: delegated-technical
+    source: "401/403 above 30% of Gateway traffic for 15 minutes suggests credential stuffing or a broken client release; warning only, never a page, because ordinary expired sessions produce a steady base rate."
+  latency_p95_ms:
+    default: 2500
+    owner_value: null
+    owner_ref: null
+    unit: milliseconds
+    decision: delegated-technical
+    source: "Warning when p95 exceeds 2.5x the SLO threshold for 15 minutes; a bucket boundary (2500) so the quantile is not interpolated across a wide bucket."
+  queue_ready_messages:
+    default: 1000
+    owner_value: null
+    owner_ref: null
+    unit: messages
+    decision: delegated-technical
+    source: "Broker-level backlog (exporter metric, not the signals.py owner threshold). 1,000 ready messages for 15 minutes is well under the quorum-queue memory alarm yet far above a healthy steady state of near zero."
+  queue_without_consumers_minutes:
+    default: 5
+    owner_value: null
+    owner_ref: null
+    unit: minutes
+    decision: delegated-technical
+    source: "A queue holding messages with no consumer for 5 minutes means a worker is down; Swarm restarts a task in well under that."
+  dead_letter_messages:
+    default: 0
+    owner_value: null
+    owner_ref: null
+    unit: messages
+    decision: delegated-technical
+    source: "Any message in a `<queue>.deadletter` queue (DEC-P2-21) needs an operator decision, so the threshold is 'more than zero' for 5 minutes."
+  replication_lag_warning_seconds:
+    default: 60
+    owner_value: null
+    owner_ref: null
+    unit: seconds
+    decision: delegated-technical
+    source: "One minute of standby lag is early warning, 1/15 of the 15-minute RPO."
+  replication_lag_critical_seconds:
+    default: 300
+    owner_value: null
+    owner_ref: null
+    unit: seconds
+    decision: delegated-technical
+    source: "Five minutes is a third of the DEC-P2-20 15-minute RPO, leaving time to act before a failover would lose more than the RPO."
+  wal_archive_age_warning_seconds:
+    default: 300
+    owner_value: null
+    owner_ref: null
+    unit: seconds
+    decision: delegated-technical
+    source: "RPO 15 minutes (DEC-P2-20) depends on WAL reaching the off-site repository; 5 minutes without a successful archive is a warning."
+  wal_archive_age_critical_seconds:
+    default: 600
+    owner_value: null
+    owner_ref: null
+    unit: seconds
+    decision: delegated-technical
+    source: "Ten minutes without an archived WAL segment pages, leaving 5 minutes of the 15-minute RPO to restore archiving."
+  backup_age_hours:
+    default: 26
+    owner_value: null
+    owner_ref: null
+    unit: hours
+    decision: delegated-technical
+    source: "OPS-08 proposes a daily full backup. 24 hours plus 2 hours of slack for a slow run. Re-derive if the backup schedule decision differs."
+  disk_free_warning_ratio:
+    default: 0.15
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: delegated-technical
+    source: "Below 15% free a PostgreSQL or broker volume has little room for a WAL surge; also the point at which ext4 performance starts to degrade."
+  disk_free_critical_ratio:
+    default: 0.08
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: delegated-technical
+    source: "Below 8% free a RabbitMQ disk alarm or a PostgreSQL write stop is close; page."
+  disk_fill_forecast_hours:
+    default: 24
+    owner_value: null
+    owner_ref: null
+    unit: hours
+    decision: delegated-technical
+    source: "A linear forecast reaching zero within a day gives one working day to add capacity."
+  cert_expiry_warning_days:
+    default: 21
+    owner_value: null
+    owner_ref: null
+    unit: days
+    decision: delegated-technical
+    source: "ACME clients renew at 30 days left; 21 days means renewal has failed at least once and leaves three weeks to fix it."
+  cert_expiry_critical_days:
+    default: 7
+    owner_value: null
+    owner_ref: null
+    unit: days
+    decision: delegated-technical
+    source: "One week left pages: enough time for a manual Cloudflare origin-certificate re-issue (OPS-03)."
+  node_memory_available_ratio:
+    default: 0.1
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: delegated-technical
+    source: "Below 10% available memory the kernel OOM killer is near on the DEC-P2-20 VPS sizes; warning."
+  expected_nodes:
+    default: 3
+    owner_value: null
+    owner_ref: null
+    unit: nodes
+    decision: owner-target
+    source: "DEC-P2-20 Option B: three VPS, each a Swarm manager, each running one alloy-node task."
+  expected_broker_members:
+    default: 3
+    owner_value: null
+    owner_ref: null
+    unit: members
+    decision: owner-target
+    source: "DEC-P2-20 Option B: three RabbitMQ quorum members."
+  postgres_connections_ratio:
+    default: 0.8
+    owner_value: null
+    owner_ref: null
+    unit: ratio
+    decision: delegated-technical
+    source: "Above 80% of max_connections a deploy (which briefly doubles Gunicorn workers during a rolling update) can exhaust connections."
+  audit_backlog_oldest_age_seconds:
+    default: null
+    owner_value: null
+    owner_ref: null
+    unit: seconds
+    decision: owner-required
+    source: "services/staging_runtime/signals.py: KOLOVIBE_ALERT_AUDIT_MAX_AGE_SECONDS is owner-approved and the module invents no default. Same value here."
+  media_stalled_uploads:
+    default: null
+    owner_value: null
+    owner_ref: null
+    unit: uploads
+    decision: owner-required
+    source: "services/staging_runtime/signals.py: KOLOVIBE_ALERT_MEDIA_MAX_STALLED is owner-approved and the module invents no default. Same value here."

@@ -127,8 +127,8 @@ class ConsolePlannedOperationsTests(unittest.TestCase):
         self.assertEqual(self.pages["events-refunds"]["operations"], ())
         self.assertEqual({read[2] for read in self.pages["events-ticket-revocation"]["reads"]},
                          {"p2_get_admin_tickets_id"})
-        self.assertEqual({op[2] for op in self.pages["events-ticket-revocation"]["operations"]},
-                         {"p2_post_admin_tickets_id_revoke"})
+        # Revocation is offered now (audit WC-04): the ticket page links to Events enforcement, which calls it.
+        self.assertEqual(self.pages["events-ticket-revocation"]["operations"], ())
 
     def test_planned_finance_pages_are_administrator_only_and_read_only(self):
         finance = {name: page for name, page in self.pages.items() if name.startswith("finance")}

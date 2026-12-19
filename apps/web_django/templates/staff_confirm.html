@@ -1,0 +1,11 @@
+{% extends 'base_admin.html' %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="supporting-text">{{ summary }} Nothing is sent until you confirm, and the action is recorded in the audit log.</p></div></div>
+<section class="panel" aria-labelledby="confirm-title"><div class="section-heading"><div><p class="eyebrow">Check before you continue</p><h2 id="confirm-title">What will be sent</h2></div><span class="status-chip" data-state="removed">Needs confirmation</span></div>
+<dl>{% for label, value, kind in rows %}<dt>{{ label }}</dt><dd>{% include 'staff_value.html' %}</dd>{% endfor %}</dl>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="confirmation" value="{{ confirmation }}">{% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{% if needs_password %}<label>Confirm your password<input name="current_password" type="password" maxlength="128" autocomplete="current-password" required></label>
+<p class="supporting-text">Your password is checked by Identity for exactly this action and is never stored by the console.</p>{% endif %}
+<div class="status-actions"><button class="{% if danger %}button-danger{% endif %}" type="submit">Confirm</button><a class="button button-outline" href="{{ back }}">Cancel</a></div></form></section>
+{% endblock %}

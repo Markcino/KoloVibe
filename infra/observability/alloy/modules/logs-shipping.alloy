@@ -1,0 +1,125 @@
+// OFF BY DEFAULT. Production log shipping to Grafana Cloud Logs (DEC-P2-29).
+//
+// This file is mounted only by the override stack infra/observability/stack.logs.yml, which refuses to deploy
+// until KOLOVIBE_LOG_SHIPPING_APPROVAL names the #136 (EA-03) privacy clearance. Until then no log line leaves the
+// production hosts (DEC-P2-29 conditions).
+//
+// Defence in depth: the services already redact every message (services/staging_runtime/telemetry.py). The stages
+// below redact again before a line leaves the node, so a library or a future code path that bypasses the formatter
+// still cannot ship a token, a password, an e-mail address, a phone number, a card-like number or a client IP.
+// scripts/test_observability.py applies these exact expressions to sample lines.
+//
+// Swarm secret files (owner values, printf '%s', never committed):
+//   /run/secrets/kolovibe_grafana_logs_url     Grafana Cloud Loki push URL
+//   /run/secrets/kolovibe_grafana_logs_user    Grafana Cloud Loki user id
+//   /run/secrets/kolovibe_grafana_logs_token   access-policy token, logs:write only
+
+local.file "logs_url" {
+  filename = "/run/secrets/kolovibe_grafana_logs_url"
+}
+
+local.file "logs_user" {
+  filename = "/run/secrets/kolovibe_grafana_logs_user"
+}
+
+local.file "logs_token" {
+  filename  = "/run/secrets/kolovibe_grafana_logs_token"
+  is_secret = true
+}
+
+loki.source.docker "shipping" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.services.output
+  relabel_rules = discovery.relabel.services.rules
+  forward_to    = [loki.process.redact.receiver]
+}
+
+loki.process "redact" {
+  forward_to = [loki.write.grafana_cloud.receiver]
+
+  // Never ship health-check noise.
+  stage.drop {
+    expression = "\"route\":\"/health/(live|ready)\""
+  }
+
+  // BEGIN REDACTION (each capture group is replaced; keep in step with scripts/test_observability.py)
+  stage.replace {
+    expression = "(?i)bearer\\s+([A-Za-z0-9._~+/=-]+)"
+    replace    = "[redacted]"
+  }
+
+  stage.replace {
+    expression = "(eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,})"
+    replace    = "[jwt]"
+  }
+
+  stage.replace {
+    expression = "(?i)(?:password|passwd|secret|token|api[_-]?key|authorization|cookie|signature|otp)\\\\?\"?\\s*[=:]\\s*\\\\?\"?([^\"\\\\\\s,;&}]+)"
+    replace    = "[redacted]"
+  }
+
+  stage.replace {
+    expression = "([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})"
+    replace    = "[email]"
+  }
+
+  stage.replace {
+    expression = "(\\+[1-9][0-9]{7,14})"
+    replace    = "[phone]"
+  }
+
+  stage.replace {
+    expression = "\\b([0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{1,7})\\b"
+    replace    = "[number]"
+  }
+
+  stage.replace {
+    expression = "\\b((?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3})\\b"
+    replace    = "[ip]"
+  }
+
+  // Opaque strings of 40 or more characters anywhere in the line. The 32-hex request id (telemetry.new_id) is
+  // shorter on purpose, so correlation survives.
+  stage.replace {
+    expression = "\\b([A-Za-z0-9_-]{40,})\\b"
+    replace    = "[token]"
+  }
+
+  // Inside a free-text message, 32 characters is enough, as in the service-side formatter.
+  stage.replace {
+    expression = "\"message\":\"[^\"]*?\\b([A-Za-z0-9_-]{32,})\\b"
+    replace    = "[token]"
+  }
+  // END REDACTION
+
+  // Cap the line, matching the service-side 2,000-character message cap with room for the JSON envelope.
+  stage.replace {
+    expression = "^.{4096}(.+)$"
+    replace    = "[truncated]"
+  }
+
+  stage.json {
+    expressions = { level = "level", service = "service" }
+  }
+
+  // Low-cardinality labels only. request_id stays in the line, never a label.
+  stage.labels {
+    values = { level = "", service = "" }
+  }
+}
+
+loki.write "grafana_cloud" {
+  endpoint {
+    url = string.trim_space(local.file.logs_url.content)
+
+    basic_auth {
+      username = string.trim_space(local.file.logs_user.content)
+      password = local.file.logs_token.content
+    }
+  }
+
+  external_labels = {
+    environment = "production",
+    cluster     = sys.env("KOLOVIBE_CLUSTER_LABEL"),
+  }
+}

@@ -13,5 +13,9 @@
 <dt>Ticket type</dt><dd><code>{{ ticket.ticket_type_id }}</code></dd>
 <dt>Order</dt><dd><code>{{ ticket.order_id }}</code></dd>
 <dt>Buyer and credential</dt><dd><span class="supporting-text">Not shown to staff.</span></dd></dl></section>
-<section class="panel"><h2>Revocation is not available yet</h2><ul>{% for gap in gaps %}<li>{{ gap }}</li>{% endfor %}</ul></section>
+<section class="panel" aria-labelledby="revoke-title"><h2 id="revoke-title">Revoke this ticket</h2>
+{% if ticket.state == 'issued' %}<p class="supporting-text">Revocation names this version, needs your password for exactly this revocation, and starts no refund.</p>
+<p><a class="button button-danger" href="{% url 'events-enforcement' %}?action=ticket-revoke&amp;target={{ ticket.id }}&amp;version={{ ticket.version }}">Revoke this ticket</a></p>
+{% else %}<p class="supporting-text">Only an issued ticket can be revoked.</p>{% endif %}
+<ul>{% for gap in gaps %}<li>{{ gap }}</li>{% endfor %}</ul></section>
 {% endblock %}

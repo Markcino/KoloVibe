@@ -1004,6 +1004,180 @@ jobs:
             verified-web-image/image-id.txt
             verified-web-image/web-image-sbom.json
           if-no-files-found: error
+  # Supply chain (OPS-26): keyless Sigstore signatures and SLSA build provenance for the exact digests `publish`
+  # pushed in this run. Not a required check, and nothing waits on it: a failure here never blocks or undoes a
+  # publication, it leaves the digest unsigned and the run red. Deployment preflight should verify with
+  #   cosign verify --certificate-identity https://github.com/<repo>/.github/workflows/ci_cd.yml@refs/heads/main \
+  #     --certificate-oidc-issuer https://token.actions.githubusercontent.com <image>@<digest>
+  #   gh attestation verify oci://<image>@<digest> --repo <repo>
+  # Signatures and attestations are recorded in the public Sigstore transparency log (the repository is public).
+  sign-and-attest:
+    name: Sign and attest published image / ${{ matrix.image }}
+    needs: [publish]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: services
+            artifact: published-image
+            digest-file: published-digest.txt
+            sbom-file: image-sbom.json
+          - image: media-worker
+            artifact: published-image
+            digest-file: published-media-digest.txt
+            sbom-file: media-image-sbom.json
+          - image: web
+            artifact: published-web-image
+            digest-file: published-digest.txt
+            sbom-file: web-image-sbom.json
+    steps:
+      - name: Download the publication evidence from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ matrix.artifact }}-${{ github.sha }}
+          path: publication
+      - name: Read the published digest
+        id: subject
+        env:
+          DIGEST_FILE: ${{ matrix.digest-file }}
+          IMAGE: ${{ matrix.image }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          REPOSITORY="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          REFERENCE="$(cat "publication/$DIGEST_FILE")"
+          NAME="ghcr.io/$REPOSITORY/$IMAGE"
+          DIGEST="${REFERENCE#"$NAME@"}"
+          test "$REFERENCE" = "$NAME@$DIGEST" || { echo "::error::Digest file names another image"; exit 1; }
+          printf '%s\n' "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::Invalid digest"; exit 1; }
+          if [ -f publication/revision.txt ]; then test "$(cat publication/revision.txt)" = "$REVISION"; fi
+          {
+            echo "name=$NAME"
+            echo "digest=$DIGEST"
+            echo "reference=$REFERENCE"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the digest keylessly
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REFERENCE: ${{ steps.subject.outputs.reference }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          cosign sign --yes "$REFERENCE"
+      # The attestation actions push to the registry with the Docker credentials; the verify step logs out.
+      - name: Log in for attestation push
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Attest SLSA build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
+          push-to-registry: true
+      - name: Attest the image SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
+          sbom-path: publication/${{ matrix.sbom-file }}
+          push-to-registry: true
+      - name: Verify the signature and the provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ matrix.image }}
+          REFERENCE: ${{ steps.subject.outputs.reference }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          cosign verify "$REFERENCE" \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/ci_cd.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+          gh attestation verify "oci://$REFERENCE" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci_cd.yml" >/dev/null
+          printf '### %s signed and attested\n\n`%s`\n' "$IMAGE" "$REFERENCE" >> "$GITHUB_STEP_SUMMARY"
+  # Weekly re-scan of the newest published image of each kind with the same Grype gate and .grype.yaml, so a CVE
+  # disclosed after publication is reported without waiting for the next merge. Report only: not a required check,
+  # never publishes, never changes an image.
+  image-rescan:
+    name: Re-scan newest published image / ${{ matrix.image }}
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [services, media-worker, web]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # The repository owner is a user account; an organization owner would use /orgs/<org>/packages instead.
+      - name: Resolve the newest published digest
+        id: newest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          OWNER="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          REPOSITORY="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          PACKAGE="$(printf '%s' "${REPOSITORY#*/}/$IMAGE" | sed 's|/|%2F|g')"
+          DIGEST="$(gh api "/users/$OWNER/packages/container/$PACKAGE/versions?per_page=1" --jq '.[0].name')"
+          printf '%s\n' "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::No published digest found"; exit 1; }
+          echo "reference=ghcr.io/$REPOSITORY/$IMAGE@$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: Pull the published image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REFERENCE: ${{ steps.newest.outputs.reference }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull "$REFERENCE"
+      - name: Scan the published image
+        uses: anchore/scan-action@1638637db639e0ade3258b51db49a9a137574c3e # v6
+        with:
+          image: ${{ steps.newest.outputs.reference }}
+          fail-build: true
+          severity-cutoff: high
+          output-format: table
+  # SEC-04: DEC-P2-31 accepts ten High FFmpeg findings until 2027-01-01. This job reports when an upstream FFmpeg
+  # release newer than the pinned build, or an Alpine secfix for an accepted CVE, exists (exit 3 turns the run red),
+  # so the exception can be retired with scripts/check_ffmpeg_fix.py --prepare. Not a required check.
+  ffmpeg-fix-watch:
+    name: Watch for an FFmpeg fix (DEC-P2-31)
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'ci')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check upstream FFmpeg releases and Alpine secfixes
+        run: |
+          set -euo pipefail
+          status=0
+          python3 scripts/check_ffmpeg_fix.py > ffmpeg-fix.txt || status=$?
+          cat ffmpeg-fix.txt
+          { echo '### FFmpeg fix watch (DEC-P2-31)'; echo; echo '```'; cat ffmpeg-fix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -eq 3 ]; then
+            echo "::error::A candidate FFmpeg fix exists: retire the DEC-P2-31 exception (scripts/check_ffmpeg_fix.py --prepare)"
+          fi
+          exit "$status"
   generate:
     name: Generate dependency locks
     if: >-
