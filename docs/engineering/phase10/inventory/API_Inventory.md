@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **512 contract operations**, including planned operations. By `x-implementation` marker: local 373, local-only 3, planned 125, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **513 contract operations**, including planned operations. By `x-implementation` marker: local 379, local-only 3, planned 120, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,7 +9,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 455 |
+| bearerAuth | 456 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
 | serviceIdentity | 21 |

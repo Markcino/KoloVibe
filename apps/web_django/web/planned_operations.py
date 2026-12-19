@@ -180,6 +180,12 @@ GATEWAY_GAPS = {
     "/admin/campaigns/review/{}/claim": "WC-06", "/admin/campaigns/review/{}/decision": "WC-06",
     "/admin/creatives/review": "WC-06", "/admin/creatives/review/{}": "WC-06",
     "/admin/creatives/review/{}/claim": "WC-06", "/admin/creatives/review/{}/decision": "WC-06",
+    # WC-06 (PR #471): campaign enforcement and creative appeal decisions, with Identity step-up.
+    "/admin/campaigns/{}/rate": "WC-06", "/admin/campaigns/{}/suspend": "WC-06", "/admin/campaigns/{}/restore": "WC-06",
+    "/admin/creatives/appeals/{}/decision": "WC-06",
+    # WC-04 (PR #472): ticket dispute queue, claim and decision, with Identity step-up.
+    "/admin/disputes": "WC-04", "/admin/disputes/{}": "WC-04", "/admin/disputes/{}/claim": "WC-04",
+    "/admin/disputes/{}/decision": "WC-04",
     # WC-07: notification administration.
     "/admin/notifications/metrics": "WC-07", "/admin/notifications/templates/{}": "WC-07",
     "/admin/notifications/channels/{}": "WC-07",
