@@ -12,7 +12,7 @@ from .events import (
 from .models import (
     AuditEvent, CheckinAssignment, CheckinAttempt, Event, EventEnforcement, EventReviewDecision,
     EventRevision, EventsGrant, FinanceFact, Order, Organizer, OrganizerInvitation, OrganizerMembership,
-    Reservation, Ticket, VerificationDecision, VerificationEvidence,
+    Reservation, Ticket, TicketDispute, VerificationDecision, VerificationEvidence,
     VerificationCase,
 )
 
@@ -137,6 +137,10 @@ def export(event_id, payload):
             "tickets": (
                 Ticket.objects.filter(account_id=account_id),
                 ("id", "order_id", "event_id", "ticket_type_id", "sequence", "state"),
+            ),
+            "ticket_disputes": (  # issue 319 slice B: the buyer's own disputes, ids and codes only
+                TicketDispute.objects.filter(account_id=account_id),
+                ("id", "ticket_id", "state", "reason_code", "outcome"),
             ),
             "checkin_assignments": (
                 CheckinAssignment.objects.filter(account_id=account_id),

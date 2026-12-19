@@ -6,7 +6,9 @@ suspension reason codes), DR-EV-14 (publication review reason codes and policy v
 time zones, maximum event length, public categories, discovery window), DR-EV-20 (ticket currencies), DR-EV-23
 (hold time and purchase limits), DR-EV-26 (organizer cancellation reason codes) are owner decisions that are not yet recorded. The check-in window around an
 event (EV-R-072, DR-EV-45) and the ticket key lifecycle (DR-EV-44) were decided by DEC-P2-27 O3; their values still
-come only from the policy file.
+come only from the policy file. The refund and dispute vocabularies and their policy version (DR-EV-25 to DR-EV-28)
+were decided by DEC-P2-30 P4, and ticket revocation (staff with `fraud_review` only, never an organizer) by P5; their
+values too come only from the policy file.
 Nothing here supplies a default: an absent or malformed value refuses the operation that needs it with
 503 policy_unavailable, exactly as DOC-205 declares ("missing policy 503").
 """
@@ -40,7 +42,9 @@ VOCABULARIES = {
     "event_cancellation_reason_codes": 200,
     "order_cancellation_reason_codes": 200,
     "refund_request_reason_codes": 200,
-    "refund_review_reason_codes": 200,
+    "refund_review_outcome_codes": 200,
+    "dispute_reason_codes": 200,
+    "dispute_outcomes": 20,
 }
 
 
@@ -227,3 +231,47 @@ def refund_second_approver_above(currency):
     if type(amount) is not int or not 0 <= amount <= MAX_FIXED_FEE_MINOR:
         raise unavailable()
     return amount
+
+
+def events_refunds_policy_version():
+    """The refund and dispute policy version a reviewer cites when deciding (DEC-P2-30 P4: events_refunds_2026_12)."""
+    return policy_version("events_refunds_policy_version")
+
+
+# ---- disputes (DEC-P2-27 O2, DR-EV-28; DEC-P2-30 P4) -----------------------------------------------------------------
+# The outcomes this service knows how to carry out. The policy may name fewer (an owner can close one), never more:
+# an outcome without code behind it would be accepted and then do nothing, so the whole vocabulary fails closed.
+DISPUTE_OUTCOMES = ("dismiss", "refund", "reinstate")
+
+
+def dispute_outcomes():
+    outcomes = vocabulary("dispute_outcomes")
+    if not outcomes <= set(DISPUTE_OUTCOMES):
+        raise unavailable()
+    return outcomes
+
+
+def dispute_target():
+    """How long a dispute may wait for a decision before it is overdue (O2: a 14-day target). A target, not a cutoff:
+    an overdue dispute is still decided, and it is shown first in the queue."""
+    raw = settings.EVENTS_POLICY.get("dispute_target_days")
+    if type(raw) is not int or not 1 <= raw <= 366:
+        raise unavailable()
+    return timedelta(days=raw)
+
+
+# ---- ticket revocation (DEC-P2-30 P5) ---------------------------------------------------------------------------------
+# The only configuration this service implements: organizers never revoke a single ticket, and staff revoke only
+# under a `fraud_review` grant. Anything else in the policy file is a decision the code does not carry out, so it fails
+# closed instead of being half-applied.
+TICKET_REVOCATION = {"organizer_single_ticket_revocation": False, "ticket_revocation_staff_grant": "fraud_review"}
+
+
+def ticket_revocation_grant():
+    """The staff grant that may revoke a ticket. Organizer revocation does not exist; a policy that asks for it, or
+    for any other grant, refuses every revocation with 503 until the code and a decision change together."""
+    for name, expected in TICKET_REVOCATION.items():
+        raw = settings.EVENTS_POLICY.get(name)
+        if type(raw) is not type(expected) or raw != expected:
+            raise unavailable()
+    return TICKET_REVOCATION["ticket_revocation_staff_grant"]

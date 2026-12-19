@@ -19383,7 +19383,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/P2ReviewDecision'
+              $ref: '#/components/schemas/P2DisputeDecision'
       x-operation-policy:
         profile: '#/x-operation-policy-profiles'
         roles:
@@ -19392,7 +19392,17 @@ paths:
         object: Scoped active grant; no current or past organization membership, no submitter/self review; claim
           and version required on case decision
         mfa: true
-        step_up: null
+        step_up:
+          header: X-Step-Up-Token
+          purpose: p2_post_admin_disputes_id_decision
+          resource: Canonical path resource ids
+          condition: Issue 319 slice B. Required for every dispute decision, because a decision can reinstate a
+            revoked ticket or open a refund.
+          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
+            changed session. Decision G.
+          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
+            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never
+            consumes proof or applies effect again.
         grants_all:
         - dispute_review
         membership_any: []
@@ -45380,10 +45390,12 @@ components:
         created_at: *id024
         kind:
           description: Issue 319 (DEC-P2-27 O2). buyer_request keeps the platform fee; event_cancellation is the
-            automatic, idempotent full refund including the fee.
+            automatic, idempotent full refund including the fee; dispute (slice B) is opened by a dispute decided
+            refund, for the disputed ticket's price only, and reviewed like a buyer request.
           enum:
           - buyer_request
           - event_cancellation
+          - dispute
         ticket_ids:
           description: Issue 319. The tickets this refund names; Finance uses the refund id as its refund id, so its
             refund.settled and refund.failed facts correlate to exactly these tickets.
@@ -46874,6 +46886,17 @@ components:
         created_at:
           type: string
           format: date-time
+        due_at:
+          description: Issue 319 slice B, Events ticket disputes only. The decision target (DEC-P2-27 O2 - 14 days
+            after opening); a target, not a cutoff.
+          type: string
+          format: date-time
+        outcome:
+          description: Issue 319 slice B, Events ticket disputes only. dismiss, refund or reinstate once decided.
+          type:
+          - string
+          - 'null'
+          maxLength: 80
       required:
       - id
       - subject_type
@@ -50067,6 +50090,7 @@ components:
           enum:
           - buyer_request
           - event_cancellation
+          - dispute
         state: *id022
         reason_code: *id022
         tickets:
@@ -50651,14 +50675,38 @@ components:
       - next_cursor
     P2TicketDisputeCreate:
       type: object
+      description: Issue 319 slice B. reason_code from the Events policy dispute_reason_codes (DEC-P2-30 P4 -
+        not_admitted, not_as_described, charged_incorrectly, other); anything else is 400. No free-text details are
+        taken (EV-R-083 ids and codes only); the check-in log, order and ticket are the evidence of record (DR-EV-28).
       additionalProperties: false
       properties:
         reason_code: *id079
-        details:
-          type: string
-          maxLength: 2000
       required:
       - reason_code
+    P2DisputeDecision:
+      type: object
+      description: Issue 319 slice B (DR-EV-28, DEC-P2-27 O2, DEC-P2-30 P4). outcome must also be in the Events
+        policy dispute_outcomes; policy_version must equal events_refunds_policy_version (events_refunds_2026_12),
+        else 409 policy_version_mismatch. refund opens a dispute refund under the ordinary refund review (never money
+        here); reinstate returns a revoked ticket of a live event to issued with a new credential version.
+      additionalProperties: false
+      properties:
+        outcome:
+          enum:
+          - dismiss
+          - refund
+          - reinstate
+        policy_version:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+          maxLength: 80
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - outcome
+      - policy_version
+      - version
     P2FinanceDisputeCreate:
       type: object
       additionalProperties: false

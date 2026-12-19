@@ -21,7 +21,9 @@ KINDS = {"events.organizer_registered", "events.organizer_updated", "events.orga
          "events.checkin_admitted", "events.checkin_refused",
          "events.ticket_credential_reissued", "events.ticket_revoked", "events.ticket_case_read",
          "events.refund_case_read", "events.refund_claimed", "events.refund_decided",
-         "events.refund_queue_read", "events.refund_requested", "events.refund_terms_set"}
+         "events.refund_queue_read", "events.refund_requested", "events.refund_terms_set",
+         "events.dispute_opened", "events.dispute_queue_read", "events.dispute_case_read",
+         "events.dispute_claimed", "events.dispute_decided"}
 SUBJECT_TYPES = {"organizer", "account"}
 
 

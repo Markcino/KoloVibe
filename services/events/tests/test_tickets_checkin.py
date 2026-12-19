@@ -53,7 +53,9 @@ WINDOW = {name: LIVE[name] for name in ("checkin_opens_minutes_before_start", "c
 LIFECYCLE = {name: LIVE[name] for name in ("ticket_key_rotation_days",
                                            "ticket_retired_key_verifies_days_after_last_signed_event")}
 KEYS = {"active_key_id": "tk-2026-12", "keys": {"tk-2026-12": entry()}}
-CHECKIN_POLICY = {**POLICY, **WINDOW, **LIFECYCLE}
+# DEC-P2-30 P5: only staff with fraud_review revoke a ticket; organizers never do.
+REVOCATION = {name: LIVE[name] for name in ("organizer_single_ticket_revocation", "ticket_revocation_staff_grant")}
+CHECKIN_POLICY = {**POLICY, **WINDOW, **LIFECYCLE, **REVOCATION}
 P2_TICKET = {"id", "state", "version", "event_id", "order_id", "ticket_type_id", "event_title", "starts_at",
              "admission_state"}
 

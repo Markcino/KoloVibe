@@ -2,7 +2,7 @@
 
 Events decides which tickets a refund names and whether it may go ahead; Finance alone moves money, and Events
 changes refund, ticket and order state only on Finance's signed refund facts. The reason-code vocabularies and the
-review policy version here are test data: the owner has not decided them, and without them the operations answer 503.
+policy version are the live DEC-P2-30 P4 keys; without them the operations answer 503.
 """
 from datetime import timedelta
 from uuid import uuid4
@@ -22,11 +22,12 @@ from .test_tickets_checkin import CHECKIN_POLICY, LIVE, CheckinTestCase, _live_e
 
 REFUND_KEYS = {name: LIVE[name] for name in ("refund_until_minimum_hours_before_start",
                                              "refund_second_approver_above_minor")}
-REFUND_POLICY = {**CHECKIN_POLICY, **REFUND_KEYS,
-                 # Test data only: the owner has not decided these vocabularies or the review policy version.
-                 "refund_request_reason_codes": ["cannot_attend", "bought_by_mistake"],
-                 "refund_review_reason_codes": ["terms_allow", "terms_do_not_allow"],
-                 "refund_review_policy_version": "evt_refund_review_v1"}
+# DEC-P2-30 P4 (and the DEC-P2-27 O2 dispute outcomes and target): the live keys, read from the policy file.
+P4_KEYS = {name: LIVE[name] for name in ("events_refunds_policy_version", "refund_request_reason_codes",
+                                         "refund_review_outcome_codes", "dispute_reason_codes", "dispute_outcomes",
+                                         "dispute_target_days")}
+REFUND_POLICY = {**CHECKIN_POLICY, **REFUND_KEYS, **P4_KEYS}
+POLICY_VERSION = P4_KEYS["events_refunds_policy_version"]
 SETTLED, FAILED = "kolovibe.finance.refund.settled.v1", "kolovibe.finance.refund.failed.v1"
 CLAIM, DECIDE = "p2_post_admin_refunds_id_claim", "p2_post_admin_refunds_id_decision"
 P2_REFUND = {"id", "state", "version", "order_id", "payment_id", "money", "reason_code", "created_at", "kind",
@@ -66,9 +67,9 @@ class RefundTestCase(CheckinTestCase):
         return self.staff("refund_review_claim", {"refund_id": str(refund_id), "version": version}, actor, CLAIM,
                           attest)
 
-    def decide(self, refund_id, outcome="approve", actor=None, attest=True, policy_version="evt_refund_review_v1"):
+    def decide(self, refund_id, outcome="approve", actor=None, attest=True, policy_version=POLICY_VERSION, reason="within_terms"):
         version = RefundRequest.objects.get(pk=refund_id).version
-        data = {"refund_id": str(refund_id), "outcome": outcome, "reason_code": "terms_allow",
+        data = {"refund_id": str(refund_id), "outcome": outcome, "reason_code": reason,
                 "policy_version": policy_version, "version": version}
         return self.staff("refund_review_decide", data, actor, DECIDE, attest)
 
