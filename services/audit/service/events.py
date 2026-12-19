@@ -91,7 +91,7 @@ PRODUCER_KINDS = {
                "events.reservation_created", "events.reservation_released", "events.order_created",
                "events.order_cancelled", "events.checkin_staff_assigned", "events.checkin_staff_removed",
                "events.checkin_admitted", "events.checkin_refused",
-               "events.ticket_credential_reissued", "events.ticket_revoked",
+               "events.ticket_credential_reissued", "events.ticket_revoked", "events.ticket_case_read",
                "events.refund_case_read", "events.refund_claimed", "events.refund_decided",
                "events.refund_queue_read", "events.refund_requested", "events.refund_terms_set"},
     "advertising": {"advertising.advertiser_closed", "advertising.advertiser_registered",

@@ -15644,6 +15644,102 @@ paths:
         names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
         Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
         or foreign tenant ids as authority.
+  /organizers/{id}/events/{event}/refund-terms:
+    put:
+      operationId: p2_put_organizers_id_events_event_refund_terms
+      tags:
+      - Events
+      summary: PUT /organizers/{id}/events/{event}/refund-terms
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - EV-R-060; DR-EV-25; DEC-P2-27 O2; issue 319
+      x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=owner;
+        active organizer owner; resolve the event within the organizer; no additional verified-email prerequisite
+      x-capability: events
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed event_checkout capability. The owner chooses the event
+        buyer refund policy (no_refund, or refund_until with a deadline at least the configured minimum before the
+        start). Terms can be set only before the event has its first order. All private responses use Cache-Control:
+        no-store. Object denial 404; invalid request 400; state conflict, locked terms, invalid deadline or idempotency
+        conflict 409; missing policy 503. '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      - name: event
+        in: path
+        required: true
+        schema: *id002
+      - $ref: '#/components/parameters/P2Idempotency'
+      responses:
+        '202':
+          description: Accepted; the event refund terms
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2EventRefundTermsView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P2EventRefundTerms'
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - viewer
+        - creator
+        object: active organizer owner; resolve the event within the organizer
+        mfa: false
+        step_up: null
+        grants_all: []
+        membership_any:
+        - owner
+        privacy: private_no_store; allowlisted fields only
+        state: Atomic command; only before the first order and while the event is not cancelled, completed or
+          suspended; reject invalid lifecycle with 409; never accept client state
+        event_obligation: Audit evidence events.refund_terms_set only
+        compatibility: local; no deployed consumer exposure
+        verified_email: false
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - current_authorized_state
+        to: resource_command_result
+        preconditions:
+        - owner membership, event within organizer, no order yet
+        invalid: 409 refund_terms_locked, refund_deadline_invalid or state_conflict
+      x-lifecycle-ref: '#/x-resource-lifecycles/event'
   /organizers/{id}/events/{event}/ticket-types:
     get:
       operationId: p2_get_organizers_id_events_event_ticket_types
@@ -16679,7 +16775,7 @@ paths:
       - Events
       summary: POST /orders/{id}/refund-request
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -16687,7 +16783,8 @@ paths:
         declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_checkout capability (issue 319). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -16743,7 +16840,7 @@ paths:
         state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
           with 409; never accept client state
         event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: false
         grants_any: []
       x-event-contract:
@@ -16771,7 +16868,7 @@ paths:
       - Events
       summary: GET /refunds/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-030..083; PAY-R-009
       x-authorization: roles=viewer,creator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
@@ -16779,7 +16876,8 @@ paths:
         declared; no additional verified-email prerequisite
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_checkout capability (issue 319). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -16827,7 +16925,7 @@ paths:
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
         state: Read-only projection; no transition
         event_obligation: No publication on read
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: false
         grants_any: []
       x-event-contract:
@@ -18543,7 +18641,7 @@ paths:
       - Events
       summary: GET /admin/refunds
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=refund_review; grants(any when nonempty)=; membership(any
@@ -18551,7 +18649,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       responses:
         '200':
@@ -18596,7 +18695,7 @@ paths:
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
         state: Read-only projection; no transition
         event_obligation: No publication on read
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -18645,7 +18744,7 @@ paths:
       - Events
       summary: GET /admin/refunds/{id}
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=refund_review; grants(any when nonempty)=; membership(any
@@ -18653,7 +18752,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -18710,7 +18810,7 @@ paths:
         privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
         state: Read-only projection; no transition
         event_obligation: No publication on read
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -18738,7 +18838,7 @@ paths:
       - Events
       summary: POST /admin/refunds/{id}/claim
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=refund_review; grants(any when nonempty)=; membership(any
@@ -18746,7 +18846,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -18813,7 +18914,7 @@ paths:
         state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
           with 409; never accept client state
         event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -18841,7 +18942,7 @@ paths:
       - Events
       summary: POST /admin/refunds/{id}/decision
       x-service-owner: events
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - EV-R-080..083
       x-authorization: roles=moderator,administrator; grants(all)=refund_review; grants(any when nonempty)=; membership(any
@@ -18849,7 +18950,8 @@ paths:
         claim and version required on case decision; MFA required; verified email required
       x-capability: events
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Local only; routed behind the closed event_admin capability (issue 319). All private
+        responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -18916,7 +19018,7 @@ paths:
         state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
           with 409; never accept client state
         event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
@@ -20327,6 +20429,90 @@ paths:
         not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
         rendering money or ticket success.
       x-lifecycle-ref: '#/x-resource-lifecycles/event'
+  /admin/tickets/{id}:
+    get:
+      operationId: p2_get_admin_tickets_id
+      tags:
+      - Events
+      summary: GET /admin/tickets/{id}
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - EV-R-074; issue 320
+      x-authorization: roles=moderator,administrator; grants(all)=fraud_review; grants(any when nonempty)=; membership(any
+        when applicable)=; Scoped active grant; no current or past organization membership; MFA required; verified
+        email required
+      x-capability: events
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed event_admin capability. One ticket for staff, with the
+        version that POST /admin/tickets/{id}/revoke must name. The same entitlement as revocation; the projection
+        is the buyer ticket view, never the buyer identity or a credential, and every read leaves Audit evidence
+        (events.ticket_case_read). All private responses use Cache-Control: no-store. Object denial 404; invalid
+        request 400; missing policy 503. '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2TicketView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - moderator
+        - administrator
+        object: Scoped active fraud_review grant; no current or past organization membership
+        mfa: true
+        step_up: null
+        grants_all:
+        - fraud_review
+        membership_any: []
+        privacy: private_no_store; allowlisted fields only; no buyer identity
+        state: Read-only projection; no transition
+        event_obligation: Audit evidence events.ticket_case_read only
+        compatibility: local; no deployed consumer exposure
+        verified_email: true
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
+          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
+          not user commands, publish monetary success.
+      x-state-transition:
+        from:
+        - any_authorized_visible_state
+        to: unchanged
+        preconditions:
+        - scoped fraud_review grant, no membership conflict
+      x-lifecycle-ref: '#/x-resource-lifecycles/ticket'
   /admin/tickets/{id}/revoke:
     post:
       operationId: p2_post_admin_tickets_id_revoke
@@ -44577,6 +44763,42 @@ components:
       required:
       - ticket_ids
       - reason_code
+    P2EventRefundTerms:
+      type: object
+      additionalProperties: false
+      description: Issue 319 (DEC-P2-27 O2). refund_until is required with policy refund_until and refused otherwise.
+      properties:
+        policy:
+          enum:
+          - no_refund
+          - refund_until
+        refund_until:
+          type: string
+          format: date-time
+      required:
+      - policy
+    P2EventRefundTermsView:
+      type: object
+      additionalProperties: false
+      properties:
+        event_id: *id002
+        policy:
+          enum:
+          - no_refund
+          - refund_until
+        version:
+          type: integer
+          minimum: 1
+        refund_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - event_id
+      - policy
+      - version
+      - refund_until
     P2Checkin:
       type: object
       additionalProperties: false
@@ -50346,6 +50568,7 @@ components:
           - p2_post_admin_organizers_id_suspend
           - p2_post_admin_refunds_id_claim
           - p2_post_admin_refunds_id_decision
+          - p2_post_admin_tickets_id_revoke
           - p2_post_advertisers_id_campaigns_campaign_budget
           - p2_post_advertisers_id_close
           - p2_post_me_finance_payout_destinations
