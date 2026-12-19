@@ -23,7 +23,7 @@
 | 4 Mobile | No mobile defect was found in Phase 11; no mobile code changed. Flutter was still re-run (analyze clean, 1,823 tests) |
 | 5 Web dashboard | D11-006 fixed; the console stays restricted to administrators and moderators (route-security matrix unchanged, 179 tests) |
 | 6 Security regression | Every previously failed security case re-run; see section 5 |
-| 7 Full regression | All applicable Phase 11 groups and baselines re-run on the fixed build; **no earlier PASS reused**: [matrix](Phase12_Test_Matrix.md), 244 rows |
+| 7 Full regression | All applicable Phase 11 groups and baselines re-run on the fixed build; **no earlier PASS reused**: [matrix](Phase12_Test_Matrix.md), 244 rows (245 after the unblock pass; regenerated totals in the matrix) |
 | 8 Package | This report and the documents it links |
 
 **Not fixed, on purpose.** D11-003 (registration `409`) is an approved design (ADR-013, screen M-012); changing it is the owner's decision. D11-007 and D11-008 are carried owner decisions. D11-009's scheduling needs an owner approval. No test was disabled, skipped or weakened to obtain a pass (defect register, section 3, lists every test change).
@@ -33,7 +33,7 @@
 | Suite | Result |
 | --- | --- |
 | **Phase 11 black-box groups** (real stack: TLS PostgreSQL, nine services, console, RabbitMQ, FFmpeg, Chromium) | **Groups 1, 2, 3, 4, 9, 10: 130 results, all PASS** (group 1 re-run in the follow-up: 43 of 43, including T1_03); plus 8 static rows, all PASS after the follow-up (T10_81, T10_87 were FAIL); plus 24 baseline rows, all PASS |
-| Complete matrix | **244 rows: 162 PASS, 0 FAIL, 39 BLOCKED, 43 NOT RUN** after the follow-up (Phase 12 first pass: 159 PASS, 3 FAIL). Phase 11 was 242 rows: 149 PASS, 11 FAIL |
+| Complete matrix | **244 rows: 162 PASS, 0 FAIL, 39 BLOCKED, 43 NOT RUN** after the follow-up (Phase 12 first pass: 159 PASS, 3 FAIL). Phase 11 was 242 rows: 149 PASS, 11 FAIL *Superseded 19 December 2026:* the matrix regenerated from its recorded result files has **245 rows: 168 PASS, 1 FAIL (T10_92, FFmpeg image scan), 37 BLOCKED, 39 NOT RUN**; see the [matrix](Phase12_Test_Matrix.md) re-basing note. The original figure is kept for history |
 | Follow-up re-runs (25 November) | Nine service suites (Identity 165), console 179, scripts 475 (adds 7 edge tests, 3 on a real Nginx 1.24), Flutter 3.47.8 analyze clean and 1,824 tests, local journeys 11, TLS PostgreSQL foundations and Business, staging runtime, Bandit 0 medium or high, secret scan, `pip-audit` on four locks, OpenAPI valid. Groups 2, 3, 4, 9 and 10 were not re-run: none of their code paths changed |
 | Nine service suites | 1,098 tests pass (Phase 11: 1,089), no migration drift |
 | Console | 179 pass |
