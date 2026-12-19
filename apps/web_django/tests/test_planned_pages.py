@@ -14,7 +14,8 @@ from django.urls import reverse
 from web.planned_operations import PAGES
 
 FINANCE = ("finance", "finance-journals", "finance-allocation-runs", "finance-reconciliation")
-REVIEW = ("events-refunds", "events-ticket-revocation", "advertising-fraud")
+# The Events pages now call the Gateway (test_event_review.py); only ad fraud is still a planned review page.
+REVIEW = ("advertising-fraud",)
 
 
 class PlannedPageTests(TestCase):
@@ -45,6 +46,10 @@ class PlannedPageTests(TestCase):
     def test_every_finance_page_is_a_planned_administrator_only_page(self):
         for name in FINANCE:
             self.assertEqual(PAGES[name]["roles"], ("administrator",), name)
+
+    def test_only_pages_without_built_reads_are_served_as_planned(self):
+        for name in FINANCE + REVIEW:
+            self.assertFalse(PAGES[name].get("reads"), name)
 
     def test_an_administrator_sees_not_available_and_the_planned_operations_with_no_gateway_call(self):
         self.sign_in("administrator")
@@ -94,14 +99,6 @@ class PlannedPageTests(TestCase):
         response, _ = self.request("get", reverse("account"))
         for name in ("events-refunds", "advertising-fraud"):
             self.assertContains(response, f'href="{reverse(name)}"')
-
-    def test_ticket_revocation_offers_no_form_while_the_route_cannot_succeed(self):
-        self.sign_in("administrator")
-        response, calls = self.request("get", reverse("events-ticket-revocation"))
-        self.assertContains(response, "Built, cannot succeed yet")
-        self.assertContains(response, "step_up_required")
-        self.assertNotIn("<form", response.content.decode().split("<main", 1)[-1].split("</main>", 1)[0])
-        self.assertEqual(calls, [])
 
     def test_query_parameters_and_unsafe_methods_are_refused(self):
         self.sign_in("administrator")
