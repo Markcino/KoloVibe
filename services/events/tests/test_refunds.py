@@ -4,6 +4,7 @@ Events decides which tickets a refund names and whether it may go ahead; Finance
 changes refund, ticket and order state only on Finance's signed refund facts. The reason-code vocabularies and the
 policy version are the live DEC-P2-30 P4 keys; without them the operations answer 503.
 """
+import json
 from datetime import timedelta
 from uuid import uuid4
 
@@ -393,3 +394,44 @@ class LivePolicyTests(RefundTestCase):
         self.assertEqual(policy.refund_until_minimum(), timedelta(hours=24))
         self.assertEqual((policy.refund_second_approver_above("USD"), policy.refund_second_approver_above("LRD")),
                          (10000, 2000000))
+
+
+class TermsReadTests(RefundTestCase):
+    """Audit BE-20 / MB-07: GET /events/{id}/refund-terms for the buyer, in the shape the app reads (M-155)."""
+    APP_SHAPE = {"event_id", "policy", "version", "refund_until"}  # live_events_repository.dart RefundTerms.fromJson
+
+    def read(self, actor=None, event=None, role="viewer"):
+        return self.call("event_refund_terms_get", {"event_id": str(event or self.event)}, actor=actor or self.buyer,
+                         role=role)
+
+    def test_a_buyer_and_anyone_who_could_buy_read_the_terms_of_a_listed_event(self):
+        from service.models import EventListing
+        self.assertTrue(EventListing.objects.filter(event_id=self.event).exists())
+        self.terms()
+        for actor in (self.buyer, uuid4()):
+            status, body = self.read(actor)
+            self.assertEqual((status, set(body)), (200, self.APP_SHAPE))
+            self.assertEqual((body["event_id"], body["policy"], body["version"]), (str(self.event), "refund_until", 1))
+            self.assertIsNotNone(body["refund_until"])
+        self.assertNotIn(str(self.owner), json.dumps(body))  # who set them is never shown
+
+    def test_no_refund_terms_carry_a_null_deadline(self):
+        self.terms(policy="no_refund")
+        status, body = self.read()
+        self.assertEqual((status, body["policy"], body["refund_until"]), (200, "no_refund", None))
+
+    def test_an_unlisted_event_is_read_only_by_its_buyers_and_anything_else_is_404(self):
+        from service.models import EventListing
+        self.terms()
+        EventListing.objects.filter(event_id=self.event).delete()  # unpublished, suspended or cancelled
+        self.assertEqual(self.read()[0], 200)  # the buyer keeps the terms they bought under
+        self.assertEqual(self.read(uuid4())[0], 404)
+        self.assertEqual(self.read(event=uuid4())[0], 404)
+
+    def test_an_event_without_terms_answers_404_and_privileged_or_anonymous_callers_are_refused(self):
+        self.assertEqual(self.read()[0], 404)
+        self.terms()
+        self.assertEqual(self.read(role="moderator")[0], 403)
+        self.assertEqual(self.call("event_refund_terms_get", {"event_id": "nope"}, actor=self.buyer)[0], 400)
+        self.assertEqual(self.call("event_refund_terms_get", {"event_id": str(self.event), "x": 1},
+                                   actor=self.buyer)[0], 400)

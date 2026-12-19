@@ -1,7 +1,7 @@
 """Issue 319: ticket disputes, sandbox only (EV-R-065, EV-R-080 to EV-R-083; DR-EV-28 and DEC-P2-27 O2;
 DEC-P2-30 P4).
 
-- Open (DOC-205 p2_post_tickets_id_disputes). The buyer disputes one of their own tickets with a reason code from the
+- Open (DOC-205 p2_post_tickets_id_disputes); the buyer lists their own (p2_get_ticket_disputes, audit BE-05). The buyer disputes one of their own tickets with a reason code from the
   policy's `dispute_reason_codes` (P4: not_admitted, not_as_described, charged_incorrectly, other). Ids and codes only:
   no free text is taken, so nothing personal or abusive can be stored here. One open dispute per ticket (a database
   rule); a refunded ticket is final and cannot be disputed. Anyone else's ticket is 404.
@@ -82,6 +82,18 @@ def ticket_dispute_open(ctx, data):
             account_id=ctx.actor_id, reason_code=fields["reason_code"], due_at=now + target, created_at=now)
         security_audit.record("events.dispute_opened", ctx.actor_id, "account", ctx.actor_id)
     return Result(202, own_view(dispute))
+
+
+@operation("ticket_dispute_list", roles=authz.CUSTOMER, budget="read")
+def ticket_dispute_list(ctx, data):
+    """Audit BE-05 (DOC-205 p2_get_ticket_disputes): the caller's own disputes in id order (cursor pages), as P2OwnCaseView.
+    Only disputes the caller opened about their own tickets; never a reviewer's identity."""
+    fields = parse(data, PAGE)
+    cursor, limit = page_params(fields, limits.PAGE_SIZE)
+    query = TicketDispute.objects.filter(account_id=ctx.actor_id).order_by("id")
+    if cursor is not None:
+        query = query.filter(id__gt=cursor)
+    return Result(200, page(list(query[:limit + 1]), limit, own_view))
 
 
 # ---- staff review ---------------------------------------------------------------------------------------------------

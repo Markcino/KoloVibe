@@ -683,6 +683,14 @@ class RefundRequest(models.Model):
     decision_reason_code = models.CharField(max_length=80, blank=True, default="")
     finance_accepted_at = models.DateTimeField(null=True, blank=True)
     delivery_attempts = models.PositiveIntegerField(default=0)
+    # Audit BE-06: delivery to Finance. A transient failure waits `delivery_next_at` (exponential backoff) and is
+    # retried; a permanent Finance refusal (4xx) is counted, and at the configured number of refusals the delivery
+    # stops (`delivery_failed_at`, Finance's refusal code) until an operator requeues it. The refund itself stays
+    # `approved`: what the buyer is told after a terminal refusal is an owner decision, not this service's.
+    delivery_next_at = models.DateTimeField(null=True, blank=True)
+    delivery_refusals = models.PositiveIntegerField(default=0)
+    delivery_failed_at = models.DateTimeField(null=True, blank=True)
+    delivery_failure_code = models.CharField(max_length=80, blank=True, default="")
     journal_id = models.UUIDField(null=True, blank=True)
     failure_class = models.CharField(max_length=80, blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now)
@@ -708,7 +716,9 @@ class RefundRequest(models.Model):
                                     name="evt_refund_one_cancellation_per_order"),
         ]
         indexes = [models.Index(fields=["state", "id"], name="evt_refund_state_idx"),
-                   models.Index(fields=["account_id", "id"], name="evt_refund_account_idx")]
+                   models.Index(fields=["account_id", "id"], name="evt_refund_account_idx"),
+                   models.Index(fields=["state", "delivery_next_at"], condition=Q(delivery_failed_at__isnull=True),
+                                name="evt_refund_delivery_due_idx")]
 
 
 class RefundRequestTicket(models.Model):

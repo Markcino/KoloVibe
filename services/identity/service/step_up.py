@@ -67,6 +67,7 @@ EVENTS_PURPOSES = {
     "p2_post_organizers_id_close": True, "p2_post_organizers_id_events_event_cancel": True,
     "p2_post_admin_refunds_id_claim": True, "p2_post_admin_refunds_id_decision": True,
     "p2_post_admin_tickets_id_revoke": True,  # issue 320: staff ticket revocation
+    "p2_post_admin_disputes_id_decision": True,  # issue 319 slice B / audit BE-05: staff dispute decision
     "p2_post_admin_organizers_id_restrict": True, "p2_post_admin_organizers_id_suspend": True,
     "p2_post_admin_organizers_id_restore": True, "p2_post_admin_events_id_suspend": True,
     "p2_post_admin_events_id_restore": True, "p2_post_admin_events_id_cancel": True,
