@@ -8,7 +8,7 @@ from ... import fact_publisher
 
 
 class Command(BaseCommand):
-    help = "Dispatch a batch of payment facts from the Finance outbox to Events."
+    help = "Dispatch a batch of payment and refund facts from the Finance outbox to Events."
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=100)
@@ -23,4 +23,4 @@ class Command(BaseCommand):
             sent = fact_publisher.dispatch(build_app(), limit)
         except fact_publisher.UnpublishableFact as error:
             raise CommandError(str(error)) from None
-        self.stdout.write(f"Dispatched {sent} payment facts")
+        self.stdout.write(f"Dispatched {sent} payment and refund facts")

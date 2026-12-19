@@ -1,4 +1,4 @@
-"""Finance's transactional-outbox publisher for payment facts to Events (issue 383; catalogue
+"""Finance's transactional-outbox publisher for payment and refund facts to Events (issue 383; catalogue
 transport.finance_to_events_outcomes; DEC-P2-24).
 
 The outbox row is the PaymentFact itself: payments.settle writes it in the same transaction as the payment's outcome
@@ -25,14 +25,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from .event_signing import body_digest, domain_envelope, domain_wire_args
-from .models import PaymentFact
+from .models import PaymentFact, RefundFact
 
 SERVICE = "finance"
 AUDIENCE = "events"
 TASK = "kolovibe.events.domain_event.v1"
 QUEUE = "kolovibe.events"
 SUCCEEDED, FAILED = "kolovibe.finance.payment.succeeded.v1", "kolovibe.finance.payment.failed.v1"
-TYPES = (SUCCEEDED, FAILED)
+TYPES = (SUCCEEDED, FAILED)  # payment facts; producer_replay.py replays these only
+REFUND_SETTLED, REFUND_FAILED = "kolovibe.finance.refund.settled.v1", "kolovibe.finance.refund.failed.v1"
+REFUND_TYPES = (REFUND_SETTLED, REFUND_FAILED)  # issue 319: aggregate = the refund (the Events refund request id)
 
 
 class UnpublishableFact(RuntimeError):
@@ -45,13 +47,17 @@ def _reject_returned_message(error, exchange, routing_key, message):
 
 
 def envelope(fact):
-    """The deterministic domain-v1 envelope for one stored fact."""
-    if fact.type not in TYPES:
-        raise UnpublishableFact(f"Payment fact {fact.id}: unknown type")
+    """The deterministic domain-v1 envelope for one stored payment or refund fact."""
+    if isinstance(fact, RefundFact):
+        types, key, aggregate = REFUND_TYPES, "refund_id", fact.refund_id
+    else:
+        types, key, aggregate = TYPES, "payment_id", fact.payment_id
+    if fact.type not in types:
+        raise UnpublishableFact(f"Finance fact {fact.id}: unknown type")
     if not isinstance(fact.data, dict) or fact.payload_hash != body_digest(fact.data) \
-            or fact.data.get("payment_id") != str(fact.payment_id):
-        raise UnpublishableFact(f"Payment fact {fact.id}: integrity check failed")
-    return domain_envelope(fact.id, fact.type, producer=SERVICE, aggregate_id=fact.payment_id,
+            or fact.data.get(key) != str(aggregate):
+        raise UnpublishableFact(f"Finance fact {fact.id}: integrity check failed")
+    return domain_envelope(fact.id, fact.type, producer=SERVICE, aggregate_id=aggregate,
                            aggregate_version=fact.aggregate_version, data=fact.data, now=fact.occurred_at)
 
 
@@ -85,17 +91,23 @@ def publish_fact(celery_app, fact):
     return body
 
 
+def _oldest(model, types):
+    return (model.objects.select_for_update(skip_locked=True).filter(published_at__isnull=True, type__in=types)
+            .order_by("occurred_at", "aggregate_version", "id").first())
+
+
 def dispatch_one(celery_app, now=None):
-    """Send the oldest unpublished payment fact. Returns its id, or None when nothing is waiting."""
-    with transaction.atomic():
-        fact = (PaymentFact.objects.select_for_update(skip_locked=True)
-                .filter(published_at__isnull=True, type__in=TYPES)
-                .order_by("occurred_at", "aggregate_version", "id").first())
-        if fact is None:
-            return None
-        publish_fact(celery_app, fact)
-        PaymentFact.objects.filter(pk=fact.pk).update(published_at=now or timezone.now())
-    return fact.id
+    """Send the oldest unpublished payment fact, else the oldest refund fact. Returns its id, or None when nothing
+    is waiting. Order matters only within one aggregate, and each aggregate lives in one table."""
+    for model, types in ((PaymentFact, TYPES), (RefundFact, REFUND_TYPES)):
+        with transaction.atomic():
+            fact = _oldest(model, types)
+            if fact is None:
+                continue
+            publish_fact(celery_app, fact)
+            model.objects.filter(pk=fact.pk).update(published_at=now or timezone.now())
+        return fact.id
+    return None
 
 
 def dispatch(celery_app, limit=100):

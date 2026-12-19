@@ -36008,7 +36008,7 @@ paths:
       - Finance
       summary: POST /internal/finance/refund-requests
       x-service-owner: finance
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
       - PAY-R-009..011
       x-authorization: roles=service; grants(all)=events:service_identity; grants(any when nonempty)=; membership(any
@@ -38551,6 +38551,95 @@ paths:
         preconditions:
         - Service audience and owning resource only; no public Gateway route
       summary: Finance-only OrderPricingSnapshot read
+      description: Planned private read for Finance over verified authenticated service transport. Not routed publicly.
+        Hash/cursor/period bind finalized pages; Finance verifies completeness and resolves its own payees, policies
+        and monetary totals. Identity assertion is minimal, expires, fails closed on unknown/ineligible and does
+        not prove provider KYC/tax/AML clearance.
+      servers:
+      - url: https://events.internal.invalid
+      x-query-validation: Only declared parameters, strict type/enum/format/bounds; reject unknown or duplicate
+        names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
+        Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
+        or foreign tenant ids as authority.
+  /internal/events/refund-requests/{id}:
+    get:
+      operationId: p2_get_events_p2refundrequestsnapshot
+      tags:
+      - Finance
+      x-service-owner: events
+      x-implementation: local
+      x-requirements:
+      - PAY-R-009..011
+      - EV-R-060..063
+      x-authorization: Finance service identity only; owning service validates period/account/resource scope; no
+        public Gateway or actor-supplied beneficiary
+      x-capability: finance
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      security:
+      - serviceIdentity: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id017
+      responses:
+        '200':
+          description: Purpose-limited source-owned facts; not payment, payout or policy approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2RefundRequestSnapshot'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private/planned projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      x-surface: internal
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - service
+        object: Finance-only purpose-limited read of one refund request before Finance accepts it (issue 319); no
+          cross-service SQL, new actor or monetary authority
+        mfa: false
+        step_up: null
+        grants_all:
+        - finance:service_identity
+        membership_any: []
+        privacy: Private no-store; ids, kind, state, reason code and ticket types only; no amount, no buyer,
+          requester or reviewer identity, contact, bank/card or device/session secrets
+        state: Read-only projection; no transition
+        event_obligation: No publication on read
+        compatibility: planned; no existing consumer exposure
+        verified_email: false
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: Read only; no posting or notification. Events decides which tickets and whether; Finance
+          computes the money from its own payment record and the digest-bound pricing snapshot.
+      x-state-transition:
+        from:
+        - any_authorized_visible_state
+        to: unchanged
+        preconditions:
+        - Service audience and owning resource only; no public Gateway route
+      summary: Finance-only RefundRequestSnapshot read
       description: Planned private read for Finance over verified authenticated service transport. Not routed publicly.
         Hash/cursor/period bind finalized pages; Finance verifies completeness and resolves its own payees, policies
         and monetary totals. Identity assertion is minimal, expires, fails closed on unknown/ineligible and does
@@ -49744,6 +49833,40 @@ components:
       - rows
       description: Direct advertising/sponsorship facts only, never Google SDK impression or click data. Finance
         recomputes approved monetary totals from these immutable facts/policy references.
+    P2RefundRequestSnapshot:
+      type: object
+      additionalProperties: false
+      description: Issue 319. The Events refund request Finance reads back before it accepts a refund. No amount;
+        Finance computes the money itself.
+      properties:
+        id: *id014
+        order_id: *id014
+        kind:
+          enum:
+          - buyer_request
+          - event_cancellation
+        state: *id022
+        reason_code: *id022
+        tickets:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              ticket_id: *id014
+              ticket_type_id: *id014
+            required:
+            - ticket_id
+            - ticket_type_id
+      required:
+      - id
+      - order_id
+      - kind
+      - state
+      - reason_code
+      - tickets
     P2OrderPricingSnapshot:
       type: object
       additionalProperties: false
