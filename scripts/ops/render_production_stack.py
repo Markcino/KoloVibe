@@ -27,6 +27,10 @@ MIGRATIONS = STACK_DIR / "migrations.yml"
 AWS_STACK = ROOT / "infra/swarm/staging-aws.yml"
 
 UID = "10001"
+# The tmpfs mount target inside every read-only container; Swarm creates a fresh in-memory filesystem per task.
+# It is not a host temporary file, which is what Bandit B108 warns about.
+CONTAINER_TMP = "/tmp"  # nosec B108
+
 API_SERVICES = ("gateway", "identity", "audit", "creators", "content", "moderation",
                 "business", "engagement", "points", "finance", "events", "advertising")
 # DEC-P2-20 Option B placement (architecture section 5). The owner maps each label to a real node.
@@ -154,7 +158,7 @@ def environment(service, *, broker=False, migration=False):
 
 
 def hardened(image):
-    return {"image": image, "user": f"{UID}:{UID}", "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"],
+    return {"image": image, "user": f"{UID}:{UID}", "read_only": True, "tmpfs": [CONTAINER_TMP], "cap_drop": ["ALL"],
             "stop_grace_period": "40s"}
 
 
@@ -273,7 +277,7 @@ def broker_node(index, node):
         # The reviewed image's own unprivileged rabbitmq user, read from the exact digest (never root).
         "user": RMQ_UID + ":" + RMQ_UID,
         "read_only": True,
-        "tmpfs": ["/tmp"],
+        "tmpfs": [CONTAINER_TMP],
         "cap_drop": ["ALL"],
         "stop_grace_period": "120s",
         "networks": {"messaging": {"aliases": [name, "kolovibe-rabbitmq"]}},  # cert SANs: both names
@@ -301,7 +305,7 @@ def edge_bridge():
         # gid 33 (www-data on Ubuntu) owns the sockets, so host Nginx can connect and nothing else on the host can.
         "user": "99:33",
         "read_only": True,
-        "tmpfs": ["/tmp"],
+        "tmpfs": [CONTAINER_TMP],
         "cap_drop": ["ALL"],
         "networks": ["services"],
         "configs": [Flow(source="edge_haproxy", target="/usr/local/etc/haproxy/haproxy.cfg", mode=Octal(0o444))],
@@ -319,7 +323,7 @@ def db_relay():
         "image": var("EDGE_BRIDGE_IMAGE", "release manifest reviewed haproxy digest required"),
         "user": "99:99",
         "read_only": True,
-        "tmpfs": ["/tmp"],
+        "tmpfs": [CONTAINER_TMP],
         "cap_drop": ["ALL"],
         # TCP passthrough: libpq verifies the PostgreSQL certificate end to end (sslmode=verify-full, SAN kolovibe-db).
         "networks": {"data": {"aliases": ["kolovibe-db"]}, "egress": {}},
@@ -336,7 +340,7 @@ def r2_proxy():
         "image": var("R2_PROXY_IMAGE", "release manifest reviewed squid digest required"),
         "user": "13:13",
         "read_only": True,
-        "tmpfs": ["/tmp", "/var/run/squid", "/var/spool/squid", "/var/log/squid"],
+        "tmpfs": [CONTAINER_TMP, "/var/run/squid", "/var/spool/squid", "/var/log/squid"],
         "cap_drop": ["ALL"],
         "networks": {"r2": {"aliases": ["kolovibe-r2-proxy"]}, "egress": {}},
         "configs": [Flow(source="r2_proxy_squid", target="/etc/squid/squid.conf", mode=Octal(0o444))],

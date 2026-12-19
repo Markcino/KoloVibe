@@ -3,6 +3,7 @@
 import contextlib
 import copy
 import io
+import ipaddress
 import json
 from pathlib import Path
 import re
@@ -179,7 +180,9 @@ class OwnerInputs(unittest.TestCase):
             if path.is_file() and "rendered" not in path.parts:
                 text = path.read_text()
                 for address in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", text):
-                    self.assertIn(address, ("127.0.0.1", "0.0.0.0"), f"{path}: {address}")
+                    parsed = ipaddress.ip_address(address)
+                    # Only loopback and the unspecified (listen-on-all) address may be written in a file.
+                    self.assertTrue(parsed.is_loopback or parsed.is_unspecified, f"{path}: {address}")
 
 
 class Templates(unittest.TestCase):
