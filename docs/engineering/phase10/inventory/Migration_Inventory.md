@@ -1,6 +1,6 @@
 # Database migration inventory (generated)
 
-131 migration files across all 12 application services and the console. File presence is not evidence of migration application, database isolation, drift checks or acceptance. The PostgreSQL checks include `scripts/test_postgres_foundations.py`, `scripts/test_business_postgres.py`, `scripts/test_finance_postgres.py` and `scripts/test_events_postgres.py`; consult exact-revision CI and runtime records for results.
+132 migration files across all 12 application services and the console. File presence is not evidence of migration application, database isolation, drift checks or acceptance. The PostgreSQL checks include `scripts/test_postgres_foundations.py`, `scripts/test_business_postgres.py`, `scripts/test_finance_postgres.py` and `scripts/test_events_postgres.py`; consult exact-revision CI and runtime records for results.
 
 | Service | Count | Migrations in order |
 | --- | --- | --- |
