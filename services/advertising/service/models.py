@@ -489,6 +489,9 @@ class AdEvent(models.Model):
     reason_code = models.CharField(max_length=40)
     # DEC-P2-27 O4 billable_hold_hours: a `valid` event cannot become billable before this time (A7). Null otherwise.
     hold_until = models.DateTimeField(null=True, blank=True)
+    # DEC-P2-30 P3: the sandbox invoice line that counted this valid impression, so it is counted at most once.
+    invoice_line = models.ForeignKey("AdInvoiceLine", on_delete=models.PROTECT, null=True, blank=True,
+                                     related_name="events")
 
     class Meta:
         constraints = [
@@ -497,6 +500,8 @@ class AdEvent(models.Model):
                                    | (~Q(outcome="valid") & Q(hold_until__isnull=True)), name="ad_event_hold"),
             models.CheckConstraint(condition=Q(kind__in=EVENT_KINDS), name="ad_event_kind"),
             models.CheckConstraint(condition=Q(outcome__in=EVENT_OUTCOMES), name="ad_event_outcome"),
+            models.CheckConstraint(condition=Q(invoice_line__isnull=True) | Q(outcome="valid", kind="impression"),
+                                   name="ad_event_invoiced_valid_impression"),
         ]
         indexes = [models.Index(fields=["outcome", "received_at"], name="ad_event_outcome_idx"),
                    models.Index(fields=["kind", "received_at"], name="ad_event_kind_time_idx")]
@@ -536,6 +541,66 @@ class FraudSignal(models.Model):
                                               name="ad_fraud_signal_state"),
                        models.UniqueConstraint(fields=["event", "rule"], name="ad_fraud_signal_once")]
         indexes = [models.Index(fields=["state", "created_at"], name="ad_fraud_queue_idx")]
+
+
+# Engineering bounds, not prices: a rate up to 10^9 micro-minor (1,000 minor units) per impression, and at most 10^9
+# impressions on one line, so the exact product always fits a 64-bit integer.
+MAX_RATE_MICRO_MINOR = 10 ** 9
+MAX_LINE_IMPRESSIONS = 10 ** 9
+
+
+class CampaignRate(models.Model):
+    """Append-only staff-set price of one campaign (DEC-P2-30 P3): CPM on valid impressions, held as an integer number
+    of micro-minor units (10^-6 of the campaign currency's minor unit) per impression. The rate in effect for an
+    impression is the latest one set at or before the impression was received; an impression with none is never
+    counted. Setting a rate charges nothing and moves no money."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="rates")
+    currency = models.CharField(max_length=3)
+    micro_minor_per_impression = models.BigIntegerField()
+    set_by_account_id = models.UUIDField()
+    set_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=Q(micro_minor_per_impression__gte=1) & Q(micro_minor_per_impression__lte=MAX_RATE_MICRO_MINOR),
+            name="ad_campaign_rate_bounds")]
+        indexes = [models.Index(fields=["campaign", "set_at"], name="ad_campaign_rate_idx")]
+
+
+class AdInvoiceLine(models.Model):
+    """One sandbox invoice line (DEC-P2-30 P3): valid impressions of one campaign at one rate, past their billable hold.
+
+    `amount_micro_minor` is the exact product; `amount_minor` is that rounded half-up to minor units, once, here. The
+    book is always `sandbox`: nothing is charged, collected, published or posted, and Finance stays the only monetary
+    ledger. No personal data: ids, counts and amounts only."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT, related_name="invoice_lines")
+    rate = models.ForeignKey(CampaignRate, on_delete=models.PROTECT, related_name="invoice_lines")
+    book = models.CharField(max_length=8, default="sandbox")
+    currency = models.CharField(max_length=3)
+    micro_minor_per_impression = models.BigIntegerField()
+    valid_impressions = models.PositiveIntegerField()
+    amount_micro_minor = models.BigIntegerField()
+    amount_minor = models.BigIntegerField()
+    billable_before = models.DateTimeField()
+    computed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(book="sandbox"), name="ad_invoice_line_sandbox_only"),
+            models.CheckConstraint(condition=Q(valid_impressions__gte=1, valid_impressions__lte=MAX_LINE_IMPRESSIONS),
+                                   name="ad_invoice_line_count"),
+            models.CheckConstraint(condition=Q(micro_minor_per_impression__gte=1,
+                                               micro_minor_per_impression__lte=MAX_RATE_MICRO_MINOR),
+                                   name="ad_invoice_line_rate_bounds"),
+            models.CheckConstraint(condition=Q(amount_micro_minor=models.F("valid_impressions")
+                                               * models.F("micro_minor_per_impression")),
+                                   name="ad_invoice_line_exact_product"),
+            models.CheckConstraint(condition=Q(amount_minor=(models.F("amount_micro_minor") + 500_000) / 1_000_000),
+                                   name="ad_invoice_line_half_up"),
+        ]
+        indexes = [models.Index(fields=["campaign", "computed_at"], name="ad_invoice_line_idx")]
 
 
 class IdempotencyRecord(models.Model):

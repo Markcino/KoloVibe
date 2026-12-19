@@ -72,6 +72,10 @@ def patterns():
             route("tickets/<uuid:ticket_id>", GET="ticket_get"),
             route("tickets/<uuid:ticket_id>/credential", GET="ticket_credential"),
             route("tickets/<uuid:ticket_id>/credential/reissue", POST="ticket_credential_reissue"),
+            # Issue 319: the owner's refund terms for an event, and the buyer's refund requests.
+            route("organizers/<uuid:organizer_id>/events/<uuid:event_id>/refund-terms", PUT="event_refund_terms_set"),
+            route("orders/<uuid:order_id>/refund-request", POST="refund_request"),
+            route("refunds/<uuid:refund_id>", GET="refund_get"),
         ]
     if enabled("event_admin"):
         routes += [
@@ -91,6 +95,11 @@ def patterns():
             route("admin/events/<uuid:event_id>/suspend", POST="event_suspend"),
             route("admin/events/<uuid:event_id>/restore", POST="event_restore"),
             route("admin/events/<uuid:event_id>/cancel", POST="event_staff_cancel"),
+            route("admin/tickets/<uuid:ticket_id>", GET="ticket_staff_get"),
             route("admin/tickets/<uuid:ticket_id>/revoke", POST="ticket_revoke"),
+            route("admin/refunds", GET="refund_review_queue"),
+            route("admin/refunds/<uuid:refund_id>", GET="refund_review_case"),
+            route("admin/refunds/<uuid:refund_id>/claim", POST="refund_review_claim"),
+            route("admin/refunds/<uuid:refund_id>/decision", POST="refund_review_decide"),
         ]
     return routes

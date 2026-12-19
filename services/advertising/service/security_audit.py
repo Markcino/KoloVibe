@@ -4,7 +4,7 @@ from django.db import connection
 from .models import AuditDelivery, AuditEvent
 
 KINDS = {"advertising.advertiser_closed", "advertising.advertiser_registered",
-         "advertising.campaign_cancelled", "advertising.campaign_created",
+         "advertising.campaign_cancelled", "advertising.campaign_created", "advertising.campaign_rate_set",
          "advertising.campaign_review_case_read", "advertising.campaign_review_claimed",
          "advertising.campaign_review_decided", "advertising.campaign_review_queue_read",
          "advertising.campaign_restored", "advertising.campaign_submitted", "advertising.campaign_suspended",

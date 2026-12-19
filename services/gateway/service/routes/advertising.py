@@ -41,7 +41,9 @@ def patterns():
             route(CREATIVE + "/versions/<uuid:version_id>/submit", POST="creative_version_submit"),
         ]
     if enabled("ad_delivery"):
-        routes += [route("ad-placements/<uuid:placement_id>/decision", POST="ad_decision")]
+        routes += [route("ad-placements/<uuid:placement_id>/decision", POST="ad_decision"),
+                   route("ad-decisions/<uuid:decision_id>/impression", POST="ad_impression"),
+                   route("ad-decisions/<uuid:decision_id>/click", POST="ad_click")]
     if enabled("advertising_admin"):
         routes += [route("admin/ad-grants", GET="grant_list", POST="grant_create"),
                    route("admin/ad-grants/<uuid:grant_id>", DELETE="grant_revoke"),
