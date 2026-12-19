@@ -32,7 +32,7 @@ def main():
                       DJANGO_SECRET_KEY="x" * 48, KOLOVIBE_LOCAL_MEDIA_ENABLED="1",
                       KOLOVIBE_LOCAL_POINTS_ENABLED="1", KOLOVIBE_LOCAL_MODERATION_ENABLED="1",
                       KOLOVIBE_LOCAL_BUSINESS_ENABLED="1", KOLOVIBE_LOCAL_EVENTS_ENABLED="1",
-                      KOLOVIBE_LOCAL_ADVERTISING_ENABLED="1")
+                      KOLOVIBE_LOCAL_ADVERTISING_ENABLED="1", KOLOVIBE_LOCAL_FINANCE_ENABLED="1")
     import django
 
     django.setup()

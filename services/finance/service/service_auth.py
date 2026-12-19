@@ -16,7 +16,12 @@ from django.http import JsonResponse
 
 # caller -> exact paths ("/x") or path prefixes ("/x/") that caller may reach on this service.
 CALLER_PATHS = {
-    "gateway": ('/internal/probe',),
+    # Issues 314 and 317: the Finance staff operations (service/staff_api.py PATHS), behind the Gateway's closed
+    # `finance` capability; exact paths only.
+    "gateway": ('/internal/probe', '/internal/finance/staff_grant_list', '/internal/finance/staff_grant_change_list',
+                '/internal/finance/staff_grant_change_request', '/internal/finance/staff_grant_change_decide',
+                '/internal/finance/staff_period_list', '/internal/finance/staff_period_close_request',
+                '/internal/finance/staff_period_close_approve'),
     # E5b (DEC-P2-24): Events asks Finance for a payment for one order, and (issue 319) for a refund of named tickets
     # of a paid order; it reaches nothing else in Finance.
     "events": ('/internal/finance/payment-intents', '/internal/finance/refund-requests'),

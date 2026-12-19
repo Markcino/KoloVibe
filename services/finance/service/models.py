@@ -799,8 +799,8 @@ class PeriodCloseApproval(models.Model):
 
 
 FINANCE_AUTHORITY_AUDIT_KINDS = ("grant_change_requested", "grant_change_approved", "grant_change_rejected",
-                                 "grant_list_read", "period_close_requested", "period_close_approved",
-                                 "period_list_read")
+                                 "grant_list_read", "grant_change_list_read", "period_close_requested",
+                                 "period_close_approved", "period_list_read")
 
 
 class FinanceAuthorityAudit(models.Model):
@@ -821,3 +821,32 @@ class FinanceAuthorityAudit(models.Model):
             models.CheckConstraint(condition=Q(subject_type__in=["grant_change", "grant", "period", "book"]),
                                    name="fin_authority_audit_subject"),
         ]
+
+
+class FinanceStaffIdempotency(models.Model):
+    """The stored answer to one Finance staff write (service/staff_api.py), so a retry with the same Idempotency-Key
+    and the same command returns it again without a new proof and without applying the effect twice. The key is kept
+    only as an HMAC digest. Insert-only and append-only (migration 0015)."""
+    id = models.BigAutoField(primary_key=True)
+    actor_id = models.UUIDField()
+    operation = models.CharField(max_length=40)
+    key_digest = models.CharField(max_length=64)
+    payload_digest = models.CharField(max_length=64)
+    status = models.PositiveSmallIntegerField()
+    body = models.JSONField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["actor_id", "operation", "key_digest"],
+                                               name="fin_staff_idempotency_key")]
+
+
+class FinanceStaffAttempt(models.Model):
+    """One counted Finance staff request, for the per-actor budget in service/staff_api.py. Only an HMAC of the actor
+    and budget is stored. Insert-only and append-only (migration 0015): a window is counted, never updated."""
+    id = models.BigAutoField(primary_key=True)
+    key_digest = models.CharField(max_length=64)
+    attempted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["key_digest", "attempted_at"], name="fin_staff_attempt_idx")]

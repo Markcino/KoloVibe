@@ -32,7 +32,11 @@ CAPABILITIES = frozenset({
     "event_replay",
     "profile_photos",
     "images",
+    "finance",
 })
+# Capabilities no staging configuration can open, even by naming them (issues 314 and 317: Finance staff routes stay
+# local-only until a reviewed staging capability exists for them).
+LOCAL_ONLY = frozenset({"finance"})
 BUSINESS_STAGING_CAPABILITY = "business"
 BUSINESS_ROUTE_CAPABILITIES = frozenset({
     "business_owner",
@@ -76,6 +80,8 @@ def _local(name):
         "profile_photos": True,
         # P2-E17: the person's own image uploads; Content keeps every purpose closed by its own flag.
         "images": True,
+        # Issues 314 and 317: Finance staff grant and period-close routes. Staging has no capability that opens them.
+        "finance": getattr(settings, "LOCAL_FINANCE_ENABLED", False),
     }[name]
 
 
@@ -85,7 +91,7 @@ def enabled(name):
     environment = getattr(settings, "ENVIRONMENT", None)
     if environment == "local":
         return _local(name)
-    if environment != "staging":
+    if environment != "staging" or name in LOCAL_ONLY:
         return False
     if name == "creator_onboarding" and getattr(settings, "STAGING_CREATOR_ONBOARDING", False):
         return True
