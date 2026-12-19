@@ -68,7 +68,12 @@ class ServiceIdentityDriftTests(unittest.TestCase):
                                               "finance": ("/internal/events/order-pricing/",
                                                           "/internal/events/refund-requests/")})
         self.assertEqual(policies["advertising"], {"gateway": ("/internal/probe", "/internal/advertising/")})
-        self.assertEqual(policies["finance"], {"gateway": ("/internal/probe",),
+        # Issues 314 and 317: the Gateway reaches exactly the Finance staff operations, never a prefix.
+        self.assertEqual(policies["finance"], {"gateway": ("/internal/probe", *(
+                                                   f"/internal/finance/staff_{name}" for name in (
+                                                       "grant_list", "grant_change_list", "grant_change_request",
+                                                       "grant_change_decide", "period_list", "period_close_request",
+                                                       "period_close_approve"))),
                                                "events": ("/internal/finance/payment-intents",
                                                           "/internal/finance/refund-requests")})
         self.assertEqual(set(policies["audit"]), PRODUCERS | {"gateway"})

@@ -10,8 +10,9 @@ under MFA and step-up (service/authority.py). The ledger refuses every posting i
 (service/ledger.py `post`), and `ledger.advance_period` refuses to move a period without the matching request or
 approval row, so this module is the only way to close one. Every step and staff read is audited in its transaction.
 
-Like the grant routes, the staff routes for these functions are planned in DOC-205 but not built: Identity registers
-no `finance.period_*` step-up purpose yet, so no caller can present a valid proof.
+HTTP path (issues 314 and 317): service/staff_api.py, reached only from the Gateway behind its closed `finance`
+capability, with the Identity step-up purposes `finance.period_close_request` and `finance.period_close_approval`
+(each issued and accepted for one action digest only) attested in the Gateway's signed envelope.
 """
 from datetime import timedelta
 from uuid import UUID
@@ -113,8 +114,9 @@ def period_view(period, rules):
             "closed_at": None if period.closed_at is None else period.closed_at.isoformat()}
 
 
-def list_periods(proof, book_id, *, limit=100):
-    """Staff read of one book's periods: an MFA administrator holding a preparer, approver or auditor grant. Audited."""
+def list_periods(proof, book_id=None, *, limit=100):
+    """Staff read of one sandbox book's periods, or of every sandbox book's when `book_id` is None: an MFA
+    administrator holding a preparer, approver or auditor grant. Audited."""
     rules = policy.period_rules()
     policy.authority_rules()
     authority.require_administrator(proof)
@@ -122,12 +124,15 @@ def list_periods(proof, book_id, *, limit=100):
         raise authority.AuthorityRefused("grant_required")
     if type(limit) is not int or not 1 <= limit <= 100:
         raise PeriodRefused("invalid_request")
-    try:
-        book_id = UUID(str(book_id))
-    except ValueError:
-        raise PeriodRefused("invalid_request") from None
-    query = (Period.objects.filter(book_id=book_id, book__environment="sandbox")
-             .select_related("close_request", "close_approval").order_by("starts_at", "id"))
+    if book_id is not None:
+        try:
+            book_id = UUID(str(book_id))
+        except ValueError:
+            raise PeriodRefused("invalid_request") from None
+    query = Period.objects.filter(book__environment="sandbox")
+    if book_id is not None:
+        query = query.filter(book_id=book_id)
+    query = query.select_related("close_request", "close_approval").order_by("starts_at", "book_id", "id")
     with transaction.atomic():
         rows = [period_view(period, rules) for period in query[:limit]]
         FinanceAuthorityAudit.objects.create(kind="period_list_read", actor_id=proof.actor_id, subject_type="book",

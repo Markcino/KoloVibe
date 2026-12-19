@@ -51,7 +51,9 @@ TRIGGERS = {("service_journal", "finance_journal_append_only"), ("service_postin
             *{(table, f"finance_{table}_append_only") for table in (
                 "service_financegrantchange", "service_financegrantdecision", "service_financegrant",
                 "service_financegrantrevocation", "service_periodcloserequest", "service_periodcloseapproval",
-                "service_financeauthorityaudit")}}
+                "service_financeauthorityaudit",
+                # Issues 314 and 317: the staff API's stored answers and counted requests (0015).
+                "service_financestaffidempotency", "service_financestaffattempt")}}
 
 
 def tests():

@@ -48,6 +48,15 @@ PURPOSES = {
     "engagement.event_replay": ("engagement", True),
     "finance.event_replay": ("finance", True),
 }
+# Finance staff actions (DEC-P2-30 P6 and P7; issues 314 and 317): the purposes services/finance/service/authority.py
+# and periods.py require. Each names its one resource (the grant's subject account, the grant change, or the period)
+# and, like replay, is bound to its exact action: the action digest is required at issuance as well as at
+# consumption, and only a proof issued for that digest is accepted. The digest is Finance's: the lowercase hex
+# SHA-256 of the canonical JSON {"operation": <purpose>, "command": <Finance command>} (sorted keys, separators ","
+# and ":", ASCII escaped).
+FINANCE_STAFF_PURPOSES = frozenset({"finance.grant_change_request", "finance.grant_change_decision",
+                                    "finance.period_close_request", "finance.period_close_approval"})
+PURPOSES.update({purpose: ("finance", True) for purpose in FINANCE_STAFF_PURPOSES})
 # Events (DOC-205 x-operation-policy.step_up): the purpose is the operationId, the audience is Events, and the proof is
 # also bound to the action. ACTION_BOUND purposes carry an action digest: the lowercase hex SHA-256 of the canonical
 # JSON {"operation": <operationId>, "command": <forwarded command, path ids included>} (sorted keys, separators
@@ -67,6 +76,8 @@ EVENTS_PURPOSES = {
 PURPOSES.update({purpose: ("events", needs_resource) for purpose, needs_resource in EVENTS_PURPOSES.items()})
 ACTION_BOUND = frozenset(EVENTS_PURPOSES)
 REPLAY_PURPOSES = frozenset({"engagement.event_replay", "finance.event_replay"})
+# Purposes whose proof is issued for one action digest and accepted for that digest only.
+EXACT_ACTION = REPLAY_PURPOSES | FINANCE_STAFF_PURPOSES
 
 _PURPOSE = re.compile(r"[a-z]+\.[a-z_]{1,48}|p2_[a-z0-9_]{1,60}")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -77,12 +88,13 @@ def _proof_digest(raw):
 
 
 def _digest_or_none(value, purpose):
-    """Replay requires an action digest at issuance; existing Events purposes retain their optional semantics."""
+    """Replay and Finance staff purposes require an action digest at issuance; existing Events purposes retain their
+    optional semantics."""
     if value is None:
-        if purpose in REPLAY_PURPOSES:
+        if purpose in EXACT_ACTION:
             raise ValueError
         return None
-    if purpose not in ACTION_BOUND | REPLAY_PURPOSES or not isinstance(value, str) or not _DIGEST.fullmatch(value):
+    if purpose not in ACTION_BOUND | EXACT_ACTION or not isinstance(value, str) or not _DIGEST.fullmatch(value):
         raise ValueError
     return value
 
@@ -133,7 +145,7 @@ def _consume(session, raw, purpose, audience, resource, action):
     proofs = StepUpProof.objects.filter(
         digest=_proof_digest(raw), account_id=session.account_id, session=session, purpose=purpose,
         audience=audience, resource_id=resource, used_at__isnull=True, expires_at__gt=now)
-    if purpose in REPLAY_PURPOSES:
+    if purpose in EXACT_ACTION:
         proofs = proofs.filter(action_digest=action)
     elif purpose in ACTION_BOUND:
         proofs = proofs.filter(Q(action_digest="") | Q(action_digest=action))
@@ -161,7 +173,7 @@ def consume(request):
             raise ValueError
         resource = _uuid_or_none(data.get("resource_id"), PURPOSES[purpose][1])
         action = _digest_or_none(data.get("action_digest"), purpose)
-        if purpose in ACTION_BOUND | REPLAY_PURPOSES and action is None:
+        if purpose in ACTION_BOUND | EXACT_ACTION and action is None:
             raise ValueError  # the Gateway always attests the action it forwards for an action-bound purpose
     except (KeyError, ValueError, TypeError, UnicodeError, AttributeError):
         return _error("Step-up required", 403)
@@ -176,6 +188,6 @@ def consume(request):
         record("account.step_up_consumed", session.account_id)
     answer = {"account_id": str(session.account_id), "purpose": purpose,
               "resource_id": str(resource) if resource else None}
-    if purpose in ACTION_BOUND | REPLAY_PURPOSES:
+    if purpose in ACTION_BOUND | EXACT_ACTION:
         answer["action_digest"] = action
     return JsonResponse(answer)

@@ -194,3 +194,56 @@ class ActionBoundStepUpTests(TestCase):
             "step_up_token"]
         self.assertEqual(self.consume(proof, purpose="identity.notification_template", audience="identity",
                                       resource_id=None).status_code, 403)
+
+
+class FinanceStaffStepUpTests(TestCase):
+    """Issues 314 and 317: Finance staff purposes are resource-bound and bound to one exact action at issuance."""
+    PURPOSE = "finance.period_close_request"
+    setUp, post, issue, consume = StepUpTests.setUp, StepUpTests.post, StepUpTests.issue, StepUpTests.consume
+
+    def action(self, command, purpose=None):
+        import hashlib
+        canonical = json.dumps({"operation": purpose or self.PURPOSE, "command": command}, sort_keys=True,
+                               separators=(",", ":"), ensure_ascii=True)
+        return hashlib.sha256(canonical.encode("ascii")).hexdigest()
+
+    def test_the_four_finance_staff_purposes_are_finance_resource_bound_and_exact(self):
+        for purpose in ("finance.grant_change_request", "finance.grant_change_decision",
+                        "finance.period_close_request", "finance.period_close_approval"):
+            with self.subTest(purpose):
+                self.assertEqual(step_up.PURPOSES[purpose], ("finance", True))
+                self.assertIn(purpose, step_up.EXACT_ACTION)
+                self.assertNotIn(purpose, step_up.ACTION_BOUND)
+
+    def test_issuance_needs_the_resource_and_the_action_digest(self):
+        digest = self.action({"period_id": self.resource})
+        self.assertEqual(self.issue(purpose=self.PURPOSE).status_code, 400)  # no digest: not issued
+        self.assertEqual(self.issue(purpose=self.PURPOSE, resource_id=None, action_digest=digest).status_code, 400)
+        self.assertEqual(self.issue(purpose=self.PURPOSE, action_digest="A" * 64).status_code, 400)
+        self.assertEqual(self.issue(purpose=self.PURPOSE, action_digest=digest).status_code, 200)
+
+    def test_a_proof_is_accepted_once_for_its_own_action_resource_and_audience_only(self):
+        digest = self.action({"period_id": self.resource})
+        proof = json.loads(self.issue(purpose=self.PURPOSE, action_digest=digest).content)["step_up_token"]
+        other_resource = str(uuid.uuid4())
+        for fields in ({"action_digest": self.action({"period_id": other_resource})},
+                       {"action_digest": None},
+                       {"action_digest": digest, "resource_id": other_resource},
+                       {"action_digest": digest, "audience": "events"},
+                       {"action_digest": self.action({"period_id": self.resource}, "finance.period_close_approval"),
+                        "purpose": "finance.period_close_approval"}):
+            with self.subTest(fields):
+                self.assertEqual(self.consume(proof, **{"purpose": self.PURPOSE, "audience": "finance", **fields})
+                                 .status_code, 403)
+        answer = self.consume(proof, purpose=self.PURPOSE, audience="finance", action_digest=digest)
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(json.loads(answer.content), {"account_id": str(self.account.id), "purpose": self.PURPOSE,
+                                                      "resource_id": self.resource, "action_digest": digest})
+        self.assertEqual(self.consume(proof, purpose=self.PURPOSE, audience="finance",
+                                      action_digest=digest).status_code, 403)  # single use
+
+    def test_another_session_of_the_same_account_cannot_use_the_proof(self):
+        digest = self.action({"period_id": self.resource})
+        proof = json.loads(self.issue(purpose=self.PURPOSE, action_digest=digest).content)["step_up_token"]
+        self.assertIn(self.consume(proof, index=1, purpose=self.PURPOSE, audience="finance",
+                                   action_digest=digest).status_code, (401, 403))

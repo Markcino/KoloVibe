@@ -48,7 +48,11 @@ ADMIN_ONLY = {"/api/v1/admin/moderation/assignments", "/api/v1/admin/moderation/
               "/api/v1/admin/rights-holders", "/api/v1/admin/rights-holders/{id}/revoke",
               "/api/v1/admin/event-grants", "/api/v1/admin/event-grants/{id}",
               "/api/v1/admin/ad-grants", "/api/v1/admin/ad-grants/{id}",
-              "/api/v1/admin/event-replay"}
+              "/api/v1/admin/event-replay",
+              # Issues 314 and 317: Finance staff routes are administrator-only at the Gateway and in Finance.
+              "/api/v1/admin/finance/grants", "/api/v1/admin/finance/grant-changes",
+              "/api/v1/admin/finance/grant-changes/{id}/decision", "/api/v1/admin/finance/periods",
+              "/api/v1/admin/finance/periods/{id}/close-request", "/api/v1/admin/finance/periods/{id}/close-approval"}
 INSUFFICIENT = ("viewer:nomfa", "creator:nomfa", "moderator:nomfa", "administrator:nomfa")
 
 

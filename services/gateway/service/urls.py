@@ -1,5 +1,6 @@
 """Gateway URL table composed from per-domain route modules behind capability gates."""
-from .routes import advertising, business, catalog, creator_studio, engagement, events, identity, images, moderation, points
+from .routes import (advertising, business, catalog, creator_studio, engagement, events, finance, identity, images,
+                     moderation, points)
 
 urlpatterns = [
     *catalog.patterns(),
@@ -12,4 +13,5 @@ urlpatterns = [
     *business.patterns(),
     *events.patterns(),
     *advertising.patterns(),
+    *finance.patterns(),
 ]

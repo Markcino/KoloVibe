@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **507 contract operations**, including planned operations. By `x-implementation` marker: local 359, local-only 3, planned 134, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **510 contract operations**, including planned operations. By `x-implementation` marker: local 366, local-only 3, planned 130, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,7 +9,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 450 |
+| bearerAuth | 453 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
 | serviceIdentity | 21 |
@@ -26,7 +26,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Discovery | 1 |
 | Engagement | 33 |
 | Events | 89 |
-| Finance | 79 |
+| Finance | 82 |
 | Identity | 40 |
 | Internal Events | 10 |
 | Moderation | 27 |
@@ -449,8 +449,11 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | GET | /admin/finance/freeze | Finance | bearerAuth |  | planned | p2_get_admin_finance_freeze | finance | finance |
 | POST | /admin/finance/freeze | Finance | bearerAuth |  | planned | p2_post_admin_finance_freeze | finance | finance |
 | GET | /admin/finance/freeze/{id} | Finance | bearerAuth |  | planned | p2_get_admin_finance_freeze_id | finance | finance |
-| GET | /admin/finance/grants | Finance | bearerAuth |  | planned | p2_get_admin_finance_grants | finance | finance |
-| POST | /admin/finance/grants | Finance | bearerAuth |  | planned | p2_post_admin_finance_grants | finance | finance |
+| GET | /admin/finance/grants | Finance | bearerAuth |  | local | p2_get_admin_finance_grants | finance | finance |
+| POST | /admin/finance/grants | Finance | bearerAuth |  | local | p2_post_admin_finance_grants | finance | finance |
+| GET | /admin/finance/grant-changes | Finance | bearerAuth |  | local | p2_get_admin_finance_grant_changes | finance | finance |
+| POST | /admin/finance/grant-changes/{id}/decision | Finance | bearerAuth |  | local | p2_post_admin_finance_grant_changes_id_decision | finance | finance |
+| GET | /admin/finance/periods | Finance | bearerAuth |  | local | p2_get_admin_finance_periods | finance | finance |
 | GET | /admin/finance/grants/{id} | Finance | bearerAuth |  | planned | p2_get_admin_finance_grants_id | finance | finance |
 | GET | /admin/finance/disputes | Finance | bearerAuth |  | planned | p2_get_admin_finance_disputes | finance | finance |
 | GET | /admin/finance/disputes/{id} | Finance | bearerAuth |  | planned | p2_get_admin_finance_disputes_id | finance | finance |
@@ -459,8 +462,8 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /admin/finance/revenue-records/{id}/approval | Finance | bearerAuth |  | planned | p2_post_admin_finance_revenue_records_id_approval | finance | finance |
 | POST | /admin/finance/reconciliation/run | Finance | bearerAuth |  | planned | p2_post_admin_finance_reconciliation_run | finance | finance |
 | POST | /admin/finance/reconciliation/exceptions/{id}/resolve | Finance | bearerAuth |  | planned | p2_post_admin_finance_reconciliation_exceptions_id_resolve | finance | finance |
-| POST | /admin/finance/periods/{id}/close-request | Finance | bearerAuth |  | planned | p2_post_admin_finance_periods_id_close_request | finance | finance |
-| POST | /admin/finance/periods/{id}/close-approval | Finance | bearerAuth |  | planned | p2_post_admin_finance_periods_id_close_approval | finance | finance |
+| POST | /admin/finance/periods/{id}/close-request | Finance | bearerAuth |  | local | p2_post_admin_finance_periods_id_close_request | finance | finance |
+| POST | /admin/finance/periods/{id}/close-approval | Finance | bearerAuth |  | local | p2_post_admin_finance_periods_id_close_approval | finance | finance |
 | POST | /admin/finance/allocation-runs/{id}/approval | Finance | bearerAuth |  | planned | p2_post_admin_finance_allocation_runs_id_approval | finance | finance |
 | POST | /admin/finance/holds/{id}/release-request | Finance | bearerAuth |  | planned | p2_post_admin_finance_holds_id_release_request | finance | finance |
 | POST | /admin/finance/holds/{id}/release-approval | Finance | bearerAuth |  | planned | p2_post_admin_finance_holds_id_release_approval | finance | finance |

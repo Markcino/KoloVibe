@@ -16,9 +16,10 @@ book environment (DR-FIN-07): no live grant can be created and a sandbox grant n
 Every request, decision and staff read writes a FinanceAuthorityAudit row in the same transaction. Nothing here
 moves money, approves a payout or reads another service's tables.
 
-Not built yet, so these functions have no HTTP route: Identity registers no `finance.grant_*` or `finance.period_*`
-step-up purpose, and the Gateway forwards no Finance staff route (DOC-205 lists them as planned). Until both exist
-no caller can obtain a valid proof, so every staff action fails closed in practice.
+HTTP path (issues 314 and 317): service/staff_api.py is the one internal endpoint for these functions. Only the
+Gateway may call it, behind its closed `finance` capability; the Gateway consumes the person's Identity step-up proof
+(`finance.grant_change_request` / `finance.grant_change_decision`, issued and accepted for one action digest only)
+and attests it in its signed envelope, and every rule below is still checked here.
 """
 import hashlib
 import json
@@ -217,6 +218,31 @@ def grant_view(grant):
     return {"id": str(grant.id), "account_id": str(grant.account_id), "grant": grant.grant,
             "environment": grant.environment, "granted_at": grant.granted_at.isoformat(),
             "revoked_at": None if not hasattr(grant, "revocation") else grant.revocation.revoked_at.isoformat()}
+
+
+def change_view(change):
+    decision = getattr(change, "decision", None)  # a missing reverse one-to-one is an AttributeError
+    return {"id": str(change.id), "action": change.action, "account_id": str(change.account_id), "grant": change.grant,
+            "environment": change.environment, "reason_code": change.reason_code,
+            "requested_by": str(change.requested_by), "requested_at": change.requested_at.isoformat(),
+            "request_digest": change.request_digest,
+            "state": "pending" if decision is None else decision.outcome,
+            "decided_by": None if decision is None else str(decision.decided_by),
+            "decided_at": None if decision is None else decision.decided_at.isoformat()}
+
+
+def list_pending_changes(proof, *, limit=100):
+    """Staff read of the grant changes waiting for a second administrator's decision, oldest first, so that
+    administrator sees the exact content and request digest a decision is bound to. Audited; confers nothing."""
+    policy.authority_rules()
+    require_administrator(proof)
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise AuthorityRefused("invalid_request")
+    query = FinanceGrantChange.objects.filter(decision__isnull=True).order_by("requested_at", "id")
+    with transaction.atomic():
+        rows = [change_view(change) for change in query[:limit]]
+        _audit("grant_change_list_read", proof.actor_id, "grant_change")
+    return rows
 
 
 def list_grants(proof, *, include_revoked=False, limit=100):

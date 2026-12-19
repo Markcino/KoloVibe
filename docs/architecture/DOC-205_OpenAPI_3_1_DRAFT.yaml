@@ -930,7 +930,11 @@ paths:
         five minutes and is consumed once, by the Gateway, when it is sent as the X-Step-Up-Token header of the
         operation it was obtained for. Issuance shares the account-wide reauthentication limit. Purposes are a fixed
         list owned by Identity: business.member_remove, business.contact_change, business.close and business.ownership_transfer
-        (resource: the business id). Issuance, consumption and refusal are audited without the proof.'
+        (resource: the business id); and, for Finance staff (issues 314 and 317), finance.grant_change_request (resource:
+        the subject account id), finance.grant_change_decision (the grant change id), finance.period_close_request
+        and finance.period_close_approval (the period id), each of which also requires action_digest, the Finance
+        action digest of the one command it is issued for, and is accepted for that digest only. Issuance, consumption
+        and refusal are audited without the proof.'
       security:
       - bearerAuth: []
       requestBody:
@@ -955,6 +959,9 @@ paths:
                 resource_id:
                   type: string
                   format: uuid
+                action_digest:
+                  type: string
+                  pattern: ^[a-f0-9]{64}$
       responses:
         '200':
           description: Single-use step-up proof; response must not be cached
@@ -25488,29 +25495,47 @@ paths:
       - Finance
       summary: GET /admin/finance/grants
       x-service-owner: finance
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
-      - FN-R-070..084; PAY-R-014..018
-      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-        and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
-        reads do not confer mutation; MFA required; verified email required
+      - FN-R-070..084; PAY-R-014..018; DEC-P2-30 P6; issues 314 and 317
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=; grant
+        changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver
+        and subject are three distinct accounts; reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+      description: 'Local only; routed behind the closed `finance` Gateway capability (no staging capability). Gateway: MFA
+        administrator session with a verified email, actor bound from the session; Finance re-checks every rule (services/finance/service/staff_api.py).
+        All private responses use Cache-Control: no-store. Invalid request 400; authority refusal 403; unknown object 404;
+        state, digest or idempotency conflict 409; per-administrator budget 429; missing policy 503. Lists sandbox Finance
+        grants (active only unless include_revoked=true), oldest first, at most limit (default 100); next_cursor is always
+        null. Audited as grant_list_read.'
+      parameters:
+      - name: include_revoked
+        in: query
+        required: false
+        schema:
+          enum:
+          - 'true'
+          - 'false'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
       responses:
         '200':
-          description: Success
+          description: Grants
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/P2GrantViewList'
+                $ref: '#/components/schemas/P2FinanceGrantRecordList'
           headers:
             Cache-Control:
               schema:
                 const: no-store
-              description: Private/planned projection is not stored by clients or shared caches.
+              description: Private projection is not stored by clients or shared caches.
         '400':
           $ref: '#/components/responses/P2Error400'
         '401':
@@ -25531,83 +25556,67 @@ paths:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
-          reads do not confer mutation
+        object: Finance-owned grant, never an Identity role; grant changes require two administrators; the grant subject may
+          not request or approve their own grant, and requester, approver and subject are three distinct accounts; exclusive
+          grants (control model 1.3) and payee accounts (1.5) are refused at request and again at approval; sandbox book environment
+          only (DR-FIN-07); reads do not confer mutation
         mfa: true
         step_up: null
         grants_all: []
         membership_any: []
-        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
+        privacy: private_no_store; identifiers, grant names, states and digests only; no amounts or personal data
         state: Read-only projection; no transition
-        event_obligation: No publication on read
-        compatibility: planned; no existing consumer exposure
+        event_obligation: Finance authority audit row only; no domain event
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
         catalogue: packages/contracts/events/catalogue.yaml
         publications: []
         subscriptions: []
-        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
-          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
-          not user commands, publish monetary success.
+        semantics: No domain event. Every grant change, period close step and staff read writes a Finance authority audit
+          row in the same transaction (services/finance/service/models.py FinanceAuthorityAudit). Nothing here moves money.
       x-state-transition:
         from:
         - any_authorized_visible_state
         to: unchanged
         preconditions:
-        - Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
-          reads do not confer mutation
-      parameters:
-      - name: cursor
-        in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 512
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 100
-      x-query-validation: Only declared parameters, strict type/enum/format/bounds; reject unknown or duplicate
-        names. Cursor signed/bound to actor or public projection, filters and sort; no offset/raw SQL/order expression.
-        Date range and maximum window from approved policy; missing policy fails closed. Never accept actor/beneficiary
-        or foreign tenant ids as authority.
+        - MFA administrator
     post:
       operationId: p2_post_admin_finance_grants
       tags:
       - Finance
       summary: POST /admin/finance/grants
       x-service-owner: finance
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
-      - FN-R-070..084; PAY-R-014..018
-      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=;
-        Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-        and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
-        reads do not confer mutation; MFA required; verified email required
+      - FN-R-070..084; PAY-R-014..018; DEC-P2-30 P6; issues 314 and 317
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=; grant
+        changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver
+        and subject are three distinct accounts; reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+      description: 'Local only; routed behind the closed `finance` Gateway capability (no staging capability). Gateway: MFA
+        administrator session with a verified email, actor bound from the session; Finance re-checks every rule (services/finance/service/staff_api.py).
+        All private responses use Cache-Control: no-store. Invalid request 400; authority refusal 403; unknown object 404;
+        state, digest or idempotency conflict 409; per-administrator budget 429; missing policy 503. The first administrator''s
+        request to grant or revoke one Finance grant for one account. It changes nothing until a different administrator decides
+        it (POST /admin/finance/grant-changes/{id}/decision). The step-up resource is the subject account_id.'
       parameters:
       - $ref: '#/components/parameters/P2Idempotency'
+      - $ref: '#/components/parameters/P2StepUp'
       responses:
         '202':
-          description: Accepted pending authoritative asynchronous result
+          description: The pending grant change
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/P2GrantView'
+                $ref: '#/components/schemas/P2FinanceGrantChangeView'
           headers:
             Cache-Control:
               schema:
                 const: no-store
-              description: Private/planned projection is not stored by clients or shared caches.
+              description: Private projection is not stored by clients or shared caches.
         '400':
           $ref: '#/components/responses/P2Error400'
         '401':
@@ -25629,42 +25638,329 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/P2FinanceGrant'
+              $ref: '#/components/schemas/P2FinanceGrantChangeRequest'
       x-operation-policy:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver and subject are three distinct accounts;
-          reads do not confer mutation
+        object: Finance-owned grant, never an Identity role; grant changes require two administrators; the grant subject may
+          not request or approve their own grant, and requester, approver and subject are three distinct accounts; exclusive
+          grants (control model 1.3) and payee accounts (1.5) are refused at request and again at approval; sandbox book environment
+          only (DR-FIN-07); reads do not confer mutation
         mfa: true
-        step_up: null
+        step_up:
+          header: X-Step-Up-Token
+          purpose: finance.grant_change_request
+          resource: The command's account_id
+          consume: Identity one-use purpose/resource/session-bound proof, issued and accepted for one action digest only;
+            refuse reuse, wrong resource, wrong action, expiry and changed session. Decision G.
+          action_digest: 'SHA-256 of the canonical ASCII JSON {"operation": <purpose>, "command": <the forwarded command,
+            path ids included>} (sorted keys, separators "," and ":"), recomputed by Finance from its own command (authority.action_digest).
+            A stored idempotent response is returned again without a proof and never applies the effect again.'
         grants_all: []
         membership_any: []
-        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
-        state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
-          with 409; never accept client state
-        event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        privacy: private_no_store; identifiers, grant names, states and digests only; no amounts or personal data
+        state: Atomic command; one pending change per account and grant; never accept client state
+        event_obligation: Finance authority audit row only; no domain event
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
         catalogue: packages/contracts/events/catalogue.yaml
         publications: []
         subscriptions: []
-        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
-          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
-          not user commands, publish monetary success.
+        semantics: No domain event. Every grant change, period close step and staff read writes a Finance authority audit
+          row in the same transaction (services/finance/service/models.py FinanceAuthorityAudit). Nothing here moves money.
       x-state-transition:
         from:
-        - current_authorized_state
-        to: resource_command_result
+        - no_pending_change
+        to: pending
         preconditions:
-        - request schema, object check and version precondition; operation is not client state assignment
-        invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
-      x-result-authority: Returned resource state is authoritative only from owning service; accepted/pending is
-        not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
-        rendering money or ticket success.
+        - MFA administrator, step-up for this command, not the subject, sandbox environment, no exclusive or payee conflict
+        invalid: 409 state_conflict; altered digest cannot repeat effect
+  /admin/finance/grant-changes:
+    get:
+      operationId: p2_get_admin_finance_grant_changes
+      tags:
+      - Finance
+      summary: GET /admin/finance/grant-changes
+      x-service-owner: finance
+      x-implementation: local
+      x-requirements:
+      - FN-R-070..084; PAY-R-014..018; DEC-P2-30 P6; issues 314 and 317
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=; grant
+        changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver
+        and subject are three distinct accounts; reads do not confer mutation; MFA required; verified email required
+      x-capability: finance
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed `finance` Gateway capability (no staging capability). Gateway: MFA
+        administrator session with a verified email, actor bound from the session; Finance re-checks every rule (services/finance/service/staff_api.py).
+        All private responses use Cache-Control: no-store. Invalid request 400; authority refusal 403; unknown object 404;
+        state, digest or idempotency conflict 409; per-administrator budget 429; missing policy 503. Lists the grant changes
+        waiting for a decision, oldest first, with the request digest a decision is bound to; next_cursor is always null.
+        Audited as grant_change_list_read.'
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: Pending grant changes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2FinanceGrantChangeViewList'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - administrator
+        object: Finance-owned grant, never an Identity role; grant changes require two administrators; the grant subject may
+          not request or approve their own grant, and requester, approver and subject are three distinct accounts; exclusive
+          grants (control model 1.3) and payee accounts (1.5) are refused at request and again at approval; sandbox book environment
+          only (DR-FIN-07); reads do not confer mutation
+        mfa: true
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; identifiers, grant names, states and digests only; no amounts or personal data
+        state: Read-only projection; no transition
+        event_obligation: Finance authority audit row only; no domain event
+        compatibility: local; no deployed consumer exposure
+        verified_email: true
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: No domain event. Every grant change, period close step and staff read writes a Finance authority audit
+          row in the same transaction (services/finance/service/models.py FinanceAuthorityAudit). Nothing here moves money.
+      x-state-transition:
+        from:
+        - any_authorized_visible_state
+        to: unchanged
+        preconditions:
+        - MFA administrator
+  /admin/finance/grant-changes/{id}/decision:
+    post:
+      operationId: p2_post_admin_finance_grant_changes_id_decision
+      tags:
+      - Finance
+      summary: POST /admin/finance/grant-changes/{id}/decision
+      x-service-owner: finance
+      x-implementation: local
+      x-requirements:
+      - FN-R-070..084; PAY-R-014..018; DEC-P2-30 P6; issues 314 and 317
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=; membership(any when applicable)=; grant
+        changes require two administrators; the grant subject may not request or approve their own grant, and requester, approver
+        and subject are three distinct accounts; reads do not confer mutation; MFA required; verified email required
+      x-capability: finance
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed `finance` Gateway capability (no staging capability). Gateway: MFA
+        administrator session with a verified email, actor bound from the session; Finance re-checks every rule (services/finance/service/staff_api.py).
+        All private responses use Cache-Control: no-store. Invalid request 400; authority refusal 403; unknown object 404;
+        state, digest or idempotency conflict 409; per-administrator budget 429; missing policy 503. The second administrator''s
+        decision on one grant change, bound to its request digest. Approval re-checks every rule and then grants or revokes,
+        once.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/P2Idempotency'
+      - $ref: '#/components/parameters/P2StepUp'
+      responses:
+        '202':
+          description: The decided grant change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2FinanceGrantChangeView'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P2FinanceGrantDecision'
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - administrator
+        object: Finance-owned grant, never an Identity role; grant changes require two administrators; the grant subject may
+          not request or approve their own grant, and requester, approver and subject are three distinct accounts; exclusive
+          grants (control model 1.3) and payee accounts (1.5) are refused at request and again at approval; sandbox book environment
+          only (DR-FIN-07); reads do not confer mutation
+        mfa: true
+        step_up:
+          header: X-Step-Up-Token
+          purpose: finance.grant_change_decision
+          resource: Canonical path resource id
+          consume: Identity one-use purpose/resource/session-bound proof, issued and accepted for one action digest only;
+            refuse reuse, wrong resource, wrong action, expiry and changed session. Decision G.
+          action_digest: 'SHA-256 of the canonical ASCII JSON {"operation": <purpose>, "command": <the forwarded command,
+            path ids included>} (sorted keys, separators "," and ":"), recomputed by Finance from its own command (authority.action_digest).
+            A stored idempotent response is returned again without a proof and never applies the effect again.'
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; identifiers, grant names, states and digests only; no amounts or personal data
+        state: Atomic command; decided once; request digest must match
+        event_obligation: Finance authority audit row only; no domain event
+        compatibility: local; no deployed consumer exposure
+        verified_email: true
+        grants_any: []
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: No domain event. Every grant change, period close step and staff read writes a Finance authority audit
+          row in the same transaction (services/finance/service/models.py FinanceAuthorityAudit). Nothing here moves money.
+      x-state-transition:
+        from:
+        - pending
+        to: approved_or_rejected
+        preconditions:
+        - a different administrator than the requester, not the subject, current request digest, step-up for this command
+        invalid: 409 state_conflict; altered digest cannot repeat effect
+  /admin/finance/periods:
+    get:
+      operationId: p2_get_admin_finance_periods
+      tags:
+      - Finance
+      summary: GET /admin/finance/periods
+      x-service-owner: finance
+      x-implementation: local
+      x-requirements:
+      - FN-R-070..084; GD-04; PAY-R-016; DEC-P2-30 P7; DR-FIN-13; issues 314 and 317
+      x-authorization: roles=administrator; grants(all)=; grants(any when nonempty)=fin_preparer,fin_approver,fin_auditor;
+        membership(any when applicable)=; reads do not confer mutation; MFA required; verified email required
+      x-capability: finance
+      x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
+      description: 'Local only; routed behind the closed `finance` Gateway capability (no staging capability). Gateway: MFA
+        administrator session with a verified email, actor bound from the session; Finance re-checks every rule (services/finance/service/staff_api.py).
+        All private responses use Cache-Control: no-store. Invalid request 400; authority refusal 403; unknown object 404;
+        state, digest or idempotency conflict 409; per-administrator budget 429; missing policy 503. Lists the periods of
+        one sandbox book (book_id) or of every sandbox book, oldest first; next_cursor is always null. Audited as period_list_read.'
+      parameters:
+      - name: book_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: Periods
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P2FinancePeriodRecordList'
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: Private projection is not stored by clients or shared caches.
+        '400':
+          $ref: '#/components/responses/P2Error400'
+        '401':
+          $ref: '#/components/responses/P2Error401'
+        '403':
+          $ref: '#/components/responses/P2Error403'
+        '404':
+          $ref: '#/components/responses/P2Error404'
+        '409':
+          $ref: '#/components/responses/P2Error409'
+        '429':
+          $ref: '#/components/responses/P2Error429'
+        '503':
+          $ref: '#/components/responses/P2Error503'
+      security:
+      - bearerAuth: []
+      x-operation-policy:
+        profile: '#/x-operation-policy-profiles'
+        roles:
+        - administrator
+        object: Sandbox book period; calendar month in UTC; closes once, no earlier than close_lag_days after its end; the
+          close is requested by a fin_preparer and approved by a different fin_approver; every Finance grant is re-checked
+          at each action, including exclusive grants
+        mfa: true
+        step_up: null
+        grants_all: []
+        membership_any: []
+        privacy: private_no_store; identifiers, grant names, states and digests only; no amounts or personal data
+        state: Read-only projection; no transition
+        event_obligation: Finance authority audit row only; no domain event
+        compatibility: local; no deployed consumer exposure
+        verified_email: true
+        grants_any:
+        - fin_preparer
+        - fin_approver
+        - fin_auditor
+      x-event-contract:
+        catalogue: packages/contracts/events/catalogue.yaml
+        publications: []
+        subscriptions: []
+        semantics: No domain event. Every grant change, period close step and staff read writes a Finance authority audit
+          row in the same transaction (services/finance/service/models.py FinanceAuthorityAudit). Nothing here moves money.
+      x-state-transition:
+        from:
+        - any_authorized_visible_state
+        to: unchanged
+        preconditions:
+        - MFA administrator
   /admin/finance/grants/{id}:
     get:
       operationId: p2_get_admin_finance_grants_id
@@ -25681,7 +25977,7 @@ paths:
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Design only; not routed or deployed. Superseded by the local grant-change surface (POST /admin/finance/grants with action grant or revoke, and POST /admin/finance/grant-changes/{id}/decision; issues 314 and 317). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -26488,36 +26784,39 @@ paths:
       - Finance
       summary: POST /admin/finance/periods/{id}/close-request
       x-service-owner: finance
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
-      - FN-R-070..084; GD-04; PAY-R-016
-      x-authorization: roles=administrator; grants(all)=fin_preparer; grants(any when nonempty)=; membership(any
-        when applicable)=; Scoped finance resource, grant current; payee excluded from own approval; maker, two
-        distinct approvers and releaser must be distinct when financial release applies; grant changes require two
-        administrators; reads do not confer mutation; MFA required; verified email required
+      - FN-R-070..084; GD-04; PAY-R-016; DEC-P2-30 P7; DR-FIN-13; issues 314 and 317
+      x-authorization: roles=administrator; grants(all)=fin_preparer; grants(any when nonempty)=; membership(any when applicable)=;
+        reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+      description: 'Local only; routed behind the closed `finance` Gateway capability (no staging capability). Gateway: MFA
+        administrator session with a verified email, actor bound from the session; Finance re-checks every rule (services/finance/service/staff_api.py).
+        All private responses use Cache-Control: no-store. Invalid request 400; authority refusal 403; unknown object 404;
+        state, digest or idempotency conflict 409; per-administrator budget 429; missing policy 503. A fin_preparer requests
+        the close: open -> closing. The command is the path id; the body is an empty object.'
       parameters:
       - name: id
         in: path
         required: true
-        schema: *id002
+        schema:
+          type: string
+          format: uuid
       - $ref: '#/components/parameters/P2Idempotency'
       - $ref: '#/components/parameters/P2StepUp'
       responses:
         '202':
-          description: Accepted pending authoritative asynchronous result
+          description: The period
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/P2PeriodView'
+                $ref: '#/components/schemas/P2FinancePeriodRecord'
           headers:
             Cache-Control:
               schema:
                 const: no-store
-              description: Private/planned projection is not stored by clients or shared caches.
+              description: Private projection is not stored by clients or shared caches.
         '400':
           $ref: '#/components/responses/P2Error400'
         '401':
@@ -26539,51 +26838,46 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/P2StateCommand'
+              $ref: '#/components/schemas/P2FinancePeriodCloseCommand'
       x-operation-policy:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
-          reads do not confer mutation
+        object: Sandbox book period; calendar month in UTC; closes once, no earlier than close_lag_days after its end; the
+          close is requested by a fin_preparer and approved by a different fin_approver; every Finance grant is re-checked
+          at each action, including exclusive grants
         mfa: true
         step_up:
           header: X-Step-Up-Token
-          purpose: p2_post_admin_finance_periods_id_close_request
-          resource: Canonical path resource ids
-          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
-            changed session. Decision G.
-          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
-            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never
-            consumes proof or applies effect again.
+          purpose: finance.period_close_request
+          resource: Canonical path resource id
+          consume: Identity one-use purpose/resource/session-bound proof, issued and accepted for one action digest only;
+            refuse reuse, wrong resource, wrong action, expiry and changed session. Decision G.
+          action_digest: 'SHA-256 of the canonical ASCII JSON {"operation": <purpose>, "command": <the forwarded command,
+            path ids included>} (sorted keys, separators "," and ":"), recomputed by Finance from its own command (authority.action_digest).
+            A stored idempotent response is returned again without a proof and never applies the effect again.'
         grants_all:
         - fin_preparer
         membership_any: []
-        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
-        state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
-          with 409; never accept client state
-        event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        privacy: private_no_store; identifiers, grant names, states and digests only; no amounts or personal data
+        state: Atomic command; never reopened; never accept client state
+        event_obligation: Finance authority audit row only; no domain event
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
         catalogue: packages/contracts/events/catalogue.yaml
         publications: []
         subscriptions: []
-        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
-          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
-          not user commands, publish monetary success.
+        semantics: No domain event. Every grant change, period close step and staff read writes a Finance authority audit
+          row in the same transaction (services/finance/service/models.py FinanceAuthorityAudit). Nothing here moves money.
       x-state-transition:
         from:
         - open
         to: closing
         preconditions:
-        - reconciled ledger, no unresolved exception without exact approved disposition
-        invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
-      x-result-authority: Returned resource state is authoritative only from owning service; accepted/pending is
-        not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
-        rendering money or ticket success.
+        - calendar month in UTC, close lag elapsed, sandbox book, step-up for this command
+        invalid: 409 state_conflict; a closed period never reopens
   /admin/finance/periods/{id}/close-approval:
     post:
       operationId: p2_post_admin_finance_periods_id_close_approval
@@ -26591,36 +26885,39 @@ paths:
       - Finance
       summary: POST /admin/finance/periods/{id}/close-approval
       x-service-owner: finance
-      x-implementation: planned
+      x-implementation: local
       x-requirements:
-      - FN-R-070..084; GD-04; PAY-R-016
-      x-authorization: roles=administrator; grants(all)=fin_approver; grants(any when nonempty)=; membership(any
-        when applicable)=; Scoped finance resource, grant current; payee excluded from own approval; maker, two
-        distinct approvers and releaser must be distinct when financial release applies; grant changes require two
-        administrators; reads do not confer mutation; MFA required; verified email required
+      - FN-R-070..084; GD-04; PAY-R-016; DEC-P2-30 P7; DR-FIN-13; issues 314 and 317
+      x-authorization: roles=administrator; grants(all)=fin_approver; grants(any when nonempty)=; membership(any when applicable)=;
+        reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
-        denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
+      description: 'Local only; routed behind the closed `finance` Gateway capability (no staging capability). Gateway: MFA
+        administrator session with a verified email, actor bound from the session; Finance re-checks every rule (services/finance/service/staff_api.py).
+        All private responses use Cache-Control: no-store. Invalid request 400; authority refusal 403; unknown object 404;
+        state, digest or idempotency conflict 409; per-administrator budget 429; missing policy 503. A different fin_approver
+        approves the close: closing -> closed, once. The command is the path id; the body is an empty object.'
       parameters:
       - name: id
         in: path
         required: true
-        schema: *id002
+        schema:
+          type: string
+          format: uuid
       - $ref: '#/components/parameters/P2Idempotency'
       - $ref: '#/components/parameters/P2StepUp'
       responses:
         '202':
-          description: Accepted pending authoritative asynchronous result
+          description: The period
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/P2PeriodView'
+                $ref: '#/components/schemas/P2FinancePeriodRecord'
           headers:
             Cache-Control:
               schema:
                 const: no-store
-              description: Private/planned projection is not stored by clients or shared caches.
+              description: Private projection is not stored by clients or shared caches.
         '400':
           $ref: '#/components/responses/P2Error400'
         '401':
@@ -26642,51 +26939,46 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/P2StateCommand'
+              $ref: '#/components/schemas/P2FinancePeriodCloseCommand'
       x-operation-policy:
         profile: '#/x-operation-policy-profiles'
         roles:
         - administrator
-        object: Scoped finance resource, grant current; payee excluded from own approval; maker, two distinct approvers
-          and releaser must be distinct when financial release applies; grant changes require two administrators;
-          reads do not confer mutation
+        object: Sandbox book period; calendar month in UTC; closes once, no earlier than close_lag_days after its end; the
+          close is requested by a fin_preparer and approved by a different fin_approver; every Finance grant is re-checked
+          at each action, including exclusive grants
         mfa: true
         step_up:
           header: X-Step-Up-Token
-          purpose: p2_post_admin_finance_periods_id_close_approval
-          resource: Canonical path resource ids
-          consume: Identity one-use purpose/resource/session-bound proof; refuse reuse, wrong resource, expiry and
-            changed session. Decision G.
-          action_digest: SHA-256 canonical validated command + current resource/version/beneficiary/policy snapshot;
-            changed body/state invalidates proof. A successful stored idempotent response is reauthorized, never
-            consumes proof or applies effect again.
+          purpose: finance.period_close_approval
+          resource: Canonical path resource id
+          consume: Identity one-use purpose/resource/session-bound proof, issued and accepted for one action digest only;
+            refuse reuse, wrong resource, wrong action, expiry and changed session. Decision G.
+          action_digest: 'SHA-256 of the canonical ASCII JSON {"operation": <purpose>, "command": <the forwarded command,
+            path ids included>} (sorted keys, separators "," and ":"), recomputed by Finance from its own command (authority.action_digest).
+            A stored idempotent response is returned again without a proof and never applies the effect again.'
         grants_all:
         - fin_approver
         membership_any: []
-        privacy: private_no_store; allowlisted fields only; erasure/hold/export by owner policy
-        state: Atomic command; version precondition for existing mutable resource; reject stale or invalid lifecycle
-          with 409; never accept client state
-        event_obligation: Owning service facts only per catalogue; commit outbox with effect
-        compatibility: planned; no existing consumer exposure
+        privacy: private_no_store; identifiers, grant names, states and digests only; no amounts or personal data
+        state: Atomic command; never reopened; never accept client state
+        event_obligation: Finance authority audit row only; no domain event
+        compatibility: local; no deployed consumer exposure
         verified_email: true
         grants_any: []
       x-event-contract:
         catalogue: packages/contracts/events/catalogue.yaml
         publications: []
         subscriptions: []
-        semantics: Only exact committed matching fact; otherwise no domain event. Service-level async consumers
-          are catalogued separately, not an HTTP response. Audit uses signed HTTP outbox. Finance provider outcomes,
-          not user commands, publish monetary success.
+        semantics: No domain event. Every grant change, period close step and staff read writes a Finance authority audit
+          row in the same transaction (services/finance/service/models.py FinanceAuthorityAudit). Nothing here moves money.
       x-state-transition:
         from:
         - closing
         to: closed
         preconditions:
-        - approver differs requester; cutoff fixed; immutable period
-        invalid: 409 state_conflict; altered digest/stale version cannot repeat effect
-      x-result-authority: Returned resource state is authoritative only from owning service; accepted/pending is
-        not settled. Refresh its authorized read projection before retry, after timeout/provider return, and before
-        rendering money or ticket success.
+        - a different person than the requester, close lag elapsed, step-up for this command
+        invalid: 409 state_conflict; a closed period never reopens
   /admin/finance/allocation-runs/{id}/approval:
     post:
       operationId: p2_post_admin_finance_allocation_runs_id_approval
@@ -27641,7 +27933,7 @@ paths:
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Design only; not routed or deployed. Superseded by the local grant-change surface (POST /admin/finance/grants with action grant or revoke, and POST /admin/finance/grant-changes/{id}/decision; issues 314 and 317). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -27744,7 +28036,7 @@ paths:
         reads do not confer mutation; MFA required; verified email required
       x-capability: finance
       x-approval-status: 'Pending contract/technical/security review #305/#141/#140'
-      description: 'Design only; not routed or deployed. All private responses use Cache-Control: no-store. Object
+      description: 'Design only; not routed or deployed. Superseded by the local grant-change surface (POST /admin/finance/grants with action grant or revoke, and POST /admin/finance/grant-changes/{id}/decision; issues 314 and 317). All private responses use Cache-Control: no-store. Object
         denial 404; invalid request 400; stale version or idempotency conflict 409; missing policy 503. '
       parameters:
       - name: id
@@ -48823,6 +49115,249 @@ components:
           - string
           - 'null'
           maxLength: 512
+      required:
+      - items
+      - next_cursor
+    P2FinanceGrantRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        account_id:
+          type: string
+          format: uuid
+        grant:
+          $ref: '#/components/schemas/P2FinanceGrantName'
+        environment:
+          enum:
+          - sandbox
+        granted_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - account_id
+      - grant
+      - environment
+      - granted_at
+      - revoked_at
+      description: One Finance grant (services/finance/service/authority.py grant_view).
+    P2FinanceGrantName:
+      enum:
+      - fin_preparer
+      - fin_approver
+      - fin_releaser
+      - fin_reconciler
+      - fin_policy_author
+      - fin_policy_approver
+      - fin_auditor
+      - fin_fraud
+    P2FinanceGrantChangeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          enum:
+          - grant
+          - revoke
+        account_id:
+          type: string
+          format: uuid
+        grant:
+          $ref: '#/components/schemas/P2FinanceGrantName'
+        environment:
+          enum:
+          - sandbox
+        reason_code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,63}$
+      required:
+      - action
+      - account_id
+      - grant
+      - environment
+      - reason_code
+      description: The whole command; the step-up action digest is computed over exactly these fields. The account_id is canonical
+        lowercase.
+    P2FinanceGrantDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        outcome:
+          enum:
+          - approved
+          - rejected
+        request_digest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      required:
+      - outcome
+      - request_digest
+      description: The command is these fields plus change_id from the path; request_digest must equal the change's.
+    P2FinanceGrantChangeView:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          enum:
+          - grant
+          - revoke
+        account_id:
+          type: string
+          format: uuid
+        grant:
+          $ref: '#/components/schemas/P2FinanceGrantName'
+        environment:
+          enum:
+          - sandbox
+        reason_code:
+          type: string
+          maxLength: 64
+        requested_by:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        request_digest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        state:
+          enum:
+          - pending
+          - approved
+          - rejected
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - action
+      - account_id
+      - grant
+      - environment
+      - reason_code
+      - requested_by
+      - requested_at
+      - request_digest
+      - state
+      - decided_by
+      - decided_at
+    P2FinancePeriodCloseCommand:
+      type: object
+      additionalProperties: false
+      properties: {}
+      description: 'Empty: the command is the path period id.'
+    P2FinancePeriodRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        book_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          maxLength: 32
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        state:
+          enum:
+          - open
+          - closing
+          - closed
+        earliest_close_at:
+          type: string
+          format: date-time
+        close_requested_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        close_approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - book_id
+      - label
+      - starts_at
+      - ends_at
+      - state
+      - earliest_close_at
+      - close_requested_by
+      - close_approved_by
+      - closed_at
+      description: One period (services/finance/service/periods.py period_view).
+    P2FinanceGrantRecordList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/P2FinanceGrantRecord'
+        next_cursor:
+          type: 'null'
+      required:
+      - items
+      - next_cursor
+    P2FinanceGrantChangeViewList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/P2FinanceGrantChangeView'
+        next_cursor:
+          type: 'null'
+      required:
+      - items
+      - next_cursor
+    P2FinancePeriodRecordList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/P2FinancePeriodRecord'
+        next_cursor:
+          type: 'null'
       required:
       - items
       - next_cursor

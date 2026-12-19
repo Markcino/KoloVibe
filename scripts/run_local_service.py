@@ -135,6 +135,8 @@ def environment_for(service: str, values: dict[str, str]) -> dict[str, str]:
         env["KOLOVIBE_LOCAL_EVENTS_ENABLED"] = "1"
     if service == "gateway" and values.get("KOLOVIBE_LOCAL_ADVERTISING_ENABLED") == "1":
         env["KOLOVIBE_LOCAL_ADVERTISING_ENABLED"] = "1"
+    if service == "gateway" and values.get("KOLOVIBE_LOCAL_FINANCE_ENABLED") == "1":
+        env["KOLOVIBE_LOCAL_FINANCE_ENABLED"] = "1"  # issues 314 and 317: Finance staff routes, local only
     if service == "advertising" and values.get("KOLOVIBE_ADVERTISING_POLICY_FILE"):
         # Owner policy values (DR-AD-10 to DR-AD-15) are never defaulted; without this file Advertising answers 503.
         env["KOLOVIBE_ADVERTISING_POLICY_FILE"] = values["KOLOVIBE_ADVERTISING_POLICY_FILE"]
