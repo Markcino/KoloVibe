@@ -113,6 +113,11 @@ pkgver=9.1
 class FfmpegFixWatchTests(unittest.TestCase):
     CVES = {"CVE-2026-151019", "CVE-2026-151021"}
 
+    def test_the_aports_fetch_refuses_anything_but_https(self):
+        for url in ("file:///etc/passwd", "http://example.test/APKBUILD", "ftp://example.test/x", "https:///nohost"):
+            with self.assertRaises(ValueError):
+                watch.https_get(url)
+
     def test_no_fix_when_only_the_pinned_and_development_tags_exist(self):
         report = watch.assess(self.CVES, "9.1", TAGS, ["# secfixes:\n#   9.0.2-r0:\n#     - CVE-2026-12706\n"])
         self.assertFalse(report["fix_candidate"])

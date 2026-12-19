@@ -24,7 +24,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import urllib.request
+import http.client
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 FFMPEG_GIT = "https://github.com/FFmpeg/FFmpeg"
@@ -120,9 +121,25 @@ def fetch_tags():
 def fetch_aports():
     texts = []
     for branch in APORTS_BRANCHES:
-        with urllib.request.urlopen(APORTS_RAW.format(branch=branch), timeout=60) as response:  # noqa: S310 - fixed https URL
-            texts.append(response.read().decode("utf-8"))
+        texts.append(https_get(APORTS_RAW.format(branch=branch)))
     return texts
+
+
+def https_get(url, timeout=60):
+    """GET an https URL only: the connection class cannot open file:, ftp: or plain http: URLs."""
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise ValueError("only https URLs are fetched: " + url)
+    connection = http.client.HTTPSConnection(parts.hostname, parts.port or 443, timeout=timeout)
+    try:
+        connection.request("GET", parts.path + ("?" + parts.query if parts.query else ""),
+                           headers={"User-Agent": "kolovibe-ffmpeg-fix-watch"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise RuntimeError("GET %s answered %d" % (url, response.status))
+        return response.read().decode("utf-8")
+    finally:
+        connection.close()
 
 
 def prepare(version, sha512, root=ROOT):
