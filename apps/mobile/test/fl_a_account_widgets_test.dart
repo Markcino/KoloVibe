@@ -362,11 +362,17 @@ void main() {
             .readOnly,
         isTrue,
       );
+      // D-10: the photo action opens the profile photo sheet, which says that
+      // every new photo is reviewed before others can see it.
       await tap(tester, 'Change photo');
+      expect(find.text('Profile photo'), findsOneWidget);
       expect(
-        find.textContaining('Profile photos are not available yet.'),
+        find.textContaining('A moderator reviews every new photo'),
         findsOneWidget,
       );
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile photo'), findsNothing);
       await enter(tester, 'Display name', 'Unsaved');
       await tap(tester, 'Cancel');
       expect(find.byKey(const ValueKey('M-105')), findsOneWidget);
