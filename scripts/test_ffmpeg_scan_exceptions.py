@@ -44,11 +44,11 @@ class EvidenceMatchesTheScannerConfigTests(unittest.TestCase):
         # Retired on 27 November 2026 (#143): no rule matched the FFmpeg 9.1 scan. The evidence stays, dated.
         self.assertEqual(set(GRYPE), {"ignore"})
         rules = GRYPE["ignore"]
-        self.assertFalse(any(rule["package"]["name"] == "ffmpeg" for rule in rules))
         self.assertIn("27 November 2026 (#143)", EVIDENCE["retired"])
         self.assertIn("The 30 FFmpeg rules were removed on 27 November 2026 (#143)", GRYPE_TEXT)
-        self.assertEqual(rules, [])
         cves = [row["cve"] for row in EVIDENCE["rows"]]
+        # None of the retired rows came back: the only live rules are DEC-P2-31's (test_ffmpeg_risk_acceptance.py).
+        self.assertFalse({rule["vulnerability"] for rule in rules} & set(cves))
         self.assertEqual(len(cves), len(set(cves)))
         self.assertNotIn(APPROVED_FIRST, cves)
         for cve in cves:

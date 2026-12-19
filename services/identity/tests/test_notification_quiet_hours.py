@@ -10,6 +10,14 @@ from service.models import Notification, NotificationDelivery, NotificationPrefe
 from .test_notifications import Base, Email, Push, notification_providers_for
 
 
+def next_quiet_evening():
+    """The next 22:30 UTC still ahead: inside the test's quiet hours, after every row the test creates, and less than a
+    day away (sessions and tokens made at the real time stay valid). Today's 22:30 alone is in the past after 22:30."""
+    now = timezone.now()
+    evening = now.replace(hour=22, minute=30, second=0, microsecond=0)
+    return evening if evening > now else evening + timedelta(days=1)
+
+
 class QuietWindowTests(SimpleTestCase):
     def row(self, zone="UTC", start="22:00", end="07:00"):
         return NotificationPreferences(quiet_hours={"enabled": True, "timezone": zone, "start": start, "end": end})
@@ -53,7 +61,7 @@ class QuietWindowTests(SimpleTestCase):
 class QuietDeliveryTests(Base):
     def setUp(self):
         super().setUp()
-        self.now = timezone.now().replace(hour=22, minute=30, second=0, microsecond=0)
+        self.now = next_quiet_evening()
         self.providers = notification_providers_for(Push(), Email())
         self.prefs = NotificationPreferences.objects.create(account=self.person, quiet_hours={
             "enabled": True, "timezone": "UTC", "start": "22:00", "end": "07:00"})

@@ -10,4 +10,57 @@
 # records fixes in 3.5.9-r2 and 3.5.10-r0; the 3 December main CI images used
 # 3.5.10-r0. That historical evidence does not replace fresh image scans.
 # The former renewal is recorded in docs/engineering/R1_OpenSSL_Exception_Renewal_Decision_2026-11-27.md.
-ignore: []
+# DEC-P2-31 (18 December 2026): the owner accepted the risk of 10 High FFmpeg findings with no fixed Alpine package.
+# Exact CVE, exact package (ffmpeg 9.1-r0 apk), listed in infra/docker/ffmpeg/risk-acceptance-2026-12-18.json.
+# Expires: 2027-01-01. scripts/test_ffmpeg_risk_acceptance.py fails CI on and after that date.
+ignore:
+  - vulnerability: CVE-2026-151019
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151021
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151025
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151029
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151034
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151035
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151036
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151040
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151041
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
+  - vulnerability: CVE-2026-151042
+    package:
+      name: ffmpeg
+      version: 9.1-r0
+      type: apk
