@@ -50,8 +50,11 @@ EVENT_REPLAY_ROUTES = {
 # DEC-P2-27 O5: purpose consent for advertising has no approved staging capability, so its routes stay closed.
 CONSENT_ROUTES = {("gateway", "/api/v1/me/consents"), ("gateway", "/api/v1/me/consents/<str:purpose>"),
                   ("identity", "/internal/auth/consents"), ("identity", "/internal/consents/advertising")}
+# DEC-P2-27 O11 (audit BE-10/11): Finance's read of a finalized views snapshot exists only where local points are on;
+# no staging capability opens it.
+VIEWS_SNAPSHOT_ROUTES = {("engagement", "/internal/engagement/views-snapshots/<snapshot_id>")}
 UNEXPOSED = ({("content", "/videos"), ("content", f"/videos/{SAMPLE_UUID}")} | IMAGE_ROUTES | EVENT_REPLAY_ROUTES
-             | CONSENT_ROUTES)
+             | CONSENT_ROUTES | VIEWS_SNAPSHOT_ROUTES)
 
 
 def routes(service):  # noqa: D103

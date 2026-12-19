@@ -25,6 +25,8 @@ CALLER_PATHS = {
     # E5b (DEC-P2-24): Events asks Finance for a payment for one order, and (issue 319) for a refund of named tickets
     # of a paid order; it reaches nothing else in Finance.
     "events": ('/internal/finance/payment-intents', '/internal/finance/refund-requests'),
+    # FP-NT (audit BE-24): Identity resolves the recipients of Finance's own facts, read-only.
+    "identity": ('/internal/finance/notification-context/',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)

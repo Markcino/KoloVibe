@@ -53,7 +53,8 @@ class ServiceIdentityDriftTests(unittest.TestCase):
         for caller in ("engagement", "content"):
             self.assertEqual(policies["creators"][caller], ("/internal/creators/notification-recipient",))
         # FP-CM: Moderation reads one comment's restricted context; FP-NT: Identity reads notification recipients.
-        self.assertEqual(set(policies["engagement"]), {"gateway", "moderation", "identity"})
+        self.assertEqual(set(policies["engagement"]), {"gateway", "moderation", "identity", "finance"})
+        self.assertEqual(policies["engagement"]["finance"], ("/internal/engagement/views-snapshots/",))
         self.assertEqual(policies["engagement"]["moderation"], ("/internal/moderation/comments/",))
         self.assertEqual(policies["engagement"]["identity"], ("/internal/engagement/notification-context/",))
         self.assertEqual(set(policies["content"]), {"gateway", "moderation", "identity"})
@@ -75,7 +76,8 @@ class ServiceIdentityDriftTests(unittest.TestCase):
                                                        "grant_change_decide", "period_list", "period_close_request",
                                                        "period_close_approve"))),
                                                "events": ("/internal/finance/payment-intents",
-                                                          "/internal/finance/refund-requests")})
+                                                          "/internal/finance/refund-requests"),
+                                               "identity": ("/internal/finance/notification-context/",)})
         self.assertEqual(set(policies["audit"]), PRODUCERS | {"gateway"})
         self.assertEqual(policies["audit"]["gateway"], ("/internal/probe", "/internal/audit/read"))
         # Mandate 3.4: Identity alone may also read the erasure recovery source after a restore.

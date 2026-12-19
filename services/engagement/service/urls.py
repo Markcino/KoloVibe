@@ -47,3 +47,8 @@ if settings.LOCAL_POINTS_ENABLED:
     from .watch import watch_api
 
     urlpatterns.append(path("internal/engagement/watch/<slug:operation>", watch_api))
+    # DEC-P2-27 O11 (audit BE-11): Finance reads a finalized qualified-views snapshot's rows (local points only).
+    from .views_snapshots import snapshot_rows
+
+    urlpatterns.append(path("internal/engagement/views-snapshots/<uuid:snapshot_id>", snapshot_rows,
+                            name="internal-views-snapshot"))

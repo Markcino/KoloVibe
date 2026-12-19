@@ -96,6 +96,16 @@ class EventsPrivacyTests(TestCase):
         self.assertIn("organizer_ownership", envelope["data"]["retained"])
         self.assertIn("owner_memberships", envelope["data"]["retained"])
 
+    def test_erasure_clears_every_member_chosen_display_name_and_nobody_elses(self):
+        OrganizerMembership.objects.filter(pk__in=[self.membership.pk, self.manager_membership.pk]).update(
+            display_name="Chosen name")
+        OrganizerMembership.objects.filter(pk=self.other_membership.pk).update(display_name="Someone else")
+        self.assertTrue(privacy.erase(str(uuid4()), self.payload()))
+        names = dict(OrganizerMembership.objects.values_list("pk", "display_name"))
+        self.assertEqual((names[self.membership.pk], names[self.manager_membership.pk],
+                          names[self.other_membership.pk]), (None, None, "Someone else"))
+        self.assertEqual(json.loads(self.outbox()[0][1])["data"]["counts"]["member_display_names_cleared"], 2)
+
     def test_export_omits_invitation_digest_and_private_organizer_content(self):
         self.assertTrue(privacy.export(str(uuid4()), self.payload()))
         envelope = json.loads(self.outbox()[0][1])

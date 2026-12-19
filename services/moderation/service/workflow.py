@@ -52,6 +52,8 @@ FIELDS = {
     "comment_decision": {"target_id", "action", "reason_code", "policy_version", "version", "key"},
     "comment_appeal": {"comment_id", "decision_id", "reason"},
     "comment_appeal_decision": {"target_id", "action", "reason", "key"},
+    # FP-GA "Report this ad" (service/ad_reports.py; DOC-205 P2ReportTarget google_ad); `details` is optional.
+    "ad_report": {"target", "reason", "key"},
     "photo_queue": {"cursor"}, "photo_context": {"target_id"},
     "photo_decision": {"target_id", "action", "reason_code", "policy_version", "key"},
 }
@@ -61,7 +63,7 @@ COMMENT_OPERATIONS = {"comment_report", "comment_reports", "comment_appeals", "c
                       "comment_appeal", "comment_appeal_decision"}
 COMMENT_REVIEW = {"comment_reports", "comment_appeals", "comment_context", "comment_decision",
                   "comment_appeal_decision"}
-OPTIONAL = {"comment_report": {"details"}, "comment_reports": {"status"}, "comment_appeals": {"status"}}
+OPTIONAL = {"comment_report": {"details"}, "ad_report": {"details"}, "comment_reports": {"status"}, "comment_appeals": {"status"}}
 
 
 ASSIGNMENT_OPERATIONS = {"assignment_list", "assignment_set", "assignment_summary"}
@@ -521,7 +523,7 @@ def moderation_workflow(request, operation):
                 or not expected <= set(data) or set(data) - expected - OPTIONAL.get(operation, set()) - ({"reason_code"} if operation in DECISIONS or operation == "edit_decision" else {"status"} if operation in {"review_queue", "reports", "appeals"} else set())):
             raise ValueError("Invalid moderation operation")
         allowed = ({"creator"} if operation in {"notice", "copyright_status", "counter_notice"} else VIEWERS | REVIEWERS if operation == "standing" else VIEWERS if operation in ("appeal", "own_appeals", "own_appeal") else
-                   VIEWERS | REVIEWERS if operation in ("report", "copyright_report", "own_reports", "own_report") else REVIEWERS)
+                   VIEWERS | REVIEWERS if operation in ("report", "ad_report", "copyright_report", "own_reports", "own_report") else REVIEWERS)
         if operation in ASSIGNMENT_OPERATIONS | RIGHTS_HOLDER_OPERATIONS:
             allowed = {"administrator"}
         if operation in COMMENT_OPERATIONS:
@@ -568,6 +570,9 @@ def moderation_workflow(request, operation):
             return _standing(actor, data)
         if operation == "report":
             return _report(actor, data)
+        if operation == "ad_report":
+            from .ad_reports import report as ad_report
+            return ad_report(actor, data)
         if operation in {"copyright_report", "counter_notice", "copyright_status"}:
             from .copyright import dispatch
             return dispatch(operation, actor, data)

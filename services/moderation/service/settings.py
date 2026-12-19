@@ -56,3 +56,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 if ENVIRONMENT == "staging":
     from staging_runtime import configure
     configure(globals())
+# FP-GA "Report this ad" (audit BE-14): the per-account cap on ad reports in any rolling 24 hours is an owner value
+# with no default. Unset or invalid, ad report intake answers 503 policy_unavailable (service/ad_reports.py).
+_ad_report_cap = os.environ.get("KOLOVIBE_MODERATION_AD_REPORTS_PER_DAY", "")
+MODERATION_AD_REPORTS_PER_DAY = int(_ad_report_cap) if _ad_report_cap.isdigit() and int(_ad_report_cap) >= 1 else None

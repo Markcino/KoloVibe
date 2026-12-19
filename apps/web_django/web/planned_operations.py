@@ -146,11 +146,14 @@ PAGES = {
         "summary": ("Fraud signals and invalid-traffic alerts on ad impressions and clicks, for review. Claiming and "
                     "deciding a signal are not part of this page yet."),
         "links": (),
-        "operations": (
-            ("GET", "/admin/ad-fraud", "p2_get_admin_ad_fraud", "ad_fraud", "planned"),
-            ("GET", "/admin/ad-fraud/{id}", "p2_get_admin_ad_fraud_id", "ad_fraud", "planned"),
+        "operations": (),
+        # Audit BE-26: built and routed; listed in GATEWAY_GAPS (WC-06) until this page calls them.
+        "reads": (
+            ("GET", "/admin/ad-fraud", "p2_get_admin_ad_fraud", "ad_fraud", "local"),
+            ("GET", "/admin/ad-fraud/{id}", "p2_get_admin_ad_fraud_id", "ad_fraud", "local"),
         ),
-        "gaps": ("Advertising fraud signals (#322, PR #449) are not merged, and no Gateway route reads them.",
+        "gaps": ("The Gateway serves the signal queue and case reads locally (audit BE-26); this page does not call "
+                 "them yet.",
                  "Each read needs an active Advertising `ad_fraud` grant, checked by Advertising."),
     },
 }
@@ -183,6 +186,8 @@ GATEWAY_GAPS = {
     # WC-06 (PR #471): campaign enforcement and creative appeal decisions, with Identity step-up.
     "/admin/campaigns/{}/rate": "WC-06", "/admin/campaigns/{}/suspend": "WC-06", "/admin/campaigns/{}/restore": "WC-06",
     "/admin/creatives/appeals/{}/decision": "WC-06",
+    # WC-06 (audit BE-26): the invalid-traffic signal queue and case reads.
+    "/admin/ad-fraud": "WC-06", "/admin/ad-fraud/{}": "WC-06",
     # WC-04 (PR #472): ticket dispute queue, claim and decision, with Identity step-up.
     "/admin/disputes": "WC-04", "/admin/disputes/{}": "WC-04", "/admin/disputes/{}/claim": "WC-04",
     "/admin/disputes/{}/decision": "WC-04",

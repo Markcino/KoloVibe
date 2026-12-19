@@ -518,3 +518,53 @@ class AdvertisingNewRouteTests(SimpleTestCase):
                                ("creative_appeal_decide", {"version_id": uuid4()})):
             self.assertEqual(self.call({"POST": operation}, body={}, **ids).status_code, 401, operation)
         peer.assert_not_called()
+
+
+class AdFraudRouteTests(SimpleTestCase):
+    """Audit BE-26: the invalid-traffic signal reads are routed behind the admin flag, for MFA staff only, reads only."""
+
+    def call(self, operations, query="", **ids):
+        request = RequestFactory().generic("GET", "/api/v1/admin/ad-fraud" + query, "")
+        return events_endpoint(request, operations, **ids)
+
+    def test_the_reads_open_with_the_admin_flag_only_and_need_no_step_up(self):
+        def routed(flags):
+            with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset(flags)):
+                return {str(pattern.pattern): pattern.default_args["operations"] for pattern in event_routes.patterns()}
+
+        self.assertFalse({"api/v1/admin/ad-fraud", "api/v1/admin/ad-fraud/<uuid:signal_id>"}
+                         & set(routed({"advertiser_accounts", "ad_delivery"})))
+        admin = routed({"advertising_admin"})
+        self.assertEqual(admin["api/v1/admin/ad-fraud"], {"GET": "fraud_signal_queue"})
+        self.assertEqual(admin["api/v1/admin/ad-fraud/<uuid:signal_id>"], {"GET": "fraud_signal_case"})
+        self.assertFalse({"fraud_signal_queue", "fraud_signal_case"} & set(STEP_UP))
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal")
+    def test_staff_reads_forward_the_signal_id_and_the_page_with_mfa_and_a_verified_email(self, principal, peer):
+        principal.return_value = JsonResponse({"detail": "Forbidden"}, status=403)
+        self.assertEqual(self.call({"GET": "fraud_signal_queue"}).status_code, 403)
+        peer.assert_not_called()
+        signal = str(uuid4())
+        for role in ("moderator", "administrator"):
+            principal.return_value = (ACTOR, role)
+            peer.return_value = Response(b'{"items":[],"next_cursor":null}')
+            cursor = str(uuid4())
+            self.assertEqual(self.call({"GET": "fraud_signal_queue"}, query=f"?cursor={cursor}&limit=5").status_code,
+                             200, role)
+            self.assertEqual(principal.call_args.kwargs, {"require_verified_email": True})
+            self.assertEqual(peer.call_args.args[:2], ("advertising", "/internal/advertising/fraud_signal_queue"))
+            envelope = json.loads(peer.call_args.kwargs["payload"])
+            self.assertEqual((envelope["role"], envelope["mfa_verified"], envelope["step_up"], envelope["data"]),
+                             (role, True, None, {"cursor": cursor, "limit": "5"}))
+            peer.return_value = Response(json.dumps({"id": signal}).encode())
+            self.assertEqual(self.call({"GET": "fraud_signal_case"}, signal_id=signal).status_code, 200)
+            self.assertEqual(json.loads(peer.call_args.kwargs["payload"])["data"], {"signal_id": signal})
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.principal", return_value=(ACTOR, "moderator"))
+    def test_an_unlisted_query_parameter_is_refused_before_forwarding(self, principal, peer):
+        self.assertEqual(self.call({"GET": "fraud_signal_queue"}, query="?state=dismissed").status_code, 400)
+        self.assertEqual(self.call({"GET": "fraud_signal_case"}, query="?x=1", signal_id=str(uuid4())).status_code,
+                         400)
+        peer.assert_not_called()

@@ -68,5 +68,9 @@ def patterns():
                    route("admin/campaigns/<uuid:campaign_id>/suspend", POST="campaign_suspend"),
                    route("admin/campaigns/<uuid:campaign_id>/restore", POST="campaign_restore"),
                    route("admin/campaigns/<uuid:campaign_id>/rate", POST="campaign_rate_set"),
-                   route("admin/creatives/appeals/<uuid:version_id>/decision", POST="creative_appeal_decide")]
+                   route("admin/creatives/appeals/<uuid:version_id>/decision", POST="creative_appeal_decide"),
+                   # Audit BE-26: the read-only invalid-traffic signal queue and case (ad_fraud grant, checked by
+                   # Advertising). Claim and decision are not built, so nothing here changes a signal.
+                   route("admin/ad-fraud", GET="fraud_signal_queue"),
+                   route("admin/ad-fraud/<uuid:signal_id>", GET="fraud_signal_case")]
     return routes

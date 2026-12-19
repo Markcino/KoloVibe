@@ -9,29 +9,44 @@ from django.utils import timezone
 
 class Report(models.Model):
     """One report. FP-CM: a report targets a video or a comment (`target_type`), in one queue; a comment report also
-    keeps the comment's video so the reviewer sees where it was posted."""
+    keeps the comment's video so the reviewer sees where it was posted. FP-GA (GA-R-011, DOC-205 P2ReportTarget
+    `google_ad`): a Google network ad report keeps only the SDK response id (or null when the SDK gave none), the
+    placement id, the platform and the format; it has no video and no comment."""
     id = models.UUIDField(primary_key=True, editable=False)
-    video_id = models.UUIDField()
+    video_id = models.UUIDField(null=True, blank=True)
     reporter_id = models.UUIDField()
     reason = models.CharField(max_length=16)
     details = models.TextField(blank=True, max_length=2000)
     status = models.CharField(max_length=16, default="open")
     created_at = models.DateTimeField(auto_now_add=True)
-    target_type = models.CharField(max_length=8, default="video", db_default="video")
+    target_type = models.CharField(max_length=16, default="video", db_default="video")
     comment_id = models.UUIDField(null=True, blank=True)
+    ad_response_id = models.CharField(max_length=256, null=True, blank=True)
+    ad_placement_id = models.CharField(max_length=80, null=True, blank=True)
+    ad_platform = models.CharField(max_length=8, null=True, blank=True)
+    ad_format = models.CharField(max_length=8, null=True, blank=True)
 
     class Meta:
         indexes = [models.Index(fields=["status", "id"], name="mod_report_queue_idx"),
-                   models.Index(fields=["comment_id", "status"], name="mod_comment_report_idx")]
+                   models.Index(fields=["comment_id", "status"], name="mod_comment_report_idx"),
+                   models.Index(fields=["reporter_id", "target_type", "created_at"], name="mod_reporter_target_idx")]
         constraints = [
             models.UniqueConstraint(fields=["video_id", "reporter_id"], condition=Q(status="open", target_type="video"),
                                     name="mod_one_open_report_per_viewer"),
             models.UniqueConstraint(fields=["comment_id", "reporter_id"],
                                     condition=Q(status="open", target_type="comment"),
                                     name="mod_one_open_comment_report"),
-            models.CheckConstraint(condition=Q(target_type="video", comment_id__isnull=True)
-                                   | Q(target_type="comment", comment_id__isnull=False),
-                                   name="mod_report_target"),
+            models.UniqueConstraint(fields=["ad_response_id", "reporter_id"],
+                                    condition=Q(status="open", target_type="google_ad"),
+                                    name="mod_one_open_ad_report"),
+            models.CheckConstraint(condition=Q(target_type="video", video_id__isnull=False, comment_id__isnull=True,
+                                               ad_placement_id__isnull=True)
+                                   | Q(target_type="comment", video_id__isnull=False, comment_id__isnull=False,
+                                       ad_placement_id__isnull=True)
+                                   | Q(target_type="google_ad", video_id__isnull=True, comment_id__isnull=True,
+                                       ad_placement_id__isnull=False, ad_platform__in=["android", "ios"],
+                                       ad_format__in=["banner", "native"]),
+                                   name="mod_report_target_v2"),
         ]
 
 

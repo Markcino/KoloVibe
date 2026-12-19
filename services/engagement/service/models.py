@@ -206,3 +206,29 @@ class CommentIdempotency(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["account_id", "operation", "key"], name="eng_comment_idem_once")]
+
+
+class ViewsSnapshot(models.Model):
+    """A finalized calendar month (UTC) of qualified views per creator account (DEC-P2-27 O11; audit BE-10/11).
+
+    Written once with all its rows and its domain fact in one transaction, and never changed: Finance verifies the
+    rows against `snapshot_hash` and uses them as allocation weights only. A view has no money value."""
+    snapshot_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    period = models.CharField(max_length=7, unique=True)
+    rule_version = models.CharField(max_length=80)
+    snapshot_hash = models.CharField(max_length=64)
+    row_count = models.PositiveIntegerField()
+    total_views = models.BigIntegerField()
+    finalized_at = models.DateTimeField(default=timezone.now)
+
+
+class ViewsSnapshotRow(models.Model):
+    snapshot = models.ForeignKey(ViewsSnapshot, on_delete=models.PROTECT, related_name="rows")
+    creator_account_id = models.UUIDField()
+    qualified_views = models.PositiveBigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["snapshot", "creator_account_id"], name="eng_views_snapshot_row_once"),
+            models.CheckConstraint(condition=models.Q(qualified_views__gte=1), name="eng_views_snapshot_row_positive"),
+        ]

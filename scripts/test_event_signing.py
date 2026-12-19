@@ -58,8 +58,11 @@ class SharedCodeTests(unittest.TestCase):
                     self.assertNotIn("args=[str(ident)", text)
                     continue
                 # FP-NT: an ids-only domain-v1 fact is always signed, through domain_wire_args.
+                # Engagement's views snapshot (DEC-P2-27 O11) is a domain-v1 fact signed for Finance alone.
                 self.assertRegex(text, r'args=(domain_wire_args\(payload, audience="identity"\) if event_type in '
-                                       r'NOTIFY_TYPES else\s+)?wire_args\(ident, event_type, payload, producer=SERVICE')
+                                       r'NOTIFY_TYPES else\s+)?(domain_wire_args\(payload, audience="finance"\) if '
+                                       r'event_type == VIEWS_SNAPSHOT_FINALIZED else\s+)?'
+                                       r'wire_args\(ident, event_type, payload, producer=SERVICE')
                 self.assertNotIn("args=[str(ident)", text)
 
     def test_every_consumer_verifies_before_anything_else(self):

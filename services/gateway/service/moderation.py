@@ -235,6 +235,9 @@ def moderation_endpoint(request, operation, target_id=None):
             elif operation == "counter_notice":
                 if set(data) != {"reason", "accuracy_attested"}:
                     raise ValueError("Invalid counter-notice")
+            elif operation == "report" and "target" in data:
+                # FP-GA "Report this ad" (DOC-205 P2ReportCreateVNext, google_ad target only; audit BE-14).
+                return _ad_report(request, actor, role, data)
             elif operation == "report":
                 if not {"video_id", "reason"} <= set(data) or set(data) - {"video_id", "reason", "details"}:
                     raise ValueError("Invalid report")
@@ -274,6 +277,59 @@ def moderation_endpoint(request, operation, target_id=None):
         if json.loads(result.content)["video_id"] != data["video_id"]:
             return _error("Moderation temporarily unavailable", 503)
     return result
+
+
+AD_TARGET_FIELDS = {"type", "response_id", "placement_id", "platform", "format"}
+AD_REPORT_CODES = {"already_reported", "idempotency_conflict", "rate_limited", "policy_unavailable", "not_found"}
+
+
+def _ad_reports_open():
+    from django.conf import settings
+    return settings.ENVIRONMENT == "local" or "ad_reports" in getattr(settings, "STAGING_CAPABILITIES", ())
+
+
+def _valid_ad_receipt(body):
+    try:
+        return (set(body) == {"id", "target", "status", "created_at"} and str(UUID(body["id"])) == body["id"]
+                and body["target"] == {"type": "google_ad", "id": body["id"]} and body["status"] == "open"
+                and isinstance(body["created_at"], str) and 1 <= len(body["created_at"]) <= 40)
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
+def _ad_report(request, actor, role, data):
+    """The shape is checked here and every rule (target values, one open report, the owner's daily cap) in
+    Moderation; only the session's own account reports. The SDK response id goes to Moderation and never comes back."""
+    if not _ad_reports_open():
+        return _error("Invalid moderation request", 400)
+    target = data.get("target")
+    key = request.headers.get("Idempotency-Key", "")
+    if (not {"target", "reason"} <= set(data) or set(data) - {"target", "reason", "details"}
+            or not isinstance(target, dict) or set(target) != AD_TARGET_FIELDS or target.get("type") != "google_ad"
+            or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key)):
+        return _error("Invalid moderation request", 400)
+    envelope = {"actor_id": actor, "role": role, "data": {**data, "key": key}}
+    try:
+        with signed_internal_request("moderation", "/internal/moderation/ad_report", method="POST", timeout=8,
+                                     payload=json.dumps(envelope, separators=(",", ":")).encode()) as response:
+            status, raw = response.status, response.read(4097)
+        body = json.loads(raw) if status == 202 and len(raw) <= 4096 else None
+        if body is not None and _valid_ad_receipt(body):
+            return JsonResponse(body, status=202)
+    except HTTPError as error:
+        with error:
+            try:
+                body = json.loads(error.read(1025))
+                if error.code in (400, 403, 404, 409, 429, 503) and isinstance(body, dict):
+                    if error.code == 400 or error.code == 403:
+                        return _error("Invalid moderation request" if error.code == 400 else "Forbidden", error.code)
+                    if body.get("code") in AD_REPORT_CODES:
+                        return JsonResponse({"detail": "Ad report refused", "code": body["code"]}, status=error.code)
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
+        pass
+    return _error("Moderation temporarily unavailable", 503)
 
 
 def _author_standing(request, actor, role, account_id):

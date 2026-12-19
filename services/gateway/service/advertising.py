@@ -72,6 +72,10 @@ OPERATIONS = {
     "campaign_restore": ("staff", True, ()),
     "creative_appeal": ("customer", False, ()),
     "creative_appeal_decide": ("administrator", True, ()),
+    # Audit BE-26: invalid-traffic signals for staff review, reads only (DOC-205 p2_get_admin_ad_fraud and _id). The
+    # service checks MFA, the verified email and an `ad_fraud` grant covering the campaign's advertiser.
+    "fraud_signal_queue": ("staff", True, ("cursor", "limit")),
+    "fraud_signal_case": ("staff", True, ()),
 }
 
 # Decision G: operation -> (DOC-205 operationId, which is the Identity purpose, and the path id that is the proof's
