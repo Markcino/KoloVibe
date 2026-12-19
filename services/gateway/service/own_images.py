@@ -5,6 +5,8 @@ Two thin, checked surfaces:
 * `/me/image-assets` (Content): an upload intent with a scoped, create-only upload URL and the exact headers it is
   signed for, the asset's state, Content's check of the stored object after the upload, and deletion;
 * `/me/profile-photo` (Identity): read, submit a ready `avatar_profile` image for review, or remove the photo.
+* `/profile-photos/{id}` (Identity): a short signed link to someone's approved photo, by the id comments carry
+  (D-10 owner choice A). Identity checks on every ask that the photo is still approved and its account active.
 
 The Gateway forwards only the person's access token: Content and Identity derive the account from the live session
 and decide everything else (purpose flags, owning-domain authority, ownership, revision binding). Every answer is
@@ -227,3 +229,27 @@ def profile_photo(request):
         return _error("Invalid profile photo request", 400)
     return _call("identity", "/internal/auth/profile-photo", {**payload, "access_token": token},
                  {201} if request.method == "PUT" else {200}, valid_photo_state)
+
+
+LINK_SIZES = {"small", "medium"}
+
+
+def valid_link(body):
+    return (set(body) == {"url", "expires_in"} and isinstance(body["url"], str) and body["url"].startswith("https://")
+            and len(body["url"]) <= 4096 and type(body["expires_in"]) is int and 0 < body["expires_in"] <= 3600)
+
+
+@never_cache
+def profile_photo_link(request, photo_id):
+    """GET /api/v1/profile-photos/{id}?size=small|medium: where to fetch an approved photo, for a short while."""
+    if request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
+    token = _person(request)
+    if isinstance(token, JsonResponse):
+        return token
+    size = request.GET.get("size", "small")
+    if request.body or set(request.GET) - {"size"} or len(request.GET.getlist("size")) > 1 or size not in LINK_SIZES:
+        return _error("Invalid profile photo request", 400)
+    return _call("identity", "/internal/auth/profile-photo",
+                 {"operation": "link", "derivative_id": str(photo_id), "variant": size, "access_token": token},
+                 {200}, valid_link)

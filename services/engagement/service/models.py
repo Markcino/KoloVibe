@@ -104,11 +104,13 @@ class FraudHold(models.Model):
 
 class CommentAuthor(models.Model):
     """FP-CM: the public face of a commenting account. `public_id` is what other people see and block; the account id
-    never leaves Engagement. The display name is the one Identity reported at the account's latest comment."""
+    never leaves Engagement. The display name is the one Identity reported at the account's latest comment, and so is
+    `avatar_id`, the approved profile photo's id (D-10); Identity checks it again each time the app asks to show it."""
 
     account_id = models.UUIDField(primary_key=True)
     public_id = models.UUIDField(unique=True, default=uuid.uuid4)
     display_name = models.CharField(max_length=120)
+    avatar_id = models.UUIDField(null=True, blank=True)
 
 
 class Comment(models.Model):

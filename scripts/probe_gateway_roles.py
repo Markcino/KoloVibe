@@ -63,10 +63,14 @@ def main():
 
     def simulate(audience, path, *args, **kwargs):
         if audience == "identity" and path == "/internal/auth/validate":
-            return FakeResponse(200, {"user": {"id": account, "email": "caller@example.test",
-                                               "display_name": "Caller", "created_at": "2026-01-01T00:00:00+00:00",
-                                               "roles": [state["role"]]},
-                                      "session_id": str(uuid.uuid4()), "email_verified": True})
+            asked = json.loads(kwargs.get("payload") or b"{}")
+            answer = {"user": {"id": account, "email": "caller@example.test",
+                               "display_name": "Caller", "created_at": "2026-01-01T00:00:00+00:00",
+                               "roles": [state["role"]]},
+                      "session_id": str(uuid.uuid4()), "email_verified": True}
+            if asked.get("include_profile_photo"):  # as Identity answers: the approved photo id, here none
+                answer["profile_photo_id"] = None
+            return FakeResponse(200, answer)
         if audience == "identity" and path == "/internal/auth/standing":
             return FakeResponse(200, {"account_id": account, "account_status": "active",
                                       "mfa_verified": state["mfa"], "email_verified": True})

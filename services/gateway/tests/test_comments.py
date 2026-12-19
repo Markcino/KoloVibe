@@ -3,6 +3,7 @@ mutations need an Idempotency-Key, the configuration needs a live MFA administra
 checked before it leaves."""
 import json
 import secrets
+import uuid
 from io import BytesIO
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -27,8 +28,9 @@ CONFIG = {"max_length": 500, "edit_window_minutes": 15, "anonymous_read": False,
           "version": 1}
 
 
-def validated(role="viewer", verified=True):
-    return JsonResponse({"user": {"id": ACCOUNT, "roles": [role], "display_name": "Ada"}, "email_verified": verified})
+def validated(role="viewer", verified=True, photo=None):
+    return JsonResponse({"user": {"id": ACCOUNT, "roles": [role], "display_name": "Ada"}, "email_verified": verified,
+                         "profile_photo_id": photo})
 
 
 class CommentGatewayTests(SimpleTestCase):
@@ -36,7 +38,9 @@ class CommentGatewayTests(SimpleTestCase):
         self.auth = {"HTTP_AUTHORIZATION": f"Bearer {secrets.token_urlsafe(24)}"}
         self.role = "viewer"
         self.mfa = True
-        self.patch("service.comments._invoke", side_effect=lambda *a, **k: validated(self.role))
+        self.photo = None
+        self.invoke = self.patch("service.comments._invoke",
+                                 side_effect=lambda *a, **k: validated(self.role, photo=self.photo))
         self.standing = self.patch("service.comments._creator_standing",
                                    return_value={"creator_id": None, "creator_status": None})
         self.patch("service.comments.identity_context", side_effect=lambda request: {
@@ -69,8 +73,8 @@ class CommentGatewayTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.sent(), {
             "operation": "list", "data": {"limit": 5, "order": "top"}, "video": {"video_id": VIDEO, "creator_id": CREATOR},
-            "actor": {"account_id": ACCOUNT, "role": "viewer", "display_name": "Ada", "email_verified": True,
-                      "mfa_verified": False, "creator_id": None, "posting_allowed": True}})
+            "actor": {"account_id": ACCOUNT, "role": "viewer", "display_name": "Ada", "avatar_id": None,
+                      "email_verified": True, "mfa_verified": False, "creator_id": None, "posting_allowed": True}})
         for query in ("?limit=0", "?limit=51", "?order=old", "?order=top&sort=newest", "?x=1", "?limit=1&limit=2"):
             self.assertEqual(self.client.get(reverse("api-video-comments", args=[VIDEO]) + query,
                                              **self.auth).status_code, 400, query)
@@ -118,6 +122,19 @@ class CommentGatewayTests(SimpleTestCase):
         response = self.client.post(url, data=json.dumps({"text": "x", "author": ACCOUNT}),
                                     content_type="application/json", HTTP_IDEMPOTENCY_KEY="k2", **self.auth)
         self.assertEqual(response.status_code, 400)
+
+    def test_the_approved_photo_id_from_identity_travels_with_the_comment_and_is_checked(self):
+        url = reverse("api-video-comments", args=[VIDEO])
+        self.photo = str(uuid.uuid4())
+        self.answer(200, {"items": [], "next_cursor": None, "comments_off": False})
+        self.assertEqual(self.client.get(url, **self.auth).status_code, 200)
+        self.assertEqual(self.invoke.call_args.args[1]["include_profile_photo"], True)
+        self.assertEqual(self.sent()["actor"]["avatar_id"], self.photo)
+        calls = self.engagement.call_count
+        for bad in ("not-a-uuid", 7):
+            self.photo = bad
+            self.assertEqual(self.client.get(url, **self.auth).status_code, 503, bad)
+        self.assertEqual(self.engagement.call_count, calls)  # nothing malformed reaches Engagement
 
     def test_a_reply_checks_the_parent_video_is_still_public(self):
         self.engagement.side_effect = [

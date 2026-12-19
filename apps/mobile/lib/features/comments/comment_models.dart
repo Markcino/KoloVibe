@@ -9,18 +9,23 @@ enum CommentState { published, held, removed, deleted }
 enum RemovalSource { author, creator, platform }
 
 class CommentAuthor {
-  const CommentAuthor(this.publicAccountId, this.displayName);
+  const CommentAuthor(this.publicAccountId, this.displayName, [this.photoId]);
 
   /// A random public id, never the internal account id.
   final String publicAccountId;
   final String displayName;
 
+  /// D-10: the approved profile photo's id as of the author's latest comment, or null. It is not a link: the app asks
+  /// for a short one each time it shows the photo (ProfilePhotoLinks).
+  final String? photoId;
+
   static CommentAuthor fromJson(Object? value) {
     final data = exact(value, 'comment author',
         {'public_account_id', 'display_name', 'avatar_asset_id'});
-    identOrNull(data['avatar_asset_id'], 'comment author');
-    return CommentAuthor(ident(data['public_account_id'], 'comment author'),
-        text(data['display_name'], 'comment author', min: 1, max: 120));
+    return CommentAuthor(
+        ident(data['public_account_id'], 'comment author'),
+        text(data['display_name'], 'comment author', min: 1, max: 120),
+        identOrNull(data['avatar_asset_id'], 'comment author'));
   }
 }
 
