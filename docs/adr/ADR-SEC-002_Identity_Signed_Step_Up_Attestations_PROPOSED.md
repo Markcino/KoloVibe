@@ -86,10 +86,10 @@ administrator, MFA, grant, two-person and idempotency rules all still run.
    a captured attestation for the identical command within 300 s under a new idempotency key; Finance's state rules
    (pending change, decided change, period state) refuse a second effect for every current operation. A consumed-
    attestation ledger in Finance (a migration, so integration-agent coordination) would make this explicit.
-4. **Deployment inputs.** The production stack (infra PR 477) does not yet mount `KOLOVIBE_STEP_UP_SIGNING_KEY_FILE`
-   on Identity or `KOLOVIBE_STEP_UP_TRUST_FILE` on Finance. Until it does, Finance in production refuses every
-   attested write (Finance has no production route today in any case). Key generation and rotation belong in the
-   secrets runbook.
+4. **Deployment inputs.** The production stack now mounts `KOLOVIBE_STEP_UP_SIGNING_KEY_FILE` on the Identity API
+   process and `KOLOVIBE_STEP_UP_TRUST_FILE` on the Finance API process; `scripts/ops/production_secrets.py` generates
+   both as one Ed25519 pair, and the deploy runbook (section 3) describes rotation. Prepared, not deployed: until a
+   deploy proves it, Finance in production refuses every attested write (it has no production route today in any case).
 5. **Internal contract record.** Record the consume answer's optional `attestation` field in the internal
    Identity contract documentation when the integration owner next reconciles it.
 

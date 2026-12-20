@@ -12,7 +12,7 @@ behind closed flags whatever this runbook says.
 | Gate | Evidence required | State today |
 | --- | --- | --- |
 | G-1 Servers ordered, private network provider-confirmed (architecture section 6) | order record, private NIC readback | NOT STARTED (owner) |
-| G-2 Application production settings profile merged (README blocker B-1) | merged PR, its tests | NOT STARTED |
+| G-2 Application production settings profile merged (README blocker B-1) | merged PR, its tests | MERGED (PR 480; settings tests only, never run on a host). Stack inputs wired by the stack alignment change; not deployed |
 | G-3 Off-site backup account funded; cipher passphrase and Swarm unlock key in offline custody | custody record (who, where, tested) | NOT STARTED (owner) |
 | G-4 All owner inputs filled; `validate_production_stack.py --inputs` passes on the real file | command output | BLOCKED on G-1 |
 | G-5 Host steps 10 to 60 converge (`--check` exits 0 on all three nodes) | three readback logs | BLOCKED on G-1 |
@@ -49,11 +49,38 @@ Any gate that is BLOCKED, NOT RUN or PARTIAL is not PASS.
 
 ## 3. Secrets bootstrap (once, then per rotation)
 
-1. `python3 scripts/ops/production_secrets.py inventory` and check it against the stack (123 secrets at the time of
+1. `python3 scripts/ops/production_secrets.py inventory` and check it against the stack (126 secrets at the time of
    writing). Prepare the `file` kind inputs (PEM certificates and keys, caller/peer JSON maps) on an offline machine.
+   * **Activation first.** The production activation inputs in the owner inputs file (`PROD_ACCOUNTS_ENABLED`,
+     `PROD_PRIVILEGED_ENABLED`, `PROD_CREATOR_ONBOARDING_ENABLED` and one `PROD_<SERVICE>_CAPABILITIES` list per
+     service) are an **owner decision**: record the decision, then write the values. Each switch is `0` or `1`; each
+     list is a sorted, comma-separated subset of that service's capabilities, and an empty value (`NAME=` with nothing
+     after it) keeps every capability of that service closed. Nothing has a default: the stack refuses an unset name.
+     Finance, Events and Advertising have no input; money and advertising stay closed.
+   * **Trusted-peers files must match the activation inputs exactly.** The runtime refuses to start when a
+     `*_trusted_peers` / `*_audit_peers` JSON map holds more or fewer keys than the enabled capabilities need
+     (`services/staging_runtime/capabilities.py`: `gateway_peers` for the Gateway, `receiver_peers` for Moderation,
+     Points and the other receivers; Identity's map is `{"audit": ...}` once privileged sessions are on). Run
+     `python3 scripts/validate_production_stack.py --inputs /etc/kolovibe/owner-inputs.env` after writing the
+     activation values: it prints the exact keys each file must hold. With everything closed the Gateway map holds
+     `content` and `creators` (plus `identity` once accounts are on). Every value is a canonical `https://<service>:8000`
+     origin with no path, user or query, and the Gateway's caller entry must exist in each peer's caller map.
+   * **The account switch needs the approvals files** (`prod_gateway_approvals_v1`, `prod_identity_approvals_v1`): JSON
+     with non-empty `identity`, `smtp`, `credentials` and `transport` references, plus `mfa` and `audit` once privileged
+     sessions are on. They are mounted whatever the switch says, so prepare a file even when accounts stay closed.
+   * **Internal TLS names.** The console calls the Gateway as `https://gateway:8000` and verifies it against the
+     internal CA, so the Gateway certificate must carry the SAN `gateway` (the Gateway also lists `gateway` among its
+     allowed hosts). Each service certificate must carry the service name its callers use.
 2. On m1: `sudo python3 scripts/ops/production_secrets.py create --execute`. It creates only missing secrets, reads
    operator values hidden, generates random/Fernet values and broker passwords, and builds the broker definitions
-   from this run's passwords. It never prints a value.
+   from this run's passwords. It never prints a value. Django keys (every service and the console) are 64 random
+   characters, above the production profile's 50-character minimum.
+   It also generates the SEC-02 step-up pair (ADR-SEC-002) in one step: `prod_identity_step_up_signing_v1` (Identity's
+   private Ed25519 key, `{"key_id", "private_key"}`, mounted only on the Identity API process) and
+   `prod_finance_step_up_trust_v1` (`{"identity": {key_id: public_key}}`, mounted only on the Finance API process).
+   Both are created together or not at all; if one exists without the other the run refuses and the pair must be
+   rotated. Rotation: create a `_v2` pair, first deploy a Finance trust file that holds both public keys, then switch
+   Identity to the `_v2` signing key, then drop the `_v1` key from the trust file after the 300 s attestation lifetime.
 3. Shred the prepared files. Rotation: create `_v2` names, re-render the stack with the new names, deploy, then remove
    `_v1` after the overlap period (90-day rotation target from DEC-P2-07 where supported).
 

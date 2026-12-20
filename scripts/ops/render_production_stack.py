@@ -53,7 +53,9 @@ BASE_KINDS = (("django_key", "django"), ("db_password", "db"), ("tls_cert", "tls
 # (scripts/ops/kolovibe_cluster.py r1_rollout_table) so the runtime reads the same files.
 EXTRA = {
     "gateway": (("trusted_peers", "trusted_peers", "KOLOVIBE_TRUSTED_PEERS_FILE"),
-                ("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE")),
+                ("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
+                # The Gateway reads the same recorded approvals as Identity when the account capability is on.
+                ("account_approvals", "approvals", "KOLOVIBE_ACCOUNT_APPROVAL_FILE")),
     "identity": (("smtp_user", "smtp_user", "KOLOVIBE_SMTP_USER_FILE"),
                  ("smtp_password", "smtp_password", "KOLOVIBE_SMTP_PASSWORD_FILE"),
                  ("mfa_encryption_key", "mfa_encryption", "KOLOVIBE_MFA_ENCRYPTION_KEY_FILE"),
@@ -67,6 +69,21 @@ EXTRA = {
     "moderation": (("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
                    ("trusted_peers", "audit_peers", "KOLOVIBE_TRUSTED_PEERS_FILE")),
 }
+# SEC-02 (ADR-SEC-002) step-up attestation keys, mounted on the API process only (no worker signs or verifies them):
+# Identity holds the private Ed25519 signing key, Finance the matching public key in the trust file.
+API_ONLY = {
+    "identity": (("step_up_signing_key", "step_up_signing", "KOLOVIBE_STEP_UP_SIGNING_KEY_FILE"),),
+    "finance": (("step_up_trust", "step_up_trust", "KOLOVIBE_STEP_UP_TRUST_FILE"),),
+}
+# Production activation is an owner decision (production reuses the staging capability variables). No input has a
+# default that opens anything: the switches are required 0/1 inputs, and each capability list is a required input
+# whose empty value keeps every capability of that service closed. A switch is rendered only on the services the
+# runtime accepts it on (services/staging_runtime/__init__.py); everywhere else it is a literal "0".
+SWITCHES = (
+    ("KOLOVIBE_STAGING_ACCOUNTS", "PROD_ACCOUNTS_ENABLED", ("gateway", "identity")),
+    ("KOLOVIBE_STAGING_PRIVILEGED", "PROD_PRIVILEGED_ENABLED", ("gateway", "identity")),
+    ("KOLOVIBE_STAGING_CREATOR_ONBOARDING", "PROD_CREATOR_ONBOARDING_ENABLED", ("gateway", "creators")),
+)
 # Services whose API process publishes to the broker (the reviewed staging set). Finance, Events, Business and
 # Advertising have broker grants designed (generate_r1_secrets.py) but no runtime broker process yet: see README.
 BROKER_APIS = ("content", "engagement", "points")
@@ -102,9 +119,13 @@ def mount(source, target, uid=UID, mode=0o400):
     return Flow(source=source, target=target, uid=uid, gid=uid, mode=Octal(mode))
 
 
-def service_secrets(service):
+def extras(service, api):
+    return EXTRA.get(service, ()) + (API_ONLY.get(service, ()) if api else ())
+
+
+def service_secrets(service, *, api=False):
     mounts = [mount(f"prod_{service}_{purpose}_v1", target) for target, purpose in BASE_KINDS]
-    mounts += [mount(f"prod_{service}_{purpose}_v1", target) for target, purpose, _ in EXTRA.get(service, ())]
+    mounts += [mount(f"prod_{service}_{purpose}_v1", target) for target, purpose, _ in extras(service, api)]
     mounts += [mount(SHARED_SECRETS["internal_ca"], "internal_ca"), mount(SHARED_SECRETS["db_ca"], "db_ca")]
     return mounts
 
@@ -114,12 +135,40 @@ def broker_mounts(service):
             mount(SHARED_SECRETS["rabbitmq_ca"], "rabbitmq_ca")]
 
 
-def environment(service, *, broker=False, migration=False):
+def capability_inputs():
+    """The services whose capability set is an owner input: every service the policy gives any capability to.
+
+    Finance, Events and Advertising have none (money and advertising stay closed; production_closed refuses any),
+    so theirs is a literal empty set rather than an input.
+    """
+    sys.path[:0] = [str(ROOT / "services")]
+    from staging_runtime import capabilities
+
+    return {service: bool(capabilities.APPLICABLE[service]) for service in API_SERVICES}
+
+
+def optional_var(name, why):
+    """Required to be SET (Docker refuses an unset name) but may be empty: the closed capability set."""
+    return "${%s?%s}" % (name, why)
+
+
+def capability_environment(service):
+    env = {}
+    for variable, name, services in SWITCHES:
+        env[variable] = var(name, "owner activation decision, 0 or 1") if service in services else "0"
+    env["KOLOVIBE_STAGING_CAPABILITIES"] = (
+        optional_var(f"PROD_{service.upper()}_CAPABILITIES", "owner activation decision, empty keeps it closed")
+        if capability_inputs()[service] else "")
+    return env
+
+
+def environment(service, *, broker=False, migration=False, api=False):
     env = {
         "KOLOVIBE_ENV": "production",
         "DJANGO_DEBUG": "0",
         "KOLOVIBE_SERVICE_NAME": service,
-        "KOLOVIBE_ALLOWED_HOSTS": var("PROD_API_HOSTNAME", "approved public API hostname")
+        # The console calls the Gateway as https://gateway:8000, so the Gateway also answers to its service name.
+        "KOLOVIBE_ALLOWED_HOSTS": var("PROD_API_HOSTNAME", "approved public API hostname") + ",gateway"
         if service == "gateway" else service,
         "DJANGO_SECRET_KEY_FILE": "/run/secrets/django_key",
         "KOLOVIBE_DB_NAME": var("PROD_DB_NAME", "approved production database name"),
@@ -139,7 +188,8 @@ def environment(service, *, broker=False, migration=False):
         # database_options() accepts only the service's own owner role (D11-002), so objects are owned by it.
         env["KOLOVIBE_DB_MIGRATION_ROLE"] = f"kolovibe_{service}"
         return env
-    for target, _, name in EXTRA.get(service, ()):
+    env.update(capability_environment(service))
+    for target, _, name in extras(service, api):
         env[name] = "/run/secrets/" + target
     if service == "gateway":
         env["KOLOVIBE_TRUSTED_CLIENT_IP_HEADER"] = "CF-Connecting-IP"
@@ -183,8 +233,8 @@ def api(service):
     definition = hardened(SHARED_IMAGE)
     definition.update({
         "networks": networks_for(service, broker=broker),
-        "environment": environment(service, broker=broker),
-        "secrets": service_secrets(service) + (broker_mounts(service) if broker else []),
+        "environment": environment(service, broker=broker, api=True),
+        "secrets": service_secrets(service, api=True) + (broker_mounts(service) if broker else []),
         "healthcheck": API_HEALTH,
         "deploy": {"replicas": 1, "placement": placement(NODE[service]), "resources": tier("API"), **rollout()},
     })
@@ -241,6 +291,9 @@ def worker(name, service, command, kind):
     return definition
 
 
+WEB_HEALTH = ["CMD", "python", "-m", "web.healthcheck"]
+
+
 def console():
     definition = hardened(var("KOLOVIBE_WEB_IMAGE", "release manifest console digest required"))
     definition.update({
@@ -248,6 +301,11 @@ def console():
         "environment": {
             "KOLOVIBE_ENV": "production",
             "KOLOVIBE_GATEWAY_URL": "https://gateway:8000",
+            "KOLOVIBE_WEB_ALLOWED_HOSTS": var("PROD_CONSOLE_HOSTNAME", "privileged staff console hostname"),
+            "KOLOVIBE_WEB_DB_NAME": var("PROD_DB_NAME", "approved production database name"),
+            "KOLOVIBE_WEB_DB_HOST": "kolovibe-db",
+            "KOLOVIBE_WEB_DB_PORT": "5432",
+            "KOLOVIBE_WEB_DB_USER": "kolovibe_web_app",
             "KOLOVIBE_WEB_SECRET_KEY_FILE": "/run/secrets/web_django_key",
             "KOLOVIBE_WEB_TOKEN_KEY_FILE": "/run/secrets/web_token_key",
             "KOLOVIBE_WEB_DB_PASSWORD_FILE": "/run/secrets/web_db_password",
@@ -258,11 +316,9 @@ def console():
                     mount("prod_web_db_v1", "web_db_password"), mount(SHARED_SECRETS["db_ca"], "web_db_ca"),
                     mount(SHARED_SECRETS["internal_ca"], "web_gateway_ca"),
                     mount("prod_web_tls_cert_v1", "web_tls_cert"), mount("prod_web_tls_key_v1", "web_tls_key")],
-        # The image HEALTHCHECK carries a staging Host header, so the stack states its own probe.
-        "healthcheck": {"test": ["CMD", "python", "-c",
-                                 "import ssl,urllib.request as u; c=ssl.create_default_context(cafile="
-                                 "'/run/secrets/web_gateway_ca'); c.check_hostname=False; "
-                                 "u.urlopen('https://127.0.0.1:8001/health/live', context=c, timeout=3)"],
+        # The console's own probe (apps/web_django/web/healthcheck.py) sends an approved Host and
+        # X-Forwarded-Proto: https, which the production profile requires; the stack states it explicitly.
+        "healthcheck": {"test": WEB_HEALTH,
                         "interval": "30s", "timeout": "5s", "retries": 3, "start_period": "30s"},
         "deploy": {"replicas": 1, "placement": placement(NODE["web"]), "resources": tier("CONSOLE"), **rollout()},
     })
@@ -420,9 +476,12 @@ def migrations():
             "command": ["migrate", "--noinput"],
             "networks": ["data"],
             "environment": environment(service, migration=True),
-            "secrets": [mount(f"prod_{service}_django_v1", "django_key"),
-                        mount(f"prod_{service}_db_migrator_v1", "db_password"),
-                        mount(SHARED_SECRETS["db_ca"], "db_ca")],
+            # The production profile (staging_runtime.configure) loads the service's TLS pair, caller map, probe
+            # token and internal CA even for `migrate`, so the job mounts them; its database login is the migrator.
+            "secrets": [mount(f"prod_{service}_{purpose}_v1", target) for target, purpose in BASE_KINDS
+                        if target != "db_password"]
+                       + [mount(f"prod_{service}_db_migrator_v1", "db_password"),
+                          mount(SHARED_SECRETS["internal_ca"], "internal_ca"), mount(SHARED_SECRETS["db_ca"], "db_ca")],
             # A one-shot job has no long-lived port; Swarm reports completion instead of health.
             "healthcheck": {"disable": True},
             "deploy": {"mode": "replicated-job", "placement": placement(NODE[service]),

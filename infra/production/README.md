@@ -51,10 +51,11 @@ existing `unittest discover -s scripts` step).
 
 ## Blockers this change does not remove (each needs work or an owner decision)
 
-* **B-1 Application production profile.** Every service's `settings.py` and the console's settings accept only
-  `KOLOVIBE_ENV=local|staging` and refuse production; the console also hard-codes the staging database name and host.
-  The stack sets `KOLOVIBE_ENV=production`, so services **fail closed at start** until a reviewed production settings
-  profile (with its capability flags, all money/advertising flags closed) lands. Out of this infrastructure scope.
+* **B-1 Application production profile.** Merged in PR 480 (settings tests only; never run on a host). The stack now
+  supplies what that profile reads: the activation switches and per-service capability lists as owner inputs with no
+  opening default, the console's hostnames, database name, host and login, a console probe that sends an approved
+  Host and `X-Forwarded-Proto: https`, `gateway` among the Gateway's allowed hosts, the profile files the migration
+  jobs load, and the SEC-02 step-up key on Identity and trust file on Finance. Runtime acceptance is still unproven.
 * **B-2 Private network** between the three VPS must be provider-confirmed (architecture section 6). No public 4789.
 * **B-3 Broker processes for Finance, Events, Business and Advertising** do not exist as runtime roles yet
   (`staging_runtime/roles.py`), so they have no broker account here. When they land, re-render: the validator requires

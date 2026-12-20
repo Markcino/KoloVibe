@@ -20,8 +20,12 @@ STACK = ROOT / "infra/production/stack/production.yml"
 MIGRATIONS = ROOT / "infra/production/stack/migrations.yml"
 OWNER_INPUTS = ROOT / "infra/production/owner-inputs.env.template"
 REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
+# The one input form that must be SET but may be EMPTY (`${NAME?reason}`): a service's capability list, whose empty
+# value is the closed state. Every other input is `${NAME:?reason}`.
+EMPTY_ALLOWED_INPUT = re.compile(r"\$\{(PROD_[A-Z]+_CAPABILITIES)\?[^}]*\}")
+ANY_REQUIRED = re.compile(r"\$\{([A-Z][A-Z0-9_]*):?\?[^}]*\}")
 # Docker's own interpolation misreads a hyphen inside a `:?` message as a default, so messages stay plain words.
-REQUIRED_MESSAGE = re.compile(r"\$\{[A-Z][A-Z0-9_]*:\?[A-Za-z0-9 ,.()]+\}")
+REQUIRED_MESSAGE = re.compile(r"\$\{[A-Z][A-Z0-9_]*:?\?[A-Za-z0-9 ,.()]+\}")
 ANY_INPUT = re.compile(r"\$\{[^}]*\}")
 PLACEHOLDER = "<OWNER_VALUE>"
 DIGEST = r"@sha256:[0-9a-f]{64}"
@@ -33,6 +37,21 @@ INFRA = ("web", "rabbitmq-1", "rabbitmq-2", "rabbitmq-3", "edge-bridge", "db-rel
 EGRESS_ALLOWED = ("db-relay", "r2-proxy")  # plus Identity's own processes (mail and push)
 CREDENTIAL_KEY = re.compile(r"(PASSWORD|SECRET|SECRET_KEY|TOKEN|_KEY|COOKIE|CALLERS|PEERS|RABBITMQ_URL|APPROVALS?)$")
 NODES = ("m1", "m2", "m3")
+# Owner activation switches and the services the runtime accepts each on (services/staging_runtime/__init__.py).
+SWITCHES = {"KOLOVIBE_STAGING_ACCOUNTS": ("gateway", "identity"), "KOLOVIBE_STAGING_PRIVILEGED": ("gateway", "identity"),
+            "KOLOVIBE_STAGING_CREATOR_ONBOARDING": ("gateway", "creators")}
+MONEY_AND_ADVERTISING = ("finance", "advertising", "events")
+WEB_ENVIRONMENT = ("KOLOVIBE_ENV", "KOLOVIBE_GATEWAY_URL", "KOLOVIBE_WEB_ALLOWED_HOSTS", "KOLOVIBE_WEB_DB_NAME",
+                   "KOLOVIBE_WEB_DB_HOST", "KOLOVIBE_WEB_DB_USER", "KOLOVIBE_WEB_SECRET_KEY_FILE",
+                   "KOLOVIBE_WEB_TOKEN_KEY_FILE", "KOLOVIBE_WEB_DB_PASSWORD_FILE", "KOLOVIBE_WEB_DB_CA_FILE",
+                   "KOLOVIBE_WEB_GATEWAY_CA_FILE")
+# What the production profile loads for `manage.py migrate` (no capability is on in a migration job).
+MIGRATION_TARGETS = {"django_key", "db_password", "tls_cert", "tls_key", "caller_keys", "probe_token", "internal_ca",
+                     "db_ca"}
+WEB_HEALTH = ["CMD", "python", "-m", "web.healthcheck"]
+# SEC-02: (service, target, secret, variable). Only that service's API process holds it.
+STEP_UP = (("identity", "step_up_signing_key", "prod_identity_step_up_signing_v1", "KOLOVIBE_STEP_UP_SIGNING_KEY_FILE"),
+           ("finance", "step_up_trust", "prod_finance_step_up_trust_v1", "KOLOVIBE_STEP_UP_TRUST_FILE"))
 
 
 def memory_bytes(value):
@@ -51,7 +70,7 @@ def cpus(value):
 def check_raw(text, where):
     """Invariants on the unrendered text: every input is required, and no image is a tag."""
     for token in ANY_INPUT.findall(text):
-        if not REQUIRED_INPUT.fullmatch(token):
+        if not (REQUIRED_INPUT.fullmatch(token) or EMPTY_ALLOWED_INPUT.fullmatch(token)):
             raise ValueError(f"{where}: input {token} must be required (${{NAME:?reason}}), never defaulted")
         if not REQUIRED_MESSAGE.fullmatch(token):
             raise ValueError(f"{where}: input {token} message must be plain words (Docker misparses '-' and others)")
@@ -59,7 +78,7 @@ def check_raw(text, where):
         raise ValueError(f"{where}: a :latest tag is refused")
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith("image:") and not REQUIRED_INPUT.search(stripped):
+        if stripped.startswith("image:") and not REQUIRED_INPUT.fullmatch(stripped.split(None, 1)[-1]):
             raise ValueError(f"{where}: images come only from release-manifest inputs: {stripped}")
 
 
@@ -68,14 +87,17 @@ def load_stack(path, values):
     check_raw(text, Path(path).name)
 
     def replace(match):
-        value = values.get(match[1], "")
-        if not value or PLACEHOLDER in value:
+        value = values.get(match[1])
+        empty_allowed = EMPTY_ALLOWED_INPUT.fullmatch(match[0]) is not None
+        if value is None or PLACEHOLDER in value or (not value and not empty_allowed):
             raise ValueError(f"Missing owner input: {match[1]}")
+        if not value:
+            return "''"  # the closed capability set; Docker interpolates the same empty string
         if not re.fullmatch(r"[A-Za-z0-9_.:/@,=+-]+", value):
             raise ValueError(f"Owner input {match[1]} has characters a stack value must not carry")
         return value
 
-    return yaml.safe_load(REQUIRED_INPUT.sub(replace, text))
+    return yaml.safe_load(ANY_REQUIRED.sub(replace, text))
 
 
 def owner_input_names(path=OWNER_INPUTS):
@@ -94,6 +116,10 @@ def sample_inputs():
             values[name] = "2"
         elif name.endswith("_CPU_RESERVATION"):
             values[name] = "1"
+        elif name.endswith("_CAPABILITIES"):
+            values[name] = ""  # every capability closed
+        elif name.endswith("_ENABLED"):
+            values[name] = "0"
     values.update({
         "KOLOVIBE_IMAGE": "ghcr.io/markcino/kolovibe/services@sha256:" + "1" * 64,
         "KOLOVIBE_MEDIA_IMAGE": "ghcr.io/markcino/kolovibe/media-worker@sha256:" + "2" * 64,
@@ -111,6 +137,56 @@ def expected_workers():
     from staging_runtime import roles
 
     return roles.ROLES
+
+
+def capability_policy():
+    sys.path[:0] = [str(ROOT / "services")]
+    from staging_runtime import capabilities
+
+    return capabilities
+
+
+def check_activation(name, service, environment):
+    """The owner activation inputs: valid, only where the runtime accepts them, closed for money and advertising.
+
+    Returns (accounts, privileged, capability set) so the caller can derive the trusted-peer requirements.
+    """
+    policy = capability_policy()
+    flags = {}
+    for variable, services in SWITCHES.items():
+        value = environment.get(variable)
+        value = None if value is None or isinstance(value, bool) else str(value)  # the offline loader reads 0 as int
+        if value not in ("0", "1"):
+            raise ValueError(f"{name}: {variable} must be set to 0 or 1 (an owner activation decision)")
+        if service not in services and value != "0":
+            raise ValueError(f"{name}: {variable} is accepted only on {', '.join(services)}")
+        flags[variable] = value == "1"
+    raw = environment.get("KOLOVIBE_STAGING_CAPABILITIES")
+    if raw is None:
+        raise ValueError(f"{name}: KOLOVIBE_STAGING_CAPABILITIES must be set (empty keeps every capability closed)")
+    try:
+        caps = policy.parse(raw)
+        policy.check(service, caps, accounts=flags["KOLOVIBE_STAGING_ACCOUNTS"],
+                     privileged=flags["KOLOVIBE_STAGING_PRIVILEGED"])
+    except RuntimeError as error:
+        raise ValueError(f"{name}: capability inputs refused: {error}") from None
+    if service in MONEY_AND_ADVERTISING and caps:
+        raise ValueError(f"{name}: money and advertising capabilities stay closed in production")
+    return flags["KOLOVIBE_STAGING_ACCOUNTS"], flags["KOLOVIBE_STAGING_PRIVILEGED"], caps
+
+
+def trusted_peer_requirements(stack):
+    """{service: sorted keys its trusted-peers file must hold exactly}, derived from the activation inputs."""
+    policy = capability_policy()
+    required = {}
+    for service in API_SERVICES:
+        accounts, privileged, caps = check_activation(service, service, stack["services"][service]["environment"])
+        peers = policy.gateway_peers(caps, accounts) if service == "gateway" else set(policy.receiver_peers(service, caps))
+        if service == "identity" and privileged:
+            peers.add("audit")  # privileged sessions deliver security audit to Audit
+        if peers:
+            required[service] = sorted(peers)
+    return dict(sorted(required.items()))
 
 
 def uid_of(user):
@@ -155,6 +231,10 @@ def check_common(name, definition, stack, *, job=False):
             raise ValueError(f"{name}: {key} looks like a credential; mount it as a secret file")
         if key.endswith("_FILE") and not str(value).startswith("/run/secrets/"):
             raise ValueError(f"{name}: {key} must point into /run/secrets")
+    targets = {s.get("target") for s in definition.get("secrets") or () if isinstance(s, dict)}
+    for key, value in environment.items():
+        if key.endswith("_FILE") and str(value).removeprefix("/run/secrets/") not in targets:
+            raise ValueError(f"{name}: {key} names a file no secret mounts")
     for secret in definition.get("secrets") or ():
         if not isinstance(secret, dict) or stack["secrets"].get(secret["source"]) != {"external": True}:
             raise ValueError(f"{name}: secrets must be long-form mounts of external secrets")
@@ -180,6 +260,7 @@ def placement_node(name, definition):
 def validate(stack):
     roles = expected_workers()
     workers = {}
+    activation = {}
     for name, definition in stack["services"].items():
         if name in API_SERVICES or name in INFRA:
             continue
@@ -232,8 +313,31 @@ def validate(stack):
                 raise ValueError(f"{name}: joins the messaging overlay exactly when it holds a broker account")
             if "rabbitmq_url" in targets and targets["rabbitmq_url"] != f"prod_{service}_rabbitmq_url_v1":
                 raise ValueError(f"{name}: a process uses only its own service's broker account")
+            activation[name] = (service, check_activation(name, service, environment))
+            for owner, target, source, variable in STEP_UP:
+                holds = target in targets or variable in environment
+                if holds != (name == owner) or (holds and (targets.get(target) != source
+                                                           or environment.get(variable) != "/run/secrets/" + target)):
+                    raise ValueError(f"{name}: the SEC-02 {target} file belongs to the {owner} API process alone")
+        if name == "gateway":
+            hosts = str(environment.get("KOLOVIBE_ALLOWED_HOSTS", "")).split(",")
+            if "gateway" not in hosts or len(hosts) < 2:
+                raise ValueError("gateway: allowed hosts are the public API hostname and `gateway` (the console's name)")
+        if name == "web":
+            missing = [key for key in WEB_ENVIRONMENT if not environment.get(key)]
+            if missing:
+                raise ValueError("web: the console production profile needs " + ", ".join(missing))
+            if (environment["KOLOVIBE_ENV"] != "production" or environment["KOLOVIBE_GATEWAY_URL"] != "https://gateway:8000"
+                    or environment["KOLOVIBE_WEB_DB_HOST"] != "kolovibe-db"
+                    or environment["KOLOVIBE_WEB_DB_USER"] != "kolovibe_web_app"):
+                raise ValueError("web: production profile, the Gateway by service name, db-relay and its own login")
+            if definition["healthcheck"].get("test") != WEB_HEALTH:
+                raise ValueError("web: the healthcheck must be the console probe that sends an approved Host and https")
         if definition["deploy"].get("mode") != "global":
             placement_node(name, definition)
+    for service in {service for service, _ in activation.values()}:
+        if len({value for s, value in activation.values() if s == service}) != 1:
+            raise ValueError(f"{service}: every process of one service carries the same activation inputs")
     if len({placement_node(f"rabbitmq-{i}", stack["services"][f"rabbitmq-{i}"]) for i in (1, 2, 3)}) != 3:
         raise ValueError("The three broker members must be on three different nodes")
     used = {s["source"] for d in stack["services"].values() for s in d.get("secrets") or ()}
@@ -271,9 +375,10 @@ def validate_migrations(jobs):
             raise ValueError(f"{name}: a migration is a one-shot job that is never restarted automatically")
         if definition["networks"] != ["data"]:
             raise ValueError(f"{name}: a migration job reaches only the database")
-        if {s["target"] for s in definition["secrets"]} != {"django_key", "db_password", "db_ca"} or \
-                {s["target"]: s["source"] for s in definition["secrets"]}["db_password"] != f"prod_{service}_db_migrator_v1":
-            raise ValueError(f"{name}: mounts only its key, its migration login and the database CA")
+        targets = {s["target"]: s["source"] for s in definition["secrets"]}
+        if set(targets) != MIGRATION_TARGETS or targets["db_password"] != f"prod_{service}_db_migrator_v1" or any(
+                not targets[target].startswith(f"prod_{service}_") for target in MIGRATION_TARGETS - {"internal_ca", "db_ca"}):
+            raise ValueError(f"{name}: mounts only its own service's profile files, its migration login and the CAs")
         placement_node(name, definition)
     if not (ROOT / "services" / order[0].removeprefix("migrate-") / "manage.py").is_file():
         raise ValueError("Migration entrypoints must exist in the shared image")
@@ -294,14 +399,18 @@ def main(argv=None):
 
         values = read_inputs(args.inputs)
     try:
-        services = validate(load_stack(STACK, values))
+        stack = load_stack(STACK, values)
+        services = validate(stack)
         order = validate_migrations(load_stack(MIGRATIONS, values))
+        peers = trusted_peer_requirements(stack)
     except ValueError as error:
         print("production stack refused: " + str(error), file=sys.stderr)
         return 1
     kind = "STRUCTURE ONLY (sample inputs)" if args.structure_only else "with the supplied owner inputs"
     print(f"production stack passed offline {kind}: {len(services)} services, {len(order)} ordered migration jobs. "
           "Not deployed; capacity, secrets and runtime acceptance are unverified.")
+    print("trusted-peers files must hold exactly these keys for these activation inputs (runbook section 3): "
+          + "; ".join(f"{service}: {', '.join(keys)}" for service, keys in peers.items()))
     return 0
 
 

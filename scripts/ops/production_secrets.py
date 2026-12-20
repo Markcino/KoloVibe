@@ -3,9 +3,12 @@
 The inventory is derived from the stack files themselves (every external secret in infra/production/stack/*.yml), so a
 secret the stack mounts can never be forgotten and no unused secret is created. Each secret has one source kind:
 
-  random       generated here (secrets.token_urlsafe(48)): Django keys, probe tokens, the Erlang cookie
+  random       generated here (secrets.token_urlsafe(48), 64 characters): Django keys (production needs at least 50),
+               probe tokens, the Erlang cookie
   fernet       generated here (Fernet key): Identity MFA encryption, console credential encryption
   broker-url   generated here: a fresh broker password inside the account's amqps:// URI
+  step-up      generated here as one Ed25519 pair (SEC-02, ADR-SEC-002): Identity's private signing key file and the
+               Finance trust file holding the matching public key; both or neither, like the broker set
   definitions  derived here: RabbitMQ definitions with the salted hashes of the broker passwords from THIS run
   operator     one hidden line typed by the operator (database, SMTP, R2 credentials that already exist elsewhere)
   file         a file path typed by the operator (PEM certificates/keys, JSON caller/peer maps, approval records)
@@ -40,6 +43,7 @@ KINDS = (
     ("random", r"prod_rmq_erlang_cookie_v1"),
     ("broker-url", r"prod_[a-z]+_rabbitmq_url_v1"),
     ("fernet", r"prod_(identity_mfa_encryption|web_token)_v1"),
+    ("step-up", r"prod_(identity_step_up_signing|finance_step_up_trust)_v1"),
     ("random", r"prod_([a-z]+)_(django|probe)_v1"),
     ("operator", r"prod_[a-z]+_(db|db_migrator)_v1"),
     ("operator", r"prod_identity_(smtp_user|smtp_password)_v1"),
@@ -50,6 +54,9 @@ KINDS = (
     ("file", r"prod_[a-z]+_audit_(outbound|peers)_v1"),
 )
 FILE_LIMIT = 64 * 1024
+RANDOM_BYTES = 48  # token_urlsafe(48) is 64 characters: above the 50-character production Django key minimum
+STEP_UP_SIGNING = "prod_identity_step_up_signing_v1"
+STEP_UP_TRUST = "prod_finance_step_up_trust_v1"
 
 
 def inventory(stacks=STACKS):
@@ -80,12 +87,36 @@ class Docker:
 
 def generate(kind):
     if kind == "random":
-        return secrets.token_urlsafe(48)
+        return secrets.token_urlsafe(RANDOM_BYTES)
     if kind == "fernet":
         from cryptography.fernet import Fernet
 
         return Fernet.generate_key().decode("ascii")
     raise ValueError(kind)
+
+
+def _b64(raw):
+    import base64
+
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def step_up_pair(version="v1"):
+    """(signing key file, trust file) for one fresh Ed25519 key, in the formats Identity and Finance read.
+
+    Signing: {"key_id", "private_key"} (base64url of the 32-byte seed). Trust: {"identity": {key_id: public_key}}.
+    A rotation creates a _v2 pair; during the overlap the operator may prepare a trust file carrying both keys.
+    """
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    private = Ed25519PrivateKey.generate()
+    seed = private.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                 serialization.NoEncryption())
+    public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    key_id = "identity-step-up-" + version
+    return (json.dumps({"key_id": key_id, "private_key": _b64(seed)}, sort_keys=True),
+            json.dumps({"identity": {key_id: _b64(public)}}, sort_keys=True))
 
 
 def read_operator_line(name, prompt=getpass.getpass):
@@ -113,6 +144,11 @@ def plan(docker, table):
     if missing_broker and missing_broker != broker_names:
         raise ValueError("Some broker secrets exist and some do not. Their passwords cannot be read back, so rotate "
                          "the whole broker set to a new version (v2) instead of creating a partial set.")
+    step_up = {name for name, kind in table.items() if kind == "step-up"}
+    missing_step_up = step_up & {name for name, _ in missing}
+    if missing_step_up and missing_step_up != step_up:
+        raise ValueError("One step-up secret exists and the other does not. The private key cannot be read back, so "
+                         "rotate both to a new version (v2) instead of creating one half of the pair.")
     return missing
 
 
@@ -120,8 +156,14 @@ def create(docker, table, *, line=read_operator_line, file=read_operator_file):
     missing = plan(docker, table)
     passwords = {}
     created = []
+    pair = None
     for name, kind in missing:
         if kind == "definitions":
+            continue
+        if kind == "step-up":
+            pair = pair or dict(zip((STEP_UP_SIGNING, STEP_UP_TRUST), step_up_pair()))
+            docker.create(name, pair[name])
+            created.append(name)
             continue
         if kind in ("random", "fernet"):
             value = generate(kind)
@@ -140,6 +182,7 @@ def create(docker, table, *, line=read_operator_line, file=read_operator_file):
             docker.create(name, json.dumps(broker.definitions(passwords), sort_keys=True))
             created.append(name)
     passwords.clear()
+    pair = None
     return created
 
 

@@ -17,7 +17,7 @@ services:
       KOLOVIBE_ENV: production
       DJANGO_DEBUG: '0'
       KOLOVIBE_SERVICE_NAME: gateway
-      KOLOVIBE_ALLOWED_HOSTS: ${PROD_API_HOSTNAME:?approved public API hostname}
+      KOLOVIBE_ALLOWED_HOSTS: ${PROD_API_HOSTNAME:?approved public API hostname},gateway
       DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
       KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
       KOLOVIBE_DB_HOST: kolovibe-db
@@ -30,8 +30,13 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: ${PROD_ACCOUNTS_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_PRIVILEGED: ${PROD_PRIVILEGED_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: ${PROD_CREATOR_ONBOARDING_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_GATEWAY_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
+      KOLOVIBE_ACCOUNT_APPROVAL_FILE: /run/secrets/account_approvals
       KOLOVIBE_TRUSTED_CLIENT_IP_HEADER: CF-Connecting-IP
     secrets:
     - {source: prod_gateway_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
@@ -42,6 +47,7 @@ services:
     - {source: prod_gateway_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_gateway_trusted_peers_v1, target: trusted_peers, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_gateway_outbound_v1, target: outbound_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_gateway_approvals_v1, target: account_approvals, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
@@ -101,12 +107,17 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: ${PROD_ACCOUNTS_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_PRIVILEGED: ${PROD_PRIVILEGED_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_IDENTITY_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_SMTP_USER_FILE: /run/secrets/smtp_user
       KOLOVIBE_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
       KOLOVIBE_MFA_ENCRYPTION_KEY_FILE: /run/secrets/mfa_encryption_key
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/audit_signing_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/audit_peers
       KOLOVIBE_ACCOUNT_APPROVAL_FILE: /run/secrets/account_approvals
+      KOLOVIBE_STEP_UP_SIGNING_KEY_FILE: /run/secrets/step_up_signing_key
       KOLOVIBE_SMTP_HOST: ${PROD_SMTP_HOST:?approved transactional mail host}
       KOLOVIBE_SMTP_PORT: ${PROD_SMTP_PORT:?approved transactional mail port}
       KOLOVIBE_FROM_EMAIL: ${PROD_FROM_EMAIL:?approved sender address}
@@ -123,6 +134,7 @@ services:
     - {source: prod_identity_audit_signing_v1, target: audit_signing_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_audit_peers_v1, target: audit_peers, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_approvals_v1, target: account_approvals, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_step_up_signing_v1, target: step_up_signing_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
@@ -182,6 +194,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_AUDIT_CAPABILITIES?owner activation decision, empty keeps it closed}
     secrets:
     - {source: prod_audit_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_audit_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -248,6 +264,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: ${PROD_CREATOR_ONBOARDING_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CREATORS_CAPABILITIES?owner activation decision, empty keeps it closed}
     secrets:
     - {source: prod_creators_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -314,6 +334,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CONTENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_R2_ACCESS_KEY_FILE: /run/secrets/r2_access_key
       KOLOVIBE_R2_SECRET_KEY_FILE: /run/secrets/r2_secret_key
       KOLOVIBE_R2_ACCOUNT_ID: ${PROD_R2_ACCOUNT_ID:?R2 account identifier (not a secret)}
@@ -391,6 +415,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_MODERATION_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
     secrets:
@@ -461,6 +489,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_BUSINESS_CAPABILITIES?owner activation decision, empty keeps it closed}
     secrets:
     - {source: prod_business_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_business_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -527,6 +559,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
     secrets:
@@ -597,6 +633,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_POINTS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
@@ -671,6 +711,11 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ''
+      KOLOVIBE_STEP_UP_TRUST_FILE: /run/secrets/step_up_trust
     secrets:
     - {source: prod_finance_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_finance_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -678,6 +723,7 @@ services:
     - {source: prod_finance_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_finance_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_finance_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_step_up_trust_v1, target: step_up_trust, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
@@ -737,6 +783,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ''
     secrets:
     - {source: prod_events_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_events_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -803,6 +853,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ''
     secrets:
     - {source: prod_advertising_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_advertising_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -870,6 +924,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CONTENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_R2_ACCESS_KEY_FILE: /run/secrets/r2_access_key
       KOLOVIBE_R2_SECRET_KEY_FILE: /run/secrets/r2_secret_key
       KOLOVIBE_R2_ACCOUNT_ID: ${PROD_R2_ACCOUNT_ID:?R2 account identifier (not a secret)}
@@ -952,6 +1010,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CONTENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_R2_ACCESS_KEY_FILE: /run/secrets/r2_access_key
       KOLOVIBE_R2_SECRET_KEY_FILE: /run/secrets/r2_secret_key
       KOLOVIBE_R2_ACCOUNT_ID: ${PROD_R2_ACCOUNT_ID:?R2 account identifier (not a secret)}
@@ -1030,6 +1092,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CONTENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_R2_ACCESS_KEY_FILE: /run/secrets/r2_access_key
       KOLOVIBE_R2_SECRET_KEY_FILE: /run/secrets/r2_secret_key
       KOLOVIBE_R2_ACCOUNT_ID: ${PROD_R2_ACCOUNT_ID:?R2 account identifier (not a secret)}
@@ -1108,6 +1174,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: ${PROD_CREATOR_ONBOARDING_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CREATORS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
     secrets:
@@ -1179,6 +1249,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: ${PROD_CREATOR_ONBOARDING_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CREATORS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
     secrets:
@@ -1250,6 +1324,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: ${PROD_CREATOR_ONBOARDING_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CREATORS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
     secrets:
@@ -1321,6 +1399,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
     secrets:
@@ -1392,6 +1474,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
     secrets:
@@ -1463,6 +1549,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: ${PROD_ACCOUNTS_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_PRIVILEGED: ${PROD_PRIVILEGED_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_IDENTITY_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_SMTP_USER_FILE: /run/secrets/smtp_user
       KOLOVIBE_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
       KOLOVIBE_MFA_ENCRYPTION_KEY_FILE: /run/secrets/mfa_encryption_key
@@ -1545,6 +1635,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: ${PROD_ACCOUNTS_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_PRIVILEGED: ${PROD_PRIVILEGED_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_IDENTITY_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_SMTP_USER_FILE: /run/secrets/smtp_user
       KOLOVIBE_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
       KOLOVIBE_MFA_ENCRYPTION_KEY_FILE: /run/secrets/mfa_encryption_key
@@ -1631,6 +1725,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: ${PROD_ACCOUNTS_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_PRIVILEGED: ${PROD_PRIVILEGED_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_IDENTITY_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_SMTP_USER_FILE: /run/secrets/smtp_user
       KOLOVIBE_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
       KOLOVIBE_MFA_ENCRYPTION_KEY_FILE: /run/secrets/mfa_encryption_key
@@ -1717,6 +1815,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: ${PROD_ACCOUNTS_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_PRIVILEGED: ${PROD_PRIVILEGED_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_IDENTITY_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_SMTP_USER_FILE: /run/secrets/smtp_user
       KOLOVIBE_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
       KOLOVIBE_MFA_ENCRYPTION_KEY_FILE: /run/secrets/mfa_encryption_key
@@ -1799,6 +1901,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CONTENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_R2_ACCESS_KEY_FILE: /run/secrets/r2_access_key
       KOLOVIBE_R2_SECRET_KEY_FILE: /run/secrets/r2_secret_key
       KOLOVIBE_R2_ACCOUNT_ID: ${PROD_R2_ACCOUNT_ID:?R2 account identifier (not a secret)}
@@ -1877,6 +1983,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_MODERATION_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
     secrets:
@@ -1948,6 +2058,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_MODERATION_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
@@ -2023,6 +2137,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_MODERATION_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
@@ -2098,6 +2216,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_POINTS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
@@ -2173,6 +2295,10 @@ services:
       KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
       KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
       KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_POINTS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
@@ -2236,6 +2362,11 @@ services:
     environment:
       KOLOVIBE_ENV: production
       KOLOVIBE_GATEWAY_URL: https://gateway:8000
+      KOLOVIBE_WEB_ALLOWED_HOSTS: ${PROD_CONSOLE_HOSTNAME:?privileged staff console hostname}
+      KOLOVIBE_WEB_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_WEB_DB_HOST: kolovibe-db
+      KOLOVIBE_WEB_DB_PORT: '5432'
+      KOLOVIBE_WEB_DB_USER: kolovibe_web_app
       KOLOVIBE_WEB_SECRET_KEY_FILE: /run/secrets/web_django_key
       KOLOVIBE_WEB_TOKEN_KEY_FILE: /run/secrets/web_token_key
       KOLOVIBE_WEB_DB_PASSWORD_FILE: /run/secrets/web_db_password
@@ -2250,7 +2381,7 @@ services:
     - {source: prod_web_tls_cert_v1, target: web_tls_cert, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_web_tls_key_v1, target: web_tls_key, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
-      test: [CMD, python, -c, 'import ssl,urllib.request as u; c=ssl.create_default_context(cafile=''/run/secrets/web_gateway_ca''); c.check_hostname=False; u.urlopen(''https://127.0.0.1:8001/health/live'', context=c, timeout=3)']
+      test: [CMD, python, -m, web.healthcheck]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -2723,9 +2854,13 @@ secrets:
     external: true
   prod_finance_probe_v1:
     external: true
+  prod_finance_step_up_trust_v1:
+    external: true
   prod_finance_tls_cert_v1:
     external: true
   prod_finance_tls_key_v1:
+    external: true
+  prod_gateway_approvals_v1:
     external: true
   prod_gateway_callers_v1:
     external: true
@@ -2764,6 +2899,8 @@ secrets:
   prod_identity_smtp_password_v1:
     external: true
   prod_identity_smtp_user_v1:
+    external: true
+  prod_identity_step_up_signing_v1:
     external: true
   prod_identity_tls_cert_v1:
     external: true
