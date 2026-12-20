@@ -125,8 +125,9 @@ cleaned up without manufacturing a completed state.
 
 The final verification section is updated from the commands actually run on the implementation revision. The authoritative
 current result must not be replaced by CI on a different commit.
-The current matrix records 64 of 69 applicable traceability rows name an existing automated test; five applicable rows
-are explicitly unbuilt, and two explicitly excluded rows use `—` rather than claiming a test.
+The current matrix (reconciled 19 December 2026 at `cea6766`) records 69 of 69 applicable traceability rows name an existing automated test;
+naming a test is not acceptance evidence, and two explicitly excluded rows use `—` rather than claiming a test. The E14-reviewed
+state (64 of 69) is kept at its reviewed commit.
 
 | Evidence | Result |
 | --- | --- |

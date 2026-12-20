@@ -791,7 +791,10 @@ class RemainingOwnerReviewPackTests(unittest.TestCase):
             self.assertTrue(all(r[key].strip() for r in records), key)
         self.assertFalse(any(r['Design risk trace'].startswith('Mark Allen') for r in records))
         untested = sorted(r['Requirement ID'] for r in records if r['Automated test'].strip() == 'None')
-        self.assertEqual(untested, ['FP-EN-05', 'FP-GA-01', 'FP-MB-02', 'FP-OP-02', 'FP-OP-06'])
+        # The 19 December 2026 reconciliation (at cea6766) named the tests that now exist for the five rows the
+        # E14 review saw as untested (FP-EN-05, FP-GA-01, FP-MB-02, FP-OP-02, FP-OP-06). The E14-reviewed state is
+        # still checked against the historical commit below; naming a test is not acceptance evidence.
+        self.assertEqual(untested, [])
         excluded = [r for r in records if r['Automated test'].strip() == '—']
         self.assertEqual([r['Requirement ID'] for r in excluded], ['FP-X-01', 'FP-X-02'])
         historical = list(csv.reader(io.StringIO(
@@ -1040,7 +1043,13 @@ class TraceabilityAcceptanceCriteriaTests(unittest.TestCase):
         self.assertEqual(len(self.header), 28)
         self.assertEqual(len(self.records), 71)
         status = Counter(r['Current implementation status'].split(' (')[0] for r in self.records)
+        allowed = {'Accepted with evidence', 'Ready for comprehensive testing', 'Development complete', 'Partial',
+                   'Missing', 'Blocked by approval', 'Defective', 'Explicitly excluded'}
+        self.assertLessEqual(set(status), allowed)
+        # Reconciled 19 December 2026 at cea6766. No row has staging, device or external acceptance evidence.
+        self.assertEqual(status['Accepted with evidence'], 0)
         self.assertEqual(status['Ready for comprehensive testing'], 24)
+        self.assertEqual(status['Development complete'], 9)
         self.assertEqual(status['Defective'], 1)
         self.assertEqual(status['Explicitly excluded'], 2)
         detailed = [r for r in self.records if r['Detailed approved requirements'].strip()]
