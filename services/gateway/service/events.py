@@ -105,6 +105,8 @@ OPERATIONS = {
     "checkin_staff_remove": ("customer", False, ("account_id",)),  # DELETE carries no body: the member is a query
     "checkin": ("customer", False, ()),
     "checkin_summary": ("customer", False, ()),
+    # The caller's own active check-in assignments (a check-in-only member finds the events they scan).
+    "checkin_assignment_list_mine": ("customer", False, ("cursor", "limit")),
     # Issue 319 (DEC-P2-27 O2): refund terms (organizer owner), buyer refunds and staff refund review.
     "event_refund_terms_set": ("customer", False, ()),
     "refund_request": ("customer", False, ()),

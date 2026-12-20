@@ -725,3 +725,29 @@ class EventsDisputeAndTermsRouteTests(SimpleTestCase):
                   dispute_id=dispute)
         envelope = json.loads(peer.call_args.kwargs["payload"])
         self.assertEqual((envelope["step_up"], envelope["data"]), (None, {"version": 1, "dispute_id": str(dispute)}))
+
+
+class CheckinAssignmentRouteTests(SimpleTestCase):
+    """A check-in-only member lists the events they are assigned to: the session account only, organizer flag."""
+
+    def test_the_route_opens_with_the_organizer_flag_only(self):
+        def routed(flags):
+            with override_settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset(flags)):
+                return {str(p.pattern): p.default_args["operations"] for p in event_routes.patterns()}
+
+        self.assertEqual(routed({"event_organizer"})["api/v1/checkin/assignments"],
+                         {"GET": "checkin_assignment_list_mine"})
+        self.assertNotIn("api/v1/checkin/assignments", routed({"event_admin", "event_checkout"}))
+
+    @patch("service.business.signed_internal_request")
+    @patch("service.events.authenticated_actor", return_value=(str(uuid4()), "viewer"))
+    def test_only_the_page_is_forwarded_and_the_actor_comes_from_the_session(self, actor, peer):
+        peer.return_value = _Response(b'{"items":[],"next_cursor":null}')
+        request = RequestFactory().get("/api/v1/checkin/assignments?limit=10")
+        self.assertEqual(events_endpoint(request, {"GET": "checkin_assignment_list_mine"}).status_code, 200)
+        envelope = json.loads(peer.call_args.kwargs["payload"])
+        self.assertEqual((envelope["actor_id"], envelope["data"]), (actor.return_value[0], {"limit": "10"}))
+        peer.reset_mock()
+        request = RequestFactory().get("/api/v1/checkin/assignments?account_id=" + str(uuid4()))
+        self.assertEqual(events_endpoint(request, {"GET": "checkin_assignment_list_mine"}).status_code, 400)
+        peer.assert_not_called()

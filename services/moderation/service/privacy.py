@@ -145,7 +145,8 @@ def export(event_id, payload):
             return False
         data, truncated, withheld = _assemble({
             "reports": (Report.objects.filter(reporter_id=account_id, copyrightnotice__isnull=True),
-                        ("target_type", "video_id", "comment_id", "reason", "details", "status", "created_at")),
+                        ("target_type", "video_id", "comment_id", "ad_response_id", "ad_placement_id", "ad_platform",
+                         "ad_format", "reason", "details", "status", "created_at")),
             "copyright_claims": (CopyrightNotice.objects.filter(report__reporter_id=account_id),
                                  ("report__video_id", "work_reference", "organisation", "version", "submitted_at",
                                   "report__status")),

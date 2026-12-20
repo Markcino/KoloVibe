@@ -159,7 +159,9 @@ def invitation_revoke(ctx, data):
 
 @operation("invitation_redeem", roles=CUSTOMER, verified_email=True, idempotent=True, budget="redeem")
 def invitation_redeem(ctx, data):
-    fields = parse(data, {"code": (lambda v: clean_text(v, 1, 256), True)})
+    # The optional display name is the member's own choice of what their team sees (no Identity profile read).
+    fields = parse(data, {"code": (lambda v: clean_text(v, 1, 256), True),
+                          "display_name": (lambda v: clean_text(v, 1, 80), False)})
     now = timezone.now()
     with transaction.atomic():
         invitation = OrganizerInvitation.objects.select_for_update().filter(code_digest=_digest(fields["code"])).first()
@@ -174,6 +176,9 @@ def invitation_redeem(ctx, data):
         if authz.members_of(organizer).count() >= policy.value("max_active_members_per_organizer"):
             raise conflict("team_limit", "Team limit reached")
         membership = authz.grant_membership(organizer, ctx.actor_id, invitation.role, invitation.created_by_account_id)
+        if fields.get("display_name"):
+            membership.display_name = fields["display_name"]
+            membership.save(update_fields=["display_name"])
         invitation.redeemed_by_account_id, invitation.redeemed_at = ctx.actor_id, now
         invitation.save(update_fields=["redeemed_by_account_id", "redeemed_at"])
         security_audit.record("events.invitation_redeemed", ctx.actor_id, "organizer", organizer.id)

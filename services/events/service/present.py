@@ -10,7 +10,8 @@ def organizer_view(organizer, role):
 
 def member_view(membership):
     return {"id": str(membership.id), "account_id": str(membership.account_id), "role": membership.role,
-            "state": membership.state, "joined_at": membership.joined_at.isoformat()}
+            "state": membership.state, "joined_at": membership.joined_at.isoformat(),
+            "display_name": membership.display_name or None}
 
 
 def invitation_receipt(invitation):

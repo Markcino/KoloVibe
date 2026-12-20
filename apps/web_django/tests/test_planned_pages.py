@@ -49,8 +49,13 @@ class PlannedPageTests(TestCase):
             self.assertEqual(PAGES[name]["roles"], ("administrator",), name)
 
     def test_only_pages_without_built_reads_are_served_as_planned(self):
+        # A built read a planned page does not call yet must be a tracked Gateway gap (audit BE-26: the ad fraud
+        # reads, WC-06), so the page cannot silently stay planned.
+        from web.planned_operations import GATEWAY_GAPS
+
         for name in FINANCE + REVIEW:
-            self.assertFalse(PAGES[name].get("reads"), name)
+            for _method, path, *_rest in PAGES[name].get("reads", ()):
+                self.assertIn(path.replace("{id}", "{}"), GATEWAY_GAPS, name)
 
     def test_an_administrator_sees_not_available_and_the_planned_operations_with_no_gateway_call(self):
         self.sign_in("administrator")

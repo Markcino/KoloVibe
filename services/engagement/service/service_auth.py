@@ -21,6 +21,8 @@ CALLER_PATHS = {
     "moderation": ('/internal/moderation/comments/',),
     # FP-NT: Identity resolves the recipients of Engagement's own facts, read-only.
     "identity": ('/internal/engagement/notification-context/',),
+    # DEC-P2-27 O11 (audit BE-11): Finance reads a finalized qualified-views snapshot's rows, nothing else.
+    "finance": ('/internal/engagement/views-snapshots/',),
 }
 
 # BEGIN shared service-identity verifier (identical in every service; see scripts/test_service_identity_drift.py)

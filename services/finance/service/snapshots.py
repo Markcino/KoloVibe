@@ -9,9 +9,13 @@ service/inbox.py). The rows arrive separately; they are stored only when they re
 at once, and never change afterwards. A row is an account id and its eligible points: a relative weight with no money
 value. Nothing here reads the Points database, and no function in Finance turns points into an amount.
 
-The row digest below is Finance's proposed verification rule. Points' snapshot read contract (canonical
-`/internal/points/eligible-snapshots/{id}`, FIN design 10) is not yet in DOC-205 or built; until both sides agree on
-it, no real snapshot can load, which fails closed.
+The Points row digest below is retained only for snapshots announced before O11. Its read (DOC-205
+`p2_get_internal_points_eligible_snapshots_id`) is superseded by DEC-P2-27 O11 and will not be built.
+
+The views snapshot (audit BE-10/11) is produced by Engagement (services/engagement/service/views_snapshots.py), whose
+digest reproduces `views_digest` on a shared contract vector (tests/test_views_snapshot_contract.py). Engagement serves
+the rows to Finance alone at `/internal/engagement/views-snapshots/{id}`; the Finance client that fetches them and
+calls `load_views` is not built yet, so no real snapshot loads, which fails closed.
 """
 import hashlib
 from uuid import UUID
@@ -93,7 +97,7 @@ def load(snapshot_id, raw_rows):
 # ---- qualified views per creator (DEC-P2-27 O11: the allocation basis; never Points) --------------------------------
 def views_digest(snapshot_id, period, rule_version, rows):
     """SHA-256 of the canonical views snapshot: its identity, its month and every (creator account id, qualified
-    views) pair in account order. Finance's proposed verification rule, to be agreed with Engagement's read contract."""
+    views) pair in account order. Engagement's producer uses the same rule (see the module docstring)."""
     ordered = sorted([str(account), views] for account, views in rows)
     return hashlib.sha256(canonical({"snapshot_id": str(snapshot_id), "period": period, "rule_version": rule_version,
                                      "rows": ordered})).hexdigest()

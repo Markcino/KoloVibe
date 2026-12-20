@@ -218,3 +218,52 @@ class CommentContextGatewayTests(CommentModerationGatewayTests):
         self.assertEqual(comment_context(RequestFactory().get("/x", {"a": "1"}), uuid4()).status_code, 400)
         self.assertEqual(comment_context(RequestFactory().post("/x"), uuid4()).status_code, 405)
         self.peer.assert_not_called()
+
+
+class AdReportGatewayTests(SimpleTestCase):
+    """FP-GA "Report this ad" (audit BE-14): POST /reports with a google_ad target goes to Moderation's ad intake."""
+    KEY = "ad-report-key-0123456789"
+
+    def body(self, **overrides):
+        return {"target": {"type": "google_ad", "response_id": "sdk-1", "placement_id": "feed_banner",
+                           "platform": "ios", "format": "native"}, "reason": "harmful", **overrides}
+
+    def post(self, body, key=KEY):
+        request = RequestFactory().post("/api/v1/reports", body, content_type="application/json",
+                                        **({"HTTP_IDEMPOTENCY_KEY": key} if key else {}))
+        return moderation_endpoint(request, "report")
+
+    @patch("service.moderation.signed_internal_request")
+    @patch("service.moderation.authenticated_actor")
+    def test_the_session_account_reports_and_the_response_id_never_comes_back(self, actor, peer):
+        account, report = str(uuid4()), str(uuid4())
+        actor.return_value = (account, "viewer")
+        receipt = {"id": report, "target": {"type": "google_ad", "id": report}, "status": "open",
+                   "created_at": "2026-12-19T10:00:00+00:00"}
+        response = type("R", (Response,), {"status": 202})(json.dumps(receipt).encode())
+        peer.return_value = response
+        with self.settings(ENVIRONMENT="local"):
+            answer = self.post(self.body(details="misleading"))
+        self.assertEqual((answer.status_code, json.loads(answer.content)), (202, receipt))
+        self.assertIn("no-store", answer["Cache-Control"])
+        self.assertEqual(peer.call_args.args[:2], ("moderation", "/internal/moderation/ad_report"))
+        self.assertEqual(json.loads(peer.call_args.kwargs["payload"]),
+                         {"actor_id": account, "role": "viewer",
+                          "data": {**self.body(details="misleading"), "key": self.KEY}})
+        # An answer that leaks anything else is refused.
+        peer.return_value = type("R", (Response,), {"status": 202})(
+            json.dumps({**receipt, "response_id": "sdk-1"}).encode())
+        with self.settings(ENVIRONMENT="local"):
+            self.assertEqual(self.post(self.body()).status_code, 503)
+
+    @patch("service.moderation.signed_internal_request")
+    @patch("service.moderation.authenticated_actor", return_value=(str(uuid4()), "viewer"))
+    def test_malformed_bodies_a_missing_key_and_a_closed_staging_are_refused_before_forwarding(self, actor, peer):
+        with self.settings(ENVIRONMENT="local"):
+            for body in (self.body(video_id=str(uuid4())), self.body(target={"type": "comment", "id": str(uuid4())}),
+                         self.body(target={"type": "google_ad"}), {"target": self.body()["target"]}):
+                self.assertEqual(self.post(body).status_code, 400, body)
+            self.assertEqual(self.post(self.body(), key=None).status_code, 400)
+        with self.settings(ENVIRONMENT="staging", STAGING_CAPABILITIES=frozenset({"moderation"})):
+            self.assertEqual(self.post(self.body()).status_code, 400)
+        peer.assert_not_called()

@@ -21,6 +21,10 @@ COMMENT_REMOVED = "kolovibe.engagement.comment.removed.v1"
 FOLLOW_CREATED = "kolovibe.engagement.follow.created.v1"
 NOTIFY_TYPES = (COMMENT_CREATED, COMMENT_REMOVED, FOLLOW_CREATED)
 NOTIFY_TASK, NOTIFY_QUEUE = "kolovibe.identity.domain_event.v1", "kolovibe.identity.notify"
+# DEC-P2-27 O11 (audit BE-10/11): the finalized monthly qualified-views snapshot, signed for Finance alone.
+VIEWS_SNAPSHOT_FINALIZED = "kolovibe.engagement.qualified_views_snapshot.finalized.v1"
+FINANCE_TASK, FINANCE_QUEUE = "kolovibe.finance.domain_event.v1", "kolovibe.finance"
+DOMAIN_TYPES = NOTIFY_TYPES + (VIEWS_SNAPSHOT_FINALIZED,)
 NEXT_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
               "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
 NEXT_PRIVACY_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
@@ -49,7 +53,7 @@ def record_event(event_type, payload):
 def record_domain_event(event_type, *, aggregate_id, aggregate_version, data):
     """Record one domain-v1 fact in the caller's transaction; the envelope is the stored payload, so a redelivery
     re-sends exactly what was committed."""
-    if event_type not in NOTIFY_TYPES:
+    if event_type not in DOMAIN_TYPES:
         raise ValueError("Unknown domain event")
     if not connection.in_atomic_block:
         raise RuntimeError("Record the event in the same transaction as the business change")
@@ -87,6 +91,8 @@ def _destination(event_type):
 
     if event_type in NOTIFY_TYPES:
         task_name, name = NOTIFY_TASK, NOTIFY_QUEUE
+    elif event_type == VIEWS_SNAPSHOT_FINALIZED:
+        task_name, name = FINANCE_TASK, FINANCE_QUEUE
     elif event_type == QUALIFIED_VIEW:
         task_name, name = "kolovibe.points.event", "kolovibe.points"
     elif event_type in PRIVACY_REPLIES:  # Decision C: confirmations and export parts go back to Identity's own queue
@@ -126,6 +132,7 @@ def dispatch_one(celery_app, privacy_only=False, notify=False):
             celery_app.send_task(
                 task_name,
                 args=domain_wire_args(payload, audience="identity") if event_type in NOTIFY_TYPES else
+                domain_wire_args(payload, audience="finance") if event_type == VIEWS_SNAPSHOT_FINALIZED else
                 wire_args(ident, event_type, payload, producer=SERVICE, audience=task_name.split(".")[1]),
                 queue=queue,
                 task_id=str(ident),

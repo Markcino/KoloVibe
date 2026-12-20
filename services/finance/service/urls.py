@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.http import JsonResponse
 from django.urls import path
 
@@ -19,3 +20,11 @@ urlpatterns = [
     *(path(f"internal/finance/{name}", staff_api.dispatch, {"operation": name}, name=f"staff-{name}")
       for name in staff_api.OPERATIONS),
 ]
+
+# FP-NT (audit BE-24): Identity resolves the recipients of Finance's own committed payment and refund facts. Local
+# development only, or where the staging `notifications` capability is open.
+if settings.ENVIRONMENT == "local" or "notifications" in getattr(settings, "STAGING_CAPABILITIES", ()):
+    from .notification_context import notification_context
+
+    urlpatterns.append(path("internal/finance/notification-context/<uuid:resource_id>", notification_context,
+                            name="internal-notification-context"))

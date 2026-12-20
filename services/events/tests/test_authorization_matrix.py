@@ -100,6 +100,7 @@ MATRIX = {
     # Scanning resolves the organizer from the event: owner, manager, or an assigned checkin member (tickets.py).
     "checkin": (("viewer", "creator"), False, None, None),
     "checkin_summary": (("viewer", "creator"), False, None, None),
+    "checkin_assignment_list_mine": (("viewer", "creator"), False, None, None),
 }
 ROLES = ("viewer", "creator", "moderator", "administrator")
 

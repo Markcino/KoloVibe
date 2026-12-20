@@ -210,8 +210,10 @@ class ClosureContractTests(unittest.TestCase):
             with self.subTest(event=event):
                 self.assertEqual(operation['security'], [{'serviceIdentity': []}])
                 self.assertEqual(operation['x-operation-policy']['grants_all'], ['identity:service_identity'])
-                # Phase 3 built the Engagement read locally; every other owner's read is still design only.
-                self.assertEqual(operation['x-implementation'], 'local' if rule['owner'] == 'engagement' else 'planned')
+                # Phase 3 built the Engagement read locally, and audit BE-24 the Finance read; every other owner's
+                # read is still design only.
+                self.assertEqual(operation['x-implementation'],
+                                 'local' if rule['owner'] in ('engagement', 'finance') else 'planned')
                 self.assertEqual(operation['operationId'], rule['operation'])
                 self.assertEqual([v['in'] for v in operation['parameters']], ['path'])
                 body = operation['requestBody']['content']['application/json']['schema']
@@ -849,7 +851,8 @@ class DecisionP2_24Tests(unittest.TestCase):
     def test_finance_to_events_terminal_facts_are_signed_strict_and_finance_owned(self):
         routes = [e for e in self.catalogue['events'] if e['event_type'] in self.FINANCE_TO_EVENTS]
         self.assertEqual(sorted((e['producer'], e['consumer'], e['status'], e['envelope']) for e in routes),
-                         [('finance', 'events', 'planned', 'domain-v1')] * 2)
+                         # refund.failed is built on both sides (audit BE-09); dispute.resolved is not.
+                         [('finance', 'events', 'local', 'domain-v1'), ('finance', 'events', 'planned', 'domain-v1')])
         for route in routes:
             self.assertIn('envelope signature', route['authorization'])
             self.assertIn('transport.finance_to_events_outcomes', route['effect'])

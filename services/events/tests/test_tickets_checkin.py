@@ -20,6 +20,8 @@ from service.models import (
     CheckinAssignment,
     CheckinAttempt,
     Event,
+    EventListing,
+    OrganizerMembership,
     EventRevision,
     Order,
     Organizer,
@@ -484,3 +486,63 @@ class ScannerAuthorizationTests(CheckinTestCase):
                                           "scans_refused": 1})
         status, body = self.call("checkin_summary", {"event_id": self.event, "x": 1}, actor=checkin_member)
         self.assertEqual(status, 400)
+
+
+class CheckinAssignmentListTests(CheckinTestCase):
+    """A check-in-only member finds the events they are assigned to; the team list shows the name they chose."""
+
+    def mine(self, actor, **data):
+        return self.call("checkin_assignment_list_mine", data, actor=actor, key=None)
+
+    def test_a_checkin_member_lists_only_their_own_active_assignments_with_public_listing_fields(self):
+        member, joined = self.add_member(self.owner, self.org, "checkin")
+        self.assertEqual(self.mine(member), (200, {"items": [], "next_cursor": None}))
+        self.assertEqual(self.assign(member)[0], 202)
+        other_member, _ = self.add_member(self.owner, self.org, "checkin")
+        self.assign(other_member)
+        status, body = self.mine(member)
+        self.assertEqual(status, 200)
+        [item] = body["items"]
+        listing = Event.objects.get(pk=self.event).listing
+        self.assertEqual(item, {
+            "id": str(CheckinAssignment.objects.get(account_id=member).id), "event_id": self.event,
+            "organizer_id": self.org, "organizer_display_name": Organizer.objects.get(pk=self.org).display_name,
+            "event_state": "published", "title": listing.title, "starts_at": listing.starts_at.isoformat(),
+            "ends_at": listing.ends_at.isoformat(), "timezone": listing.timezone,
+            "assigned_at": item["assigned_at"]})
+        self.assertEqual(self.mine(uuid4()), (200, {"items": [], "next_cursor": None}))
+        # Removal of the assignment, or of the membership, takes the event off the list at once.
+        self.call("checkin_staff_remove", {"organizer_id": self.org, "event_id": self.event,
+                                           "account_id": str(member)}, actor=self.owner)
+        self.assertEqual(self.mine(member)[1]["items"], [])
+        self.assign(member)
+        OrganizerMembership.objects.filter(account_id=member).update(state="removed")
+        self.assertEqual(self.mine(member)[1]["items"], [])
+
+    def test_an_unpublished_event_shows_no_draft_content(self):
+        member, _ = self.add_member(self.owner, self.org, "checkin")
+        self.assign(member)
+        EventListing.objects.filter(event_id=self.event).delete()
+        Event.objects.filter(pk=self.event).update(state="approved")
+        [item] = self.mine(member)[1]["items"]
+        self.assertEqual((item["event_state"], item["title"], item["starts_at"], item["ends_at"], item["timezone"]),
+                         ("approved", None, None, None, None))
+
+    def test_unknown_query_fields_are_refused(self):
+        self.assertEqual(self.mine(self.owner, account_id=str(uuid4()))[0], 400)
+
+    def test_a_member_may_choose_the_name_their_team_sees(self):
+        status, body = self.call("invitation_create", {"organizer_id": self.org, "role": "checkin"}, actor=self.owner)
+        account = uuid4()
+        for bad in ("", " " * 3, "x" * 81, "line\nbreak", 5):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.call("invitation_redeem", {"code": body["code"], "display_name": bad},
+                                           actor=account)[0], 400)
+        status, member = self.call("invitation_redeem", {"code": body["code"], "display_name": "  Gate volunteer "},
+                                   actor=account)
+        self.assertEqual((status, member["display_name"]), (202, "Gate volunteer"))
+        names = {item["account_id"]: item["display_name"]
+                 for item in self.call("member_list", {"organizer_id": self.org}, actor=self.owner, key=None)[1]["items"]}
+        self.assertEqual(names[str(account)], "Gate volunteer")
+        self.assertIsNone(names[str(self.owner)])
+        self.assertEqual(self.assign(account)[1]["display_name"], "Gate volunteer")

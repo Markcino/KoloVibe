@@ -56,6 +56,9 @@ class OrganizerMembership(models.Model):
     joined_at = models.DateTimeField(default=timezone.now)
     removed_at = models.DateTimeField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
+    # The name the member chose for their team to see when they joined (optional; never read from Identity). Cleared
+    # by erasure; it is the only personal text the team list shows.
+    display_name = models.CharField(max_length=80, null=True, blank=True)
 
     class Meta:
         constraints = [

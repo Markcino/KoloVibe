@@ -197,8 +197,8 @@ ASSIGNMENT = {**ORGANIZER, "event_id": (uuid_text, True), "account_id": (uuid_te
 
 
 def _member_view(membership):
-    return {"id": str(membership.id), "account_id": str(membership.account_id), "role": membership.role,
-            "state": membership.state, "joined_at": membership.joined_at.isoformat()}
+    from .present import member_view
+    return member_view(membership)
 
 
 @operation("checkin_staff_assign", roles=CUSTOMER, idempotent=True, budget="edit", member_roles=TEAM)
@@ -240,6 +240,32 @@ def checkin_staff_remove(ctx, data):
         assignment.save(update_fields=["state", "removed_at"])
         security_audit.record("events.checkin_staff_removed", ctx.actor_id, "organizer", organizer.id)
     return Result(204, None)
+
+
+@operation("checkin_assignment_list_mine", roles=CUSTOMER, budget="read")
+def checkin_assignment_list_mine(ctx, data):
+    """The caller's own active check-in assignments, so a check-in-only member can find the events they scan.
+
+    Only assignments whose membership is still active are listed. Event content comes from the public listing alone,
+    so nothing of an unpublished draft or revision reaches a check-in member: before publication (or after it ends)
+    the title and times are null and the state says why the event cannot be scanned."""
+    fields = parse(data, PAGE)
+    query = (CheckinAssignment.objects.select_related("event__organizer", "event__listing")
+             .filter(account_id=ctx.actor_id, state=CheckinAssignment.State.ACTIVE,
+                     membership__state=authz.ACTIVE, membership__account_id=ctx.actor_id))
+
+    def view(assignment):
+        event = assignment.event
+        listing = getattr(event, "listing", None)
+        return {"id": str(assignment.id), "event_id": str(event.id), "organizer_id": str(event.organizer_id),
+                "organizer_display_name": event.organizer.display_name, "event_state": event.state,
+                "title": listing.title if listing else None,
+                "starts_at": listing.starts_at.isoformat() if listing else None,
+                "ends_at": listing.ends_at.isoformat() if listing else None,
+                "timezone": listing.timezone if listing else None,
+                "assigned_at": assignment.assigned_at.isoformat()}
+
+    return Result(200, _page(query, fields, view))
 
 
 # ---- scanning -------------------------------------------------------------------------------------------------------

@@ -43,6 +43,9 @@ def erase(event_id, payload):
         counts = {"memberships_deactivated": memberships.update(
             state="removed", removed_at=now, version=F("version") + 1,
         )}
+        # The member-chosen team display name is personal text: cleared on every membership, the owner's included.
+        counts["member_display_names_cleared"] = OrganizerMembership.objects.filter(
+            account_id=account_id, display_name__isnull=False).update(display_name=None)
         invitations = OrganizerInvitation.objects.filter(
             created_by_account_id=account_id, redeemed_at__isnull=True, revoked_at__isnull=True,
         )
@@ -107,7 +110,7 @@ def export(event_id, payload):
         tables = {
             "memberships": (
                 OrganizerMembership.objects.filter(account_id=account_id),
-                ("organizer_id", "role", "state"),
+                ("organizer_id", "role", "state", "display_name"),
             ),
             "organizers_created": (
                 Organizer.objects.filter(created_by_account_id=account_id),

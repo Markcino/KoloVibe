@@ -141,11 +141,14 @@ PAGES = {
         "summary": ("Fraud signals and invalid-traffic alerts on ad impressions and clicks, for review. Claiming and "
                     "deciding a signal are not part of this page yet."),
         "links": (),
-        "operations": (
-            ("GET", "/admin/ad-fraud", "p2_get_admin_ad_fraud", "ad_fraud", "planned"),
-            ("GET", "/admin/ad-fraud/{id}", "p2_get_admin_ad_fraud_id", "ad_fraud", "planned"),
+        "operations": (),
+        # Audit BE-26: built and routed; listed in GATEWAY_GAPS (WC-06) until this page calls them.
+        "reads": (
+            ("GET", "/admin/ad-fraud", "p2_get_admin_ad_fraud", "ad_fraud", "local"),
+            ("GET", "/admin/ad-fraud/{id}", "p2_get_admin_ad_fraud_id", "ad_fraud", "local"),
         ),
-        "gaps": ("Advertising fraud signals (#322, PR #449) are not merged, and no Gateway route reads them.",
+        "gaps": ("The Gateway serves the signal queue and case reads locally (audit BE-26); this page does not call "
+                 "them yet.",
                  "Each read needs an active Advertising `ad_fraud` grant, checked by Advertising."),
     },
 }
@@ -155,6 +158,8 @@ PAGES = {
 # that no console module calls and this list does not name, and when a path listed here is no longer routed or is now
 # called, so the list cannot silently go stale. Paths use `{}` for every path parameter.
 GATEWAY_GAPS = {
+    # WC-06 / BE-26: ad fraud reads, routed by PR #481; the console page waits on #449.
+    "/admin/ad-fraud": "WC-06", "/admin/ad-fraud/{}": "WC-06",
     # Comment configuration (FP-CM): an administrator route with no console page; not named in audit 03.
     "/admin/comments/configuration": "no finding yet",
 }

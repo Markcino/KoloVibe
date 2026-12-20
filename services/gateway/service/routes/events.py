@@ -51,6 +51,7 @@ def patterns():
                   DELETE="checkin_staff_remove"),
             route("events/<uuid:event_id>/checkin", POST="checkin"),
             route("events/<uuid:event_id>/checkin/summary", GET="checkin_summary"),
+            route("checkin/assignments", GET="checkin_assignment_list_mine"),
         ]
     if enabled("event_discovery"):
         routes += [

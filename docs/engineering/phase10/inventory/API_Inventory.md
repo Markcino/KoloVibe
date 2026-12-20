@@ -1,6 +1,6 @@
 # API inventory (generated)
 
-Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **513 contract operations**, including planned operations. By `x-implementation` marker: local 379, local-only 3, planned 120, staging-gated 9, unmarked 2.
+Source: `docs/architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml` (the contract of record; draft status). **516 contract operations**, including planned operations. By `x-implementation` marker: local 385, local-only 3, planned 117, staging-gated 9, unmarked 2.
 
 Markers, owners and capabilities below come from the contract; they are not deployment or acceptance evidence. Authentication uses the operation override or inherited root security. `+` means all schemes are required; `OR` separates alternatives. Planned operations are not counted as built. Gateway parity checks are in `scripts/test_gateway_route_contract.py`; Business reconciliation checks are in `scripts/test_business_contract_reconciliation.py`.
 
@@ -9,10 +9,10 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Requirement | Operations |
 | --- | --- |
 | anonymous | 30 |
-| bearerAuth | 456 |
+| bearerAuth | 457 |
 | internalCaller + internalTimestamp + internalNonce + internalSignature | 4 |
 | providerSignature | 2 |
-| serviceIdentity | 21 |
+| serviceIdentity | 23 |
 
 ## Operations by tag
 
@@ -24,11 +24,11 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Content | 19 |
 | Creators | 14 |
 | Discovery | 1 |
-| Engagement | 33 |
-| Events | 91 |
+| Engagement | 34 |
+| Events | 92 |
 | Finance | 82 |
 | Identity | 40 |
-| Internal Events | 10 |
+| Internal Events | 11 |
 | Moderation | 27 |
 | Notifications | 15 |
 | Operations | 4 |
@@ -122,8 +122,8 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | POST | /admin/creatives/review/{id}/claim | Advertising | bearerAuth |  | local | p2_post_admin_creatives_review_id_claim | advertising | advertising |
 | POST | /admin/creatives/review/{id}/decision | Advertising | bearerAuth |  | local | p2_post_admin_creatives_review_id_decision | advertising | advertising |
 | POST | /admin/creatives/appeals/{id}/decision | Advertising | bearerAuth |  | local | p2_post_admin_creatives_appeals_id_decision | advertising | advertising |
-| GET | /admin/ad-fraud | Advertising | bearerAuth |  | planned | p2_get_admin_ad_fraud | advertising | advertising |
-| GET | /admin/ad-fraud/{id} | Advertising | bearerAuth |  | planned | p2_get_admin_ad_fraud_id | advertising | advertising |
+| GET | /admin/ad-fraud | Advertising | bearerAuth |  | local | p2_get_admin_ad_fraud | advertising | advertising |
+| GET | /admin/ad-fraud/{id} | Advertising | bearerAuth |  | local | p2_get_admin_ad_fraud_id | advertising | advertising |
 | POST | /admin/ad-fraud/{id}/claim | Advertising | bearerAuth |  | planned | p2_post_admin_ad_fraud_id_claim | advertising | advertising |
 | POST | /admin/ad-fraud/{id}/decision | Advertising | bearerAuth |  | planned | p2_post_admin_ad_fraud_id_decision | advertising | advertising |
 | GET | /admin/ad-reports | Advertising | bearerAuth |  | planned | p2_get_admin_ad_reports | advertising | advertising |
@@ -294,6 +294,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | DELETE | /me/blocks/{account_id} | Engagement | bearerAuth |  | local | p2_delete_me_blocks_account_id | engagement | comments |
 | GET | /creators/me/videos/{video_id}/held-comments | Engagement | bearerAuth |  | local | p2_get_creators_me_videos_video_id_held_comments | engagement | comments |
 | GET | /internal/moderation/comments/{id} | Engagement | serviceIdentity |  | planned | p2_get_internal_moderation_comments_id | engagement | comments |
+| POST | /internal/moderation/comments/{id} | Engagement | serviceIdentity |  | local | p2_post_internal_moderation_comments_id | engagement | comments |
 | GET | /creators/me/comment-settings | Engagement | bearerAuth |  | local | p2_get_creators_me_comment_settings | engagement | comments |
 | PUT | /creators/me/comment-settings | Engagement | bearerAuth |  | local | p2_put_creators_me_comment_settings | engagement | comments |
 | DELETE | /creators/me/videos/{video_id}/comments/{comment_id} | Engagement | bearerAuth |  | local | p2_delete_creators_me_videos_video_id_comments_comment_id | engagement | comments |
@@ -310,6 +311,7 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /organizers | Events | bearerAuth |  | local | p2_post_organizers | events | events |
 | GET | /organizers/mine | Events | bearerAuth |  | local | p2_get_organizers_mine | events | events |
+| GET | /checkin/assignments | Events | bearerAuth |  | local | p2_get_checkin_assignments | events | events |
 | POST | /organizers/invitations/redeem | Events | bearerAuth |  | local | p2_post_organizers_invitations_redeem | events | events |
 | GET | /organizers/{id} | Events | bearerAuth |  | local | p2_get_organizers_id | events | events |
 | PATCH | /organizers/{id} | Events | bearerAuth |  | local | p2_patch_organizers_id | events | events |
@@ -537,7 +539,8 @@ Markers, owners and capabilities below come from the contract; they are not depl
 | Method | Path | Tag | Auth | Roles | Implementation | operationId | Owner | Capability |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /internal/security-events | Internal Events | internalCaller + internalTimestamp + internalNonce + internalSignature |  | local | ingestAuditEvent | audit |  |
-| POST | /internal/finance/notification-context/{resource_id} | Internal Events | serviceIdentity |  | planned | p2_notification_context_finance | finance | notifications |
+| POST | /internal/engagement/views-snapshots/{id} | Internal Events | serviceIdentity |  | local | p2_post_internal_engagement_views_snapshots_id | engagement | points |
+| POST | /internal/finance/notification-context/{resource_id} | Internal Events | serviceIdentity |  | local | p2_notification_context_finance | finance | notifications |
 | POST | /internal/events/notification-context/{resource_id} | Internal Events | serviceIdentity |  | planned | p2_notification_context_events | events | notifications |
 | POST | /internal/advertising/notification-context/{resource_id} | Internal Events | serviceIdentity |  | planned | p2_notification_context_advertising | advertising | notifications |
 | POST | /internal/engagement/notification-context/{resource_id} | Internal Events | serviceIdentity |  | local | p2_notification_context_engagement | engagement | notifications |
