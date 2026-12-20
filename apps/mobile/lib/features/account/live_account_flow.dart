@@ -574,9 +574,9 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
                   'Sign in to follow your favourites and discover more original stories.')
             else
               const KoloNote(
-                  title: 'Authentication couldn’t be completed',
+                  title: 'Email or password not recognised',
                   message:
-                      'Your connection or sign-in service may have interrupted the request. Your password is not shown.',
+                      'The email address or password is not right. For your security, we don’t say which.',
                   asset: KoloIcons.circleAlert,
                   tone: KoloNoteTone.alert),
             field('Email address', email,
