@@ -189,6 +189,20 @@ def trusted_peer_requirements(stack):
     return dict(sorted(required.items()))
 
 
+def describe_peers(peers):
+    """Render the trusted-peer table from the fixed service names only, never from a value read from the inputs."""
+    names = sorted(set(API_SERVICES) | {"audit"})
+    lines = []
+    for service in names:
+        keys = set(peers.get(service, ()))
+        unknown = keys - set(names)
+        if unknown:
+            raise ValueError("unexpected trusted peer name for " + service)
+        if keys:
+            lines.append(service + ": " + ", ".join(name for name in names if name in keys))
+    return "; ".join(lines)
+
+
 def uid_of(user):
     match = re.fullmatch(r"([0-9]+):([0-9]+)", str(user or ""))
     if not match or match[1] == "0":
@@ -410,7 +424,7 @@ def main(argv=None):
     print(f"production stack passed offline {kind}: {len(services)} services, {len(order)} ordered migration jobs. "
           "Not deployed; capacity, secrets and runtime acceptance are unverified.")
     print("trusted-peers files must hold exactly these keys for these activation inputs (runbook section 3): "
-          + "; ".join(f"{service}: {', '.join(keys)}" for service, keys in peers.items()))
+          + describe_peers(peers))
     return 0
 
 
