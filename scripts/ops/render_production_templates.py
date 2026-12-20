@@ -24,7 +24,8 @@ PRODUCTION = ROOT / "infra/production"
 RENDERED = PRODUCTION / "rendered"
 PLACEHOLDER = "<OWNER_VALUE>"
 TEMPLATE_NAME = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
-STACK_NAME = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
+# `${NAME:?reason}`, and `${NAME?reason}` for the capability lists that may be set empty (the closed state).
+STACK_NAME = re.compile(r"\$\{([A-Z][A-Z0-9_]*):?\?[^}]*\}")
 # Swarm config files the production stack mounts: template -> (rendered file, version input name, config prefix).
 STACK_CONFIGS = {
     "rabbitmq/rabbitmq.conf.template": ("rabbitmq.conf", "RABBITMQ_CONF_VERSION", "kolovibe_rabbitmq_conf"),

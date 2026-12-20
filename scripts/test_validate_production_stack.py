@@ -62,6 +62,20 @@ class StackInvariants(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 v.check_raw(text, "test")
 
+    def test_only_capability_lists_may_be_set_empty(self):
+        v.check_raw("a: ${PROD_POINTS_CAPABILITIES?owner activation decision, empty keeps it closed}\n", "test")
+        for text in ("a: ${PROD_DB_NAME?approved name}\n", "a: ${PROD_POINTS_CAPABILITIES-}\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                v.check_raw(text, "test")
+        values = v.sample_inputs()
+        values.pop("PROD_POINTS_CAPABILITIES")
+        with self.assertRaisesRegex(ValueError, "PROD_POINTS_CAPABILITIES"):
+            v.load_stack(v.STACK, values)
+        values = v.sample_inputs()
+        values["PROD_ACCOUNTS_ENABLED"] = ""
+        with self.assertRaisesRegex(ValueError, "PROD_ACCOUNTS_ENABLED"):
+            v.load_stack(v.STACK, values)
+
     def test_every_image_is_a_digest_and_no_file_mentions_latest(self):
         for path in (v.STACK, v.MIGRATIONS):
             self.assertNotIn(":latest", path.read_text())
@@ -128,6 +142,102 @@ class StackInvariants(unittest.TestCase):
         shared = stack()["services"]["gateway"]["image"]
         self.assert_refused(lambda s: s["services"]["media-worker"].update(image=shared), "media")
 
+    def test_activation_is_an_owner_input_that_opens_nothing_by_default(self):
+        document = stack()
+        for name in v.API_SERVICES:
+            environment = document["services"][name]["environment"]
+            self.assertEqual(str(environment["KOLOVIBE_STAGING_ACCOUNTS"]), "0")
+            self.assertEqual(environment["KOLOVIBE_STAGING_CAPABILITIES"], "")
+        raw = v.STACK.read_text()
+        for name in ("PROD_ACCOUNTS_ENABLED", "PROD_PRIVILEGED_ENABLED", "PROD_CREATOR_ONBOARDING_ENABLED"):
+            self.assertIn("${" + name + ":?", raw)
+        for service in ("finance", "events", "advertising"):
+            self.assertNotIn(f"PROD_{service.upper()}_CAPABILITIES", raw)
+        self.assert_refused(lambda s: s["services"]["finance"]["environment"].pop("KOLOVIBE_STAGING_ACCOUNTS"), "0 or 1")
+        self.assert_refused(lambda s: s["services"]["points"]["environment"].pop("KOLOVIBE_STAGING_CAPABILITIES"),
+                            "must be set")
+        self.assert_refused(lambda s: s["services"]["points"]["environment"].update(KOLOVIBE_STAGING_ACCOUNTS="1"),
+                            "accepted only on")
+        self.assert_refused(lambda s: s["services"]["points"]["environment"].update(
+            KOLOVIBE_STAGING_CAPABILITIES="unknown"), "capability inputs refused")
+        self.assert_refused(lambda s: s["services"]["finance"]["environment"].update(
+            KOLOVIBE_STAGING_CAPABILITIES="points"), "capability inputs refused")
+        self.assert_refused(lambda s: s["services"]["points-consumer"]["environment"].update(
+            KOLOVIBE_STAGING_CAPABILITIES="points"), "same activation inputs")
+
+    def test_owner_activation_values_flow_through_and_name_the_trusted_peers(self):
+        values = v.sample_inputs()
+        values.update(PROD_GATEWAY_CAPABILITIES="engagement,points", PROD_ENGAGEMENT_CAPABILITIES="engagement,points",
+                      PROD_POINTS_CAPABILITIES="points")
+        document = v.load_stack(v.STACK, values)
+        v.validate(document)
+        self.assertEqual(document["services"]["points-consumer"]["environment"]["KOLOVIBE_STAGING_CAPABILITIES"],
+                         "points")
+        peers = v.trusted_peer_requirements(document)
+        self.assertEqual(peers["gateway"], ["content", "creators", "engagement", "points"])
+        self.assertEqual(peers["points"], ["audit"])
+        values["PROD_GATEWAY_CAPABILITIES"] = "points"  # points needs engagement on the Gateway's whole set
+        with self.assertRaisesRegex(ValueError, "capability inputs refused"):
+            v.validate(v.load_stack(v.STACK, values))
+
+    def test_gateway_answers_to_its_service_name_for_the_console(self):
+        hosts = stack()["services"]["gateway"]["environment"]["KOLOVIBE_ALLOWED_HOSTS"].split(",")
+        self.assertEqual(hosts, ["SAMPLE", "gateway"])
+        self.assertEqual(stack()["services"]["web"]["environment"]["KOLOVIBE_GATEWAY_URL"], "https://gateway:8000")
+        self.assert_refused(lambda s: s["services"]["gateway"]["environment"].update(KOLOVIBE_ALLOWED_HOSTS="SAMPLE"),
+                            "gateway")
+
+    def test_console_carries_its_production_profile_and_an_https_probe(self):
+        web = stack()["services"]["web"]
+        for key in v.WEB_ENVIRONMENT:
+            self.assertTrue(web["environment"].get(key), key)
+        self.assertEqual(web["environment"]["KOLOVIBE_WEB_DB_USER"], "kolovibe_web_app")
+        self.assertEqual(web["healthcheck"]["test"], v.WEB_HEALTH)
+        for key in ("KOLOVIBE_WEB_ALLOWED_HOSTS", "KOLOVIBE_WEB_DB_NAME", "KOLOVIBE_WEB_DB_HOST", "KOLOVIBE_WEB_DB_USER"):
+            self.assert_refused(lambda s, key=key: s["services"]["web"]["environment"].pop(key), key)
+        self.assert_refused(lambda s: s["services"]["web"]["healthcheck"].update(
+            test=["CMD", "python", "-c", "pass"]), "approved Host")
+        self.assert_refused(lambda s: s["services"]["web"]["environment"].update(
+            KOLOVIBE_WEB_DB_CA_FILE="/run/secrets/unmounted"), "no secret mounts")
+
+    def test_image_healthcheck_names_no_host(self):
+        dockerfile = (ROOT / "infra/docker/Dockerfile.web").read_text()
+        health = dockerfile[dockerfile.index("HEALTHCHECK"):dockerfile.index("ENTRYPOINT")]
+        self.assertIn('CMD ["python", "-m", "web.healthcheck"]', health)
+        self.assertNotRegex(health, r"[a-z0-9-]+\.[a-z]{2,}\b(?!\.)(?<!web\.healthcheck)")
+        self.assertTrue((ROOT / "apps/web_django/web/healthcheck.py").is_file())
+
+    def test_step_up_keys_are_mounted_on_their_api_process_only(self):
+        document = stack()
+        identity = {s["target"]: s["source"] for s in document["services"]["identity"]["secrets"]}
+        finance = {s["target"]: s["source"] for s in document["services"]["finance"]["secrets"]}
+        self.assertEqual(identity["step_up_signing_key"], "prod_identity_step_up_signing_v1")
+        self.assertEqual(document["services"]["identity"]["environment"]["KOLOVIBE_STEP_UP_SIGNING_KEY_FILE"],
+                         "/run/secrets/step_up_signing_key")
+        self.assertEqual(finance["step_up_trust"], "prod_finance_step_up_trust_v1")
+        self.assertEqual(document["services"]["finance"]["environment"]["KOLOVIBE_STEP_UP_TRUST_FILE"],
+                         "/run/secrets/step_up_trust")
+        for name, definition in document["services"].items():
+            if name not in ("identity", "finance"):
+                self.assertFalse({s["target"] for s in definition.get("secrets", ())} &
+                                 {"step_up_signing_key", "step_up_trust"}, name)
+        self.assert_refused(lambda s: s["services"]["identity-consumer"]["secrets"].append(
+            dict(s["services"]["identity"]["secrets"][-3])), "SEC-02")
+        self.assert_refused(lambda s: s["services"]["finance"]["environment"].pop("KOLOVIBE_STEP_UP_TRUST_FILE"),
+                            "SEC-02")
+
+    def test_migration_jobs_mount_what_the_production_profile_loads(self):
+        for definition in jobs()["services"].values():
+            environment = definition["environment"]
+            targets = {s["target"] for s in definition["secrets"]}
+            self.assertEqual(targets, v.MIGRATION_TARGETS)
+            for key, value in environment.items():
+                if key.endswith("_FILE"):
+                    self.assertIn(value.removeprefix("/run/secrets/"), targets, key)
+        self.assert_refused(lambda j: j["services"]["migrate-finance"]["secrets"].pop(2), "no secret mounts", jobs())
+        self.assert_refused(lambda j: j["services"]["migrate-finance"]["secrets"][0].update(
+            source="prod_audit_django_v1"), "profile files", jobs())
+
     def test_migration_jobs_use_only_their_own_owner_role(self):
         target = jobs()
         self.assert_refused(lambda j: j["services"]["migrate-finance"]["environment"].update(
@@ -161,6 +271,11 @@ class StackInvariants(unittest.TestCase):
                 result = subprocess.run(["docker", "stack", "config", "-c", path.name], cwd=path.parent,
                                         env=environment, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
+            unset = {k: val for k, val in environment.items() if k != "PROD_POINTS_CAPABILITIES"}
+            result = subprocess.run(["docker", "stack", "config", "-c", v.STACK.name], cwd=v.STACK.parent,
+                                    env=unset, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0, "Docker accepted an unset capability list")
+            self.assertIn("PROD_POINTS_CAPABILITIES", result.stderr)
         finally:
             if created:
                 shutil.rmtree(rendered)
@@ -267,6 +382,48 @@ class SecretsBootstrap(unittest.TestCase):
             user, password = re.fullmatch(r"amqps://([a-z_]+):([^@]+)@kolovibe-rabbitmq:5671/%2Fkolovibe", uri).groups()
             self.assertEqual(stored[user], unquote(password))
         self.assertEqual(sorted(lines), sorted(n for n, k in table.items() if k == "operator"))
+
+    def test_every_django_key_is_generated_long_enough_for_production(self):
+        table = bootstrap.inventory()
+        django = [name for name in table if name.endswith("_django_v1")]
+        self.assertIn("prod_web_django_v1", django)
+        self.assertEqual(len(django), 12 + 1)  # every API service and the console
+        docker = FakeDocker()
+        bootstrap.create(docker, table, line=lambda n: secrets.token_urlsafe(24), file=lambda n: "-----BEGIN TEST-----")
+        for name in django:
+            self.assertEqual(table[name], "random", name)
+            self.assertGreaterEqual(len(docker.created[name]), 50, name)
+
+    def test_step_up_pair_signs_and_verifies_in_the_service_formats(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
+        table = bootstrap.inventory()
+        self.assertEqual(table[bootstrap.STEP_UP_SIGNING], "step-up")
+        self.assertEqual(table[bootstrap.STEP_UP_TRUST], "step-up")
+        docker = FakeDocker()
+        bootstrap.create(docker, table, line=lambda n: secrets.token_urlsafe(24), file=lambda n: "-----BEGIN TEST-----")
+        signing = json.loads(docker.created[bootstrap.STEP_UP_SIGNING])
+        trust = json.loads(docker.created[bootstrap.STEP_UP_TRUST])
+        self.assertEqual(set(signing), {"key_id", "private_key"})
+        self.assertRegex(signing["key_id"], r"[A-Za-z0-9_.-]{1,64}")
+        self.assertEqual(set(trust), {"identity"})
+        self.assertEqual(set(trust["identity"]), {signing["key_id"]})
+        self.assertNotIn(signing["private_key"], docker.created[bootstrap.STEP_UP_TRUST])
+
+        def decode(value):
+            import base64
+            return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+        private = Ed25519PrivateKey.from_private_bytes(decode(signing["private_key"]))
+        public = Ed25519PublicKey.from_public_bytes(decode(trust["identity"][signing["key_id"]]))
+        message = secrets.token_bytes(16)
+        public.verify(private.sign(message), message)  # raises if the pair does not match
+
+    def test_half_a_step_up_pair_is_refused(self):
+        table = bootstrap.inventory()
+        existing = {n for n, k in table.items() if k in ("broker-url", "definitions")} | {bootstrap.STEP_UP_TRUST}
+        with self.assertRaisesRegex(ValueError, "step-up"):
+            bootstrap.create(FakeDocker(existing=existing), table)
 
     def test_partial_broker_set_is_refused(self):
         table = bootstrap.inventory()

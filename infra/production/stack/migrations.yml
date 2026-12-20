@@ -35,7 +35,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_identity
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -82,7 +87,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_audit
     secrets:
     - {source: prod_audit_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_audit_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_audit_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_audit_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_audit_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_audit_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -129,7 +139,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_creators
     secrets:
     - {source: prod_creators_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -176,7 +191,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_content
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -223,7 +243,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_moderation
     secrets:
     - {source: prod_moderation_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_moderation_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -270,7 +295,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_business
     secrets:
     - {source: prod_business_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_business_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -317,7 +347,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_engagement
     secrets:
     - {source: prod_engagement_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -364,7 +399,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_points
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -411,7 +451,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_finance
     secrets:
     - {source: prod_finance_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_finance_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -458,7 +503,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_events
     secrets:
     - {source: prod_events_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_events_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -505,7 +555,12 @@ services:
       KOLOVIBE_DB_MIGRATION_ROLE: kolovibe_advertising
     secrets:
     - {source: prod_advertising_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_advertising_db_migrator_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       disable: true
@@ -527,49 +582,139 @@ networks:
     external: true
     name: kolovibe_prod_data
 secrets:
+  prod_advertising_callers_v1:
+    external: true
   prod_advertising_db_migrator_v1:
     external: true
   prod_advertising_django_v1:
+    external: true
+  prod_advertising_probe_v1:
+    external: true
+  prod_advertising_tls_cert_v1:
+    external: true
+  prod_advertising_tls_key_v1:
+    external: true
+  prod_audit_callers_v1:
     external: true
   prod_audit_db_migrator_v1:
     external: true
   prod_audit_django_v1:
     external: true
+  prod_audit_probe_v1:
+    external: true
+  prod_audit_tls_cert_v1:
+    external: true
+  prod_audit_tls_key_v1:
+    external: true
+  prod_business_callers_v1:
+    external: true
   prod_business_db_migrator_v1:
     external: true
   prod_business_django_v1:
+    external: true
+  prod_business_probe_v1:
+    external: true
+  prod_business_tls_cert_v1:
+    external: true
+  prod_business_tls_key_v1:
+    external: true
+  prod_content_callers_v1:
     external: true
   prod_content_db_migrator_v1:
     external: true
   prod_content_django_v1:
     external: true
+  prod_content_probe_v1:
+    external: true
+  prod_content_tls_cert_v1:
+    external: true
+  prod_content_tls_key_v1:
+    external: true
+  prod_creators_callers_v1:
+    external: true
   prod_creators_db_migrator_v1:
     external: true
   prod_creators_django_v1:
     external: true
+  prod_creators_probe_v1:
+    external: true
+  prod_creators_tls_cert_v1:
+    external: true
+  prod_creators_tls_key_v1:
+    external: true
   prod_db_ca_v1:
+    external: true
+  prod_engagement_callers_v1:
     external: true
   prod_engagement_db_migrator_v1:
     external: true
   prod_engagement_django_v1:
     external: true
+  prod_engagement_probe_v1:
+    external: true
+  prod_engagement_tls_cert_v1:
+    external: true
+  prod_engagement_tls_key_v1:
+    external: true
+  prod_events_callers_v1:
+    external: true
   prod_events_db_migrator_v1:
     external: true
   prod_events_django_v1:
+    external: true
+  prod_events_probe_v1:
+    external: true
+  prod_events_tls_cert_v1:
+    external: true
+  prod_events_tls_key_v1:
+    external: true
+  prod_finance_callers_v1:
     external: true
   prod_finance_db_migrator_v1:
     external: true
   prod_finance_django_v1:
     external: true
+  prod_finance_probe_v1:
+    external: true
+  prod_finance_tls_cert_v1:
+    external: true
+  prod_finance_tls_key_v1:
+    external: true
+  prod_identity_callers_v1:
+    external: true
   prod_identity_db_migrator_v1:
     external: true
   prod_identity_django_v1:
+    external: true
+  prod_identity_probe_v1:
+    external: true
+  prod_identity_tls_cert_v1:
+    external: true
+  prod_identity_tls_key_v1:
+    external: true
+  prod_internal_ca_v1:
+    external: true
+  prod_moderation_callers_v1:
     external: true
   prod_moderation_db_migrator_v1:
     external: true
   prod_moderation_django_v1:
     external: true
+  prod_moderation_probe_v1:
+    external: true
+  prod_moderation_tls_cert_v1:
+    external: true
+  prod_moderation_tls_key_v1:
+    external: true
+  prod_points_callers_v1:
+    external: true
   prod_points_db_migrator_v1:
     external: true
   prod_points_django_v1:
+    external: true
+  prod_points_probe_v1:
+    external: true
+  prod_points_tls_cert_v1:
+    external: true
+  prod_points_tls_key_v1:
     external: true
