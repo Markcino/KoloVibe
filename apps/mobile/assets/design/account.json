@@ -5568,7 +5568,7 @@
                         "family": "Inter",
                         "lineHeight": 1.5
                       },
-                      "text": "Authentication couldn’t be completed"
+                      "text": "Email or password not recognised"
                     },
                     {
                       "kind": "text",
@@ -5578,7 +5578,7 @@
                         "fontSize": 12.0,
                         "lineHeight": 1.5
                       },
-                      "text": "Your connection or sign-in service may have interrupted the request. Your password is not shown."
+                      "text": "The email address or password is not right. For your security, we don’t say which."
                     }
                   ]
                 }

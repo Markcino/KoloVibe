@@ -69,7 +69,9 @@ class RestrictedStagingMiddleware:
                 onboarding=getattr(settings, "STAGING_CREATOR_ONBOARDING", False),
                 capability_set=getattr(settings, "STAGING_CAPABILITIES", frozenset())):
             logger.warning("Rejected gated staging route")
-            return JsonResponse({"detail": "Not enabled in restricted staging"}, status=403)
+            # People see `detail` in the app: say plainly that the feature is not available, never how it is gated.
+            return JsonResponse({"detail": "This feature isn't available yet.", "code": "feature_unavailable"},
+                                status=403)
         return self.get_response(request)
 
 
