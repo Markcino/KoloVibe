@@ -30,7 +30,7 @@ stack file cannot start as committed** (D-03, D-04, D-05). With local correction
 | PostgreSQL and RabbitMQ verifiers (section 4) | 14 of 14 PASS |
 | Encrypted backup, WAL archive check | PASS |
 | Point-in-time restore drill, script as committed | **FAIL** (D-09, then D-10) |
-| Point-in-time restore drill, two-line-fix copy | PASS, 17 s, 42.7 MB database |
+| Point-in-time restore drill, copy with D-09 and D-10 fixed | PASS, 17 s, 42.7 MB database |
 | Automatic rollback: crashing image, refused configuration | PASS (100 s and 75 s) |
 | Manual `docker service rollback` | PASS |
 | Recovery after a database outage of about 4 minutes | **FAIL** (D-06) |
