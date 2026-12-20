@@ -13,7 +13,7 @@
 --
 -- Finance is the approved exception to broad service DML: its journal and evidence tables are append-only, while a
 -- bounded set of current workflow tables needs explicit UPDATE columns. Finance receives SELECT/INSERT on its service
--- tables, INSERT/SELECT/DELETE on the request nonce table, no access to infrastructure tables it does not use, and
+-- tables, INSERT/SELECT/DELETE on the request nonce table, SELECT only on its migration history (readiness), and
 -- USAGE/SELECT (not UPDATE) on sequences. Re-run this file after Finance migrations so grants can be applied to the
 -- concrete tables and columns. No direct-SQL Finance readback role is created: approved Finance reads remain audited
 -- through the service, and no separate database reader is approved. Finance runtime also has no TEMPORARY database
@@ -119,6 +119,12 @@ BEGIN
                        'ON TABLE %I.service_sharingpolicyversion TO %I', svc, runtime);
       END IF;
       EXECUTE format('GRANT DELETE ON TABLE %I.internal_request_nonce TO %I', svc, runtime);
+      -- D-05 (local control test, 20 December 2026): readiness (staging_runtime/health.py) refuses to report ready
+      -- while a migration is pending, which needs a READ of the migration history. SELECT only: the runtime can
+      -- neither write nor delete history rows, so it still cannot hide or fake a migration.
+      IF to_regclass(format('%I.%I', svc, 'django_migrations')) IS NOT NULL THEN
+        EXECUTE format('GRANT SELECT ON TABLE %I.django_migrations TO %I', svc, runtime);
+      END IF;
     ELSE
       -- Existing services retain their reviewed broad DML contract.
       EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', svc, runtime);
@@ -129,9 +135,31 @@ BEGIN
                      rolename, svc, runtime);
     END IF;
   END LOOP;
+  -- D-02: the privileged console's own schema, with the same two-role model. `kolovibe_web` owns `web` and its
+  -- tables (the console migration job's login is its only member and connects with
+  -- KOLOVIBE_WEB_DB_MIGRATION_ROLE=kolovibe_web); `kolovibe_web_rt` reads and writes the console's tables
+  -- (sessions, encrypted credentials, migration history) and is the only role granted to the runtime login
+  -- kolovibe_web_app. The console has no event outbox, inbox or internal request nonces.
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kolovibe_web') THEN
+    CREATE ROLE kolovibe_web NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kolovibe_web_rt') THEN
+    CREATE ROLE kolovibe_web_rt NOLOGIN;
+  END IF;
+  CREATE SCHEMA IF NOT EXISTS web AUTHORIZATION kolovibe_web;
+  REVOKE ALL ON SCHEMA web FROM PUBLIC;
+  REVOKE ALL ON ALL TABLES IN SCHEMA web FROM PUBLIC;
+  REVOKE ALL ON ALL SEQUENCES IN SCHEMA web FROM PUBLIC;
+  GRANT USAGE ON SCHEMA web TO kolovibe_web_rt;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA web TO kolovibe_web_rt;
+  GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA web TO kolovibe_web_rt;
+  ALTER DEFAULT PRIVILEGES FOR ROLE kolovibe_web IN SCHEMA web
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kolovibe_web_rt;
+  ALTER DEFAULT PRIVILEGES FOR ROLE kolovibe_web IN SCHEMA web GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO kolovibe_web_rt;
 END $do$;
 -- DBA must provision distinct LOGIN roles: one RUNTIME login per service granted exactly
--- kolovibe_<service>_rt, and one MIGRATION login per service granted exactly kolovibe_<service>.
+-- kolovibe_<service>_rt, and one MIGRATION login per service granted exactly kolovibe_<service>. The console's are
+-- kolovibe_web_app (granted kolovibe_web_rt) and kolovibe_web_migrator (granted kolovibe_web).
 -- Revoke database CREATE and cross-service privileges from PUBLIC/other principals before
 -- production use. For a database whose tables are already owned by a login, see
 -- r01_ownership_remediation.sql (reviewed, not executed by any automation).

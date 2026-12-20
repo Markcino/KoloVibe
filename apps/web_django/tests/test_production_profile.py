@@ -58,7 +58,7 @@ class ConsoleProductionProfileTests(TestCase):
                          tuple(self.database[name] for name in ("KOLOVIBE_WEB_DB_NAME", "KOLOVIBE_WEB_DB_HOST",
                                                                  "KOLOVIBE_WEB_DB_USER")))
         settings_text = (WEB / "web/settings.py").read_text()
-        production_block = settings_text[settings_text.index('if ENVIRONMENT == "production":\n    DATABASES'):
+        production_block = settings_text[settings_text.index('if ENVIRONMENT == "production":\n    # D-02'):
                                          settings_text.index('elif ENVIRONMENT == "staging":\n    DATABASES')]
         self.assertNotIn("kolovibe_staging", production_block)
         self.assertNotIn("kolovibe-postgres", production_block)
@@ -79,6 +79,13 @@ class ConsoleProductionProfileTests(TestCase):
         (result,) = self.load({"KOLOVIBE_WEB_SECRET_KEY_FILE": enough})
         self.assertNotIn("error", result, result.get("error"))
         self.assertIn("SECRET_KEY_MINIMUM = 50 if DEPLOYED else 32", (WEB / "web/settings.py").read_text())
+
+    def test_D_02_only_the_migration_job_acts_as_the_web_schema_owner_role(self):
+        (running, migrating) = self.load({}, {"KOLOVIBE_WEB_DB_MIGRATION_ROLE": "kolovibe_web"})
+        self.assertEqual(running["settings"]["DB_OPTIONS"], "-c search_path=web")
+        self.assertEqual(migrating["settings"]["DB_OPTIONS"], "-c search_path=web -c role=kolovibe_web")
+        self.assertRefused({"KOLOVIBE_WEB_DB_MIGRATION_ROLE": "kolovibe_identity"},
+                           {"KOLOVIBE_WEB_DB_MIGRATION_ROLE": "kolovibe_web -c role=postgres"})
 
     def test_production_refuses_local_flags_inline_keys_bad_hosts_and_plain_gateway(self):
         self.assertRefused({"KOLOVIBE_LOCAL_FINANCE_ENABLED": "1"}, {"DJANGO_SECRET_KEY": secrets.token_urlsafe(64)},

@@ -148,12 +148,22 @@ SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 USE_TZ = True
 if ENVIRONMENT == "production":
+    # D-02: the console's migration job (infra/production/stack/migrations.yml `migrate-web`) connects with its own
+    # migration login and acts as the `web` schema owner role, so every table it creates is owned by that role and not
+    # by a login (the D11-002 model the services follow). Only that exact role is accepted; the running console never
+    # sets it and stays the runtime role.
+    WEB_DB_OPTIONS = "-c search_path=web"
+    _migration_role = os.environ.get("KOLOVIBE_WEB_DB_MIGRATION_ROLE", "")
+    if _migration_role:
+        if _migration_role != "kolovibe_web":
+            raise RuntimeError("Invalid web migration role")
+        WEB_DB_OPTIONS += " -c role=kolovibe_web"
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": required("KOLOVIBE_WEB_DB_NAME"), "USER": required("KOLOVIBE_WEB_DB_USER"),
         "PASSWORD": WEB_DB_PASSWORD, "HOST": required("KOLOVIBE_WEB_DB_HOST"),
         "PORT": os.environ.get("KOLOVIBE_WEB_DB_PORT", "5432"),
-        "OPTIONS": {"sslmode": "verify-full", "sslrootcert": WEB_DB_CA, "options": "-c search_path=web"},
+        "OPTIONS": {"sslmode": "verify-full", "sslrootcert": WEB_DB_CA, "options": WEB_DB_OPTIONS},
         "CONN_MAX_AGE": 0,
     }}
 elif ENVIRONMENT == "staging":

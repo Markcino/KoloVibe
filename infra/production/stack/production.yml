@@ -9,7 +9,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -17,7 +18,7 @@ services:
       KOLOVIBE_ENV: production
       DJANGO_DEBUG: '0'
       KOLOVIBE_SERVICE_NAME: gateway
-      KOLOVIBE_ALLOWED_HOSTS: ${PROD_API_HOSTNAME:?approved public API hostname},gateway
+      KOLOVIBE_ALLOWED_HOSTS: gateway,${PROD_API_HOSTNAME:?approved public API hostname}
       DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
       KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
       KOLOVIBE_DB_HOST: kolovibe-db
@@ -78,15 +79,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   identity:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data, egress]
@@ -165,15 +165,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   audit:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -235,15 +234,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   creators:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -305,15 +303,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   content:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data, messaging, r2]
@@ -345,6 +342,8 @@ services:
       KOLOVIBE_R2_HTTPS_PROXY: http://kolovibe-r2-proxy:3128
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -358,6 +357,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.probe]
       interval: 30s
@@ -386,15 +387,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   moderation:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -460,15 +460,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   business:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -530,15 +529,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   engagement:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data, messaging]
@@ -565,6 +563,8 @@ services:
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_engagement_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -576,6 +576,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.probe]
       interval: 30s
@@ -604,15 +606,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   points:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data, messaging]
@@ -641,6 +642,8 @@ services:
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -654,6 +657,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.probe]
       interval: 30s
@@ -682,15 +687,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   finance:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -754,15 +758,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   events:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -824,15 +827,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   advertising:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks: [services, data]
@@ -894,15 +896,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   content-audit:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, deliver-audit, --interval, '30', --limit, '100']
@@ -935,6 +936,8 @@ services:
       KOLOVIBE_R2_HTTPS_PROXY: http://kolovibe-r2-proxy:3128
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
     secrets:
@@ -950,6 +953,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_audit_outbound_v1, target: outbound_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_audit_peers_v1, target: trusted_peers, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
@@ -980,15 +985,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   content-dispatch:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, dispatch-events, --interval, '30', --limit, '100']
@@ -1021,6 +1025,8 @@ services:
       KOLOVIBE_R2_HTTPS_PROXY: http://kolovibe-r2-proxy:3128
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1034,6 +1040,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
       interval: 60s
@@ -1062,15 +1070,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   content-requeue:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, requeue-media, --interval, '900', --limit, '100']
@@ -1103,6 +1110,8 @@ services:
       KOLOVIBE_R2_HTTPS_PROXY: http://kolovibe-r2-proxy:3128
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1116,6 +1125,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, requeue-media]
       interval: 60s
@@ -1144,15 +1155,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   creators-audit:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, deliver-audit, --interval, '30', --limit, '100']
@@ -1219,15 +1229,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   creators-consumer:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, consumer]
@@ -1255,6 +1264,8 @@ services:
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CREATORS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_creators_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1266,6 +1277,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
       interval: 60s
@@ -1294,15 +1307,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   creators-dispatch:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, dispatch-events, --interval, '30', --limit, '100']
@@ -1330,6 +1342,8 @@ services:
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_CREATORS_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_creators_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1341,6 +1355,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_creators_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
       interval: 60s
@@ -1369,15 +1385,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   engagement-consumer:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, consumer]
@@ -1405,6 +1420,8 @@ services:
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_engagement_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1416,6 +1433,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
       interval: 60s
@@ -1444,15 +1463,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   engagement-dispatch:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, dispatch-events, --interval, '15', --limit, '100']
@@ -1480,6 +1498,8 @@ services:
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_engagement_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1491,6 +1511,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
       interval: 60s
@@ -1519,15 +1541,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   identity-audit:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, deliver-security-audit, --interval, '30', --limit, '100']
@@ -1605,15 +1626,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   identity-consumer:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, consumer]
@@ -1650,6 +1670,8 @@ services:
       KOLOVIBE_FROM_EMAIL: ${PROD_FROM_EMAIL:?approved sender address}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1667,6 +1689,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
       interval: 60s
@@ -1695,15 +1719,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   identity-dispatch:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, dispatch-events, --interval, '30', --limit, '100']
@@ -1740,6 +1763,8 @@ services:
       KOLOVIBE_FROM_EMAIL: ${PROD_FROM_EMAIL:?approved sender address}
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1757,6 +1782,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
       interval: 60s
@@ -1785,15 +1812,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   identity-purge:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, purge-security-rows, --interval, '3600', --limit, '1000']
@@ -1871,15 +1897,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   media-worker:
     image: ${KOLOVIBE_MEDIA_IMAGE:?release manifest media worker digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, media-worker]
@@ -1912,6 +1937,8 @@ services:
       KOLOVIBE_R2_HTTPS_PROXY: http://kolovibe-r2-proxy:3128
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1925,6 +1952,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_content_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, media-worker]
       interval: 60s
@@ -1953,15 +1982,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   moderation-audit:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, deliver-audit, --interval, '30', --limit, '100']
@@ -2028,15 +2056,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   moderation-consumer:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, consumer]
@@ -2066,6 +2093,8 @@ services:
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_moderation_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_moderation_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2079,6 +2108,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_moderation_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
       interval: 60s
@@ -2107,15 +2138,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   moderation-dispatch:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, dispatch-events, --interval, '30', --limit, '100']
@@ -2145,6 +2175,8 @@ services:
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_moderation_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_moderation_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2158,6 +2190,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_moderation_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_moderation_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
       interval: 60s
@@ -2186,15 +2220,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   points-audit:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, deliver-audit, --interval, '30', --limit, '100']
@@ -2224,6 +2257,8 @@ services:
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2237,6 +2272,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, deliver-audit]
       interval: 60s
@@ -2265,15 +2302,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   points-consumer:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     command: [--role, consumer]
@@ -2303,6 +2339,8 @@ services:
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2316,6 +2354,8 @@ services:
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_points_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
       interval: 60s
@@ -2344,15 +2384,14 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   web:
     image: ${KOLOVIBE_WEB_IMAGE:?release manifest console digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     networks:
@@ -2408,16 +2447,13 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   rabbitmq-1:
     image: ${RABBITMQ_IMAGE:?release manifest reviewed DHI RabbitMQ digest required}
     hostname: rabbitmq-1
     user: ${RABBITMQ_IMAGE_UID:?reviewed image uid}:${RABBITMQ_IMAGE_UID:?reviewed image uid}
     read_only: true
-    tmpfs: [/tmp]
     cap_drop: [ALL]
     stop_grace_period: 120s
     networks:
@@ -2432,7 +2468,9 @@ services:
     - {source: prod_rmq_1_tls_key_v1, target: rmq_key, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
     - {source: prod_rmq_definitions_v1, target: rmq_definitions, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
     - {source: prod_rmq_erlang_cookie_v1, target: /var/lib/rabbitmq/.erlang.cookie, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
-    volumes: ['rabbitmq_1_data:/var/lib/rabbitmq']
+    volumes:
+    - rabbitmq_1_data:/var/lib/rabbitmq
+    - {type: tmpfs, target: /tmp}
     healthcheck:
       test: [CMD, rabbitmq-diagnostics, -q, check_running]
       interval: 30s
@@ -2462,16 +2500,13 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   rabbitmq-2:
     image: ${RABBITMQ_IMAGE:?release manifest reviewed DHI RabbitMQ digest required}
     hostname: rabbitmq-2
     user: ${RABBITMQ_IMAGE_UID:?reviewed image uid}:${RABBITMQ_IMAGE_UID:?reviewed image uid}
     read_only: true
-    tmpfs: [/tmp]
     cap_drop: [ALL]
     stop_grace_period: 120s
     networks:
@@ -2486,7 +2521,9 @@ services:
     - {source: prod_rmq_2_tls_key_v1, target: rmq_key, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
     - {source: prod_rmq_definitions_v1, target: rmq_definitions, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
     - {source: prod_rmq_erlang_cookie_v1, target: /var/lib/rabbitmq/.erlang.cookie, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
-    volumes: ['rabbitmq_2_data:/var/lib/rabbitmq']
+    volumes:
+    - rabbitmq_2_data:/var/lib/rabbitmq
+    - {type: tmpfs, target: /tmp}
     healthcheck:
       test: [CMD, rabbitmq-diagnostics, -q, check_running]
       interval: 30s
@@ -2516,16 +2553,13 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   rabbitmq-3:
     image: ${RABBITMQ_IMAGE:?release manifest reviewed DHI RabbitMQ digest required}
     hostname: rabbitmq-3
     user: ${RABBITMQ_IMAGE_UID:?reviewed image uid}:${RABBITMQ_IMAGE_UID:?reviewed image uid}
     read_only: true
-    tmpfs: [/tmp]
     cap_drop: [ALL]
     stop_grace_period: 120s
     networks:
@@ -2540,7 +2574,9 @@ services:
     - {source: prod_rmq_3_tls_key_v1, target: rmq_key, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
     - {source: prod_rmq_definitions_v1, target: rmq_definitions, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
     - {source: prod_rmq_erlang_cookie_v1, target: /var/lib/rabbitmq/.erlang.cookie, uid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', gid: '${RABBITMQ_IMAGE_UID:?reviewed image uid}', mode: 0400}
-    volumes: ['rabbitmq_3_data:/var/lib/rabbitmq']
+    volumes:
+    - rabbitmq_3_data:/var/lib/rabbitmq
+    - {type: tmpfs, target: /tmp}
     healthcheck:
       test: [CMD, rabbitmq-diagnostics, -q, check_running]
       interval: 30s
@@ -2570,21 +2606,19 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
   edge-bridge:
     image: ${EDGE_BRIDGE_IMAGE:?release manifest reviewed haproxy digest required}
     user: '99:33'
     read_only: true
-    tmpfs: [/tmp]
     cap_drop: [ALL]
     networks: [services]
     configs:
     - {source: edge_haproxy, target: /usr/local/etc/haproxy/haproxy.cfg, mode: 0444}
     volumes:
     - {type: bind, source: /srv/kolovibe-edge/run, target: /relay}
+    - {type: tmpfs, target: /tmp}
     healthcheck:
       test: [CMD, haproxy, -c, -q, -f, /usr/local/etc/haproxy/haproxy.cfg]
       interval: 30s
@@ -2613,59 +2647,17 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
-  db-relay:
-    image: ${EDGE_BRIDGE_IMAGE:?release manifest reviewed haproxy digest required}
-    user: 99:99
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    networks:
-      data:
-        aliases: [kolovibe-db]
-      egress: {}
-    configs:
-    - {source: db_relay_haproxy, target: /usr/local/etc/haproxy/haproxy.cfg, mode: 0444}
-    healthcheck:
-      test: [CMD, haproxy, -c, -q, -f, /usr/local/etc/haproxy/haproxy.cfg]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    deploy:
-      mode: global
-      placement:
-        constraints: [node.role == manager]
-      resources:
-        limits:
-          cpus: ${EDGE_CPU_LIMIT:?owner approved CPU limit}
-          memory: ${EDGE_MEMORY_LIMIT:?owner approved memory limit}
-        reservations:
-          cpus: ${EDGE_CPU_RESERVATION:?owner approved CPU reservation}
-          memory: ${EDGE_MEMORY_RESERVATION:?owner approved memory reservation}
-      update_config:
-        parallelism: 1
-        order: stop-first
-        failure_action: rollback
-        monitor: 60s
-        max_failure_ratio: 0
-      rollback_config:
-        parallelism: 1
-        order: stop-first
-        monitor: 60s
-      restart_policy:
-        condition: on-failure
-        delay: 10s
-        max_attempts: 5
-        window: 120s
   r2-proxy:
     image: ${R2_PROXY_IMAGE:?release manifest reviewed squid digest required}
     user: '13:13'
     read_only: true
-    tmpfs: [/tmp, /var/run/squid, /var/spool/squid, /var/log/squid]
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    - {type: tmpfs, target: /var/run/squid}
+    - {type: tmpfs, target: /var/spool/squid}
+    - {type: tmpfs, target: /var/log/squid}
     cap_drop: [ALL]
     networks:
       r2:
@@ -2701,10 +2693,8 @@ services:
         order: stop-first
         monitor: 60s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 10s
-        max_attempts: 5
-        window: 120s
 networks:
   services:
     external: true
@@ -2731,9 +2721,6 @@ configs:
   edge_haproxy:
     name: kolovibe_edge_haproxy_v1
     file: ../edge/edge-haproxy.cfg
-  db_relay_haproxy:
-    name: ${DB_RELAY_CONF_VERSION:?rendered config version}
-    file: ../rendered/db-relay-haproxy.cfg
   r2_proxy_squid:
     name: ${R2_PROXY_CONF_VERSION:?rendered config version}
     file: ../rendered/r2-proxy-squid.conf
@@ -2788,6 +2775,10 @@ secrets:
     external: true
   prod_content_django_v1:
     external: true
+  prod_content_event_signing_v1:
+    external: true
+  prod_content_event_trust_v1:
+    external: true
   prod_content_probe_v1:
     external: true
   prod_content_r2_access_key_v1:
@@ -2810,6 +2801,10 @@ secrets:
     external: true
   prod_creators_django_v1:
     external: true
+  prod_creators_event_signing_v1:
+    external: true
+  prod_creators_event_trust_v1:
+    external: true
   prod_creators_probe_v1:
     external: true
   prod_creators_rabbitmq_url_v1:
@@ -2825,6 +2820,10 @@ secrets:
   prod_engagement_db_v1:
     external: true
   prod_engagement_django_v1:
+    external: true
+  prod_engagement_event_signing_v1:
+    external: true
+  prod_engagement_event_trust_v1:
     external: true
   prod_engagement_probe_v1:
     external: true
@@ -2890,6 +2889,10 @@ secrets:
     external: true
   prod_identity_django_v1:
     external: true
+  prod_identity_event_signing_v1:
+    external: true
+  prod_identity_event_trust_v1:
+    external: true
   prod_identity_mfa_encryption_v1:
     external: true
   prod_identity_probe_v1:
@@ -2916,6 +2919,10 @@ secrets:
     external: true
   prod_moderation_django_v1:
     external: true
+  prod_moderation_event_signing_v1:
+    external: true
+  prod_moderation_event_trust_v1:
+    external: true
   prod_moderation_outbound_v1:
     external: true
   prod_moderation_probe_v1:
@@ -2933,6 +2940,10 @@ secrets:
   prod_points_db_v1:
     external: true
   prod_points_django_v1:
+    external: true
+  prod_points_event_signing_v1:
+    external: true
+  prod_points_event_trust_v1:
     external: true
   prod_points_outbound_v1:
     external: true
