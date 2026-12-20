@@ -50,6 +50,63 @@ class RoleTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             roles.require_capability(settings(), "privileged")
 
+    def signing_module(self):
+        """Engagement's own event_signing module, loaded under a private name so no `service` package is cached."""
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("engagement_event_signing_for_roles_test",
+                                                      ROOT / "services/engagement/service/event_signing.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def preflight(self, environment, settings_value):
+        from unittest.mock import patch
+
+        fake_service = types.SimpleNamespace(event_signing=self.signing_module())
+        with patch.dict(sys.modules, {"service": fake_service}), patch.dict("os.environ", environment, clear=True):
+            roles.preflight("engagement", "dispatch-events", settings_value)
+
+    def test_the_engagement_dispatcher_refuses_to_start_without_a_valid_signing_key(self):
+        """D-08 regression: a missing key is a start-up and readiness failure, never a stuck outbox."""
+        import base64
+        import json
+        import tempfile
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        self.assertIn(("engagement", "dispatch-events"), roles.SIGNING_ROLES)
+        seed = Ed25519PrivateKey.generate().private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                                          serialization.NoEncryption())
+        with tempfile.TemporaryDirectory() as directory:
+            good = Path(directory) / "good.json"
+            good.write_text(json.dumps({"key_id": "engagement-1",
+                                        "private_key": base64.urlsafe_b64encode(seed).decode().rstrip("=")}))
+            short = Path(directory) / "short.json"
+            short.write_text(json.dumps({"key_id": "engagement-1", "private_key": "QUJD"}))
+            shape = Path(directory) / "shape.json"
+            shape.write_text(json.dumps({"private_key": "x"}))
+            garbage = Path(directory) / "garbage.json"
+            garbage.write_text("{not json")
+            for environment in ("staging", "production"):
+                self.preflight({"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(good)}, settings(ENVIRONMENT=environment))
+                for bad in ({}, {"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(Path(directory) / "missing.json")},
+                            {"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(short)},
+                            {"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(shape)},
+                            {"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(garbage)}):
+                    with self.subTest(environment, bad=sorted(bad.values())), \
+                            self.assertRaisesRegex(RuntimeError, "KOLOVIBE_EVENT_SIGNING_KEY_FILE"):
+                        self.preflight(bad, settings(ENVIRONMENT=environment))
+        # Local development keeps its inline key and is not refused here; roles that sign nothing are unaffected.
+        self.preflight({}, settings(ENVIRONMENT="local"))
+        roles.preflight("engagement", "consumer", settings(ENVIRONMENT="production"))
+        roles.preflight("points", "consumer", settings(ENVIRONMENT="production"))
+
+    def test_the_launcher_runs_the_preflight_at_start_and_in_the_readiness_check(self):
+        source = (ROOT / "services/staging_runtime/launch.py").read_text()
+        self.assertIn("roles.preflight(service, role, settings)", source)
+        self.assertIn("roles.preflight(service, args.role, settings)", source)
+
     def test_job_interval_and_batch_are_bounded(self):
         for interval, limit in ((1, 100), (4, 100), (3601, 100), (30, 0), (30, 1001)):
             with self.subTest(interval, limit=limit), self.assertRaises(RuntimeError):

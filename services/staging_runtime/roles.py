@@ -67,6 +67,24 @@ def resolve(service, role):
         raise RuntimeError("Unsupported worker role for this service") from None
 
 
+# Roles that sign domain-v1 facts (catalogue `transport.security`): in a deployed profile they refuse to start, and
+# their readiness check fails, without a valid event signing key. Before this, Engagement's dispatcher started without
+# one and its first follow or comment fact stopped every event behind it (local control test D-08).
+SIGNING_ROLES = frozenset({("engagement", "dispatch-events")})
+
+
+def preflight(service, role, settings):
+    """Role-specific start-up checks, run before the role starts and by `launch --check-settings --role`."""
+    if (service, role) in SIGNING_ROLES and getattr(settings, "ENVIRONMENT", None) in ("staging", "production"):
+        from service import event_signing
+
+        try:
+            event_signing._signing_key()
+        except (OSError, ValueError, TypeError, RuntimeError):
+            # Never render the cause: it may carry key material.
+            raise RuntimeError("Event signing key is missing or invalid (KOLOVIBE_EVENT_SIGNING_KEY_FILE)") from None
+
+
 def require_capability(settings, capability):
     approved = settings.STAGING_PRIVILEGED if capability == "privileged" else capability in settings.STAGING_CAPABILITIES
     if settings.ENVIRONMENT not in ("staging", "production") or not approved:

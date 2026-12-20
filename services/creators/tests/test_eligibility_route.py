@@ -8,7 +8,7 @@ from django.urls import Resolver404, resolve
 
 from service import urls as service_urls
 from service.models import CreatorApplication, CreatorProfile
-from service.onboarding import POLICY_VERSION, eligibility, ownership
+from service.onboarding import POLICY_VERSION, eligibility, ownership, standing
 
 BASE = "/internal/creators/onboarding/"
 OTHERS = ("invite", "review", "pending", "submit", "status", "standing")
@@ -49,6 +49,28 @@ class RouteRegistrationTests(SimpleTestCase):
                 for operation in ("eligibility", "ownership"):
                     with self.assertRaises(Resolver404):
                         resolve(BASE + operation)
+
+    def test_comments_register_only_the_pinned_standing_read(self):
+        """D-07 regression: the comments journey reads the author's own creator standing; nothing else opens."""
+        for caps in (frozenset({"comments"}), frozenset({"comments", "media"})):
+            module = staging_urls(STAGING_CAPABILITIES=caps, STAGING_CREATOR_ONBOARDING=False)
+            with self.subTest(caps=caps), override_settings(ROOT_URLCONF=module):
+                self.assertIn("internal-standing", self.names(module))
+                self.assertNotIn("internal-onboarding", self.names(module))
+                self.assertEqual(resolve(BASE + "standing").url_name, "internal-standing")
+                self.assertEqual(resolve("/internal/creators/restrictions/standing").kwargs, {"operation": "standing"})
+                for operation in ("invite", "review", "pending", "submit", "status", "standing/", "standing2",
+                                  "Standing"):
+                    with self.assertRaises(Resolver404):
+                        resolve(BASE + operation)
+        module = staging_urls(STAGING_CAPABILITIES=frozenset({"comments"}), STAGING_CREATOR_ONBOARDING=False)
+        with override_settings(ROOT_URLCONF=module):
+            for operation in ("eligibility", "ownership", "review_policy"):
+                with self.assertRaises(Resolver404):
+                    resolve(BASE + operation)
+            for operation in ("issue", "lift", "list", "appeals", "decide", "mine"):
+                with self.assertRaises(Resolver404):
+                    resolve("/internal/creators/restrictions/" + operation)
 
     def test_approved_onboarding_keeps_its_full_route(self):
         for caps in (frozenset(), frozenset({"media"})):
@@ -235,3 +257,44 @@ class OwnershipHandlerTests(TestCase):
         self.profile()
         body = {"actor_id": str(self.account), "role": "creator", "data": {}, "operation": "invite"}
         self.assertEqual(self.call(body=body).status_code, 400)
+
+
+class StandingHandlerTests(TestCase):
+    """D-07: the pinned standing view answers only for the envelope's own actor, to the Gateway alone."""
+
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.account = uuid4()
+
+    def call(self, role="viewer", caller="gateway", method="post", body=None):
+        body = {"actor_id": str(self.account), "role": role, "data": {}} if body is None else body
+        request = self.factory.generic(method.upper(), BASE + "standing", json.dumps(body),
+                                       content_type="application/json")
+        if caller is not None:
+            request.service_caller = caller
+        return standing(request)
+
+    def test_an_account_without_a_creator_profile_gets_an_empty_standing(self):
+        response = self.call()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content),
+                         {"creator_id": None, "creator_status": None, "publishing_allowed": False})
+
+    def test_a_creator_gets_their_own_standing_only(self):
+        other = CreatorProfile.objects.create(user_id=uuid4(), handle="someone_else", display_name="o",
+                                              status=CreatorProfile.Status.SUSPENDED)
+        mine = CreatorProfile.objects.create(user_id=self.account, handle="pilot_two", display_name="p",
+                                             status=CreatorProfile.Status.ACTIVE, reviewed_at="2026-01-01T00:00:00Z")
+        body = json.loads(self.call(role="creator").content)
+        self.assertEqual(body["creator_id"], str(mine.id))
+        self.assertNotEqual(body["creator_id"], str(other.id))
+
+    def test_only_the_gateway_is_accepted_and_the_operation_is_pinned(self):
+        for caller in (None, "", "moderation", "engagement"):
+            with self.subTest(caller=caller):
+                self.assertEqual(self.call(caller=caller).status_code, 403)
+        body = {"actor_id": str(self.account), "role": "viewer", "data": {}, "operation": "invite"}
+        self.assertEqual(self.call(body=body).status_code, 400)
+        body = {"actor_id": str(self.account), "role": "viewer", "data": {"account_id": str(uuid4())}}
+        self.assertEqual(self.call(body=body).status_code, 400)
+        self.assertEqual(self.call(role="root").status_code, 403)

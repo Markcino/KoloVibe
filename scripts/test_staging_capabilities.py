@@ -151,15 +151,13 @@ class PolicyDefinitionTests(unittest.TestCase):
                           rf"/api/v1/admin/creator-restrictions/{policy.UUID}/lift",
                           rf"/api/v1/admin/creator-restriction-appeals/{policy.UUID}/decision",
                           r"/api/v1/admin/creator-restriction-appeals",
-                          r"/internal/creators/restrictions/(?:issue|lift|list|appeals|decide)",
                           r"/api/v1/admin/rights-holders", rf"/api/v1/admin/rights-holders/{policy.UUID}/revoke",
                           r"/api/v1/admin/notifications/metrics",
                           r"/api/v1/admin/notifications/(?:templates|channels)/[a-z][a-z0-9_]{0,79}",
                           r"/internal/auth/notification-admin",
                       r"/api/v1/admin/comments/configuration",
                       rf"/api/v1/moderation/reports/{policy.UUID}/comment-context",
-                      r"/internal/auth/account-standing", r"/internal/creators/restrictions/standing",
-                      rf"/internal/moderation/comments/{policy.UUID}",
+                      r"/internal/auth/account-standing",
                       rf"/api/v1/admin/business-registration-grants/{policy.UUID}",
                       r"/api/v1/admin/business-reviewer-grants",
                       r"/api/v1/admin/business-categories/[a-z0-9][a-z0-9-]{0,79}",
@@ -203,20 +201,76 @@ class PolicyDefinitionTests(unittest.TestCase):
         self.assertFalse(route_allowed("business", "POST", internal, capability_set=frozenset()))
         self.assertTrue(route_allowed("business", "POST", internal, capability_set=business))
 
-    def test_creator_restriction_admin_routes_need_the_privileged_switch(self):
+    def test_creator_restriction_admin_routes_are_gated_at_the_gateway(self):
+        """D-07: only the Gateway and Identity hold the privileged switch, so the Gateway's admin routes carry it and the
+        Creators doors behind them open with the capability alone (Creators rechecks caller and role)."""
         media = frozenset({"media"})
         target = "0b0c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3"
-        for service, method, path in (("gateway", "POST", f"/api/v1/admin/creators/{target}/restrictions"),
-                                      ("gateway", "GET", "/api/v1/admin/creator-restriction-appeals"),
-                                      ("gateway", "POST", f"/api/v1/admin/creator-restrictions/{target}/lift"),
-                                      ("creators", "POST", "/internal/creators/restrictions/issue")):
-            self.assertFalse(policy.allowed(service, media, method, path), path)
-            self.assertTrue(policy.allowed(service, media, method, path, privileged=True), path)
-        for service, method, path in (("gateway", "GET", "/api/v1/creators/me/restrictions"),
-                                      ("gateway", "POST", f"/api/v1/creators/me/restrictions/{target}/appeals"),
-                                      ("creators", "POST", "/internal/creators/restrictions/capabilities")):
-            self.assertTrue(policy.allowed(service, media, method, path), path)
+        for method, path in (("POST", f"/api/v1/admin/creators/{target}/restrictions"),
+                             ("GET", "/api/v1/admin/creator-restriction-appeals"),
+                             ("POST", f"/api/v1/admin/creator-restrictions/{target}/lift")):
+            self.assertFalse(policy.allowed("gateway", media, method, path), path)
+            self.assertTrue(policy.allowed("gateway", media, method, path, privileged=True), path)
+            self.assertFalse(policy.allowed("gateway", frozenset(), method, path, privileged=True), path)
+        for method, path in (("GET", "/api/v1/creators/me/restrictions"),
+                             ("POST", f"/api/v1/creators/me/restrictions/{target}/appeals")):
+            self.assertTrue(policy.allowed("gateway", media, method, path), path)
+        for operation in ("issue", "lift", "list", "appeals", "decide", "capabilities", "mine", "appeal"):
+            path = "/internal/creators/restrictions/" + operation
+            self.assertTrue(policy.allowed("creators", media, "POST", path), path)
+            self.assertFalse(policy.allowed("creators", frozenset(), "POST", path, privileged=True), path)
+            self.assertFalse(policy.allowed("creators", ALL - {"media"}, "POST", path, privileged=True), path)
         self.assertFalse(policy.allowed("creators", media, "POST", "/internal/creators/restrictions/other", privileged=True))
+
+    def test_an_mfa_administrator_reaches_creator_restrictions_when_privileged_is_on(self):
+        """D-07 regression: as deployed, Creators can never carry the privileged switch (the runtime refuses it), so its
+        own setting is always off; the administrator journey must still open end to end once the Gateway's is on."""
+        media = frozenset({"media"})
+        target = "0b0c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3"
+        for method, gateway_path, creators_path in (
+                ("POST", f"/api/v1/admin/creators/{target}/restrictions", "/internal/creators/restrictions/issue"),
+                ("GET", f"/api/v1/admin/creators/{target}/restrictions", "/internal/creators/restrictions/list"),
+                ("POST", f"/api/v1/admin/creator-restrictions/{target}/lift", "/internal/creators/restrictions/lift"),
+                ("GET", "/api/v1/admin/creator-restriction-appeals", "/internal/creators/restrictions/appeals"),
+                ("POST", f"/api/v1/admin/creator-restriction-appeals/{target}/decision",
+                 "/internal/creators/restrictions/decide")):
+            self.assertTrue(route_allowed("gateway", method, gateway_path, accounts=True, privileged=True,
+                                          capability_set=media), gateway_path)
+            self.assertFalse(route_allowed("gateway", method, gateway_path, accounts=True, privileged=False,
+                                           capability_set=media), gateway_path)
+            self.assertTrue(route_allowed("creators", "POST", creators_path, privileged=False, capability_set=media),
+                            creators_path)
+
+    def test_only_privileged_holders_may_mark_a_rule_privileged(self):
+        self.assertEqual(policy.PRIVILEGED_HOLDERS, {"gateway", "identity"})
+        self.assertTrue(all(rule.service in policy.PRIVILEGED_HOLDERS for rule in policy.RULES if rule.privileged))
+        # Every other service is refused the switch at start-up, so a privileged rule there could never open.
+        for service in set(policy.SERVICES) - policy.PRIVILEGED_HOLDERS:
+            with self.subTest(service=service):
+                self.assertFalse(any(rule.privileged for rule in policy.RULES if rule.service == service))
+
+    def test_comments_open_the_creator_standing_read_and_nothing_else_on_creators(self):
+        """D-07 regression: every signed-in comment composes the author's creator standing through Creators."""
+        comments = frozenset({"comments"})
+        path = "/internal/creators/onboarding/standing"
+        self.assertTrue(route_allowed("creators", "POST", path, capability_set=comments))
+        self.assertTrue(route_allowed("creators", "POST", path, capability_set=ALL))
+        self.assertFalse(route_allowed("creators", "POST", path, capability_set=ALL - {"comments"}, privileged=True))
+        for method in ("GET", "PUT", "PATCH", "DELETE"):
+            self.assertFalse(route_allowed("creators", method, path, capability_set=comments), method)
+        for other in ("invite", "review", "pending", "outstanding", "revoke", "submit", "status", "eligibility",
+                      "ownership", "standing/", "standing2", "Standing"):
+            self.assertFalse(route_allowed("creators", "POST", "/internal/creators/onboarding/" + other,
+                                           privileged=True, capability_set=comments), other)
+        for service in ("gateway", "identity", "engagement", "moderation"):
+            self.assertFalse(route_allowed(service, "POST", path, privileged=True, capability_set=ALL), service)
+        # The reviewer's view of an author's creator measure, and Moderation's door into comments, open with comments.
+        self.assertTrue(route_allowed("creators", "POST", "/internal/creators/restrictions/standing",
+                                      capability_set=comments))
+        self.assertTrue(route_allowed("engagement", "POST", f"/internal/moderation/comments/{SAMPLE_UUID}",
+                                      capability_set=comments))
+        self.assertFalse(route_allowed("engagement", "POST", f"/internal/moderation/comments/{SAMPLE_UUID}",
+                                       capability_set=ALL - {"comments"}, privileged=True))
 
     def test_moderator_invitation_routes_need_both_accounts_and_privileged_gates(self):
         for service, path in (("gateway", "/api/v1/admin/moderator-invitations"),
@@ -477,6 +531,47 @@ class ConfigureTests(unittest.TestCase):
         (self.directory / "r2s").chmod(0o644)
         with patch.dict(os.environ, env, clear=True), self.assertRaisesRegex(RuntimeError, "owner-only"):
             configure(self.settings("content"))
+
+    def identity_environment(self, caps, peers, *, privileged="1"):
+        from cryptography.fernet import Fernet
+
+        env, _ = self.environment("identity", caps, privileged=privileged)
+        env.update(KOLOVIBE_SMTP_HOST="smtp.invalid", KOLOVIBE_SMTP_PORT="587", KOLOVIBE_FROM_EMAIL="noreply@example.org",
+                   KOLOVIBE_SMTP_USER_FILE=self.private("smtp-user", "user"),
+                   KOLOVIBE_SMTP_PASSWORD_FILE=self.private("smtp-pass", "s" * 24),
+                   KOLOVIBE_MFA_ENCRYPTION_KEY_FILE=self.private("mfa", Fernet.generate_key().decode()),
+                   KOLOVIBE_OUTBOUND_KEY_FILE=self.private("outbound", "o" * 40),
+                   KOLOVIBE_TRUSTED_PEERS_FILE=self.private("peers", json.dumps(
+                       {name: f"https://{name}:8443" for name in peers})))
+        return env
+
+    def test_identity_accepts_audit_and_its_notification_peer_together(self):
+        """D-11 regression: notifications with privileged sessions needs Audit and Engagement in one peers file."""
+        both = {"account_management", "notifications"}
+        self.assertEqual(policy.trusted_peers("identity", frozenset(both), accounts=True, privileged=True),
+                         {"audit", "engagement"})
+        settings = self.settings("identity")
+        with patch.dict(os.environ, self.identity_environment(both, ("audit", "engagement")), clear=True):
+            configure(settings)
+        self.assertTrue(settings["STAGING_PRIVILEGED"])
+        for peers in (("audit",), ("engagement",), ("audit", "engagement", "content")):
+            with self.subTest(peers=peers), patch.dict(os.environ, self.identity_environment(both, peers), clear=True), \
+                    self.assertRaises(RuntimeError):
+                configure(self.settings("identity"))
+
+    def test_identity_peer_requirements_without_the_other_switch_are_unchanged(self):
+        account = {"account_management"}
+        with patch.dict(os.environ, self.identity_environment(account, ("audit",)), clear=True):
+            configure(self.settings("identity"))
+        with patch.dict(os.environ, self.identity_environment(account, ("audit", "engagement")), clear=True), \
+                self.assertRaises(RuntimeError):
+            configure(self.settings("identity"))
+        notify = {"account_management", "notifications"}
+        with patch.dict(os.environ, self.identity_environment(notify, ("engagement",), privileged="0"), clear=True):
+            configure(self.settings("identity"))
+        with patch.dict(os.environ, self.identity_environment(notify, ("audit", "engagement"), privileged="0"),
+                        clear=True), self.assertRaises(RuntimeError):
+            configure(self.settings("identity"))
 
 
 if __name__ == "__main__":

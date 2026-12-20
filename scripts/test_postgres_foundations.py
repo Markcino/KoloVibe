@@ -513,6 +513,65 @@ def service_tests(service):
                 "creator_user_id": str(data["creator_user_id"]), "qualified_at": accepted_at.isoformat(),
             }])
 
+        def test_one_unsendable_event_never_blocks_the_engagement_outbox(self):
+            """D-08 regression on PostgreSQL: unsigned facts are counted and parked, a qualified view behind them
+            still goes, one comment's facts keep their order, and a released fact goes once the key exists."""
+            import base64
+            from cryptography.hazmat.primitives import serialization
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+            from service import events
+
+            delivered = []
+
+            class Publisher:
+                def send_task(self, name, **kwargs):
+                    delivered.append(kwargs["task_id"])
+
+            def attempts(ident):
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT attempts, published_at IS NOT NULL FROM event_outbox WHERE id = %s",
+                                   [ident])
+                    return cursor.fetchone()
+
+            comment = uuid.uuid4()
+            with transaction.atomic():
+                follow = events.record_domain_event(events.FOLLOW_CREATED, aggregate_id=uuid.uuid4(),
+                                                    aggregate_version=1,
+                                                    data={"follower_id": str(uuid.uuid4()), "creator_id": "x"})
+            with transaction.atomic():
+                created = events.record_domain_event(events.COMMENT_CREATED, aggregate_id=comment, aggregate_version=1,
+                                                     data={"comment_id": str(comment)})
+            with transaction.atomic():
+                removed = events.record_domain_event(events.COMMENT_REMOVED, aggregate_id=comment, aggregate_version=2,
+                                                     data={"comment_id": str(comment)})
+            with transaction.atomic():
+                view = events.record_event(events.QUALIFIED_VIEW, {"fixture": "d08"})
+            mine = {follow, created, removed, view}
+            unsigned = {name: value for name, value in os.environ.items()
+                        if name not in ("KOLOVIBE_EVENT_SIGNING_KEY_FILE", "KOLOVIBE_EVENT_SIGNING_KEY")}
+            with patch.dict(os.environ, unsigned, clear=True):
+                sent, failed, parked = events.dispatch_batch(Publisher(), 100, notify=True)
+                self.assertEqual([ident for ident in delivered if ident in mine], [view])
+                self.assertEqual((failed, parked), (2, 0))
+                self.assertEqual(attempts(follow), (1, False))
+                self.assertEqual(attempts(created), (1, False))
+                self.assertEqual(attempts(removed), (0, False))  # held behind its comment's earlier fact
+                for _ in range(events.MAX_PREPARE_ATTEMPTS - 1):
+                    events.dispatch_batch(Publisher(), 100, notify=True)
+                self.assertEqual(attempts(follow), (events.MAX_PREPARE_ATTEMPTS, False))
+                self.assertEqual(events.dispatch_batch(Publisher(), 100, notify=True), (0, 0, 0))  # parked
+            seed = Ed25519PrivateKey.generate().private_bytes(
+                serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
+            with tempfile.TemporaryDirectory() as directory:
+                key = Path(directory) / "signing.json"
+                key.write_text(json.dumps({"key_id": "d08", "private_key": base64.urlsafe_b64encode(seed).decode()}))
+                with patch.dict(os.environ, dict(unsigned, KOLOVIBE_EVENT_SIGNING_KEY_FILE=str(key)), clear=True):
+                    self.assertGreaterEqual(events.release_parked(), 2)
+                    delivered.clear()
+                    events.dispatch_batch(Publisher(), 100, notify=True)
+            self.assertEqual([ident for ident in delivered if ident in mine], [follow, created, removed])
+            self.assertTrue(all(attempts(ident)[1] for ident in mine))
+
         def test_concurrent_awards_stay_within_daily_cap(self):
             from datetime import UTC
             from django.utils import timezone
@@ -580,6 +639,7 @@ def service_tests(service):
         names.append("test_outbox_republish_and_transactional_inbox")
     if service == "engagement":
         names.append("test_qualified_view_reaches_the_points_queue")
+        names.append("test_one_unsendable_event_never_blocks_the_engagement_outbox")
     suite = unittest.TestSuite(Foundations(name) for name in names)
     if service == "identity":
         suite.addTest(Foundations("test_notification_delivery_reauthorizes_with_persisted_context"))

@@ -6,9 +6,9 @@ unmeasured until a run on representative hardware is recorded under an approved 
 
 | Script | Journeys | Writes data |
 | --- | --- | --- |
-| `read-journeys.js` | Feed (recent with one cursor page, trending), video detail, comments, creator search | No |
+| `read-journeys.js` | Feed (recent with one cursor page, trending), video detail, creator search; signed-in comment reads only when `KOLOVIBE_LOADTEST_TOKENS_FILE` is set | No |
 | `write-journeys.js` | Watch session, like and unlike, comment (engagement fan-out through RabbitMQ) | Yes: local or disposable only |
-| `soak.js` | 90% reads, 10% writes (writes optional), hours long | Only with `KOLOVIBE_LOADTEST_ALLOW_WRITES=yes` |
+| `soak.js` | 90% reads (signed-in comment reads with writes on), 10% writes (writes optional), hours long | Only with `KOLOVIBE_LOADTEST_ALLOW_WRITES=yes` |
 
 Not covered yet: upload and transcode (needs signed R2 uploads and a disposable bucket), payments sandbox (money
 capabilities stay behind closed flags), and N-1 node tests (a cluster operation, not a k6 script).
