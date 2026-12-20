@@ -1,6 +1,6 @@
 # KoloVibe full application engineering and delivery mandate (27 November 2026)
 
-**Status: in force.** Mark Gbalazeh (@Markcino), the accountable owner, sent this mandate on 27 November 2026 at 10:59 UTC. It is recorded below word for word, with only the formatting changed. Where it differs from an older instruction, it governs. Older instructions and decisions are kept as dated history and are not deleted. [`PHASE_EXECUTION_TRACKER.md`](PHASE_EXECUTION_TRACKER.md) shows where execution stands and how the mandate fits with earlier work. Decisions A to J stay in force, as recorded in [Owner decisions A to J](../planning/Owner_Decisions_A-J_2026-11-25.md).
+**Status: in force.** Mark Gbalazeh (@Markcino), the accountable owner, sent this mandate on 27 November 2026 at 10:59 UTC. It is recorded below word for word, with only the formatting changed. Where it differs from an older instruction, it governs. Older instructions and decisions are kept as dated history and are not deleted. [`PHASE_EXECUTION_TRACKER.md`](PHASE_EXECUTION_TRACKER.md) shows where execution stands and how the mandate fits with earlier work. Decisions A to J stay in force, as recorded in [Owner decisions A to J](Owner_Decisions_A-J_2026-11-25.md).
 
 This record approves nothing that the mandate itself does not approve. As section 8 says, development approval does not authorize live payments, advertising activation, destructive data changes or production publication.
 

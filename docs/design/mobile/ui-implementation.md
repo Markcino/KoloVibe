@@ -28,9 +28,9 @@ Native safe areas, editable text inputs, semantic controls and system back navig
 
 ## Integration boundaries
 
-Follow the DOC-205 draft contract and the [approved ADR-013 design](architecture/ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md). The mobile adapter reads approved-public video metadata and reviewed-active creator profiles through the gateway. Creator onboarding and profile editing, media selection/provider uploads, playback, likes/follows, points, moderation, native sharing/settings/store launching, privacy requests and backend notification delivery still need integration. The server owns points calculation and moderation decisions.
+Follow the DOC-205 draft contract and the [approved ADR-013 design](../../adr/ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md). The mobile adapter reads approved-public video metadata and reviewed-active creator profiles through the gateway. Creator onboarding and profile editing, media selection/provider uploads, playback, likes/follows, points, moderation, native sharing/settings/store launching, privacy requests and backend notification delivery still need integration. The server owns points calculation and moderation decisions.
 
-See [mobile integration gaps](mobile-live-integration-gaps.md) and the [R1 tracker](engineering/R1_Application_Tracker.md#aws-staging-acceptance-on-10-november-2026) for AWS staging evidence and the pending physical iPhone retest. The intended future web host is `kolovibe.cabetechs.shop`.
+See mobile integration gaps (removed 20 December 2026; in Git history at `b8d2fd9`) and the R1 tracker (removed 20 December 2026; in Git history at `b8d2fd9`) for AWS staging evidence and the pending physical iPhone retest. The intended future web host is `kolovibe.cabetechs.shop`.
 
 Policy summaries are design-reference copy; they are not a complete approved legal policy. Business discovery, tickets, real-money rewards and payouts remain deferred under DEC-001.
 
@@ -73,13 +73,13 @@ icons. It does not redraw the logo. The 1024-pixel icon is upscaled from the
 supplied 558-by-569 emblem; higher-resolution original artwork is preferable for
 final store submission.
 
-Snapshot captures are written to ignored `build/ui-review/M-001.png` through `M-108.png`. They capture the current application state for each route, including unavailable-service screens for protected routes; they do not establish visual coverage of every populated design. They are review evidence rather than committed golden baselines. See `docs/mobile-design-coverage.md` for per-design traceability and `docs/mobile-asset-manifest.json` for asset hashes and Figma slots.
+Snapshot captures are written to ignored `build/ui-review/M-001.png` through `M-108.png`. They capture the current application state for each route, including unavailable-service screens for protected routes; they do not establish visual coverage of every populated design. They are review evidence rather than committed golden baselines. See `docs/design/mobile/coverage.md` for per-design traceability and `docs/design/mobile/asset-manifest.json` for asset hashes and Figma slots.
 
 ## Verification record · 29 October 2026
 
 This is historical evidence from before the alternate entry point and simulation controls were removed. It does not describe the current route captures or a new verification run.
 
-- Figma detailed context and screenshots: 108 of 108 retrieved. Original user exports remain in `docs/designed/`; 150 unique downloaded image assets and two licensed font families are bundled.
+- Figma detailed context and screenshots: 108 of 108 retrieved. Original user exports remain in `docs/design/mobile/figma-exports/`; 150 unique downloaded image assets and two licensed font families are bundled.
 - Design integrity: passed (108 entries, 150 local assets, valid route targets and source image slots). Structure and Python/Flutter/CI dependency lock checks passed; `flutter pub get --enforce-lockfile` resolved successfully without changing the lockfile.
 - Flutter 3.47.8 static analysis: no issues. Full widget suite: 137 of 137 passed, including all 108 render cases, navigation journeys, destructive-action validation, fail-closed normal mode and enlarged-text/narrow-display checks.
 - Existing Django service tests: eight of eight services passed in an isolated Python 3.12 environment with hash-locked dependencies.

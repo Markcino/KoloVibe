@@ -22,7 +22,7 @@ The [approved mobile design](https://www.figma.com/design/ANaV0jnwjZ0LEcByTc98HP
 | --- | --- |
 | `apps/mobile` | Flutter application for Android and iOS |
 | `apps/web_django` | Django administration console for moderators/administrators only |
-| `services` | Django services for identity, creators, content, engagement, points, moderation, audit and gateway |
+| `services` | Django services (no DRF) for gateway, identity, creators, content, engagement, points, moderation, audit, business, events, advertising and finance |
 | `packages/contracts` | API interface definitions |
 | `infra` | Infrastructure and deployment configuration |
 | `docs` | Architecture, engineering practices and design references |
@@ -72,20 +72,18 @@ The Django web client is an administration console with no landing page or publi
 
 ## Delivery status
 
-The [17 November reconciliation](docs/operations/R1_AWS_Staging_Reconciliation_2026-11-17.md) records v0.187.2 publication and operator-reported deployment. The assessment remains **26 passed / 0 failed / 19 pending**. Full functional and security acceptance is incomplete.
-
-Stage 3 was completed by owner declaration on 10 November 2026. Stage 4 MVP implementation and Stage 5 testing and security verification are in progress. See the [R1 application tracker](docs/engineering/R1_Application_Tracker.md) for AWS staging evidence and the [Stage 3 execution record](docs/engineering/Stage3_Current_Status.md) for outstanding Oracle and foundation evidence.
+The single source of truth for where the work stands is the [phase execution tracker](docs/governance/PHASE_EXECUTION_TRACKER.md), with GitHub Issues as the work and defect tracker and the [documentation index](docs/README.md) naming one canonical document per subject. Production is NO-GO; merged code is not deployed, and deployed code is not accepted.
 
 ## Engineering
 
 Code changes are reviewed through pull requests and automated checks. Production environments require separately approved identity, network, database, audit, backup and deployment controls.
 
-- [Engineering standards](docs/engineering-standards.md)
-- [Architecture decisions](docs/architecture-decisions.md)
-- [Mobile design reference](docs/mobile-design.md)
-- [Mobile UI implementation and verification](docs/mobile-ui-implementation.md)
-- [108-screen design coverage](docs/mobile-design-coverage.md)
-- [API test deployment roadmap](docs/engineering/API_Test_Deployment_Roadmap.md)
+- [Engineering standards](docs/engineering/standards.md)
+- [Architecture decisions](docs/adr/README.md)
+- [Mobile design reference](docs/design/mobile/README.md)
+- [Mobile UI implementation and verification](docs/design/mobile/ui-implementation.md)
+- [108-screen design coverage](docs/design/mobile/coverage.md)
+- [Documentation index](docs/README.md)
 - [Automated copyright and safety screening](docs/engineering/Automated_Copyright_Screening.md)
 
-Lone Stars are non-cash recognition points. Paid tickets, withdrawals and other deferred services are not included in the current release.
+Lone Stars are non-cash recognition points and never become money. Ticketing, advertising and Finance run in sandbox only, behind closed flags; no real money is collected or paid out without separate owner approval. Live streaming is excluded.

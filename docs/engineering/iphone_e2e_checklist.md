@@ -1,6 +1,6 @@
 # Physical iPhone end-to-end checklist (mobile design and live API)
 
-Status: **not yet run on a device.** Nothing in this file has been executed on an iPhone. The Pass / Fail column is blank on purpose. Automated widget tests, the iOS simulator build and the design audit in [mobile-design-coverage.md](../mobile-design-coverage.md) (added by the design audit PR) are not device acceptance.
+Status: **not yet run on a device.** Nothing in this file has been executed on an iPhone. The Pass / Fail column is blank on purpose. Automated widget tests, the iOS simulator build and the design audit in [mobile-design-coverage.md](../design/mobile/coverage.md) (added by the design audit PR) are not device acceptance.
 
 Companion to the release checklist [R1 iPhone UAT](../operations/R1_iPhone_UAT_Checklist_2026-11-14.md). That document gates R1; this one exercises the redesigned screens (Home M-017 and the audited screens) against the staging gateway.
 
@@ -133,7 +133,7 @@ For every row record Result (`PASS`, `FAIL` or `N/T`), a screenshot or recording
 
 | # | Steps | Expected | Result |
 | --- | --- | --- | --- |
-| H1 | Compare Home, Search, Sign in, Create an account, Profile, Lone Stars and a system state with the exports in `docs/designed/` | Colours, fonts (Plus Jakarta Sans and Inter), spacing and navigation match, apart from the deviations listed in [mobile-design-coverage.md](../mobile-design-coverage.md) (added by the design audit PR) | |
+| H1 | Compare Home, Search, Sign in, Create an account, Profile, Lone Stars and a system state with the exports in `docs/design/mobile/figma-exports/` | Colours, fonts (Plus Jakarta Sans and Inter), spacing and navigation match, apart from the deviations listed in [mobile-design-coverage.md](../design/mobile/coverage.md) (added by the design audit PR) | |
 | H2 | Largest accessibility text size on every screen visited | Nothing clipped or overlapping; every control still reachable by scrolling | |
 | H3 | Open the keyboard on Sign in, Create an account, Edit profile, Report details, Create an original | The focused field and the primary button stay reachable; dragging the page closes the keyboard | |
 | H4 | Notch and home indicator areas | Content clears the status bar and the home indicator; the bottom navigation sits above the indicator | |

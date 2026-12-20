@@ -12,8 +12,10 @@ Status: structural audit record, not an additional architecture approval. Baseli
 | `infra/postgres/` | Per-service DB schema-isolation SQL |
 | `infra/rabbitmq/` | Private broker configuration (approved execution change from earlier Redis drafting) |
 | `infra/swarm/`, `infra/nginx/`, `infra/observability/` | Reserved, explicitly pending infrastructure paths |
-| `docs/requirements/`, `docs/architecture/`, `docs/engineering/`, `docs/planning/`, `docs/history/` | Existing controlled documentation by purpose |
-| `docs/adr/` | Reserved location for individual ADRs; working DOC-207 register stays in `docs/architecture/` to preserve existing links |
+| `docs/requirements/`, `docs/architecture/`, `docs/engineering/`, `docs/governance/`, `docs/operations/`, `docs/security/`, `docs/privacy/`, `docs/legal/`, `docs/commercial/` | Controlled documentation by purpose; [`docs/README.md`](../README.md) names one canonical source per subject |
+| `docs/adr/` | Every individual ADR record and the ADR index; the working DOC-207 register stays in `docs/architecture/` |
+| `docs/design/` | Phase 2 Figma registers; `docs/design/mobile/` holds the mobile design baseline, coverage, parity, Figma exports and asset manifest |
+| `docs/governance/` | Mandate, phase tracker and every owner decision record |
 | `scripts/` | Repository-level quality checks and operator scripts |
 | `tests/security/` | Reserved cross-service security test directory; service-owned tests stay under each service |
 

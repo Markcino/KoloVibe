@@ -2,7 +2,7 @@
 
 **Status:** implementation-observed staging topology and architecture-drift record. **Not** a change to the approved R1 product scope, a production-ready HA claim, or approval of unresolved security/transport decisions.
 
-**Current release evidence:** [v0.357.1 AWS reconciliation](../operations/R1_AWS_Staging_Reconciliation_2026-11-23.md). **Formal decision sources:** [DOC-207 ADR register](DOC-207_ADR_Register.csv), [open decision log](DOC-207_Open_Decision_Log.csv), [DEC-001 register](../requirements/platform_documentation_register_and_DEC001.md), and the [2026-11-01 Oracle-era amendment](ADR-003_007_Implementation_Reconciliation_2026-11-01.md). Historical DOC-201/202/208/209 diagrams or exports may depict a dedicated Nginx VM, a three-manager Swarm HA target, Redis/Celery or a managed video provider; **those are not the observed AWS staging configuration**.
+**Current release evidence:** [v0.357.1 AWS reconciliation](../operations/R1_AWS_Staging_Reconciliation_2026-11-23.md). **Formal decision sources:** [DOC-207 ADR register](DOC-207_ADR_Register.csv), [open decision log](DOC-207_Open_Decision_Log.csv), [DEC-001 register](../requirements/platform_documentation_register_and_DEC001.md), and the [2026-11-01 Oracle-era amendment](../adr/ADR-003_007_Implementation_Reconciliation_2026-11-01.md). Historical DOC-201/202/208/209 diagrams or exports may depict a dedicated Nginx VM, a three-manager Swarm HA target, Redis/Celery or a managed video provider; **those are not the observed AWS staging configuration**.
 
 ## Actual AWS staging operating layout
 
@@ -89,4 +89,4 @@ The arrows show architectural relationships only; they do **not** certify networ
 5. **Monitoring, rate limiting, audit event retention and evidence:** CI, health probes and the six successful privileged web UAT checks do not independently establish negative authorization, event delivery, retention, abuse resistance or business transaction correctness.
 6. **Source/deployed divergence:** At inspection, repository `main` was ahead of deployed commit `807b1edc`, adding creator-admin and identity lookup work. Keep those source changes staged for their own CI/release/UAT, not a retroactive v0.357.1 deployment claim.
 
-**Change-control action:** reconcile DOC-207/208/209 and the open decisions with this AWS topology and observed risks through owner review; do not change their historical approval dates or infer missing sign-off. The [readiness gates](../planning/go_live_readiness.md) remain **NO-GO** for production.
+**Change-control action:** reconcile DOC-207/208/209 and the open decisions with this AWS topology and observed risks through owner review; do not change their historical approval dates or infer missing sign-off. The readiness gates (removed 20 December 2026; in Git history at `b8d2fd9`) remain **NO-GO** for production.

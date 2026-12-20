@@ -18,7 +18,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | --- | --- |
 | Status | Draft. Not approved, not legal advice |
 | Qualified reviewer required | Counsel for the governing law; tax and accounting review for any earnings provisions (EA-01) |
-| Repository sources | Creator onboarding: an invitation, an application with adult and rights attestations, and review (`services/creators/service/onboarding.py`, models `Application.Status.INVITED`). Explicit trust grant (`CopyrightReviewPolicy`; invitation never confers trust). [Copyright policy draft](../privacy/copyright-policy-draft.md). [Creator profile photos](../privacy/creator-profile-photos.md). [Decisions A, E, F and J](../planning/Owner_Decisions_A-J_2026-11-25.md). `services/creators/service/restrictions.py` |
+| Repository sources | Creator onboarding: an invitation, an application with adult and rights attestations, and review (`services/creators/service/onboarding.py`, models `Application.Status.INVITED`). Explicit trust grant (`CopyrightReviewPolicy`; invitation never confers trust). [Copyright policy draft](../privacy/copyright-policy-draft.md). [Creator profile photos](../privacy/creator-profile-photos.md). [Decisions A, E, F and J](../governance/Owner_Decisions_A-J_2026-11-25.md). `services/creators/service/restrictions.py` |
 | What is live | Creator onboarding and uploads are built behind capability gates. Creator earnings and payouts are **not available**: the Finance allocation exists in sandbox only, and no payout code or provider exists |
 
 ## Owner decisions required

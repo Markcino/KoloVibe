@@ -14,7 +14,7 @@ REVISION = re.compile(r'^\s*revision:\s*"[a-fA-F0-9]{40}"\s*$')
 BLUEPRINT = re.compile(r'^\s*BlueprintIdentifier\s*=\s*"[a-fA-F0-9]{24}"\s*$')
 
 SAFE_FIELDS = {
-    "docs/mobile-asset-manifest.json": HEX64,
+    "docs/design/mobile/asset-manifest.json": HEX64,
     "packages/contracts/vectors/views_snapshot_v1.json": HEX64,
     "apps/mobile/.metadata": REVISION,
     "apps/mobile/ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme": BLUEPRINT,

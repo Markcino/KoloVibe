@@ -9,7 +9,7 @@
 3. **S1-133-BASELINE: review and approve detail sections explicitly.** Use the [detail review manifest](detail_baseline_review.csv). Keep PRD/SRS details Draft until an actual owner decision is recorded against a source revision. Existing DEC-001 scope approval remains authoritative and separate. Recommend accepting only sections with clear R1 boundaries, measurable Must acceptance and an owner; leave unresolved sections pending their linked issue. Do not blanket-approve v0.2 filenames.
 4. **S1-133-CONTROL: use Git issues and draft PRs for document control.** Adopt [DOC-023](DOC-023_Change_Control_Proposed.md): one change request, impact analysis, exact source revision, explicit owner decision, then verified status updates. This uses the existing repository; it changes no GitHub ruleset or deployment setting.
 
-The register's owner roles describe responsibilities, not additional employees. [Stage 3's recorded staffing](../engineering/Stage3_Current_Status.md) assigns Engineering/DBA/API/DevSecOps/SRE/sponsor responsibilities to the same owner. Independent security and legal assurance still require appropriate reviewers; owner self-review is not independent certification.
+The register's owner roles describe responsibilities, not additional employees. Stage 3's recorded staffing (removed 20 December 2026; in Git history at `b8d2fd9`) assigns Engineering/DBA/API/DevSecOps/SRE/sponsor responsibilities to the same owner. Independent security and legal assurance still require appropriate reviewers; owner self-review is not independent certification.
 
 ## S1-133-ID — Which identifier scheme is authoritative?
 

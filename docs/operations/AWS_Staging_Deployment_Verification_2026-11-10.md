@@ -1,6 +1,6 @@
 # AWS staging deployment verification · 10 November 2026
 
-The owner-provided deployment transcripts show that the AWS Swarm stack converged to 10 of 10 services at 1/1 replicas. The separate [Oracle Cloud record](Deployment_Verification_2026-11-03.md) covers a different deployment. This AWS snapshot establishes staging availability for the paths below. Production and pilot acceptance remain open.
+The owner-provided deployment transcripts show that the AWS Swarm stack converged to 10 of 10 services at 1/1 replicas. The separate Oracle Cloud record (removed 20 December 2026; in Git history at `b8d2fd9`) covers a different deployment. This AWS snapshot establishes staging availability for the paths below. Production and pilot acceptance remain open.
 
 ## Runtime and rollout
 
@@ -11,7 +11,7 @@ The owner-provided deployment transcripts show that the AWS Swarm stack converge
 | PostgreSQL | The PostgreSQL DHI service reached 1/1. The initial privilege-audit query failed for all eight services while resolving cross-schema names. The owner subsequently reported an 8/8 pass with the catalog-OID audit. Backup and restore evidence remains open. |
 | RabbitMQ | The RabbitMQ DHI service reached 1/1. The broker inspection showed a healthy node, no alarms, a TLS AMQP listener and the application vhost. The queue listing was empty. Celery delivery, retries, dead letters and crash recovery still need evidence. |
 
-The eight Django services used `ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14`. The [published-image record](Deployment_Verification_2026-11-03.md#verified-source-and-image) identifies its source commit as `be03dbcc`. The mobile startup fix in PR #30 is a Flutter source change. The 10 November [main workflow run](https://github.com/Markcino/KoloVibe/actions/runs/42830288613) skipped shared-image publication after CI failures.
+The eight Django services used `ghcr.io/markcino/kolovibe/services@sha256:8d6a16e450e6a7825c7d501069cd54fa3a75776afc2819e5664499bcef85ea14`. The published-image record (removed 20 December 2026; in Git history at `b8d2fd9`) identifies its source commit as `be03dbcc`. The mobile startup fix in PR #30 is a Flutter source change. The 10 November [main workflow run](https://github.com/Markcino/KoloVibe/actions/runs/42830288613) skipped shared-image publication after CI failures.
 
 ## Edge and acceptance
 
@@ -22,4 +22,4 @@ The eight Django services used `ghcr.io/markcino/kolovibe/services@sha256:8d6a16
 | Web, `kolovibe.cabetechs.shop` | The owner reported the HTTP 503 placeholder. Web rollout remains open. |
 | iPhone and account API | The tester reported 9/9 account steps passed. Two verified accounts received their own profile, signed out, and received 401 with their former access token. Refresh-token revocation after logout remains unverified. The merged startup restore fix awaits a physical iPhone retest. |
 
-The [R1 application tracker](../engineering/R1_Application_Tracker.md#aws-staging-acceptance-on-10-november-2026) owns application and device acceptance, including Android UAT, refresh/replay behavior, secure storage and rate-limit evidence. Operational acceptance still needs audit monitoring, restore and rollback drills, and resilience evidence.
+The R1 application tracker (removed 20 December 2026; in Git history at `b8d2fd9`) owns application and device acceptance, including Android UAT, refresh/replay behavior, secure storage and rate-limit evidence. Operational acceptance still needs audit monitoring, restore and rollback drills, and resilience evidence.

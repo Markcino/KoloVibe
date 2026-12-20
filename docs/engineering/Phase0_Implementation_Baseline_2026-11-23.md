@@ -2,7 +2,7 @@
 
 **Date:** 23 November 2026. **Repository HEAD inspected:** `main` at `bb79e1a` (merge of PR #191). **Scope:** read-only inspection plus local test execution. No AWS access, no staging migration, no RabbitMQ permission change, no deployment, no feature code. Production remains **NO-GO**.
 
-This record complements, and does not replace, the [R1 application tracker](R1_Application_Tracker.md) (feature matrix), the [23 November AWS reconciliation](../operations/R1_AWS_Staging_Reconciliation_2026-11-23.md) (deployment evidence) and [go-live readiness](../planning/go_live_readiness.md). It adds: the HEAD-versus-staging boundary, test evidence at HEAD, a dependency-ordered backlog, a DRY analysis, a security risk register and the exact Phase 1 backlog.
+This record complements, and does not replace, the R1 application tracker (removed 20 December 2026; in Git history at `b8d2fd9`) (feature matrix), the [23 November AWS reconciliation](../operations/R1_AWS_Staging_Reconciliation_2026-11-23.md) (deployment evidence) and go-live readiness (removed 20 December 2026; in Git history at `b8d2fd9`). It adds: the HEAD-versus-staging boundary, test evidence at HEAD, a dependency-ordered backlog, a DRY analysis, a security risk register and the exact Phase 1 backlog.
 
 ## 1. Repository HEAD versus the staging checkpoint
 

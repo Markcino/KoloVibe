@@ -1,8 +1,8 @@
 # Mobile design coverage register
 
-Source: Figma ANaV0jnwjZ0LEcByTc98HP, Mobile Designed, retrieved 28 October 2026. Detailed context and screenshots retrieved for all 108 entries. The user-provided screen archive remains in `docs/designed/`.
+Source: Figma ANaV0jnwjZ0LEcByTc98HP, Mobile Designed, retrieved 28 October 2026. Detailed context and screenshots retrieved for all 108 entries. The user-provided screen archive remains in `docs/design/mobile/figma-exports/`.
 
-Layouts are declarative native presentation recipes, grouped by feature. Shared widgets implement forms, navigation, cards, sheets and dialogs. Each row records historical local, ignored 390 × 844 render evidence from the 29 October 2026 interface review. The application no longer has a state gallery. Typed routes remain, but protected routes show unavailable-service screens until their secure adapters are connected. Rerunning the capture command in `docs/mobile-ui-implementation.md` captures those current states; it does not reproduce the former populated previews. Historical evidence does not establish current visual coverage, backend availability or security sign-off.
+Layouts are declarative native presentation recipes, grouped by feature. Shared widgets implement forms, navigation, cards, sheets and dialogs. Each row records historical local, ignored 390 × 844 render evidence from the 29 October 2026 interface review. The application no longer has a state gallery. Typed routes remain, but protected routes show unavailable-service screens until their secure adapters are connected. Rerunning the capture command in `docs/design/mobile/ui-implementation.md` captures those current states; it does not reproduce the former populated previews. Historical evidence does not establish current visual coverage, backend availability or security sign-off.
 
 | Design | Figma node | Feature / recipe | Requirements | Typed route | Historical verification |
 | --- | --- | --- | --- | --- | --- |
@@ -115,7 +115,7 @@ Layouts are declarative native presentation recipes, grouped by feature. Shared 
 | M-107 · Success Notification | [node 8:84767](https://www.figma.com/design/ANaV0jnwjZ0LEcByTc98HP/KoloVibe?node-id=8-84767) | `states.json` | PRD-F01, PRD-F04, PRD-F09 | `/mobile/M-107` | 29 Oct 2026 render passed; `apps/mobile/build/ui-review/M-107.png` |
 | M-108 · Application Update / Compatibility Notice | [node 8:84822](https://www.figma.com/design/ANaV0jnwjZ0LEcByTc98HP/KoloVibe?node-id=8-84822) | `states.json` | PRD-F01, PRD-F04, PRD-F09 | `/mobile/M-108` | 29 Oct 2026 render passed; `apps/mobile/build/ui-review/M-108.png` |
 
-All recipes: `apps/mobile/assets/design/`. Shared renderer: `lib/shared/widgets/design_view.dart`. Navigation and state handling: `lib/features/shell/mobile_screen.dart`. Asset file integrity and design slots: `docs/mobile-asset-manifest.json`.
+All recipes: `apps/mobile/assets/design/`. Shared renderer: `lib/shared/widgets/design_view.dart`. Navigation and state handling: `lib/features/shell/mobile_screen.dart`. Asset file integrity and design slots: `docs/design/mobile/asset-manifest.json`.
 
 ## Integration gaps
 
@@ -126,7 +126,7 @@ Media selection, playback, sharing, device settings and store launching are inte
 
 ## FL-A live binding status — 11 November 2026
 
-Historical design-capture evidence above is preserved. The following table records current account/settings/system binding, not production or device acceptance. Gap-first inspection and contracts: [FL-A acceptance](engineering/FL-A_account_settings_acceptance.md).
+Historical design-capture evidence above is preserved. The following table records current account/settings/system binding, not production or device acceptance. Gap-first inspection and contracts: [FL-A acceptance](../../engineering/FL-A_account_settings_acceptance.md).
 
 | Screen | Mode | Endpoint (all under `/api/v1`) | Result |
 |---|---|---|---|
@@ -180,7 +180,7 @@ Historical design-capture evidence above is preserved. The following table recor
 
 ## FL-B discovery/playback binding — 11 November 2026
 
-Historical capture evidence is preserved. Current live/native states and endpoint boundaries: [FL-B acceptance](engineering/FL-B_discovery_playback_acceptance.md).
+Historical capture evidence is preserved. Current live/native states and endpoint boundaries: [FL-B acceptance](../../engineering/FL-B_discovery_playback_acceptance.md).
 
 | Screen | Mode | Endpoint/native condition | Result |
 |---|---|---|---|
@@ -206,7 +206,7 @@ Historical capture evidence is preserved. Current live/native states and endpoin
 
 ## FL-C upload binding status — 13 November 2026
 
-Current binding of the creator upload journey, not production or device acceptance. Contracts, tests and mock classification: [FL-C upload acceptance](engineering/FL-C_creator_upload_acceptance.md). All routes need `KOLOVIBE_API_URL`.
+Current binding of the creator upload journey, not production or device acceptance. Contracts, tests and mock classification: [FL-C upload acceptance](../../engineering/FL-C_creator_upload_acceptance.md). All routes need `KOLOVIBE_API_URL`.
 
 | Screen | Mode | Endpoint (all under `/api/v1`) | Result |
 |---|---|---|---|
@@ -222,7 +222,7 @@ Current binding of the creator upload journey, not production or device acceptan
 
 ## FL-C creator identity binding status — 14 November 2026
 
-Journey 1 of the remaining Creator Studio work. Full matrix, tests and decisions: [FL-C Creator Studio gap matrix](engineering/FL-C_creator_studio_gap_matrix.md). All routes need `KOLOVIBE_API_URL`.
+Journey 1 of the remaining Creator Studio work. Full matrix, tests and decisions: [FL-C Creator Studio gap matrix](../../engineering/FL-C_creator_studio_gap_matrix.md). All routes need `KOLOVIBE_API_URL`.
 
 | Screen | Mode | Endpoint (all under `/api/v1`) | Result |
 |---|---|---|---|
@@ -235,7 +235,7 @@ Journey 1 of the remaining Creator Studio work. Full matrix, tests and decisions
 
 ## Mobile design audit and Home rebuild — 19 November 2026
 
-Scope: every `live_*` screen and the shared state views, compared with the approved exports in `docs/designed/`. Home (M-017) was rebuilt first. This is a visual and layout audit from widget-test renders. **It is not device acceptance**; the physical iPhone run is `docs/engineering/iphone_e2e_checklist.md` (separate branch) and has not been executed.
+Scope: every `live_*` screen and the shared state views, compared with the approved exports in `docs/design/mobile/figma-exports/`. Home (M-017) was rebuilt first. This is a visual and layout audit from widget-test renders. **It is not device acceptance**; the physical iPhone run is `docs/engineering/iphone_e2e_checklist.md` (separate branch) and has not been executed.
 
 **Method.** `apps/mobile/test/design_audit_test.dart` renders each screen with scripted repositories (no network) at 390 × 844 (status bar 47, home indicator 34) and at 375 × 667 (iPhone SE class, status bar 20, no indicator), each at 1× and 2× text, and fails on any layout exception. With `AUDIT_DIR` set it also writes a picture of the export beside the render. Home is additionally rendered at 320 × 568, at 1.5×, 2× and 3× text, and with a 336 pt keyboard inset (`test/home_dashboard_test.dart`).
 
@@ -492,7 +492,7 @@ Rendering without overflow is not treated as a match. Representative pictures (e
 
 Totals: Visually matched 3, Functional but visually different 69, Not verified 36.
 
-> **Superseded on 20 November 2026 (later) by [mobile-design-parity.md](mobile-design-parity.md):** 8 visually matched, 99 functional with a specified deviation, 1 not verified, with per-screen pictures at 390 × 844 and 375 × 667 in `evidence/mobile-parity-2026-11-20/` and the decisions D-1 to D-10. The table above is kept as the earlier baseline.
+> **Superseded on 20 November 2026 (later) by [mobile-design-parity.md](parity.md):** 8 visually matched, 99 functional with a specified deviation, 1 not verified, with per-screen pictures at 390 × 844 and 375 × 667 in `evidence/mobile-parity-2026-11-20/` and the decisions D-1 to D-10. The table above is kept as the earlier baseline.
 
 Follow-up in progress (20 November 2026): M-018 and M-024 now use the Figma
 engagement rail (creator entry, server-backed like count, Share and More), a
@@ -553,7 +553,7 @@ Figma elements the current API or approved capabilities cannot support, and what
 
 These 36 screens are **not part of the 108-entry design register above**, have **no Figma frame** and are **not visually approved**. By the owner's decision (24 November 2026, Phase 6D) they were built from the design system (existing tokens, components, fonts and system states) and are checked for behaviour, layout and authorization, not for visual conformity. The original 108 remain the creator-content set; `DesignCatalog.load` still requires exactly 108 and `check_mobile_design.py` still passes with 108 entries. Business route numbers are native routes handled by `app/routes/business_routes.dart`; the bottom bar has a sixth tab, **Businesses** (M-109), which has no designed icon and uses a Material one.
 
-Full inventory, operation list, test evidence and acceptance recipes: [Phase 6D results](engineering/phase6/Phase6D_Business_Mobile_Results_2026-11-24.md). Screens: M-109 home, 110 categories, 111 results, 112 filters, 113 detail, 114 hours, 115 contact, 116 reviews, 117 explainer; 118 ask, 119 my questions, 120 conversation, 121 write review, 122 my reviews, 123 edit review, 124 withdraw review, 125 report; 126 my businesses, 127 register, 128 manage, 129 details, 130 contacts, 131 hours, 132 profile review, 133 verification, 134 listing, 135 inbox, 136 inbox conversation, 137 reviews and replies, 138 review invitations, 139 team; 140 join a team, 141 switch business, 142 access removed, 143 leave, 144 staff home.
+Full inventory, operation list, test evidence and acceptance recipes: [Phase 6D results](../../engineering/phase6/Phase6D_Business_Mobile_Results_2026-11-24.md). Screens: M-109 home, 110 categories, 111 results, 112 filters, 113 detail, 114 hours, 115 contact, 116 reviews, 117 explainer; 118 ask, 119 my questions, 120 conversation, 121 write review, 122 my reviews, 123 edit review, 124 withdraw review, 125 report; 126 my businesses, 127 register, 128 manage, 129 details, 130 contacts, 131 hours, 132 profile review, 133 verification, 134 listing, 135 inbox, 136 inbox conversation, 137 reviews and replies, 138 review invitations, 139 team; 140 join a team, 141 switch business, 142 access removed, 143 leave, 144 staff home.
 
 | Check | Result |
 | --- | --- |
@@ -563,6 +563,6 @@ Full inventory, operation list, test evidence and acceptance recipes: [Phase 6D 
 
 ## Phase 2 design review extension (27 November 2026)
 
-The statement above that Business has no Figma frame is historical as of 24 November. The canonical [Phase 2 frame register](design/PHASE-02_Figma_Frame_Register.csv) now records 145 mobile, 12 console and 3 architecture frames actually created and read back in [Figma page 70:2](https://www.figma.com/design/ANaV0jnwjZ0LEcByTc98HP/KoloVibe?node-id=70-2). They are **draft wireframes**, not approved designs or implemented screen parity. The original 108-frame catalogue and its audit remain intact. Reserved unused ids are not claimed as designed. Business M-109..144 is covered by draft frames; Events M-145..176, Advertising M-220..243 and Finance M-300..317 are proposed route allocations, not approved app route changes. FP-CM M-400..408, FP-NT M-420..425, FP-PAY M-440..453 and FP-GA M-460..465 follow the approved requirements; M-449 is explicitly unavailable under PAY-D2.
+The statement above that Business has no Figma frame is historical as of 24 November. The canonical [Phase 2 frame register](../PHASE-02_Figma_Frame_Register.csv) now records 145 mobile, 12 console and 3 architecture frames actually created and read back in [Figma page 70:2](https://www.figma.com/design/ANaV0jnwjZ0LEcByTc98HP/KoloVibe?node-id=70-2). They are **draft wireframes**, not approved designs or implemented screen parity. The original 108-frame catalogue and its audit remain intact. Reserved unused ids are not claimed as designed. Business M-109..144 is covered by draft frames; Events M-145..176, Advertising M-220..243 and Finance M-300..317 are proposed route allocations, not approved app route changes. FP-CM M-400..408, FP-NT M-420..425, FP-PAY M-440..453 and FP-GA M-460..465 follow the approved requirements; M-449 is explicitly unavailable under PAY-D2.
 
-[Read-back evidence](evidence/phase2-2026-11-27/figma-readback.json) reports native editable nodes, source fonts and direct-child bounds. Representative compositions were visually checked. This does not prove every screen/state, small-device layout, large text, accessibility, interactions or owner approval. Remaining design work: resource-specific forms/controls for all domains, all reachable loading/empty/error/denied/conflict/expired states, actual UMP/provider-sheet integration boundaries, six-tab Business navigation parity, responsive console workflows, and dated owner visual approval on #306. No design completion is claimed.
+[Read-back evidence](../../evidence/phase2-2026-11-27/figma-readback.json) reports native editable nodes, source fonts and direct-child bounds. Representative compositions were visually checked. This does not prove every screen/state, small-device layout, large text, accessibility, interactions or owner approval. Remaining design work: resource-specific forms/controls for all domains, all reachable loading/empty/error/denied/conflict/expired states, actual UMP/provider-sheet integration boundaries, six-tab Business navigation parity, responsive console workflows, and dated owner visual approval on #306. No design completion is claimed.

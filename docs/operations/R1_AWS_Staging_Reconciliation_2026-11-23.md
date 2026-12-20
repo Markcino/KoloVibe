@@ -2,14 +2,14 @@
 
 **Current operator-observed deployed release: v0.357.1. AWS staging: deployment PASS; administrator/moderator UAT PASS (owner-reported); full R1 acceptance OPEN; production NO-GO.**
 
-**Record type:** dated implementation and evidence reconciliation, not a new design approval, security certification, migration authorization, or production go-live decision. This document supersedes the *current-status assertions* in the [17 November staging snapshot](R1_AWS_Staging_Reconciliation_2026-11-17.md), the [R1 application tracker](../engineering/R1_Application_Tracker.md) before this update, and earlier deployment plans. Preserve those records as historical evidence.
+**Record type:** dated implementation and evidence reconciliation, not a new design approval, security certification, migration authorization, or production go-live decision. This document supersedes the *current-status assertions* in the [17 November staging snapshot](R1_AWS_Staging_Reconciliation_2026-11-17.md), the R1 application tracker (removed 20 December 2026; in Git history at `b8d2fd9`) before this update, and earlier deployment plans. Preserve those records as historical evidence.
 
 ## Scope, approval, and stage boundaries
 
 - R1 owner approval dated 10 November selects **Option 3: eight backend services, R1 API contracts, deployment verification, and documented acceptance evidence**, inside approved MVP scope. This is an execution target, **not** blanket implementation or acceptance sign-off.
 - DEC-001 approves the MVP **scope**, not every PRD/SRS detail. DEC-003 (qualified engagement and non-cash points), DEC-004 (creator eligibility), DEC-005 (moderation), and OD-07 (private Cloudflare R2 + FFmpeg on-demand video through RabbitMQ/Celery) govern the related restricted-pilot work. Preserve the document-control interpretation in [the DEC-001 register](../requirements/platform_documentation_register_and_DEC001.md).
 - R1 includes accounts, creator profiles and eligibility, video upload/processing/playback, verified views/likes, non-cash points, moderation/reporting/appeals, audit and supporting safeguards. **Not in R1:** live streaming, business discovery/verification, event ticketing, and cash payouts/settlement.
-- Stage 3 was **declared complete by the owner** on 10 November; outstanding foundation controls remain open. Stages 4 and 5 proceed in parallel; Stage 6 pilot/go-live has **not** been authorized. See [go-live readiness](../planning/go_live_readiness.md).
+- Stage 3 was **declared complete by the owner** on 10 November; outstanding foundation controls remain open. Stages 4 and 5 proceed in parallel; Stage 6 pilot/go-live has **not** been authorized. See go-live readiness (removed 20 December 2026; in Git history at `b8d2fd9`).
 
 ## AWS staging deployment — verified boundary
 

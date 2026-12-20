@@ -171,7 +171,7 @@ No new SLOs are approved. Proposed engineering expectations: public endpoints ar
 
 ## 7. Assumptions and constraints
 
-- R1 pilot acceptance, PostgreSQL role-ownership remediation and production approval are open ([go-live readiness](../planning/go_live_readiness.md)). Production is NO-GO.
+- R1 pilot acceptance, PostgreSQL role-ownership remediation and production approval are open (go-live readiness (removed 20 December 2026; in Git history at `b8d2fd9`)). Production is NO-GO.
 - The single developer and the existing AWS two-VM topology are fixed constraints.
 - The design assumes the Liberia time zone `Africa/Monrovia` (UTC+0, no daylight saving) as a default value only; the field is per business.
 - No legal conclusions are drawn (DR-BZ-23).

@@ -4,7 +4,7 @@ These are product directions the owner approved for R1. The approved Figma page 
 unchanged; each adaptation is a frame on the page **R1 adaptations (pending owner review)** in the same file
 ([ANaV0jnwjZ0LEcByTc98HP](https://www.figma.com/design/ANaV0jnwjZ0LEcByTc98HP/KoloVibe?node-id=60-2)), with a change-record frame
 that repeats this table. Code, tests and parity evidence are linked by screen ID in
-[`mobile-design-parity.md`](mobile-design-parity.md). Tracking issue: #100.
+[`mobile-design-parity.md`](parity.md). Tracking issue: #100.
 
 | ID | Screen | Approved adaptation | Figma frame | Code |
 | --- | --- | --- | --- | --- |

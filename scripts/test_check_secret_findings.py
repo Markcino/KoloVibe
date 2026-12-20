@@ -33,11 +33,11 @@ class SecretFindingChecks(unittest.TestCase):
         )
 
     def test_asset_checksum_allowed(self):
-        self.check("docs/mobile-asset-manifest.json", '    "sha256": "' + "f" * 64 + '",')
+        self.check("docs/design/mobile/asset-manifest.json", '    "sha256": "' + "f" * 64 + '",')
 
     def test_actual_secret_on_allowlisted_path_fails(self):
         with self.assertRaises(SystemExit) as context:
-            self.check("docs/mobile-asset-manifest.json", '    "api_token": "' + "f" * 64 + '",')
+            self.check("docs/design/mobile/asset-manifest.json", '    "api_token": "' + "f" * 64 + '",')
         self.assertEqual(context.exception.code, 1)
 
     def test_secret_keyword_in_mobile_test_still_fails(self):

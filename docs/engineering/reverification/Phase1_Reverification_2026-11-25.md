@@ -103,7 +103,7 @@ Status words follow the permanent directive. "Ready for comprehensive testing" m
 
 **Totals.** 144 screen ids. 28 fall back to a static recipe; of those, 25 are legitimately static or are states rendered inside a live flow, and **3 (M-050, M-051, M-052) plus M-045 are real gaps**. No fixture or simulated data is wired into the live composition (`AppDependencies.live` uses only HTTP repositories; `ServiceRepositories` slots not yet used are `UnavailableServices`, which report unavailable rather than fake success).
 
-**Design parity.** `docs/mobile-design-coverage.md` still lists most of the 108 designed screens as "Deviation (not audited)" or "Not verified" against Figma (#100). This is visual parity, not missing behaviour.
+**Design parity.** `docs/design/mobile/coverage.md` still lists most of the 108 designed screens as "Deviation (not audited)" or "Not verified" against Figma (#100). This is visual parity, not missing behaviour.
 
 ## 4. Dashboard route audit (`apps/web_django/web/urls.py`)
 
@@ -182,7 +182,7 @@ Re-checked on this commit; none has new evidence since the Phase 12 report.
 | ADR-017 / INF-09 observability | C4 | DOC-209 |
 | ADR-011, 012, 014, 015, 018, 021, 022; INF-01–14 | production architecture | DOC-209 (26 open or proposed) |
 | P6B-04, DR-BZ-25, 27, 28, 33 | Business sensitive actions, visuals | `docs/architecture/business/BIZ-Owner_Decisions_Required_PHASE6A.md` |
-| D-9 public play counts; profile photos | discovery polish | `docs/mobile-design-coverage.md` |
+| D-9 public play counts; profile photos | discovery polish | `docs/design/mobile/coverage.md` |
 | Phase 7A, 8A, 9A owner decisions | Events, Advertising, Finance | `docs/architecture/{events,advertising,finance}/` |
 | Pilot plan DOC-018, go/no-go | Stage 6 | #163, #168 |
 

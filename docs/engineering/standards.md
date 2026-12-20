@@ -42,7 +42,7 @@ required pull requests, documented owner self-review, administrator
 enforcement, resolved conversations and strict/up-to-date CI. For the
 sole-developer workflow, require zero approving reviews and disable mandatory
 code-owner, latest-push, and unattributed-change extra approvals. Require exactly the 16 pull-request
-contexts listed in the [canonical ruleset payload](../.github/branch-protection/main.json):
+contexts listed in the [canonical ruleset payload](../../.github/branch-protection/main.json):
 Django services, Flutter, security/SBOM, osv-scan, disposable RabbitMQ broker,
 shared/media/web image build and scans, and all eight service image scans.
 Keep bypass actors empty and preserve deletion/non-fast-forward protections.
@@ -50,4 +50,4 @@ The JSON is policy-as-code, not proof of effective server-side enforcement;
 verify the active ruleset and branch-rule readback as documented in
 [FND-01](FND-01_repository_governance.md).
 
-Follow [FND-01 governance provenance](engineering/FND-01_repository_governance.md). FND-01 is owner-declared complete on 1 November 2026; that declaration is distinct from independently verified effective settings. Appointing another developer or reviewer is not required for this development workflow. No new independent branch-protection claim is made by the declaration.
+Follow [FND-01 governance provenance](FND-01_repository_governance.md). FND-01 is owner-declared complete on 1 November 2026; that declaration is distinct from independently verified effective settings. Appointing another developer or reviewer is not required for this development workflow. No new independent branch-protection claim is made by the declaration.

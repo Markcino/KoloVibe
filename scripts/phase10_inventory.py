@@ -84,7 +84,7 @@ def migrations():
 
 
 def screens():
-    coverage = (ROOT / "docs/mobile-design-coverage.md").read_text()
+    coverage = (ROOT / "docs/design/mobile/coverage.md").read_text()
     designed = {}
     for line in coverage.splitlines():
         match = re.match(r"\|\s*M-(\d{3}) · ([^|]+?)\s*\|.*?\|\s*`([a-z_]+\.json)`\s*\|\s*([^|]*?)\s*\|", line)
@@ -125,7 +125,7 @@ def screens():
     files = len(list((ROOT / "apps/mobile/lib").rglob("*.dart")))
     text = [
         "# Mobile screen inventory (generated)", "",
-        f"Sources: `docs/mobile-design-coverage.md` ({len(designed)} original designed routes) and the domain registries "
+        f"Sources: `docs/design/mobile/coverage.md` ({len(designed)} original designed routes) and the domain registries "
         f"imported by `apps/mobile/lib/app/screen_route.dart`. **{len(declared)} distinct route identifiers recorded**; "
         f"{files} Dart source files; {tests} test files. A route declaration is not evidence of implementation or acceptance: "
         "routes may be aliases, empty/error states or unavailable notices, and domain features remain capability-gated. "

@@ -79,7 +79,8 @@ payout
 
 Implementation and verification
    Define Django custom user and RoleAssignment with explicit scope, validity and actor of grant.
-   Use DRF permission classes plus object-level permission checks and scoped querysets.
+   Use the shared Django (no DRF) authorization helpers plus object-level permission checks and
+    scoped querysets in the owning service.
    Use audit middleware and domain-level events for sensitive changes; never log tokens or
     unnecessary PII.
    Test each action as every role, including cross-user resource IDs, role revocation, disabled

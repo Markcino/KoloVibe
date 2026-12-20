@@ -17,7 +17,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | --- | --- |
 | Status | Draft. Not approved, not legal advice. **Ticket sales are not available.** Events runs behind closed capability flags. Ticket payments use the Finance sandbox simulator only (`services/finance/service/payments.py`). Ticket sales stay disabled until EA-01 and EA-06 (DEC-P2-26) |
 | Qualified reviewer required | Counsel; independent accountant (EA-01) for commission, settlement and tax |
-| Repository sources | [Decision H](../planning/Owner_Decisions_A-J_2026-11-25.md); [DEC-P2-11, DEC-P2-23, DEC-P2-24 (O-E02), DEC-P2-26](../governance/Owner_Decisions_Phase2_2026-11-30.md); [EVT requirements](../requirements/EVT-Requirements_PRD_SRS_PROPOSED.md) (EV-R-007, EV-R-011, EV-R-016, EV-R-047, EV-R-060 to EV-R-064, EV-R-074); provisional policy `events`; [refund policy](refund-policy.md) |
+| Repository sources | [Decision H](../governance/Owner_Decisions_A-J_2026-11-25.md); [DEC-P2-11, DEC-P2-23, DEC-P2-24 (O-E02), DEC-P2-26](../governance/Owner_Decisions_Phase2_2026-11-30.md); [EVT requirements](../requirements/EVT-Requirements_PRD_SRS_PROPOSED.md) (EV-R-007, EV-R-011, EV-R-016, EV-R-047, EV-R-060 to EV-R-064, EV-R-074); provisional policy `events`; [refund policy](refund-policy.md) |
 
 Sandbox defaults, which are not commercial terms: reservation 600 seconds; commission 500 basis points of ticket face value; organizer settlement 7 days after completion, subject to no unresolved dispute, reconciled funds and approved legal and accounting terms.
 

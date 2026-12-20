@@ -19,7 +19,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | --- | --- |
 | Status | Draft. Not approved, not legal advice. It reconciles and extends the existing [copyright policy draft](../privacy/copyright-policy-draft.md) (21 November 2026, "needs legal review"), which remains the operating description of what is built. It does not supersede that draft until counsel approves this one |
 | Qualified reviewer required | Copyright counsel for the governing law (EA-04, #165) |
-| Repository sources | [Decision E](../planning/Owner_Decisions_A-J_2026-11-25.md); owner ruling on the public web surface (same record, section 3): no public claim form, claims in Flutter, contact address published in the policy; [copyright policy draft](../privacy/copyright-policy-draft.md); `services/gateway/service/rights_holders.py`; Moderation report reason `copyright` |
+| Repository sources | [Decision E](../governance/Owner_Decisions_A-J_2026-11-25.md); owner ruling on the public web surface (same record, section 3): no public claim form, claims in Flutter, contact address published in the policy; [copyright policy draft](../privacy/copyright-policy-draft.md); `services/gateway/service/rights_holders.py`; Moderation report reason `copyright` |
 
 **What is built, per the copyright policy draft** (the in-app workflow and an operator runbook were completed in PR #430, `cceeb54`):
 

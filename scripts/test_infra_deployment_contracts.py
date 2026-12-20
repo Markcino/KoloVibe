@@ -14,8 +14,6 @@ import validate_staging_stack as validator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BROKER = ROOT / "infra/swarm/staging.yml"
-IMPLEMENTATION = ROOT / "docs/architecture/DOC-208_Oracle_VM_Implementation.mmd"
-PORTS = ROOT / "docs/architecture/DOC-208_Oracle_Network_Ports.csv"
 
 
 class InfrastructurePreflightTests(unittest.TestCase):
@@ -57,25 +55,6 @@ class InfrastructurePreflightTests(unittest.TestCase):
         for name in broker["secrets"]:
             self.assertEqual(self.stack["secrets"][name], {"external": True})
         self.assertEqual(broker["configs"][0]["target"], "/etc/rabbitmq/rabbitmq.conf")
-
-    def test_reconciled_implementation_does_not_claim_third_vm_or_redis(self):
-        diagram = IMPLEMENTATION.read_text()
-        self.assertIn("Oracle VM1 - single Swarm manager and host ingress", diagram)
-        self.assertIn("Oracle VM2 - Swarm worker", diagram)
-        self.assertIn("RabbitMQ DHI", diagram)
-        self.assertIn("cloudflared", diagram)
-        self.assertNotIn("Redis", diagram)
-        self.assertNotIn("3 Managers", diagram)
-        self.assertIn("pending", diagram.lower())
-
-    def test_network_register_distinguishes_verified_and_pending(self):
-        ports = PORTS.read_text()
-        self.assertIn("kolovibe_messaging", ports)
-        self.assertIn("2377/TCP", ports)
-        self.assertIn("7946/TCP+UDP", ports)
-        self.assertIn("ESP protocol 50", ports)
-        self.assertIn("pending", ports.lower())
-
 
 class PlacementProfileConsistencyTests(unittest.TestCase):
     """The label-based stack file, the AWS tool profile and the README must tell one story."""

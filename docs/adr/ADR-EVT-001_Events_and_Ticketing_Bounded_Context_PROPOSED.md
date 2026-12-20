@@ -23,7 +23,7 @@ Canonical API: [DOC-205](../architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml). Canoni
 
 ## Historical proposal (25 November; conflicts above are superseded)
 
-> **Update, 27 November 2026 (records correction):** the "not approved" statements below are superseded for **development scope**. Owner Decisions H (Events), I (Advertising) and J (Finance) of 25 November 2026 ([record](../planning/Owner_Decisions_A-J_2026-11-25.md)) approve these scopes for **sandbox development only**. Real payments, live payouts, live ads and production activation stay **not authorized**. Decision J and X-01 supersede any Events- or Advertising-owned monetary ledger: **Finance owns the one ledger**, and Points stays non-cash. Every policy value (rates, shares, thresholds, periods, windows, currencies) stays an unset owner decision. The original text is kept below as history.
+> **Update, 27 November 2026 (records correction):** the "not approved" statements below are superseded for **development scope**. Owner Decisions H (Events), I (Advertising) and J (Finance) of 25 November 2026 ([record](../governance/Owner_Decisions_A-J_2026-11-25.md)) approve these scopes for **sandbox development only**. Real payments, live payouts, live ads and production activation stay **not authorized**. Decision J and X-01 supersede any Events- or Advertising-owned monetary ledger: **Finance owns the one ledger**, and Points stays non-cash. Every policy value (rates, shares, thresholds, periods, windows, currencies) stays an unset owner decision. The original text is kept below as history.
 
 **Status: PROPOSED — needs owner approval. Not an approved ADR.** Phase 7A, 25 November 2026.
 
@@ -53,7 +53,7 @@ What exists and what does not (verified in the repository on 25 November 2026):
 
 ## Decision 1 — Bounded context and service boundary
 
-Create the **Events bounded context** as a new **`events` Django/DRF service** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity.
+Create the **Events bounded context** as a new **`events` Django service (no DRF)** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity.
 
 | Option | For | Against | Verdict |
 | --- | --- | --- | --- |
