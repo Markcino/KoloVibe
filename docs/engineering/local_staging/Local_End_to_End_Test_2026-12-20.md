@@ -1,8 +1,9 @@
 # Local end-to-end test after the first fixes, 20 December 2026
 
-**Status: INCOMPLETE.** The stack, suites and console parts ran. The remaining phone journeys were NOT RUN because the
-run was cut short. Engineering evidence from one laptop, not staging, capacity or production acceptance. Nothing was
-fixed or worked around in the repository. Follows the [first control test](Local_Control_Test_2026-12-20.md).
+**Status: INCOMPLETE.** The stack, suites, console and server-side journeys ran. The remaining phone journeys were NOT
+RUN because access to the mirrored phone expired. Engineering evidence from one laptop, not staging, capacity or
+production acceptance. Nothing was fixed or worked around in the repository. Follows the
+[first control test](Local_Control_Test_2026-12-20.md).
 
 Stack deployment, outage, restore, rollback and the 14 suites ran on `598c8a0d`. The phone, console and k6 parts ran on
 `dc1686b4` (PR 487), reached by a rolling update of the same stack.
@@ -55,6 +56,10 @@ Some workers were scaled to zero during the suites and the phone retest.
 | E-06 | Medium | A moderator with no assignment gets "Something went wrong" (503) on comment appeals, where Moderation answered 403 | Gateway 503, Moderation 403 on the same page |
 | E-07 | Low | Closed features (Finance grants, periods and photos) tell an administrator "Access denied ... ask an administrator" | Console, HTTP 403 |
 | E-08 | Low | Moderator authenticator set-up shows a QR code only, with no key to type | Console set-up page |
+| E-09 | Critical | Approved account deletions never finish. Identity sends erasure requests to nine services, but Business, Finance, Events and Advertising have no worker in the production stack (the known item B-3), so their exchanges do not exist. The failed message also holds back the requests behind it | `no exchange 'kolovibe.business'`; 2 of 7 unsent messages published, then no progress. The account itself is signed out and cannot sign in |
+| E-10 | High | Once a deletion is approved, the console's privacy page breaks. It knows five services and refuses rows that name nine | The approval succeeded (Gateway 200) but the console answered 503, and the other waiting request could no longer be decided |
+| E-11 | High | Sharing a video cannot be switched on: the production stack has no input for the app-link settings. Several other settings the code reads have no input either, among them minimum app versions, the privacy lifecycle and erasure retention policies, and the comment and photo policy versions (E-05) | 503 `share_unavailable`; names compared between the code and the stack |
+| E-12 | Low | Business reviewer scopes are shown as "Profilereview" and "Reviewqueue" | Console, Business access |
 
 Owner inputs still needed, not defects: posting a comment is refused until the comment policy values are set ("Comments
 are not available yet"). With throwaway values a comment was posted and listed.
@@ -72,7 +77,11 @@ are not available yet"). With throwaway values a comment was posted and listed.
 | Comment report listed | PASS; decision BLOCKED by E-05 |
 | Audit list, Points review, fraud page, sign-out | PASS |
 | Finance pages | Overview opens; journals, allocation runs and reconciliation say "Not available yet"; grants and periods closed |
-| Events and Advertising review decisions, privacy request review | NOT RUN |
+| Creator application: approve with confirmation | PASS |
+| Business: reviewer grants, profile review, verification claim and decision | PASS |
+| Privacy requests: open both, approve a deletion | **FAIL** (E-09, E-10) |
+| Privacy requests: approve a data export | BLOCKED by E-10 |
+| Events and Advertising review decisions | BLOCKED: both areas are closed by the server |
 
 ## 5. iPhone 11 Pro Max, iOS 26.5
 
@@ -83,10 +92,31 @@ are not available yet"). With throwaway values a comment was posted and listed.
 | Feed, follow, like, video details | PASS |
 | Comments open | PASS; posting refused as described in section 3 |
 | Events and Advertising | Closed, "This feature isn't available yet." Organizer, check-in and advertiser screens BLOCKED |
-| Profile edit, settings, share, report, Business, become a creator, Points screen, notifications | NOT RUN in this round: the run was cut short |
+| Profile edit, settings, share, report, Business, become a creator, Points screen, notifications | NOT RUN on the phone (server side in section 6) |
 | Creator upload and video playback | NOT RUN: no bucket or media worker |
 
-## 6. Still to do
+## 6. Server-side journeys
 
-Run the NOT RUN phone journeys above. The creator invitation, food category and business registration grant for the phone
-test account are already in place on the local stack.
+Sent straight to the Gateway, not from the phone, so they do not replace the phone results.
+
+| Journey | Result |
+| --- | --- |
+| Rename profile, save preferences, account standing | PASS |
+| Change password; reset password with the emailed code | PASS |
+| Report a video and see it in "my reports" | PASS |
+| Share a video | **FAIL** (E-11) |
+| Notifications | Closed (E-04) |
+| Become a creator: apply, approval, role change, edit profile | PASS |
+| Creator draft, library, delete draft, analytics, Points, restrictions, copyright | PASS |
+| Upload | A signed upload address is issued; the upload itself NOT RUN (no bucket) |
+| Business: register, edit, submit, verify, publish, public page | PASS |
+| Business: customer question, owner reply, customer reads it | PASS |
+| Business reviews, staff invitations, ownership transfer, closure | NOT RUN |
+| Account deletion | **FAIL** (E-09) |
+| Data export | BLOCKED by E-10 |
+| Block a person | NOT RUN: no valid account to block was used |
+
+## 7. Still to do
+
+Run the NOT RUN phone journeys in section 5. The creator invitation, food category and business registration grant for
+the phone test account are already in place on the local stack.
