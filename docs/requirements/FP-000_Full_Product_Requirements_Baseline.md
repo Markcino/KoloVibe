@@ -4,7 +4,7 @@
 
 **Status: ACTIVE INDEX, established in Phase 1 on 27 November 2026 at `1c706ce`.** It defines which requirement sets make up the full product and the state of approval of each. It links to the detailed requirements and does not copy them. The [full application mandate](../governance/Full_Application_Mandate_2026-11-27.md) is the authority for scope; this file is the authority for **which requirement document governs each area**.
 
-Approval of a requirement set and authorization to build or activate it are separate. Owner decisions A to J ([record](../planning/Owner_Decisions_A-J_2026-11-25.md)) approve development scope for Business, Events, Advertising and Finance. They do not approve live money movement, live advertising, provider credentials or production publication.
+Approval of a requirement set and authorization to build or activate it are separate. Owner decisions A to J ([record](../governance/Owner_Decisions_A-J_2026-11-25.md)) approve development scope for Business, Events, Advertising and Finance. They do not approve live money movement, live advertising, provider credentials or production publication.
 
 ## 1. How requirement IDs work
 
@@ -16,7 +16,7 @@ Approval of a requirement set and authorization to build or activate it are sepa
 
 | Area (mandate section 2) | Governing requirement set | Approval state | FP rows |
 | --- | --- | --- | --- |
-| Identity and account management | [PRD v0.2](platform_PRD_v0_2_scope_approved.md) PRD-F01, F02, F09; [SRS v0.2](platform_SRS_v0_2_scope_approved.md) FR-001 to FR-003, FR-017, FR-018, FR-021, FR-030; [ADR-013](../architecture/ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md); Decisions B and G | Scope approved (DEC-001); detail is draft (#133); ADR-013 approved | FP-ID-01 to FP-ID-09 |
+| Identity and account management | [PRD v0.2](platform_PRD_v0_2_scope_approved.md) PRD-F01, F02, F09; [SRS v0.2](platform_SRS_v0_2_scope_approved.md) FR-001 to FR-003, FR-017, FR-018, FR-021, FR-030; [ADR-013](../adr/ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md); Decisions B and G | Scope approved (DEC-001); detail is draft (#133); ADR-013 approved | FP-ID-01 to FP-ID-09 |
 | Creator management | PRD-F03; FR-004; DEC-004; Decision F | Scope approved; detail draft | FP-CR-01 to FP-CR-03 |
 | Video creation, upload, processing and playback | PRD-F04; FR-005 to FR-007; Decisions A and E | Scope approved; detail draft | FP-CT-01 to FP-CT-07 |
 | Content discovery and social engagement | PRD-F05; FR-008 to FR-010 | Scope approved; detail draft. Comments: in scope (GD-07), [FP-CM](FP-CM_Comments_Requirements_PROPOSED.md) approved 27 Nov | FP-EN-01 to FP-EN-05 |
@@ -31,7 +31,7 @@ Approval of a requirement set and authorization to build or activate it are sepa
 | Payment processing, reconciliation and payouts | FIN F5; EV-R E5; AD-R A7; [FP-PAY](FP-PAY_Payments_and_Payouts_Requirements_PROPOSED.md) PAY-R-001 to PAY-R-020 | Sandbox development approved; FP-PAY approved 27 Nov; provider and live activation not approved | FP-FN-05, FP-FN-06 |
 | Notifications | [FP-NT](FP-NT_Notifications_Requirements_PROPOSED.md) NT-R-001 to NT-R-016; GD-03; referenced by DR-EV-18 and DR-FIN-42 | Placement approved (GD-03); FP-NT approved 27 Nov | FP-NT-01 |
 | Privacy and legal compliance | PRD-F09; FR-017; Decision C; ADR-020; owner rulings on policy and deletion pages | Mechanism approved; retention values and legal texts open (#136, #165) | FP-PV-01 to FP-PV-05, FP-ID-06 |
-| Flutter Android and iOS applications | Standing directive; [mobile design coverage](../mobile-design-coverage.md); [FP-DST](FP-DST_Store_Distribution_Requirements_PROPOSED.md) DST-R-001 to DST-R-036 for distribution (approved 27 Nov) | 108 R1 frames approved; 160 new-area/architecture draft frames verified, detailed design and approval incomplete (#306) | FP-MB-01, FP-MB-02 |
+| Flutter Android and iOS applications | Standing directive; [mobile design coverage](../design/mobile/coverage.md); [FP-DST](FP-DST_Store_Distribution_Requirements_PROPOSED.md) DST-R-001 to DST-R-036 for distribution (approved 27 Nov) | 108 R1 frames approved; 160 new-area/architecture draft frames verified, detailed design and approval incomplete (#306) | FP-MB-01, FP-MB-02 |
 | Administrator and moderator console | FR-030; standing directive | Scope approved | FP-WB-01 |
 | Monitoring, security and disaster recovery | NFR set in SRS v0.2; Decision D; ADR-016, ADR-017, ADR-018 | Mechanism approved; values open | FP-OP-01 to FP-OP-07 |
 | Excluded | Live streaming; any public website or portal beyond the static policy, deletion and app-link resources | Excluded by the standing directive and owner rulings | FP-X-01, FP-X-02 |

@@ -23,7 +23,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | Prepared | 3 December 2026; updated 13 December 2026 for DEC-P2-27 and DEC-P2-28. `legal-research-compliance-specialist` agent, issue #165 |
 | Qualified reviewer required | Counsel qualified in the governing law, plus consumer-law review for each country where the apps are offered |
 | Text served in the app today | [`terms-2026-11-25.md`](../../services/identity/service/legal_texts/terms-2026-11-25.md), status pending, rendered by the [policies page](../../apps/policies/README.md). **This draft does not replace it.** After counsel approves a text, Identity must publish it as a new versioned document, which is a code change outside this issue, and re-acceptance runs under Decision B |
-| Approved inputs | [Decision B](../planning/Owner_Decisions_A-J_2026-11-25.md): versioned terms, mandatory acceptance, readable before registration, marketing consent kept separate. Decisions E and F. The [mandate](../governance/Full_Application_Mandate_2026-11-27.md) sections 2 and 3 |
+| Approved inputs | [Decision B](../governance/Owner_Decisions_A-J_2026-11-25.md): versioned terms, mandatory acceptance, readable before registration, marketing consent kept separate. Decisions E and F. The [mandate](../governance/Full_Application_Mandate_2026-11-27.md) sections 2 and 3 |
 
 Differences from the served text that counsel should resolve:
 

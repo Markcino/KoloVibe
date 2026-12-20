@@ -78,11 +78,11 @@ The single source of truth for where the work stands is the [phase execution tra
 
 Code changes are reviewed through pull requests and automated checks. Production environments require separately approved identity, network, database, audit, backup and deployment controls.
 
-- [Engineering standards](docs/engineering-standards.md)
-- [Architecture decisions](docs/architecture-decisions.md)
-- [Mobile design reference](docs/mobile-design.md)
-- [Mobile UI implementation and verification](docs/mobile-ui-implementation.md)
-- [108-screen design coverage](docs/mobile-design-coverage.md)
+- [Engineering standards](docs/engineering/standards.md)
+- [Architecture decisions](docs/adr/README.md)
+- [Mobile design reference](docs/design/mobile/README.md)
+- [Mobile UI implementation and verification](docs/design/mobile/ui-implementation.md)
+- [108-screen design coverage](docs/design/mobile/coverage.md)
 - [Documentation index](docs/README.md)
 - [Automated copyright and safety screening](docs/engineering/Automated_Copyright_Screening.md)
 

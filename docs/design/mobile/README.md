@@ -12,4 +12,4 @@ The application implements native presentation recipes for all 108 designs, back
 
 The product is mobile-first. Desktop/web implementation remains deferred.
 
-Implementation details: [mobile UI milestone](mobile-ui-implementation.md), [coverage register](mobile-design-coverage.md), and [asset provenance](mobile-asset-manifest.json).
+Implementation details: [mobile UI milestone](ui-implementation.md), [coverage register](coverage.md), and [asset provenance](asset-manifest.json).

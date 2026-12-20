@@ -18,7 +18,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | --- | --- |
 | Status | Draft. Not approved, not legal advice. **Monetization is not available.** The Finance allocation runs only in sandbox; payouts are not built; no provider is selected |
 | Qualified reviewer required | Counsel; independent qualified accountant (EA-01, #141) before any commercial term or live payout |
-| Repository sources | [Decision J](../planning/Owner_Decisions_A-J_2026-11-25.md); [DEC-P2-05 and DEC-P2-17 section 3](../governance/Owner_Decisions_Phase2_2026-11-30.md); [provisional policy `finance`](../architecture/PHASE-02_Provisional_Policy.yaml); [FIN accounting design](../architecture/finance/FIN-Accounting_Design_PROPOSED.md); `services/finance/service/allocation.py`; [DOC-006 points rules](../requirements/DOC-006_Engagement_Points_Rules_DRAFT.md) |
+| Repository sources | [Decision J](../governance/Owner_Decisions_A-J_2026-11-25.md); [DEC-P2-05 and DEC-P2-17 section 3](../governance/Owner_Decisions_Phase2_2026-11-30.md); [provisional policy `finance`](../architecture/PHASE-02_Provisional_Policy.yaml); [FIN accounting design](../architecture/finance/FIN-Accounting_Design_PROPOSED.md); `services/finance/service/allocation.py`; [DOC-006 points rules](../requirements/DOC-006_Engagement_Points_Rules_DRAFT.md) |
 
 ### The 40/60 split is a provisional direction only
 

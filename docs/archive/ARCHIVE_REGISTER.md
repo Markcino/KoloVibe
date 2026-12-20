@@ -23,6 +23,22 @@ Two states are used:
 | `docs/ci-security-repair-stage1a.md` | Stage 1A CI repair note | [Dependency and security checks](../engineering/dependency-and-security.md) |
 | Dated per-PR result notes: `docs/engineering/Phase1_*`, `Phase2_*`, `Phase3_*`, `Phase5_*` results of 23 November, `R1_Creator_Role_Synchronization.md`, `R1_FFmpeg_Scan_Exceptions_Retired_2026-11-27.md`; `docs/engineering/phase2/P2-01`, `P2-03`; `phase3/P3-02` to `P3-04`; `phase5/P5-01` to `P5-03`; the `phase7/P7-E*`, `phase8/AD-E*` and `phase9/P9-F0-F1`, `P9-F2a`, `P9-F4`, `P9-E5b` result notes; `docs/security/phase1/DRY-01`, `DRY-02`, `P1-01` to `P1-05`; `docs/operations/R1_AWS_Gateway_Prior_Release_v0.290.1_2026-11-21.md`, `R1_Media_Worker_Pidbox_Fix_2026-11-17.md`, `R1_Release_Reconciliation_v0_542_1_2026-11-27.md`, `R1_Staging_Runtime_Dependency_Matrix_2026-11-13.md` | Development evidence for single merged pull requests; nothing linked to them | The merged pull requests themselves; current status in the phase execution tracker and the feature traceability matrix |
 
+## Moved or merged on 20 December 2026
+
+Old paths still resolve in Git history at `b8d2fd9`. Every link in the repository was updated, except dated evidence hash lists and test-result files, which record the paths as they were.
+
+| Old path | New path |
+| --- | --- |
+| `docs/mobile-design.md` | [`docs/design/mobile/README.md`](../design/mobile/README.md) |
+| `docs/mobile-design-coverage.md`, `mobile-design-parity.md`, `mobile-design-r1-adaptations.md`, `mobile-ui-implementation.md` | `docs/design/mobile/coverage.md`, `parity.md`, `r1-adaptations.md`, `ui-implementation.md` |
+| `docs/mobile-asset-manifest.json` | `docs/design/mobile/asset-manifest.json` |
+| `docs/designed/` (108 Figma exports) | `docs/design/mobile/figma-exports/` |
+| `docs/mobile-phase4-journey-matrix.md` | Removed; superseded by the parity review |
+| `docs/architecture/ADR-003_007_*` and the four `docs/architecture/ADR-013_*` records | `docs/adr/` |
+| `docs/architecture-decisions.md` | Merged into the [ADR index](../adr/README.md) |
+| `docs/engineering-standards.md` | [`docs/engineering/standards.md`](../engineering/standards.md) |
+| `docs/planning/Owner_Decisions_A-J_2026-11-25.md` | [`docs/governance/Owner_Decisions_A-J_2026-11-25.md`](../governance/Owner_Decisions_A-J_2026-11-25.md), beside the Phase 2 decision register |
+
 ## Archived in place
 
 | Document | Kept because | Superseded by |

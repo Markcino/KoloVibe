@@ -1,7 +1,7 @@
 """Compose per-screen mobile design evidence.
 
 Each output picture has three panels, left to right: the approved Figma export
-from ``docs/designed/`` (402 x 874), the Flutter render at 390 x 844 and the
+from ``docs/design/mobile/figma-exports/`` (402 x 874), the Flutter render at 390 x 844 and the
 Flutter render at 375 x 667. Renders come from the widget-test audit
 (``apps/mobile/test/design_audit_test.dart``) written to ``<raw>/<name>.png``.
 
@@ -23,9 +23,9 @@ GAP = 12
 BACKGROUND = (136, 136, 136)
 
 
-REVISED_DIR = ROOT / "docs/designed/R1 adaptations (pending owner review)"
+REVISED_DIR = ROOT / "docs/design/mobile/figma-exports/R1 adaptations (pending owner review)"
 
-# Screens whose approved export was revised for R1 (docs/mobile-design-r1-adaptations.md). The key is the
+# Screens whose approved export was revised for R1 (docs/design/mobile/r1-adaptations.md). The key is the
 # capture tag; the revised frame replaces the approved export for that tag only, and is labelled as such.
 REVISED = {
     "M-019": "M-019 R1 latest original.png",
@@ -42,10 +42,10 @@ REVISED = {
 
 def exports():
     found = {}
-    for path in (ROOT / "docs/designed").rglob("*.png"):
+    for path in (ROOT / "docs/design/mobile/figma-exports").rglob("*.png"):
         if REVISED_DIR in path.parents:
             continue
-        match = re.search(r"M-(\d{3})", str(path.relative_to(ROOT / "docs/designed")))
+        match = re.search(r"M-(\d{3})", str(path.relative_to(ROOT / "docs/design/mobile/figma-exports")))
         if match:
             found[int(match.group(1))] = path
     return found

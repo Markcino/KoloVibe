@@ -1,7 +1,7 @@
 # VM1 host Nginx — restricted staging candidate
 
 Nginx runs outside Swarm on **VM1**, alongside the single manager, per the accepted
-[ADR-003 amendment](../../docs/architecture/ADR-003_007_Implementation_Reconciliation_2026-11-01.md).
+[ADR-003 amendment](../../docs/adr/ADR-003_007_Implementation_Reconciliation_2026-11-01.md).
 VM2 is the worker; no third dedicated ingress VM is assumed.
 
 [staging.conf.template](staging.conf.template) allows only health, the protected

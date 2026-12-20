@@ -2,7 +2,7 @@
 
 **Status: OWNER-APPROVED DESIGN ADDENDUM — 2026-11-01; executable OpenAPI/implementation and tests pending.**
 
-This owner-approved **design addendum** records required future client authentication contract changes under [ADR-013 v1.0](ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md). The canonical [DOC-205 OpenAPI](DOC-205_OpenAPI_3_1_DRAFT.yaml) retains its currently gated operation status; exact wire schemas remain to be approved through consumer review and implementation. This design approval does **not** deploy routes, change public ingress or prove identity controls.
+This owner-approved **design addendum** records required future client authentication contract changes under [ADR-013 v1.0](ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md). The canonical [DOC-205 OpenAPI](../architecture/DOC-205_OpenAPI_3_1_DRAFT.yaml) retains its currently gated operation status; exact wire schemas remain to be approved through consumer review and implementation. This design approval does **not** deploy routes, change public ingress or prove identity controls.
 
 ## 1. Existing contract: verified repository facts
 

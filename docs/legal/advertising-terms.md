@@ -17,7 +17,7 @@ DRAFT — REQUIRES QUALIFIED LEGAL REVIEW — NOT APPROVED
 | --- | --- |
 | Status | Draft. Not approved, not legal advice. **Advertising is not live.** Development and staging use AdMob official test ads only. Direct campaigns run in sandbox with no charge, payment or collection operation. The capability flags are closed |
 | Qualified reviewer required | Counsel; Apple and Google written responses (EA-05); AdMob account review (EA-09) |
-| Repository sources | [Decision I](../planning/Owner_Decisions_A-J_2026-11-25.md); [DEC-P2-10](../governance/Owner_Decisions_Phase2_2026-11-30.md); [FP-GA](../requirements/FP-GA_Google_Mobile_Ads_Requirements_PROPOSED.md) (GA-D3 no ads to minors or unknown-age accounts); [AD requirements](../requirements/AD-Requirements_PRD_SRS_PROPOSED.md); [advertising policies](../architecture/advertising/AD-Policies_PROPOSED.md); [staff-mediated invoicing candidate](../architecture/advertising/AD-Staff_Mediated_Invoicing_Candidate.md); provisional policy `advertising` |
+| Repository sources | [Decision I](../governance/Owner_Decisions_A-J_2026-11-25.md); [DEC-P2-10](../governance/Owner_Decisions_Phase2_2026-11-30.md); [FP-GA](../requirements/FP-GA_Google_Mobile_Ads_Requirements_PROPOSED.md) (GA-D3 no ads to minors or unknown-age accounts); [AD requirements](../requirements/AD-Requirements_PRD_SRS_PROPOSED.md); [advertising policies](../architecture/advertising/AD-Policies_PROPOSED.md); [staff-mediated invoicing candidate](../architecture/advertising/AD-Staff_Mediated_Invoicing_Candidate.md); provisional policy `advertising` |
 
 Approved delivery rules (DEC-P2-27 O4 to O6, provisional policy `dec_p2_27.advertising_delivery`; sandbox and test mode only):
 

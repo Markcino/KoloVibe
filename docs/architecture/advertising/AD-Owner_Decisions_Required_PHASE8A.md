@@ -4,7 +4,7 @@
 
 ## Current reconciliation — 27 November 2026
 
-This table records existing approvals, not new owner choices. [Phase 1 gate register](../../governance/phase1/PHASE-01_Governance_Gate_Register.md) and [Decisions A to J](../../planning/Owner_Decisions_A-J_2026-11-25.md) remain the approval evidence; current ADR headers and DOC-205 govern over conflicting proposals below.
+This table records existing approvals, not new owner choices. [Phase 1 gate register](../../governance/phase1/PHASE-01_Governance_Gate_Register.md) and [Decisions A to J](../../governance/Owner_Decisions_A-J_2026-11-25.md) remain the approval evidence; current ADR headers and DOC-205 govern over conflicting proposals below.
 
 | Decision | Current ruling | Remaining gate |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ This table records existing approvals, not new owner choices. [Phase 1 gate regi
 
 ## Historical proposal and still-open policy rows
 
-> **Update, 27 November 2026 (records correction):** the "not approved" statements below are superseded for **development scope**. Owner Decisions H (Events), I (Advertising) and J (Finance) of 25 November 2026 ([record](../../planning/Owner_Decisions_A-J_2026-11-25.md)) approve these scopes for **sandbox development only**. Real payments, live payouts, live ads and production activation stay **not authorized**. Decision J and X-01 supersede any Events- or Advertising-owned monetary ledger: **Finance owns the one ledger**, and Points stays non-cash. Every policy value (rates, shares, thresholds, periods, windows, currencies) stays an unset owner decision. The original text is kept below as history.
+> **Update, 27 November 2026 (records correction):** the "not approved" statements below are superseded for **development scope**. Owner Decisions H (Events), I (Advertising) and J (Finance) of 25 November 2026 ([record](../../governance/Owner_Decisions_A-J_2026-11-25.md)) approve these scopes for **sandbox development only**. Real payments, live payouts, live ads and production activation stay **not authorized**. Decision J and X-01 supersede any Events- or Advertising-owned monetary ledger: **Finance owns the one ledger**, and Points stays non-cash. Every policy value (rates, shares, thresholds, periods, windows, currencies) stays an unset owner decision. The original text is kept below as history.
 
 **Status: request for owner decisions, 25 November 2026. Every item is OPEN. Nothing here is approved.** Accountable owner: Mark Allen Gbalazeh (@Markcino). Record each answer with the Business template ([decision record template](../business/BIZ-Owner_Decision_Register_PROPOSED.md#decision-record-template-use-when-the-owner-decides)).
 

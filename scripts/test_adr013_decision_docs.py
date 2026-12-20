@@ -37,7 +37,7 @@ class IdentityDecisionConsistencyTests(unittest.TestCase):
         self.assertIn("BLOCKED", row["Current_assessment"])
 
     def test_historical_selection_points_to_approved_design(self):
-        record = (ARCH / "ADR-013_Django_Native_Identity_Selection_2026-11-01.md").read_text()
+        record = (ROOT / "docs" / "adr" / "ADR-013_Django_Native_Identity_Selection_2026-11-01.md").read_text()
         for phrase in ("Django-native", "ADR-012", "session", "MFA",
                        "refresh", "revocation", "ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md"):
             self.assertIn(phrase.lower(), record.lower())

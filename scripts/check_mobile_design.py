@@ -37,7 +37,7 @@ for screen in screens:
             images = [n for n in walk(node) if n['kind'] == 'image']
             assert images and all(n['asset'] == BRAND_MARK for n in images), screen['number']
 assert BRAND_MARK in (APP / 'lib/shared/widgets/kolo_components.dart').read_text()
-manifest = json.loads((ROOT / 'docs/mobile-asset-manifest.json').read_text())
+manifest = json.loads((ROOT / 'docs/design/mobile/asset-manifest.json').read_text())
 assert {entry['asset'] for entry in manifest} == used
 for entry in manifest:
     assert hashlib.sha256((APP / entry['asset']).read_bytes()).hexdigest() == entry['sha256']
@@ -46,8 +46,8 @@ entry = (APP / 'lib/main.dart').read_text()
 assert 'demo/' not in entry and 'main_demo' not in entry
 assert not (APP / 'lib/main_demo.dart').exists()
 assert not (APP / 'lib/demo/demo_repository.dart').exists()
-exports = {int(str(path.relative_to(ROOT / 'docs/designed')).split('M-')[1][:3])
-           for path in (ROOT / 'docs/designed').rglob('*.png')}
+exports = {int(str(path.relative_to(ROOT / 'docs/design/mobile/figma-exports')).split('M-')[1][:3])
+           for path in (ROOT / 'docs/design/mobile/figma-exports').rglob('*.png')}
 assert exports == set(range(1, 109)), 'Local screenshot archive incomplete'
 print(f'Mobile design integrity OK: {len(screens)} entries, {len(used)} local assets, valid routes and source slots')
 

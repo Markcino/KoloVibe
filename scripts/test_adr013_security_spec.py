@@ -7,7 +7,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCH = ROOT / "docs" / "architecture"
-SPEC = ARCH / "ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md"
+SPEC = ROOT / "docs" / "adr" / "ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md"
 API = ARCH / "DOC-205_OpenAPI_3_1_DRAFT.yaml"
 
 

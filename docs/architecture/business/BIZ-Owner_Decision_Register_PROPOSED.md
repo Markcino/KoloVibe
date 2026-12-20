@@ -130,7 +130,7 @@ Legend — **Blocks**: the first slice in the [backlog](../../engineering/phase6
 - **Blocks.** S7.
 
 ### DR-BZ-21 — Where business owners work
-- **Question.** The R1 web client is an administration console with no public or non-privileged pages; the mobile app has no business screens, and the exported designs under `docs/designed` contain none (the Figma file itself was not inspected). Where do owners manage a business and where do customers browse it?
+- **Question.** The R1 web client is an administration console with no public or non-privileged pages; the mobile app has no business screens, and the exported designs under `docs/design/mobile/figma-exports` contain none (the Figma file itself was not inspected). Where do owners manage a business and where do customers browse it?
 - **Options.** (A) Mobile for customers, owner tools in mobile too. (B) Mobile for customers, a separate owner web portal. (C) Admin-assisted for the pilot.
 - **Recommendation (original).** A for customers; owner tools in mobile in the same app; the admin console gains only reviewer pages. Needs designs approved before any client work.
 - **Blocks.** S4 (client), S2 (owner client).
