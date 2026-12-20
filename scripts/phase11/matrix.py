@@ -63,9 +63,36 @@ add("T10", "T10_98", "Penetration test by an independent tester", "NOT RUN", "No
 add("T10", "T10_99", "Mobile application security review on a device (binary, storage, pinning)", "BLOCKED", NO_DEVICE)
 
 
+# Re-basing note (19 December 2026, main cea6766). The "Evidence or reason" column keeps the reason recorded on
+# 25 November. These rows can now be run internally on disposable PostgreSQL and RabbitMQ because the code exists on
+# main. Marking a row runnable changes its disposition only: every one stays NOT RUN until it is actually run.
+RUNNABLE_NOTE = ("Internally runnable on main `cea6766` (19 December 2026): the code now exists; run on disposable "
+                 "PostgreSQL and RabbitMQ in the Phase 10 matrix. Still NOT RUN")
+POSSIBLY_NOT_IMPLEMENTED = {
+    "T5_12": "only the check-in summary exists; organizer reports may be NOT IMPLEMENTED",
+    "T6_07": "no campaign results read exists; may be NOT IMPLEMENTED",
+    "T7_06": "sandbox payouts are not built (DR-FIN-18, #316); NOT IMPLEMENTED until approved",
+}
+INTERNALLY_RUNNABLE = ({f"T5_{i:02d}" for i in range(1, 15)} | {f"T6_{i:02d}" for i in range(1, 9)}
+                       | {f"T7_{i:02d}" for i in range(1, 11)} | {"T9_93", "T2_91", "T9_94"})
+REBASE_NOTE = ("**Re-basing (19 December 2026, main `cea6766`).** The totals above were regenerated from the recorded result files. "
+               "The earlier header (165 PASS, 4 FAIL) and the group 10 subtotal (26 PASS, 3 FAIL) did not match the rows. The earlier "
+               "readiness-report figure (244 rows: 162 PASS, 39 BLOCKED, 43 NOT RUN) is also superseded. No result was changed, and the "
+               "\"Evidence or reason\" column keeps what was recorded on 25 November. "
+               f"**{len(INTERNALLY_RUNNABLE)} BLOCKED or NOT RUN rows are now internally runnable**: T5_01 to T5_14, T6_01 to T6_08, "
+               "T7_01 to T7_10, T9_93, T2_91 and T9_94. Their disposition column says so. They stay **NOT RUN**; this is not a PASS. "
+               "T5_12, T6_07 and T7_06 may be NOT IMPLEMENTED. The other 41 rows still need a device, staging, R2, an external "
+               "tester, a screen-reader user or an owner decision (T3_91). T8_14 says \"none implemented\", which is now stale: push "
+               "registration exists (#429), but the row still needs a device. T10_92 stays FAIL: DEC-P2-31 accepts the FFmpeg "
+               "findings until 2027-01-01, and an acceptance is not a PASS. The current re-based matrix is a Phase 10 deliverable.")
+
+
 def disposition(row):
     """(disposition, owner) for a BLOCKED or NOT RUN row. Phase 12: nothing may stay open without both."""
     i, g = row["id"], row["group"]
+    if i in INTERNALLY_RUNNABLE:
+        extra = f"; {POSSIBLY_NOT_IMPLEMENTED[i]}" if i in POSSIBLY_NOT_IMPLEMENTED else ""
+        return RUNNABLE_NOTE + extra, "QA lead with the owning engineer"
     if g in ("T5", "T6", "T7"):
         return "Out of R1 scope: the module is a design package only. Test group stays NOT RUN until the module is approved and built", "Product owner"
     if g == "T8":
@@ -115,7 +142,7 @@ def main(results_dir, out, phase="11"):
              + ", ".join(f"{counts.get(s, 0)} {s}" for s in ("PASS", "FAIL", "BLOCKED", "NOT RUN")) + ".** "
              "Every row is PASS, FAIL, BLOCKED or NOT RUN; nothing was removed or edited after it ran. A FAIL links to a defect in the "
              f"[defect register]({register}).", "",
-             PHASE12_NOTE if p12 else phase11_note, ""]
+             PHASE12_NOTE if p12 else phase11_note, ""] + ([REBASE_NOTE, ""] if p12 else [])
     for group, title in GROUPS.items():
         subset = [r for r in rows if r["group"] == group]
         if not subset:

@@ -14,11 +14,14 @@
 | [R1 application tracker](../engineering/R1_Application_Tracker.md), [API test deployment roadmap](../engineering/API_Test_Deployment_Roadmap.md) | Feature and release history | [Feature traceability matrix](../governance/phase1/PHASE-01_Feature_Traceability_Matrix.csv) |
 | [Mobile live integration gaps](../mobile-live-integration-gaps.md) | Historical; some rows are stale (cover choice and playback are now built) | Feature traceability matrix |
 | Phase reports in `docs/engineering/phase2` to `phase12`, `reverification/`, `docs/security/phase*` | Dated evidence | Remain evidence; current status is in the matrix and the tracker |
-| [Phase 12 readiness report](../engineering/phase12/Phase12_Release_Readiness_Report.md) and [test matrix](../engineering/phase12/Phase12_Test_Matrix.md) (244 rows, 162 PASS, 0 FAIL, 39 BLOCKED, 43 NOT RUN) | Historical acceptance evidence, not current acceptance | Phase 10 comprehensive testing |
+| [Phase 12 readiness report](../engineering/phase12/Phase12_Release_Readiness_Report.md) and [test matrix](../engineering/phase12/Phase12_Test_Matrix.md) (regenerated 19 December 2026 from its recorded results: 245 rows, 168 PASS, 1 FAIL, 37 BLOCKED, 39 NOT RUN; the earlier 244/162/39/43 and 165/4/37/39 figures are superseded) | Historical acceptance evidence, not current acceptance | Phase 10 comprehensive testing |
 | Oracle deployment records (`Deployment_Verification_2026-11-03.md`, `Oracle_*`, DOC-208 Oracle files, `infra/swarm/staging.yml`) | Superseded environment | AWS as-built record and `staging-aws.yml` |
 | Staging reconciliations of 17 and 23 November | Dated evidence | 26 November staging verification (itself historical until re-verified) |
 | [`docs/history/`](../history/) | Stage 2 change records | ADR register |
 | [Web console Codex prompt](../engineering/R1_Web_Admin_Console_Codex_Prompt.md) | Historical prompt | Mandate and agent instructions |
+| [`infra/README.md`](../../infra/README.md) Oracle VM1 description (paragraphs 2 and 3) | Superseded in part on 19 December 2026; a banner points to the current sources | AWS staging (`infra/swarm/staging-aws.yml`, [AWS as-built record](../architecture/R1_AWS_Staging_As_Built_2026-11-23.md)); production candidate OVHcloud Option B (DEC-P2-20; open PR #477) |
+| "Current implementation status" snapshots at `f6a43c2` and `888f9b6` in the [phase execution tracker](../governance/PHASE_EXECUTION_TRACKER.md) | Renamed "Prior" on 19 December 2026; text unchanged | Tracker section "Current implementation status (as of `cea6766`)" |
+| Issues #152 and #169 | Closed as duplicates on 19 December 2026 | #310, #273 and #136 (privacy lifecycle, erasure, retention); #301 (phase tracking) |
 | `docs/governance/Phase_Execution_Tracker.md` (#302) | Removed in Phase 1; available in Git history at `79d69eb`. Its content was merged into `PHASE_EXECUTION_TRACKER.md` | Phase execution tracker |
 
 ## Phase 2 contract consolidation (27 November 2026)
