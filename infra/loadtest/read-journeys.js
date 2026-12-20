@@ -1,13 +1,16 @@
-// Read load: anonymous feed browsing, video detail, comments and creator search at a constant arrival rate.
+// Read load: anonymous feed browsing, video detail and creator search at a constant arrival rate, plus signed-in
+// comment reads when KOLOVIBE_LOADTEST_TOKENS_FILE names test-account tokens (comments need a signed-in account).
+// Reading comments writes nothing.
 //
 //   KOLOVIBE_LOADTEST_BASE_URL=https://<disposable host> KOLOVIBE_LOADTEST_CONFIRM_HOST=<disposable host> \
 //   KOLOVIBE_LOADTEST_ENVIRONMENT=disposable k6 run infra/loadtest/read-journeys.js
 //
 // Rates and durations are environment values with conservative defaults; record the values with the results.
-import { loadConfig, sloThresholds } from './lib/config.js';
-import { browseFeed, discoverVideos, searchCreators } from './lib/journeys.js';
+import { loadConfig, loadTokens, pick, sloThresholds } from './lib/config.js';
+import { browseFeed, discoverVideos, readComments, searchCreators } from './lib/journeys.js';
 
 const config = loadConfig();
+const tokens = loadTokens(__ENV.KOLOVIBE_LOADTEST_TOKENS_FILE);
 
 export const options = {
   scenarios: {
@@ -34,6 +37,9 @@ export function setup() {
 
 export default function (data) {
   browseFeed(config.baseUrl, data.videoIds);
+  if (tokens.length > 0) {
+    readComments(config.baseUrl, data.videoIds, pick(tokens));
+  }
   if (Math.random() < 0.2) {
     searchCreators(config.baseUrl);
   }

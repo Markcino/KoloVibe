@@ -185,6 +185,22 @@ class StackInvariants(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "capability inputs refused"):
             v.validate(v.load_stack(v.STACK, values))
 
+    def test_identity_peer_requirement_is_the_runtime_union_of_audit_and_notifications(self):
+        """D-11 regression: the validator names the very set the runtime accepts (one shared rule)."""
+        values = v.sample_inputs()
+        values.update(PROD_ACCOUNTS_ENABLED="1", PROD_PRIVILEGED_ENABLED="1",
+                      PROD_IDENTITY_CAPABILITIES="account_management,notifications")
+        document = v.load_stack(v.STACK, values)
+        peers = v.trusted_peer_requirements(document)
+        self.assertEqual(peers["identity"], ["audit", "engagement"])
+        sys.path.insert(0, str(ROOT / "services"))
+        from staging_runtime import capabilities
+
+        self.assertEqual(set(peers["identity"]), capabilities.trusted_peers(
+            "identity", frozenset({"account_management", "notifications"}), accounts=True, privileged=True))
+        values["PROD_PRIVILEGED_ENABLED"] = "0"
+        self.assertEqual(v.trusted_peer_requirements(v.load_stack(v.STACK, values))["identity"], ["engagement"])
+
     def test_gateway_answers_to_its_service_name_for_the_console(self):
         hosts = stack()["services"]["gateway"]["environment"]["KOLOVIBE_ALLOWED_HOSTS"].split(",")
         self.assertEqual(hosts, ["gateway", "SAMPLE"])  # its own name first: the loopback probe presents it (D-04)
