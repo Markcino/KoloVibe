@@ -1,6 +1,6 @@
 # Local control test of the production stack, 20 December 2026
 
-**Status:** engineering evidence from one laptop. It is **not** staging, capacity, device or production acceptance.
+**Status:** engineering evidence from one laptop. It is **not** staging, capacity or production acceptance.
 AWS and every other cloud account were untouched. No live payment, advertising or payout capability was opened.
 
 | Item | Value |
@@ -36,8 +36,10 @@ stack file cannot start as committed** (D-03, D-04, D-05). With local correction
 | Recovery after a database outage of about 4 minutes | **FAIL** (D-06) |
 | PostgreSQL crash recovery after Docker Desktop stopped | PASS, accounts and ledger rows intact |
 | k6 read and write scripts | **FAIL** thresholds; not a capacity result (section 5) |
-| iPhone: app compile for a physical device | PASS (Flutter 3.50.1; the project pins 3.47.8) |
-| iPhone: signing, install and every on-device journey | **BLOCKED**: the phone's developer connection was unavailable |
+| iPhone: build, sign, install, open | PASS on an iPhone 11 Pro Max, iOS 26.5 (Flutter 3.50.1; the project pins 3.47.8) |
+| iPhone: account, sign-in, Home, follow, like, session restore, sign-out | PASS (section 6) |
+| iPhone: comments | **FAIL** (D-07 confirmed on the device) |
+| iPhone: Events organizer, Advertising and check-in scanner screens | BLOCKED: the server keeps both areas closed in this profile |
 | Upload, transcode, playback | NOT RUN (no R2 bucket, no media-worker image) |
 | Three-member broker, R2 proxy, node placement, standby database, encrypted overlays | NOT RUN |
 | Push notifications | NOT RUN (D-11) |
@@ -61,6 +63,8 @@ stack file cannot start as committed** (D-03, D-04, D-05). With local correction
 | D-11 | High | Notifications cannot be switched on with privileged sessions: the validator asks Identity for `audit, engagement` peers, the runtime accepts neither that nor `audit` alone. Engagement also has no outbound key in the stack | Both files refused by `--check-settings` |
 | D-12 | Medium | `edge-bridge` exits while `gateway` or `web` does not resolve yet, and its five restart attempts can run out | `could not resolve address 'gateway'` |
 | D-13 | Low | The k6 read script requests comments without signing in, so that check can never pass | 401 on every comments request |
+| D-14 | Low | The app shows the server's internal text "Not enabled in restricted staging" to people on closed screens | Events and Advertising on the iPhone |
+| D-15 | Low | A wrong password shows "Your connection or sign-in service may have interrupted the request" | Sign-in on the iPhone, HTTP 401 |
 
 The staging stacks also use the `tmpfs:` key. Their live behaviour was not checked here.
 
@@ -113,8 +117,37 @@ figures say nothing about production capacity.
 | Read, 3/s, two workers | Same checks; p95 0.91 s; 99 iterations dropped |
 | Write, 1/s | Like and unlike 100%; comments 0% (D-07); watch 31%, because older seeded videos had no valid media record |
 
-## 6. Still to do
+## 6. Physical iPhone
 
-1. Fix D-01 to D-13, then repeat this test from the committed files without local corrections.
-2. Connect the iPhone, sign and install the app, and run the on-device journeys. No device result exists yet.
+iPhone 11 Pro Max, iOS 26.5, profile build, development signing, driven through iPhone Mirroring. The app came from a
+separate copy of `ef46769c` with one extra entry file that trusts the throwaway test CA; certificate and host name were
+still verified. Requests were matched against the edge log. Events, Advertising, Comments and Points flags were on.
+
+| Step | Result | Seen |
+| --- | --- | --- |
+| Open with the server unreachable (phone on mobile data) | PASS | "Service unavailable" with Try again, no crash |
+| Reach the local Gateway over Wi-Fi with verified TLS | PASS | compatibility 200 |
+| Saved session from an earlier install | PASS | refresh 401, "Session expired" |
+| Empty sign-in form | PASS | both fields flagged, no request sent |
+| Register, age and terms, marketing box off by default | PASS | 201 |
+| Enter the emailed code | PASS | verify 200, email prefilled for sign-in |
+| Wrong password | PASS | 401, field cleared; wording is D-15 |
+| Sign in, name step, Home | PASS | live feed and creators |
+| Follow, like | PASS | 200; like count 0 to 1 |
+| Video details | PASS | details and play count; no media to play |
+| Comments | **FAIL** | 503, "Creator service unavailable" (D-07) |
+| Events, Advertising | PASS (closed) | 403, "Not available"; wording is D-14 |
+| Businesses, Active sessions | PASS | empty states and the current session |
+| Force close and reopen | PASS | still signed in |
+| Sign out | PASS | 204, landing screen |
+| Password screen in the app switcher | PASS | card fully blurred |
+| Screenshot block on password screens | Not applicable | iOS offers none; the app covers the app switcher instead (Android not tested) |
+| Organizer screens, scanner camera permission, video upload and playback, push | NOT RUN | closed or no bucket |
+
+Observed once and not investigated: the keyboard's Return key did not submit the sign-in form.
+
+## 7. Still to do
+
+1. Fix the defects, then repeat this test from the committed files without local corrections.
+2. Run the organizer, advertiser and scanner screens against a development profile that opens them.
 3. Run upload, transcode and playback with a disposable bucket and the media-worker image.
