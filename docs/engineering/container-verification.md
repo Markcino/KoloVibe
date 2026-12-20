@@ -99,7 +99,7 @@ pinned at 26.2.0; packaging 25.0 satisfies the existing CycloneDX tool constrain
 
 ## Validation and remaining evidence
 
-- [Main run for `be03dbcc`](https://github.com/Markcino/KoloVibe/actions/runs/41341123921) passed and published the digest recorded in the [3 November deployment record](../operations/Deployment_Verification_2026-11-03.md#verified-source-and-image). The same digest was recorded in the [10 November AWS rollout](../operations/AWS_Staging_Deployment_Verification_2026-11-10.md).
+- [Main run for `be03dbcc`](https://github.com/Markcino/KoloVibe/actions/runs/41341123921) passed and published the digest recorded in the 3 November deployment record (removed 20 December 2026; in Git history at `b8d2fd9`). The same digest was recorded in the [10 November AWS rollout](../operations/AWS_Staging_Deployment_Verification_2026-11-10.md).
 - The [10 November main run for `b6441bd1`](https://github.com/Markcino/KoloVibe/actions/runs/42830288613) passed Flutter and Django. Dependency advisory, security/SBOM and shared-image build/scan jobs failed. The service matrix and publication were skipped. Draft [PR #29](https://github.com/Markcino/KoloVibe/pull/29) proposes a source scan ordering change and still has a failing CI run.
 
 Local shared-image and deployment validation from the implementation record:
@@ -128,7 +128,7 @@ Local shared-image and deployment validation from the implementation record:
 
 Historical consolidation evidence below predates the shared-image change:
 
-Application/build evidence remains in the [API test roadmap](API_Test_Deployment_Roadmap.md#current-continuation-evidence). For this workflow consolidation, `actionlint -shellcheck='' .github/workflows/ci_cd.yml` passed. `.venv/bin/python -m unittest -v scripts/test_ci_cd.py scripts/test_image_artifact.py scripts/test_staging_verification.py` passed 20 tests covering event filters, same-run artifact wiring, required dependencies, permissions, maintenance branch errors and existing artifact/probe rejection behavior. These are local/static checks, not remote Actions execution.
+Application/build evidence remains in the API test roadmap (removed 20 December 2026; in Git history at `b8d2fd9`). For this workflow consolidation, `actionlint -shellcheck='' .github/workflows/ci_cd.yml` passed. `.venv/bin/python -m unittest -v scripts/test_ci_cd.py scripts/test_image_artifact.py scripts/test_staging_verification.py` passed 20 tests covering event filters, same-run artifact wiring, required dependencies, permissions, maintenance branch errors and existing artifact/probe rejection behavior. These are local/static checks, not remote Actions execution.
 
 The full script suite (`.venv/bin/python -m unittest discover -s scripts -p 'test_*.py'`) passed 39 tests. Bandit enforcement on the new workflow regression tests passed with zero medium/high findings; the existing quality, image-build and lock-generation steps were checked against their previous definitions and preserved.
 

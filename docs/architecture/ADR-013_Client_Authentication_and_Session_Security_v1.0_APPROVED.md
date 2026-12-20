@@ -392,7 +392,7 @@ The attempt on an existing address is recorded as `account.registration_attempt_
 - [DOC-207 ADR Register](DOC-207_ADR_Register.csv) and [ADR-013 identity selection record](ADR-013_Django_Native_Identity_Selection_2026-11-01.md).
 - [DOC-203 STRIDE](DOC-203_STRIDE_Risk_Register.csv); [DOC-205 OpenAPI draft](DOC-205_OpenAPI_3_1_DRAFT.yaml); [DOC-206 control matrix](DOC-206_Control_Verification_Matrix.csv); [DOC-209 gate criteria](DOC-209_Gate_Criteria.csv).
 - Current implementation: [identity session code](../../services/identity/service/accounts.py), [identity models](../../services/identity/service/models.py), [Flutter secure storage](../../apps/mobile/lib/core/security/credential_store.dart), [Flutter account flow](../../apps/mobile/lib/features/account/live_account_repository.dart), and [local web client](../../apps/web_django/web/views.py).
-- [Stage 3 decisions](../engineering/Stage3_Open_Decisions.csv) and [current status](../engineering/Stage3_Current_Status.md).
+- Stage 3 decisions (removed 20 December 2026; in Git history at `b8d2fd9`) and current status (removed 20 December 2026; in Git history at `b8d2fd9`).
 
 ### External security references
 

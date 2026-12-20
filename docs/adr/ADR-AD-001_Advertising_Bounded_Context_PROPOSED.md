@@ -40,7 +40,7 @@ The owner asks for direct-sold advertising in the Flutter app (advertisers, camp
 
 ## Decision 1 — Bounded context and service boundary
 
-A new **`ads` Django/DRF service**, own schema and role, behind the Gateway with the shared HMAC service identity.
+A new **`ads` Django service (no DRF)**, own schema and role, behind the Gateway with the shared HMAC service identity.
 
 | Option | For | Against | Verdict |
 | --- | --- | --- | --- |

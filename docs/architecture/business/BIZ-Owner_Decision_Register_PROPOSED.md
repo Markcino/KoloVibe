@@ -6,7 +6,7 @@
 
 This register lists every policy the Phase 6A design deliberately does **not** decide. Each entry gives the question, why it matters, the realistic options, a recommendation (a recommendation is a proposal, not a decision) and what it blocks. Per [DOC-023](../../requirements/DOC-023_Change_Control_Proposed.md), a decision is recorded only when the owner decides against an exact document revision, with a link and actual date. Until then the status stays **Open**.
 
-IDs are `DR-BZ-nn`. After approval they should be merged into the [DOC-207 open decision log](../DOC-207_Open_Decision_Log.csv) under that log's numbering; this file does not edit the log. Related open items that already exist: [ADR-020 privacy retention and data residency](../DOC-207_ADR_Register.csv), OD-05 and OD-08 ([Stage 3 open decisions](../../engineering/Stage3_Open_Decisions.csv)), and the [DOC-004 RBAC open decisions](../../requirements/DOC-004_RBAC_Matrix_DRAFT.md).
+IDs are `DR-BZ-nn`. After approval they should be merged into the [DOC-207 open decision log](../DOC-207_Open_Decision_Log.csv) under that log's numbering; this file does not edit the log. Related open items that already exist: [ADR-020 privacy retention and data residency](../DOC-207_ADR_Register.csv), OD-05 and OD-08 (Stage 3 open decisions (removed 20 December 2026; in Git history at `b8d2fd9`)), and the [DOC-004 RBAC open decisions](../../requirements/DOC-004_RBAC_Matrix_DRAFT.md).
 
 Legend — **Blocks**: the first slice in the [backlog](../../engineering/phase6/BIZ-Implementation_Backlog_PROPOSED.md) that cannot start until the decision is made (S0 = governance, S1 = foundation, S2 = registration and profiles, S3 = verification, S4 = discovery, S5 = inquiries, S6 = reviews, S7 = images, S8 = staff and later).
 
@@ -14,7 +14,7 @@ Legend — **Blocks**: the first slice in the [backlog](../../engineering/phase6
 
 ### DR-BZ-01 — Authorize the Business module and amend DEC-001
 - **Question.** DEC-001 puts business discovery **out of Release 1**; PRD-F12 places it in R2; DOC-020 is "Deferred — no standalone specification". May the project begin Business work (design approval, then implementation) and, if so, relative to what R1 milestone?
-- **Why it matters.** AGENTS.md forbids implementing deferred features. R1 production is still NO-GO ([go-live readiness](../../planning/go_live_readiness.md)). Starting R2 code before the owner changes scope would breach the rule; starting it before R1 closes competes for the single developer.
+- **Why it matters.** AGENTS.md forbids implementing deferred features. R1 production is still NO-GO (go-live readiness (removed 20 December 2026; in Git history at `b8d2fd9`)). Starting R2 code before the owner changes scope would breach the rule; starting it before R1 closes competes for the single developer.
 - **Options.** (A) Approve the design only; implementation waits for R1 pilot go-live. (B) Approve design and allow implementation behind closed capability flags in parallel with R1 closure. (C) Reject or postpone the whole module.
 - **Recommendation.** A for implementation start, with the design approved now so that R1 choices (shared audit kinds, schema isolation, contract rules) do not paint R2 into a corner.
 - **Required record.** A change request per DOC-023 amending the DEC-001 interpretation and promoting the Business requirements (this package's [requirements document](../../requirements/DOC-020_Business_Requirements_and_Scope_PROPOSED.md)) from *Proposed* to *Approved*; PRD/SRS detail approval is still the open #133 item.

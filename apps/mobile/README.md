@@ -43,7 +43,7 @@ flutter pub get --enforce-lockfile
 flutter run --release -d <device-id> --dart-define=KOLOVIBE_API_URL=https://mobile-api.cabetechs.shop/api/v1
 ```
 
-Sign in with a verified staging tester account, force-close without signing out, then relaunch from the app icon. Expect Home and the same account in Profile without entering credentials again. Record the Git commit and device result in the [R1 tracker](../../docs/engineering/R1_Application_Tracker.md#aws-staging-acceptance-on-10-november-2026).
+Sign in with a verified staging tester account, force-close without signing out, then relaunch from the app icon. Expect Home and the same account in Profile without entering credentials again. Record the Git commit and device result on the device UAT issue [#158](https://github.com/Markcino/KoloVibe/issues/158).
 
 ## Application structure
 
@@ -63,4 +63,4 @@ Google Mobile Ads runs in **test mode only** (FP-GA, issue #323, owner decision 
 
 See [implementation and verification](../../docs/mobile-ui-implementation.md) and [design coverage](../../docs/mobile-design-coverage.md).
 
-The live adapter serializes refresh rotation, retries expired access once, and reports unconfirmed server logout separately from local credential removal. Discovery supports cursor pagination without discarding loaded items on a failed next page. See the [API test roadmap](../../docs/engineering/API_Test_Deployment_Roadmap.md#reproducible-isolated-local-acceptance) for isolated local evidence and remaining device/deployment gates.
+The live adapter serializes refresh rotation, retries expired access once, and reports unconfirmed server logout separately from local credential removal. Discovery supports cursor pagination without discarding loaded items on a failed next page. Remaining device and deployment gates are in the [phase execution tracker](../../docs/governance/PHASE_EXECUTION_TRACKER.md).

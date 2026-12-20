@@ -144,7 +144,7 @@ approval references and captured mail; they do not approve actual infrastructure
 
 See [RabbitMQ prerequisites](../rabbitmq/README.md) for DHI entitlements, durable
 node-bound volume, TLS definitions and sizing/recovery gates, and the
-[API roadmap](../../docs/engineering/API_Test_Deployment_Roadmap.md) for
+[phase execution tracker](../../docs/governance/PHASE_EXECUTION_TRACKER.md) for
 runtime configuration, evidence and remaining backup/restore/acceptance gates.
 Production remains rejected. No stack, network, secret or database was deployed
 or changed on either VM.

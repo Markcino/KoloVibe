@@ -38,7 +38,7 @@ The earlier packages left two open questions: Phase 7 put the ledger inside Even
 
 ## Decision 1 — Bounded context and service boundary
 
-A new **`finance` Django/DRF service** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity, owning **the** ledger, revenue records, policies, allocations, holds, payouts, reconciliation, statements and financial audit.
+A new **`finance` Django service (no DRF)** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity, owning **the** ledger, revenue records, policies, allocations, holds, payouts, reconciliation, statements and financial audit.
 
 | Option | For | Against | Verdict |
 | --- | --- | --- | --- |

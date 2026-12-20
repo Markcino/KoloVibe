@@ -21,7 +21,7 @@ The Business data differs from existing data in four ways that matter for archit
 
 ## Decision 1 — Bounded context and service boundary
 
-Create the **Business bounded context** and implement it as a **new `business` Django/DRF service** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity.
+Create the **Business bounded context** and implement it as a **new `business` Django service (no DRF)** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity.
 
 **Alternatives considered**
 

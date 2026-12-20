@@ -53,7 +53,7 @@ What exists and what does not (verified in the repository on 25 November 2026):
 
 ## Decision 1 — Bounded context and service boundary
 
-Create the **Events bounded context** as a new **`events` Django/DRF service** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity.
+Create the **Events bounded context** as a new **`events` Django service (no DRF)** with its own PostgreSQL schema and role, behind the Gateway, using the shared HMAC service identity.
 
 | Option | For | Against | Verdict |
 | --- | --- | --- | --- |

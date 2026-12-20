@@ -174,7 +174,7 @@ One PR per backlog item or a tight pair (for example BZ-B-010 with BZ-B-011), ea
 
 ## 4. Release gating (unchanged by this plan)
 
-Production remains NO-GO. No Business capability is enabled on staging or production by any slice; enabling is a separate owner-approved release record that names the flags, the evidence and the open decisions resolved. The R1 gates ([go-live readiness](../../planning/go_live_readiness.md)) are not weakened.
+Production remains NO-GO. No Business capability is enabled on staging or production by any slice; enabling is a separate owner-approved release record that names the flags, the evidence and the open decisions resolved. The R1 gates (go-live readiness (removed 20 December 2026; in Git history at `b8d2fd9`)) are not weakened.
 
 ## 5. Known repository facts that affect the plan
 

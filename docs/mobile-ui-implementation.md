@@ -30,7 +30,7 @@ Native safe areas, editable text inputs, semantic controls and system back navig
 
 Follow the DOC-205 draft contract and the [approved ADR-013 design](architecture/ADR-013_Client_Authentication_and_Session_Security_v1.0_APPROVED.md). The mobile adapter reads approved-public video metadata and reviewed-active creator profiles through the gateway. Creator onboarding and profile editing, media selection/provider uploads, playback, likes/follows, points, moderation, native sharing/settings/store launching, privacy requests and backend notification delivery still need integration. The server owns points calculation and moderation decisions.
 
-See [mobile integration gaps](mobile-live-integration-gaps.md) and the [R1 tracker](engineering/R1_Application_Tracker.md#aws-staging-acceptance-on-10-november-2026) for AWS staging evidence and the pending physical iPhone retest. The intended future web host is `kolovibe.cabetechs.shop`.
+See mobile integration gaps (removed 20 December 2026; in Git history at `b8d2fd9`) and the R1 tracker (removed 20 December 2026; in Git history at `b8d2fd9`) for AWS staging evidence and the pending physical iPhone retest. The intended future web host is `kolovibe.cabetechs.shop`.
 
 Policy summaries are design-reference copy; they are not a complete approved legal policy. Business discovery, tickets, real-money rewards and payouts remain deferred under DEC-001.
 

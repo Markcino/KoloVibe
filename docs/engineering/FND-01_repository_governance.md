@@ -97,5 +97,5 @@ by effective readback.
 ## References
 
 - [GitHub REST API endpoints for rules](https://docs.github.com/en/rest/repos/rules)
-- [Stage 3 current status](Stage3_Current_Status.md)
+- Stage 3 current status (removed 20 December 2026; in Git history at `b8d2fd9`)
 - [Issue #142](https://github.com/Markcino/KoloVibe/issues/142)
