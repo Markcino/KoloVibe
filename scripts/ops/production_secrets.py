@@ -9,6 +9,10 @@ secret the stack mounts can never be forgotten and no unused secret is created. 
   broker-url   generated here: a fresh broker password inside the account's amqps:// URI
   step-up      generated here as one Ed25519 pair (SEC-02, ADR-SEC-002): Identity's private signing key file and the
                Finance trust file holding the matching public key; both or neither, like the broker set
+  event-key    generated here (D-08): one Ed25519 event signing key per broker-connected service
+               ({"key_id", "private_key"}, service/event_signing.py) and each service's event trust file
+               ({producer: {key_id: public_key}}) from THIS run's public keys and the reviewed producer table
+               (render_production_stack.event_trust); all or nothing, like the broker set
   definitions  derived here: RabbitMQ definitions with the salted hashes of the broker passwords from THIS run
   operator     one hidden line typed by the operator (database, SMTP, R2 credentials that already exist elsewhere)
   file         a file path typed by the operator (PEM certificates/keys, JSON caller/peer maps, approval records)
@@ -36,7 +40,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/ops"))
 import production_broker_definitions as broker  # noqa: E402
 
-STACKS = (ROOT / "infra/production/stack/production.yml", ROOT / "infra/production/stack/migrations.yml")
+STACKS = (ROOT / "infra/production/stack/production.yml", ROOT / "infra/production/stack/migrations.yml",
+          ROOT / "infra/production/stack/data-relay.yml")
 # Ordered (kind, pattern): the first match wins.
 KINDS = (
     ("definitions", r"prod_rmq_definitions_v1"),
@@ -44,6 +49,7 @@ KINDS = (
     ("broker-url", r"prod_[a-z]+_rabbitmq_url_v1"),
     ("fernet", r"prod_(identity_mfa_encryption|web_token)_v1"),
     ("step-up", r"prod_(identity_step_up_signing|finance_step_up_trust)_v1"),
+    ("event-key", r"prod_[a-z]+_event_(signing|trust)_v1"),
     ("random", r"prod_([a-z]+)_(django|probe)_v1"),
     ("operator", r"prod_[a-z]+_(db|db_migrator)_v1"),
     ("operator", r"prod_identity_(smtp_user|smtp_password)_v1"),
@@ -119,6 +125,39 @@ def step_up_pair(version="v1"):
             json.dumps({"identity": {key_id: _b64(public)}}, sort_keys=True))
 
 
+def event_keys(table, trust=None):
+    """{secret name: value} for every event-key secret in the table: fresh signing keys and the trust files.
+
+    A trust file names only producers whose signing key is in this same set, so a consumer never trusts a key that was
+    not created with it. Private keys never enter a trust file.
+    """
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    if trust is None:
+        import render_production_stack
+
+        trust = render_production_stack.event_trust()
+    signers = sorted(re.fullmatch(r"prod_([a-z]+)_event_signing_v1", n)[1] for n in table
+                     if re.fullmatch(r"prod_[a-z]+_event_signing_v1", n))
+    consumers = sorted(re.fullmatch(r"prod_([a-z]+)_event_trust_v1", n)[1] for n in table
+                       if re.fullmatch(r"prod_[a-z]+_event_trust_v1", n))
+    values, public = {}, {}
+    for service in signers:
+        private = Ed25519PrivateKey.generate()
+        seed = private.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                     serialization.NoEncryption())
+        key_id = f"{service}-event-v1"
+        values[f"prod_{service}_event_signing_v1"] = json.dumps({"key_id": key_id, "private_key": _b64(seed)},
+                                                                sort_keys=True)
+        public[service] = {key_id: _b64(private.public_key().public_bytes(serialization.Encoding.Raw,
+                                                                            serialization.PublicFormat.Raw))}
+    for service in consumers:
+        values[f"prod_{service}_event_trust_v1"] = json.dumps(
+            {producer: public[producer] for producer in trust.get(service, ()) if producer in public}, sort_keys=True)
+    return values
+
+
 def read_operator_line(name, prompt=getpass.getpass):
     value = prompt(f"{name} (hidden, one line): ").strip()
     if not value or "\n" in value:
@@ -144,6 +183,11 @@ def plan(docker, table):
     if missing_broker and missing_broker != broker_names:
         raise ValueError("Some broker secrets exist and some do not. Their passwords cannot be read back, so rotate "
                          "the whole broker set to a new version (v2) instead of creating a partial set.")
+    events = {name for name, kind in table.items() if kind == "event-key"}
+    missing_events = events & {name for name, _ in missing}
+    if missing_events and missing_events != events:
+        raise ValueError("Some event signing secrets exist and some do not. Private keys cannot be read back to build "
+                         "the trust files, so rotate the whole event key set to a new version (v2).")
     step_up = {name for name, kind in table.items() if kind == "step-up"}
     missing_step_up = step_up & {name for name, _ in missing}
     if missing_step_up and missing_step_up != step_up:
@@ -157,8 +201,14 @@ def create(docker, table, *, line=read_operator_line, file=read_operator_file):
     passwords = {}
     created = []
     pair = None
+    event_values = None
     for name, kind in missing:
         if kind == "definitions":
+            continue
+        if kind == "event-key":
+            event_values = event_values or event_keys(table)
+            docker.create(name, event_values[name])
+            created.append(name)
             continue
         if kind == "step-up":
             pair = pair or dict(zip((STEP_UP_SIGNING, STEP_UP_TRUST), step_up_pair()))
@@ -182,7 +232,7 @@ def create(docker, table, *, line=read_operator_line, file=read_operator_file):
             docker.create(name, json.dumps(broker.definitions(passwords), sort_keys=True))
             created.append(name)
     passwords.clear()
-    pair = None
+    pair = event_values = None
     return created
 
 

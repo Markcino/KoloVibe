@@ -160,7 +160,8 @@ class StagingManifestTests(unittest.TestCase):
         self.assertEqual(sorted(str(path.relative_to(ROOT / "infra")) for path in
                                 (ROOT / "infra").rglob("*.yml")),
                          ["observability/stack.logs.yml", "observability/stack.traces.yml", "observability/stack.yml",
-                          "production/stack/migrations.yml", "production/stack/production.yml",
+                          "production/stack/data-relay.yml", "production/stack/migrations.yml",
+                      "production/stack/production.yml",
                           "swarm/staging-aws.yml", "swarm/staging.yml", "swarm/web-aws.yml"])
         # Oracle candidate + AWS R1 workers + VM2 web; the proposed production collector stack with its two
         # off-by-default overrides (scripts/test_observability.py); the production stacks (own validator).

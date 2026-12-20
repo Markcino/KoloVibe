@@ -3,13 +3,14 @@
 # scripts/ops/production_migrate.py runs them one at a time in x-migration-order and stops at the first failure.
 # Each job connects with its service's MIGRATION login and acts as the schema owner role (D11-002). PREPARED, NOT PROVEN.
 version: '3.8'
-x-migration-order: [migrate-identity, migrate-audit, migrate-creators, migrate-content, migrate-moderation, migrate-business, migrate-engagement, migrate-points, migrate-finance, migrate-events, migrate-advertising]
+x-migration-order: [migrate-identity, migrate-audit, migrate-creators, migrate-content, migrate-moderation, migrate-business, migrate-engagement, migrate-points, migrate-finance, migrate-events, migrate-advertising, migrate-web]
 services:
   migrate-identity:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/identity/manage.py]
@@ -61,7 +62,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/audit/manage.py]
@@ -113,7 +115,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/creators/manage.py]
@@ -165,7 +168,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/content/manage.py]
@@ -217,7 +221,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/moderation/manage.py]
@@ -269,7 +274,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/business/manage.py]
@@ -321,7 +327,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/engagement/manage.py]
@@ -373,7 +380,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/points/manage.py]
@@ -425,7 +433,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/finance/manage.py]
@@ -477,7 +486,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/events/manage.py]
@@ -529,7 +539,8 @@ services:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
     read_only: true
-    tmpfs: [/tmp]
+    volumes:
+    - {type: tmpfs, target: /tmp}
     cap_drop: [ALL]
     stop_grace_period: 40s
     entrypoint: [python, /app/services/advertising/manage.py]
@@ -568,6 +579,52 @@ services:
       mode: replicated-job
       placement:
         constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${MIGRATION_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${MIGRATION_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${MIGRATION_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${MIGRATION_MEMORY_RESERVATION:?owner approved memory reservation}
+      restart_policy:
+        condition: none
+  migrate-web:
+    image: ${KOLOVIBE_WEB_IMAGE:?release manifest console digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    entrypoint: [python, /app/web/manage.py]
+    command: [migrate, --noinput]
+    networks: [data]
+    environment:
+      KOLOVIBE_ENV: production
+      KOLOVIBE_GATEWAY_URL: https://gateway:8000
+      KOLOVIBE_WEB_ALLOWED_HOSTS: ${PROD_CONSOLE_HOSTNAME:?privileged staff console hostname}
+      KOLOVIBE_WEB_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_WEB_DB_HOST: kolovibe-db
+      KOLOVIBE_WEB_DB_PORT: '5432'
+      KOLOVIBE_WEB_DB_USER: kolovibe_web_migrator
+      KOLOVIBE_WEB_SECRET_KEY_FILE: /run/secrets/web_django_key
+      KOLOVIBE_WEB_TOKEN_KEY_FILE: /run/secrets/web_token_key
+      KOLOVIBE_WEB_DB_PASSWORD_FILE: /run/secrets/web_db_password
+      KOLOVIBE_WEB_DB_CA_FILE: /run/secrets/web_db_ca
+      KOLOVIBE_WEB_GATEWAY_CA_FILE: /run/secrets/web_gateway_ca
+      KOLOVIBE_WEB_DB_MIGRATION_ROLE: kolovibe_web
+    secrets:
+    - {source: prod_web_django_v1, target: web_django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_web_token_v1, target: web_token_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_web_db_migrator_v1, target: web_db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: web_db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: web_gateway_ca, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      disable: true
+    deploy:
+      mode: replicated-job
+      placement:
+        constraints: [node.labels.kolovibe.node == m1]
       resources:
         limits:
           cpus: ${MIGRATION_CPU_LIMIT:?owner approved CPU limit}
@@ -717,4 +774,10 @@ secrets:
   prod_points_tls_cert_v1:
     external: true
   prod_points_tls_key_v1:
+    external: true
+  prod_web_db_migrator_v1:
+    external: true
+  prod_web_django_v1:
+    external: true
+  prod_web_token_v1:
     external: true

@@ -201,6 +201,13 @@ def tests():
                         with self.assertRaises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
                             cursor.execute(query, params)
 
+        def test_D_05_runtime_login_can_prove_no_migration_is_pending(self):
+            from django.db.migrations.executor import MigrationExecutor
+
+            executor = MigrationExecutor(connection)
+            executor.loader.check_consistent_history(connection)
+            self.assertEqual(executor.migration_plan(executor.loader.graph.leaf_nodes()), [])
+
         def test_runtime_grants_are_exact_for_the_current_finance_schema(self):
             update_columns = {
                 "service_period": {"state", "closed_at"},
@@ -281,13 +288,18 @@ def tests():
                             if cursor.fetchone()[0]:
                                 actual_updates.add(column)
                         self.assertEqual(actual_updates, expected_updates)
+                # D-05: readiness reads the migration history (pending migrations keep Finance unready), so the
+                # runtime may SELECT it, and only that: it can never write, rewrite or delete a history row.
                 cursor.execute(
-                    "SELECT has_table_privilege(current_user, 'django_migrations', 'SELECT') "
-                    "OR has_table_privilege(current_user, 'django_migrations', 'INSERT') "
+                    "SELECT has_table_privilege(current_user, 'django_migrations', 'SELECT'), "
+                    "has_table_privilege(current_user, 'django_migrations', 'INSERT') "
                     "OR has_table_privilege(current_user, 'django_migrations', 'UPDATE') "
-                    "OR has_table_privilege(current_user, 'django_migrations', 'DELETE')"
+                    "OR has_table_privilege(current_user, 'django_migrations', 'DELETE') "
+                    "OR has_table_privilege(current_user, 'django_migrations', 'TRUNCATE') "
+                    "OR has_table_privilege(current_user, 'django_migrations', 'TRIGGER') "
+                    "OR has_table_privilege(current_user, 'django_migrations', 'REFERENCES')"
                 )
-                self.assertFalse(cursor.fetchone()[0])
+                self.assertEqual(cursor.fetchone(), (True, False))
                 cursor.execute("SELECT c.relname, has_sequence_privilege(current_user, c.oid, 'USAGE'), "
                                "has_sequence_privilege(current_user, c.oid, 'SELECT'), "
                                "has_sequence_privilege(current_user, c.oid, 'UPDATE') "
