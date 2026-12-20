@@ -1,0 +1,99 @@
+{
+  "bindings": [],
+  "exchanges": [],
+  "parameters": [],
+  "permissions": [
+    {
+      "configure": "^kolovibe\\.content\\.media$",
+      "read": "^kolovibe\\.content\\.media$",
+      "user": "kolovibe_content",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.content\\.media|kolovibe\\.identity)$"
+    },
+    {
+      "configure": "^kolovibe\\.creators$",
+      "read": "^kolovibe\\.creators$",
+      "user": "kolovibe_creators",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.creators|kolovibe\\.identity)$"
+    },
+    {
+      "configure": "^kolovibe\\.engagement$",
+      "read": "^kolovibe\\.engagement$",
+      "user": "kolovibe_engagement",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.engagement|kolovibe\\.points|kolovibe\\.identity)$"
+    },
+    {
+      "configure": "^kolovibe\\.identity$",
+      "read": "^kolovibe\\.identity$",
+      "user": "kolovibe_identity",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.identity|kolovibe\\.engagement|kolovibe\\.creators|kolovibe\\.moderation|kolovibe\\.content\\.media|kolovibe\\.business|kolovibe\\.finance|kolovibe\\.events|kolovibe\\.advertising|kolovibe\\.points)$"
+    },
+    {
+      "configure": "^kolovibe\\.moderation$",
+      "read": "^kolovibe\\.moderation$",
+      "user": "kolovibe_moderation",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.moderation|kolovibe\\.identity)$"
+    },
+    {
+      "configure": "^kolovibe\\.points$",
+      "read": "^kolovibe\\.points$",
+      "user": "kolovibe_points",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.points|kolovibe\\.identity)$"
+    }
+  ],
+  "policies": [
+    {
+      "apply-to": "quorum_queues",
+      "definition": {
+        "delivery-limit": 10
+      },
+      "name": "kolovibe-quorum-delivery-limit",
+      "pattern": "^kolovibe\\.",
+      "priority": 0,
+      "vhost": "/kolovibe"
+    }
+  ],
+  "queues": [],
+  "rabbit_version": "reviewed-dhi-digest",
+  "topic_permissions": [],
+  "users": [
+    {
+      "name": "kolovibe_content",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_creators",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_engagement",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_identity",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_moderation",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_points",
+      "tags": []
+    }
+  ],
+  "vhosts": [
+    {
+      "metadata": {
+        "default_queue_type": "quorum",
+        "description": "KoloVibe production application vhost"
+      },
+      "name": "/kolovibe"
+    }
+  ]
+}

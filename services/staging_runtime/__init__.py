@@ -37,6 +37,58 @@ def secret(name):
     return value
 
 
+# B-1 (production infrastructure PR 477): the deployed profiles. `production` reuses every staging control below
+# (secret files, TLS PostgreSQL, TLS listener, HSTS, secure cookies, DEBUG off, exact allowed hosts, the fail-closed
+# capability policy) and adds the production-only refusals in `production_guard`. Nothing about a production
+# deployment (database, hosts, peers, keys) is written here: every value comes from the environment or a secret file.
+DEPLOYED_ENVIRONMENTS = ("staging", "production")
+PRODUCTION_SECRET_KEY_MINIMUM = 50
+# Local development flags and inline credentials that only `KOLOVIBE_ENV=local` reads. Production refuses to start
+# when any of them is present, whatever its value, so a copied development variable cannot reach a live process.
+LOCAL_ONLY_VARIABLE = re.compile(r"KOLOVIBE_LOCAL_[A-Z0-9_]+")
+INLINE_CREDENTIALS = frozenset({
+    "DJANGO_SECRET_KEY", "KOLOVIBE_RABBITMQ_URL", "KOLOVIBE_SMTP_USER", "KOLOVIBE_SMTP_PASSWORD",
+    "KOLOVIBE_CALLER_GATEWAY_KEY", "KOLOVIBE_CALLER_MODERATION_KEY", "KOLOVIBE_GATEWAY_OUTBOUND_KEY",
+    "KOLOVIBE_MODERATION_OUTBOUND_KEY",
+})
+# Money and advertising stay closed in production (mandate: no live payments, ad charging or payouts). These services
+# may carry no capability, and these settings switches must stay off; event checkout takes payment, so Events is here.
+MONEY_AND_ADVERTISING_SERVICES = ("finance", "advertising", "events")
+MONEY_AND_ADVERTISING_SWITCHES = ("LOCAL_FINANCE_ENABLED", "LOCAL_ADVERTISING_ENABLED", "LOCAL_EVENTS_ENABLED")
+
+
+def deployed(environment):
+    return environment in DEPLOYED_ENVIRONMENTS
+
+
+def django_secret_key(environment):
+    """The service's Django key, from its owner-only secret file; production needs at least 50 characters."""
+    value = secret("DJANGO_SECRET_KEY_FILE")
+    if environment == "production" and len(value) < PRODUCTION_SECRET_KEY_MINIMUM:
+        raise RuntimeError("Production requires a DJANGO_SECRET_KEY_FILE of at least 50 characters")
+    return value
+
+
+def production_guard(environ=None):
+    """Refuse local-only flags and inline credentials before any production setting is read."""
+    environ = os.environ if environ is None else environ
+    refused = sorted(name for name in environ if LOCAL_ONLY_VARIABLE.fullmatch(name) or name in INLINE_CREDENTIALS)
+    if refused:
+        raise RuntimeError("Production refuses local-only or inline-credential settings: " + ", ".join(refused))
+
+
+def production_closed(settings, caps):
+    """After the capability policy ran: no money or advertising capability or switch may be open in production."""
+    from . import capabilities as policy
+
+    if any(policy.APPLICABLE.get(name) for name in MONEY_AND_ADVERTISING_SERVICES):
+        raise RuntimeError("Production keeps money and advertising capabilities closed")
+    if settings["KOLOVIBE_SERVICE_NAME"] in MONEY_AND_ADVERTISING_SERVICES and caps:
+        raise RuntimeError("Production keeps money and advertising capabilities closed")
+    if any(settings.get(name) for name in MONEY_AND_ADVERTISING_SWITCHES):
+        raise RuntimeError("Production keeps money and advertising capabilities closed")
+
+
 AMQPS_PORTS = (None, 5671)
 
 # (settings switch, capability) per service: the same switches local development drives from its own flags.
@@ -135,6 +187,9 @@ def configure(settings):
     from urllib.parse import urlsplit
 
     service = settings["KOLOVIBE_SERVICE_NAME"]
+    production = "production" in (settings.get("ENVIRONMENT"), os.environ.get("KOLOVIBE_ENV"))
+    if production:
+        production_guard()
     if required("KOLOVIBE_SERVICE_NAME") != service:
         raise RuntimeError("Staging service identity does not match its image")
     if os.environ.get("DJANGO_DEBUG", "0") != "0":
@@ -187,6 +242,8 @@ def configure(settings):
     # never read from the environment: only the approved capability set can turn them on.
     for switch, capability in FEATURE_SWITCHES.get(service, ()):
         settings[switch] = capability in caps
+    if production:
+        production_closed(settings, caps)
     if (service in ("identity", "content", "creators") or caps and service in (
             "business", "engagement", "points", "moderation")
             ) and not callers_have_gateway:

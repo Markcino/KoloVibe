@@ -1,0 +1,374 @@
+# Source of the production recording and alert rules (Prometheus/Mimir rule format, for the Grafana Cloud
+# data-source-managed ruler). Values in << >> come from thresholds.yaml; << error_budget >> and << latency_budget >>
+# are 1 minus the SLO targets. Render with scripts/render_alert_rules.py; never load this file directly.
+#
+# Severity: `critical` pages the on-call contact; `warning` opens a ticket in working hours (see
+# docs/operations/Production_On_Call_Escalation_Template.md). Every alert names its runbook section.
+# Rules that need an owner-required value carry `requires:`; they are left out until that value is set.
+namespace: kolovibe-production
+groups:
+  - name: kolovibe-slo-recording
+    interval: 1m
+    rules:
+      - record: kolovibe:gateway_requests:rate5m
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway"}[5m]))
+      - record: kolovibe:gateway_errors:ratio_rate5m
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway",status_class="5"}[5m])) / sum(rate(kolovibe_http_requests_total{service="gateway"}[5m]))
+      - record: kolovibe:gateway_errors:ratio_rate30m
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway",status_class="5"}[30m])) / sum(rate(kolovibe_http_requests_total{service="gateway"}[30m]))
+      - record: kolovibe:gateway_errors:ratio_rate1h
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway",status_class="5"}[1h])) / sum(rate(kolovibe_http_requests_total{service="gateway"}[1h]))
+      - record: kolovibe:gateway_errors:ratio_rate2h
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway",status_class="5"}[2h])) / sum(rate(kolovibe_http_requests_total{service="gateway"}[2h]))
+      - record: kolovibe:gateway_errors:ratio_rate6h
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway",status_class="5"}[6h])) / sum(rate(kolovibe_http_requests_total{service="gateway"}[6h]))
+      - record: kolovibe:gateway_errors:ratio_rate1d
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway",status_class="5"}[1d])) / sum(rate(kolovibe_http_requests_total{service="gateway"}[1d]))
+      - record: kolovibe:gateway_errors:ratio_rate3d
+        expr: sum(rate(kolovibe_http_requests_total{service="gateway",status_class="5"}[3d])) / sum(rate(kolovibe_http_requests_total{service="gateway"}[3d]))
+      - record: kolovibe:gateway_availability:ratio_window
+        expr: 1 - (sum(increase(kolovibe_http_requests_total{service="gateway",status_class="5"}[<< slo.window_days >>d])) / sum(increase(kolovibe_http_requests_total{service="gateway"}[<< slo.window_days >>d])))
+      - record: kolovibe:gateway_slow:ratio_rate5m
+        expr: 1 - (sum(rate(kolovibe_http_request_duration_ms_bucket{service="gateway",le="<< slo.latency_threshold_ms >>"}[5m])) / sum(rate(kolovibe_http_request_duration_ms_count{service="gateway"}[5m])))
+      - record: kolovibe:gateway_slow:ratio_rate30m
+        expr: 1 - (sum(rate(kolovibe_http_request_duration_ms_bucket{service="gateway",le="<< slo.latency_threshold_ms >>"}[30m])) / sum(rate(kolovibe_http_request_duration_ms_count{service="gateway"}[30m])))
+      - record: kolovibe:gateway_slow:ratio_rate1h
+        expr: 1 - (sum(rate(kolovibe_http_request_duration_ms_bucket{service="gateway",le="<< slo.latency_threshold_ms >>"}[1h])) / sum(rate(kolovibe_http_request_duration_ms_count{service="gateway"}[1h])))
+      - record: kolovibe:gateway_slow:ratio_rate6h
+        expr: 1 - (sum(rate(kolovibe_http_request_duration_ms_bucket{service="gateway",le="<< slo.latency_threshold_ms >>"}[6h])) / sum(rate(kolovibe_http_request_duration_ms_count{service="gateway"}[6h])))
+      - record: kolovibe:service_errors:ratio_rate10m
+        expr: sum by (service) (rate(kolovibe_http_requests_total{status_class="5"}[10m])) / sum by (service) (rate(kolovibe_http_requests_total[10m]))
+      - record: kolovibe:service_latency_ms:p95_rate15m
+        expr: histogram_quantile(0.95, sum by (service, le) (rate(kolovibe_http_request_duration_ms_bucket[15m])))
+
+  - name: kolovibe-slo-alerts
+    interval: 1m
+    rules:
+      - alert: KoloVibeGatewayErrorBudgetBurn
+        expr: >-
+          (kolovibe:gateway_errors:ratio_rate1h > (<< burn_rate.page_fast >> * << error_budget >>)
+           and kolovibe:gateway_errors:ratio_rate5m > (<< burn_rate.page_fast >> * << error_budget >>))
+          or
+          (kolovibe:gateway_errors:ratio_rate6h > (<< burn_rate.page_slow >> * << error_budget >>)
+           and kolovibe:gateway_errors:ratio_rate30m > (<< burn_rate.page_slow >> * << error_budget >>))
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: Gateway 5xx responses are burning the availability error budget fast.
+          description: "5xx ratio {{ $value | humanizePercentage }} against an SLO of << slo.availability_target >>."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibegatewayerrorbudgetburn
+      - alert: KoloVibeGatewayErrorBudgetBurnSlow
+        expr: >-
+          (kolovibe:gateway_errors:ratio_rate1d > (<< burn_rate.ticket_fast >> * << error_budget >>)
+           and kolovibe:gateway_errors:ratio_rate2h > (<< burn_rate.ticket_fast >> * << error_budget >>))
+          or
+          (kolovibe:gateway_errors:ratio_rate3d > (<< burn_rate.ticket_slow >> * << error_budget >>)
+           and kolovibe:gateway_errors:ratio_rate6h > (<< burn_rate.ticket_slow >> * << error_budget >>))
+        for: 15m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: Gateway 5xx responses are steadily consuming the availability error budget.
+          description: "5xx ratio {{ $value | humanizePercentage }} against an SLO of << slo.availability_target >>."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibegatewayerrorbudgetburnslow
+      - alert: KoloVibeGatewayLatencyBudgetBurn
+        expr: >-
+          (kolovibe:gateway_slow:ratio_rate1h > (<< burn_rate.page_fast >> * << latency_budget >>)
+           and kolovibe:gateway_slow:ratio_rate5m > (<< burn_rate.page_fast >> * << latency_budget >>))
+          or
+          (kolovibe:gateway_slow:ratio_rate6h > (<< burn_rate.page_slow >> * << latency_budget >>)
+           and kolovibe:gateway_slow:ratio_rate30m > (<< burn_rate.page_slow >> * << latency_budget >>))
+        for: 5m
+        labels:
+          severity: critical
+          slo: latency
+        annotations:
+          summary: Too many Gateway requests are slower than << slo.latency_threshold_ms >> ms.
+          description: "{{ $value | humanizePercentage }} of requests are slow; the SLO allows << latency_budget >>."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibegatewaylatencybudgetburn
+      - alert: KoloVibeServiceErrorRatioHigh
+        expr: kolovibe:service_errors:ratio_rate10m > << alerts.service_error_ratio >>
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service {{ $labels.service }} returns more than << alerts.service_error_ratio >> 5xx responses."
+          description: "5xx ratio {{ $value | humanizePercentage }} over 10 minutes."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibeserviceerrorratiohigh
+      - alert: KoloVibeServiceLatencyHigh
+        expr: kolovibe:service_latency_ms:p95_rate15m > << alerts.latency_p95_ms >>
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service {{ $labels.service }} p95 latency is above << alerts.latency_p95_ms >> ms."
+          description: "p95 {{ $value }} ms over 15 minutes."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibeservicelatencyhigh
+      - alert: KoloVibeAuthRefusalSpike
+        expr: >-
+          sum(rate(kolovibe_http_requests_total{service="gateway",status_class="4"}[15m])) > 0
+          and on() (sum(rate(kolovibe_http_requests_total{service="gateway",status_class="4"}[15m]))
+          / sum(rate(kolovibe_http_requests_total{service="gateway"}[15m]))) > << alerts.auth_refusal_ratio >>
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Gateway 4xx responses (including 401 and 403) are unusually high.
+          description: "4xx ratio {{ $value | humanizePercentage }}; check for credential stuffing or a broken client release."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibeauthrefusalspike
+
+  - name: kolovibe-availability
+    interval: 1m
+    rules:
+      - alert: KoloVibeEdgeProbeFailing
+        expr: avg_over_time(probe_success{probe="edge"}[5m]) < 0.5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: The public API health check through Cloudflare is failing.
+          description: "Fewer than half of the in-cluster edge probes succeeded over 5 minutes. Grafana Synthetic Monitoring covers a whole-cluster outage."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibeedgeprobefailing
+      - alert: KoloVibeCollectorSilent
+        expr: absent_over_time(alloy_build_info{collector="cluster"}[10m])
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: The cluster collector has sent no metrics for 10 minutes.
+          description: "Either the alloy-cluster service, its node or its network path to Grafana Cloud is down. Every other alert is blind until it returns."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibecollectorsilent
+      - alert: KoloVibeNodeCollectorMissing
+        expr: count(alloy_build_info{node!=""}) < << alerts.expected_nodes >>
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Only {{ $value }} node collectors report metrics."
+          description: "A node or its collector is down."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibenodecollectormissing
+
+  - name: kolovibe-broker
+    interval: 1m
+    rules:
+      - alert: KoloVibeQueueBacklog
+        expr: sum by (queue, vhost) (rabbitmq_detailed_queue_messages_ready{queue!~".*\\.deadletter"}) > << alerts.queue_ready_messages >>
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Queue {{ $labels.queue }} holds more than << alerts.queue_ready_messages >> ready messages."
+          description: "{{ $value }} ready messages for 15 minutes."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibequeuebacklog
+      - alert: KoloVibeQueueWithoutConsumers
+        expr: >-
+          sum by (queue, vhost) (rabbitmq_detailed_queue_messages_ready{queue!~".*\\.deadletter"}) > 0
+          and sum by (queue, vhost) (rabbitmq_detailed_queue_consumers{queue!~".*\\.deadletter"}) == 0
+        for: << alerts.queue_without_consumers_minutes >>m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Queue {{ $labels.queue }} has messages and no consumer."
+          description: "The worker that consumes it is down."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibequeuewithoutconsumers
+      - alert: KoloVibeDeadLetters
+        expr: sum by (queue, vhost) (rabbitmq_detailed_queue_messages_ready{queue=~".*\\.deadletter"}) > << alerts.dead_letter_messages >>
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dead-letter queue {{ $labels.queue }} holds {{ $value }} messages."
+          description: "Each needs an operator decision under DEC-P2-21 (inspect, replay or discard by an approved plan)."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibedeadletters
+      - alert: KoloVibeBrokerResourceAlarm
+        expr: max by (broker_member) (rabbitmq_alarms_memory_used_watermark + rabbitmq_alarms_free_disk_space_watermark + rabbitmq_alarms_file_descriptor_limit) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RabbitMQ member {{ $labels.broker_member }} raised a resource alarm and is blocking publishers."
+          description: "Memory, disk or file-descriptor alarm."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibebrokerresourcealarm
+      - alert: KoloVibeBrokerMemberDown
+        expr: count(up{job=~".*rabbitmq_node.*"} == 1) < << alerts.expected_broker_members >>
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Only {{ $value }} RabbitMQ members answer the metrics scrape."
+          description: "A quorum queue tolerates one member loss of three; a second loss stops it."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibebrokermemberdown
+
+  - name: kolovibe-database
+    interval: 1m
+    rules:
+      - alert: KoloVibePostgresDown
+        expr: max by (pg_role) (pg_up) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL {{ $labels.pg_role }} does not answer the monitor role."
+          description: "Check the host and the primary/standby state before any failover (OPS-07 runbook)."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibepostgresdown
+      - alert: KoloVibeReplicationLagWarning
+        expr: max(pg_replication_lag_seconds{pg_role="standby"}) > << alerts.replication_lag_warning_seconds >>
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The PostgreSQL standby is {{ $value }} s behind."
+          description: "Warning at << alerts.replication_lag_warning_seconds >> s; the RPO target is 15 minutes."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibereplicationlagwarning
+      - alert: KoloVibeReplicationLagCritical
+        expr: max(pg_replication_lag_seconds{pg_role="standby"}) > << alerts.replication_lag_critical_seconds >>
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The PostgreSQL standby is {{ $value }} s behind."
+          description: "A failover now could lose more than << alerts.replication_lag_critical_seconds >> s of writes."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibereplicationlagcritical
+      - alert: KoloVibeWalArchiveStaleWarning
+        expr: time() - max(kolovibe_wal_archive_last_success_timestamp_seconds) > << alerts.wal_archive_age_warning_seconds >>
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No WAL segment archived off-site for {{ $value | humanizeDuration }}."
+          description: "RPO 15 minutes depends on WAL archiving."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibewalarchivestalewarning
+      - alert: KoloVibeWalArchiveStaleCritical
+        expr: (time() - max(kolovibe_wal_archive_last_success_timestamp_seconds) > << alerts.wal_archive_age_critical_seconds >>) or absent(kolovibe_wal_archive_last_success_timestamp_seconds)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: WAL archiving has stopped or was never reported.
+          description: "The RPO 15-minute target is at risk. An absent metric means the backup job is not running or not installed (OPS-08)."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibewalarchivestalecritical
+      - alert: KoloVibeBackupTooOld
+        expr: ((time() - max(kolovibe_backup_last_success_timestamp_seconds)) / 3600 > << alerts.backup_age_hours >>) or absent(kolovibe_backup_last_success_timestamp_seconds)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The last successful full backup is older than << alerts.backup_age_hours >> hours, or none was reported."
+          description: "Check the backup job and its off-site repository (OPS-08)."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibebackuptooold
+      - alert: KoloVibePostgresConnectionsHigh
+        expr: sum by (pg_role) (pg_stat_database_numbackends) / max by (pg_role) (pg_settings_max_connections) > << alerts.postgres_connections_ratio >>
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL {{ $labels.pg_role }} uses more than << alerts.postgres_connections_ratio >> of max_connections."
+          description: "Usage {{ $value | humanizePercentage }}."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibepostgresconnectionshigh
+
+  - name: kolovibe-hosts
+    interval: 1m
+    rules:
+      - alert: KoloVibeDiskSpaceLow
+        expr: min by (node, mountpoint) (node_filesystem_avail_bytes / node_filesystem_size_bytes) < << alerts.disk_free_warning_ratio >>
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.node }} has less than << alerts.disk_free_warning_ratio >> free."
+          description: "Free {{ $value | humanizePercentage }}."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibediskspacelow
+      - alert: KoloVibeDiskSpaceCritical
+        expr: min by (node, mountpoint) (node_filesystem_avail_bytes / node_filesystem_size_bytes) < << alerts.disk_free_critical_ratio >>
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.node }} is nearly full."
+          description: "Free {{ $value | humanizePercentage }}."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibediskspacecritical
+      - alert: KoloVibeDiskFillForecast
+        expr: min by (node, mountpoint) (predict_linear(node_filesystem_avail_bytes[6h], << alerts.disk_fill_forecast_hours >> * 3600)) < 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.node }} will fill within << alerts.disk_fill_forecast_hours >> hours at the current rate."
+          description: "Linear forecast over the last 6 hours."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibediskfillforecast
+      - alert: KoloVibeNodeMemoryLow
+        expr: min by (node) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < << alerts.node_memory_available_ratio >>
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.node }} has less than << alerts.node_memory_available_ratio >> memory available."
+          description: "Available {{ $value | humanizePercentage }}."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibenodememorylow
+      - alert: KoloVibeContainerOomKilled
+        expr: sum by (swarm_service) (increase(container_oom_events_total[15m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.swarm_service }} was killed for exceeding its memory limit."
+          description: "{{ $value }} OOM events in 15 minutes."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibecontaineroomkilled
+
+  - name: kolovibe-certificates
+    interval: 5m
+    rules:
+      - alert: KoloVibeCertificateExpiringSoon
+        expr: min by (probe) (probe_ssl_earliest_cert_expiry - time()) / 86400 < << alerts.cert_expiry_warning_days >>
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The {{ $labels.probe }} TLS certificate expires in {{ $value | humanize }} days."
+          description: "Renewal should have happened at 30 days left."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibecertificateexpiringsoon
+      - alert: KoloVibeCertificateExpiryCritical
+        expr: min by (probe) (probe_ssl_earliest_cert_expiry - time()) / 86400 < << alerts.cert_expiry_critical_days >>
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The {{ $labels.probe }} TLS certificate expires in {{ $value | humanize }} days."
+          description: "Re-issue now (OPS-03 certificate rotation)."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibecertificateexpirycritical
+
+  - name: kolovibe-job-signals
+    interval: 1m
+    rules:
+      - alert: KoloVibeSignalJobSilent
+        expr: sum by (signal, service) (increase(kolovibe_signal_emitted_total[30m])) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The {{ $labels.signal }} signal of {{ $labels.service }} stopped reporting."
+          description: "The job that emits it is not running (services/staging_runtime/signals.py)."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibesignaljobsilent
+      - alert: KoloVibeAuditBacklogOld
+        requires: [alerts.audit_backlog_oldest_age_seconds]
+        expr: max by (service) (kolovibe_signal_oldest_age_seconds{signal="audit_backlog"}) > << alerts.audit_backlog_oldest_age_seconds >>
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Audit evidence of {{ $labels.service }} has waited {{ $value | humanizeDuration }} for delivery."
+          description: "Owner threshold << alerts.audit_backlog_oldest_age_seconds >> s."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibeauditbacklogold
+      - alert: KoloVibeMediaStalled
+        requires: [alerts.media_stalled_uploads]
+        expr: max(kolovibe_signal_stalled{signal="media_stalled"}) > << alerts.media_stalled_uploads >>
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} media uploads are stalled in processing."
+          description: "Owner threshold << alerts.media_stalled_uploads >>."
+          runbook_url: docs/operations/Production_Incident_Response_Runbook.md#kolovibemediastalled

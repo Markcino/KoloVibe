@@ -2,6 +2,8 @@
 
 The vector is shared with services/engagement/tests/test_views_snapshots.py, which asserts the same digest from the
 producer's own function. Change both together or not at all."""
+import json
+from pathlib import Path
 from uuid import UUID
 
 from django.test import SimpleTestCase
@@ -9,9 +11,14 @@ from django.test import SimpleTestCase
 from service import inbox
 from service.snapshots import views_digest
 
-SNAPSHOT_ID, PERIOD, RULE = "5b0c3a52-3f43-4c8e-9a0e-1f2d3c4b5a69", "2026-11", "qualified_watch_v1"
-ROWS = [("00000000-0000-4000-8000-000000000002", 7), ("00000000-0000-4000-8000-000000000001", 3)]
-DIGEST = "0e5b7e6b3fec2afc12897190c3afe80c4d0bf181963c9231acceef365a58e111"
+def load_contract_vector():
+    """The shared views-snapshot vector (packages/contracts/vectors/views_snapshot_v1.json)."""
+    path = Path(__file__).resolve().parents[3] / "packages/contracts/vectors/views_snapshot_v1.json"
+    data = json.loads(path.read_text())
+    return data["snapshot_id"], data["period"], data["rule_version"], [tuple(r) for r in data["rows"]], data["sha256"]
+
+
+SNAPSHOT_ID, PERIOD, RULE, ROWS, DIGEST = load_contract_vector()
 
 
 class ViewsSnapshotContractTests(SimpleTestCase):

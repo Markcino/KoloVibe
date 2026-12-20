@@ -32,7 +32,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import authority, ledger, periods, policy
+from . import authority, ledger, periods, policy, step_up_attestation
 from .models import FinanceGrantChange, FinanceStaffAttempt, FinanceStaffIdempotency, Period
 
 logger = logging.getLogger(__name__)
@@ -112,8 +112,11 @@ def _envelope(body):
         raise Invalid
     actor = _uuid(envelope["actor_id"])
     raw = envelope["step_up"]
-    step_up = None
+    step_up = attestation = None
     if raw is not None:
+        if isinstance(raw, dict) and "attestation" in raw:
+            raw = dict(raw)
+            attestation = raw.pop("attestation")
         if (not isinstance(raw, dict) or set(raw) != PROOF or not isinstance(raw["purpose"], str)
                 or not isinstance(raw["action_digest"], str) or not DIGEST.fullmatch(raw["action_digest"])):
             raise Invalid
@@ -122,6 +125,9 @@ def _envelope(body):
         step_up = {"account_id": str(actor), "purpose": raw["purpose"],
                    "resource_id": None if raw["resource_id"] is None else str(_uuid(raw["resource_id"])),
                    "action_digest": raw["action_digest"]}
+    if step_up is not None:
+        # SEC-02 (ADR-SEC-002): Identity, not only the Gateway, must have attested this step-up, role and MFA state.
+        step_up_attestation.verify(attestation, step_up, role=envelope["role"], mfa_verified=envelope["mfa_verified"])
     proof = authority.StaffProof(actor, envelope["role"], envelope["mfa_verified"], step_up)
     return proof, envelope
 
@@ -249,6 +255,8 @@ def dispatch(request, operation):
         data = envelope["data"]
         if set(data) - fields or (write and set(data) != fields):
             raise Invalid
+    except step_up_attestation.Unattested:
+        return _error(403, "step_up_required")
     except (Invalid, ValueError, TypeError, UnicodeError):
         return _error(400, "invalid_request")
     # DOC-205: an MFA administrator with a verified email. authority.py re-checks the role and MFA on every call.

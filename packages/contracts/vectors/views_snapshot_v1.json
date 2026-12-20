@@ -1,0 +1,8 @@
+{
+  "description": "Cross-service contract vector for the monthly views snapshot (Engagement producer, Finance consumer). Change both services together or not at all.",
+  "snapshot_id": "5b0c3a52-3f43-4c8e-9a0e-1f2d3c4b5a69",
+  "period": "2026-11",
+  "rule_version": "qualified_watch_v1",
+  "rows": [["00000000-0000-4000-8000-000000000002", 7], ["00000000-0000-4000-8000-000000000001", 3]],
+  "sha256": "0e5b7e6b3fec2afc12897190c3afe80c4d0bf181963c9231acceef365a58e111"
+}

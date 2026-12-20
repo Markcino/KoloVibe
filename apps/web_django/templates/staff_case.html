@@ -1,0 +1,19 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="detail-header"><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1></div>
+<a class="button button-outline" href="{% url queue_url %}"><span class="icon-flip">{% include 'icon.html' with name='arrow' %}</span>Back to queue</a></div>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<section class="panel" aria-labelledby="item-title"><div class="section-heading"><div><p class="eyebrow">Item</p><h2 id="item-title">{{ spec.noun|capfirst }}</h2></div><span class="status-chip">Read audited</span></div>
+<dl>{% for label, value, kind in rows %}<dt>{{ label }}</dt><dd>{% include 'staff_value.html' %}</dd>{% endfor %}</dl>
+{% if links %}<p>{% for url, label in links %}<a class="button button-outline" href="{{ url }}">{{ label }}</a> {% endfor %}</p>{% endif %}</section>
+{% for entry in offered %}<section class="panel" aria-labelledby="op-{{ entry.op }}"><h2 id="op-{{ entry.op }}">{{ entry.label }}</h2>
+<p class="supporting-text">{{ entry.help }}</p>
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="intent" value="{{ entry.intent }}"><input type="hidden" name="op" value="{{ entry.op }}">
+{% if entry.kind != 'claim' %}<label>Outcome<select name="outcome" required>{% for outcome in entry.outcomes %}<option value="{{ outcome }}">{{ outcome|human_label }}</option>{% endfor %}</select></label>
+{% if entry.reason %}<label>Reason code<input name="reason_code" maxlength="80" required spellcheck="false" pattern="[a-z][a-z0-9_]{0,79}" aria-describedby="reason-help-{{ entry.op }}"></label><p class="supporting-text" id="reason-help-{{ entry.op }}">{{ reason_help }}</p>{% endif %}
+{% if entry.policy %}<label>Policy version you are citing<input name="policy_version" maxlength="80" required spellcheck="false" pattern="[a-z][a-z0-9_]{0,79}"></label>{% endif %}{% endif %}
+<p><button type="submit">{% if entry.kind == 'claim' and not entry.step_up %}{{ entry.label }}{% else %}Continue{% endif %}</button></p></form></section>
+{% empty %}<section class="panel"><h2>No action available</h2><p class="supporting-text">Its current state offers you nothing to do here. The owning service decides again on every action.</p></section>{% endfor %}
+{% endblock %}

@@ -1,0 +1,30 @@
+#cloud-config
+# First-boot baseline for each KoloVibe production VPS (OVHcloud Option B, DEC-P2-20). PREPARED, NOT PROVEN.
+# Paste the RENDERED file (scripts/ops/render_production_templates.py) into the provider's user-data field when the
+# owner orders the servers. It only creates the first named operator and installs the baseline packages; all real
+# configuration is done afterwards by the idempotent steps 10-60 in this directory, run --check first, then --apply.
+# It carries no secret: the operator key is a PUBLIC key.
+hostname: ${NODE_HOSTNAME}
+preserve_hostname: false
+ssh_pwauth: false
+disable_root: true
+users:
+  - name: ${FIRST_OPERATOR_ACCOUNT}
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${FIRST_OPERATOR_SSH_PUBLIC_KEY}
+package_update: true
+package_upgrade: true
+packages: [nftables, unattended-upgrades, auditd, apparmor, apparmor-utils, chrony, python3, python3-yaml, git, curl, gnupg]
+write_files:
+  - path: /etc/ssh/sshd_config.d/05-cloud-init-kolovibe.conf
+    permissions: "0600"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+runcmd:
+  - [systemctl, reload, ssh]
+  - [install, -d, -m, "0700", /etc/kolovibe]

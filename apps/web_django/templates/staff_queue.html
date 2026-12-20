@@ -1,0 +1,16 @@
+{% extends 'base_admin.html' %}{% load admin_display %}
+{% block title %}{{ title }} · KoloVibe{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="supporting-text">{{ summary }}</p></div>
+<a class="button button-outline" href="{% url hub %}">All pages</a></div>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if spec.assignment %}<nav class="status-actions" aria-label="Queue filter"><a class="button {% if not assignment %}button-tonal{% else %}button-outline{% endif %}" href="{% url queue_url %}">All</a><a class="button {% if assignment == 'unclaimed' %}button-tonal{% else %}button-outline{% endif %}" href="{% url queue_url %}?assignment=unclaimed">Unclaimed</a><a class="button {% if assignment == 'me' %}button-tonal{% else %}button-outline{% endif %}" href="{% url queue_url %}?assignment=me">Claimed by you</a></nav>{% endif %}
+<form method="get" class="inline-form" role="search" aria-label="Open by ID"><label>Open by ID<input name="find" maxlength="36" spellcheck="false" required></label><button type="submit">Open</button></form>
+<div class="table-scroll" role="region" aria-label="{{ title }} queue" tabindex="0">
+<table><caption>{{ title }}</caption>
+<thead><tr>{% for heading in headings %}<th scope="col">{{ heading }}</th>{% endfor %}<th scope="col">Review</th></tr></thead>
+<tbody>{% for row in rows %}<tr>{% for heading, value, kind in row.cells %}<td data-label="{{ heading }}">{% include 'staff_value.html' %}</td>{% endfor %}
+<td data-label="Review"><a href="{% url case_url row.id %}" aria-label="Open {{ row.id|slice:':8' }}">Open</a></td></tr>{% empty %}<tr><td colspan="{{ headings|length|add:1 }}">Nothing is waiting that you may see.</td></tr>{% endfor %}</tbody>
+</table></div>
+<nav class="pagination" aria-label="Queue pages">{% if first_page %}<a href="{% url queue_url %}{% if assignment %}?assignment={{ assignment }}{% endif %}">First page</a>{% endif %}{% if next_query %}<a rel="next" href="?{{ next_query }}">Next page</a>{% endif %}</nav>
+{% endblock %}

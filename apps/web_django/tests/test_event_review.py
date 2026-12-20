@@ -1,8 +1,8 @@
-"""C2 Events review pages (#317): refund review and the staff ticket read, read-only over the Gateway.
+"""C2 Events review pages (#317): refund review and the staff ticket read over the Gateway.
 
-They call only the DOC-205 `local` reads (p2_get_admin_refunds, p2_get_admin_refunds_id, p2_get_admin_tickets_id),
-show nothing the schema does not allow, read every refusal as fixed copy (403 and 404 as "not available to you",
-anything else as unavailable), and offer no claim, decision or revocation form.
+The reads call the DOC-205 `local` operations (p2_get_admin_refunds, p2_get_admin_refunds_id, p2_get_admin_tickets_id),
+show nothing the schema does not allow and read every refusal as fixed copy (403 and 404 as "not available to you",
+anything else as unavailable). Claim, decision and revocation (audit WC-04) are covered by test_events_admin.py.
 """
 
 import secrets
@@ -138,7 +138,7 @@ class EventReviewTests(TestCase):
 
     # --- one refund -------------------------------------------------------------------------------------------------
 
-    def test_one_refund_is_shown_read_only_and_links_its_tickets(self):
+    def test_one_refund_is_shown_with_its_claim_and_decision_forms_and_links_its_tickets(self):
         self.sign_in("administrator")
         item = refund()
         response, calls = self.request(reverse("events-refund", args=[item["id"]]),
@@ -149,10 +149,11 @@ class EventReviewTests(TestCase):
         self.assertIn(item["order_id"], body)
         self.assertIn(item["payment_id"], body)
         self.assertIn(reverse("events-ticket", args=[item["ticket_ids"][0]]), body)
-        # WC-04: the Gateway attests the Events step-up proof (PR #455); the page says the form is missing, not the route.
-        self.assertIn("no claim or decision form yet", body)
+        # WC-04: the Gateway attests the Events step-up proof (PR #455); the page offers claim and decision forms.
         self.assertNotIn("does not attest", body)
-        self.assertNotIn("<form", body)
+        self.assertEqual(body.count('method="post"'), 2)
+        self.assertIn('value="claim"', body)
+        self.assertIn('value="decision"', body)
 
     def test_a_refund_with_another_id_or_unknown_fields_is_not_shown(self):
         self.sign_in()
@@ -172,15 +173,14 @@ class EventReviewTests(TestCase):
 
     # --- ticket revocation and the staff ticket read ------------------------------------------------------------------
 
-    def test_the_revocation_page_makes_no_gateway_call_and_offers_only_a_ticket_lookup(self):
+    def test_the_revocation_page_makes_no_gateway_call_and_offers_a_ticket_lookup(self):
         self.sign_in()
         response, calls = self.request(reverse("events-ticket-revocation"), {})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(calls, [])
         body = self.main(response)
-        self.assertIn("p2_post_admin_tickets_id_revoke", body)
-        self.assertIn("Built, not offered here yet", body)
-        self.assertIn("no revocation form yet", body)
+        self.assertIn(reverse("events-enforcement"), body)
+        self.assertNotIn("not available yet", body)
         self.assertNotIn("cannot succeed", body)
         self.assertNotIn("attests no", body)
         self.assertEqual(body.count("<form"), 1)
@@ -240,6 +240,8 @@ class EventReviewTests(TestCase):
         for path in (reverse("events-refunds"), reverse("events-refund", args=[target]),
                      reverse("events-ticket-revocation"), reverse("events-ticket", args=[target])):
             for method in ("post", "put", "patch", "delete"):
+                if method == "post" and path == reverse("events-refund", args=[target]):
+                    continue  # claim and decision (audit WC-04); test_events_admin.py covers them
                 with self.subTest(path=path, method=method):
                     response, calls = self.request(path, {}, method=method)
                     self.assertEqual(response.status_code, 405)

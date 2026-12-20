@@ -1,0 +1,36 @@
+# pgBackRest: continuous WAL archiving plus scheduled full/differential backups to an INDEPENDENT, other-provider
+# S3-compatible bucket (architecture section 10; DEC-P2-07 proposed targets). PREPARED, NOT PROVEN.
+# Installed as /etc/pgbackrest/pgbackrest.conf, mode 0640 root:postgres. The two secrets below are NOT in this
+# template: 60-postgres.sh writes them to /etc/pgbackrest/conf.d/secrets.conf (0600 postgres) from operator input.
+#   repo1-s3-key, repo1-s3-key-secret   write-scoped credential of the backup account
+#   repo1-cipher-pass                   client-side encryption key, held offline by the owner (never on the backup side)
+
+[global]
+repo1-type=s3
+repo1-s3-endpoint=${BACKUP_S3_ENDPOINT}
+repo1-s3-region=${BACKUP_S3_REGION}
+repo1-s3-bucket=${BACKUP_S3_BUCKET}
+repo1-s3-uri-style=${BACKUP_S3_URI_STYLE}
+repo1-s3-verify-tls=y
+repo1-path=/kolovibe-production
+# Client-side encryption: the bucket provider only ever holds ciphertext.
+repo1-cipher-type=aes-256-cbc
+# Retention (owner input; DEC-P2-07 proposes 30 days, subject to #136 deletion and legal-hold review).
+repo1-retention-full-type=time
+repo1-retention-full=${BACKUP_RETENTION_FULL_DAYS}
+repo1-retention-archive-type=full
+repo1-bundle=y
+repo1-block=y
+compress-type=zst
+process-max=${BACKUP_PROCESS_MAX}
+start-fast=y
+archive-async=y
+spool-path=/var/spool/pgbackrest
+archive-push-queue-max=${BACKUP_ARCHIVE_PUSH_QUEUE_MAX}
+log-level-console=info
+log-level-file=detail
+log-path=/var/log/pgbackrest
+
+[kolovibe]
+pg1-path=/var/lib/postgresql/${PG_MAJOR_VERSION}/main
+pg1-port=5432

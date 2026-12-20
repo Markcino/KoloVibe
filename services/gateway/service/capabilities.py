@@ -1,8 +1,9 @@
 """Route capability gates.
 
-Local development uses explicit local flags. Staging opens a capability only when
-the reviewed staging approval configuration lists it; every capability is closed
-by default and production remains unauthorized.
+Local development uses explicit local flags. Staging and the reviewed production
+profile open a capability only when the approved capability configuration lists it;
+every capability is closed by default, and production never opens a money or
+advertising route (B-1: no live payments, ad charging or payouts).
 """
 from django.conf import settings
 
@@ -37,6 +38,8 @@ CAPABILITIES = frozenset({
 # Capabilities no staging configuration can open, even by naming them (issues 314 and 317: Finance staff routes stay
 # local-only until a reviewed staging capability exists for them).
 LOCAL_ONLY = frozenset({"finance"})
+# Money and advertising routes production never opens, whatever the configuration names.
+PRODUCTION_CLOSED = frozenset({"finance", "event_checkout", "advertiser_accounts", "advertising_admin", "ad_delivery"})
 BUSINESS_STAGING_CAPABILITY = "business"
 BUSINESS_ROUTE_CAPABILITIES = frozenset({
     "business_owner",
@@ -91,7 +94,9 @@ def enabled(name):
     environment = getattr(settings, "ENVIRONMENT", None)
     if environment == "local":
         return _local(name)
-    if environment != "staging" or name in LOCAL_ONLY:
+    if environment not in ("staging", "production") or name in LOCAL_ONLY:
+        return False
+    if environment == "production" and name in PRODUCTION_CLOSED:
         return False
     if name == "creator_onboarding" and getattr(settings, "STAGING_CREATOR_ONBOARDING", False):
         return True

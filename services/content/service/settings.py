@@ -1,4 +1,4 @@
-"""Fail-closed application settings; production activation requires approved deployment configuration."""
+"""Fail-closed application settings: local, staging, or the reviewed production profile (staging_runtime)."""
 import json
 import os
 from pathlib import Path
@@ -6,11 +6,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ENVIRONMENT = os.environ.get("KOLOVIBE_ENV")
 LOCAL_MODERATION_ENABLED = ENVIRONMENT == "local" and os.environ.get("KOLOVIBE_LOCAL_MODERATION_ENABLED") == "1"
 LOCAL_MEDIA_ENABLED = ENVIRONMENT == "local" and os.environ.get("KOLOVIBE_LOCAL_MEDIA_ENABLED") == "1"
-if ENVIRONMENT not in ("local", "staging"):
-    raise RuntimeError("Production settings are not authorized; explicit local or staging profile required.")
-if ENVIRONMENT == "staging":
-    from staging_runtime import secret
-    SECRET_KEY = secret("DJANGO_SECRET_KEY_FILE")
+if ENVIRONMENT not in ("local", "staging", "production"):
+    raise RuntimeError("An explicit local, staging or production profile is required.")
+if ENVIRONMENT in ("staging", "production"):
+    from staging_runtime import django_secret_key
+    SECRET_KEY = django_secret_key(ENVIRONMENT)
 else:
     SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY or len(SECRET_KEY) < 32:
@@ -59,7 +59,7 @@ _image_policy_file = os.environ.get("KOLOVIBE_CONTENT_IMAGE_POLICY_FILE")
 CONTENT_IMAGE_POLICY = json.loads(Path(_image_policy_file).read_text()) if _image_policy_file else None
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-if ENVIRONMENT == "staging":
+if ENVIRONMENT in ("staging", "production"):
     from staging_runtime import configure
     configure(globals())
 # DEC-P2-27 O7: ClamAV runs beside the sandboxed media worker and is reached only through this local socket file.

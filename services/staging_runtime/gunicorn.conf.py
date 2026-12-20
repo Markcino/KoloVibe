@@ -19,7 +19,8 @@ preload_app = False
 # EROFS. Disable it with Gunicorn's supported setting (the config-file form of --no-control-socket).
 control_socket_disable = True
 
-if settings.ENVIRONMENT == "staging":
+# Staging and the reviewed production profile both serve only TLS (staging_runtime.DEPLOYED_ENVIRONMENTS).
+if settings.ENVIRONMENT in ("staging", "production"):
     certfile = os.environ["KOLOVIBE_TLS_CERT_FILE"]
     keyfile = os.environ["KOLOVIBE_TLS_KEY_FILE"]
     ssl_version = ssl.PROTOCOL_TLS_SERVER

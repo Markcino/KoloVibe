@@ -2,6 +2,7 @@
 import hashlib
 import json
 from contextlib import nullcontext
+from pathlib import Path
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 from uuid import UUID, uuid4
@@ -142,9 +143,14 @@ class ViewsSnapshotDispatchTests(SimpleTestCase):
 
 # The cross-service contract vector: Finance's tests assert the same digest from snapshots.views_digest
 # (services/finance/tests/test_views_snapshot_contract.py). Change both together or not at all.
-CONTRACT_VECTOR = ("5b0c3a52-3f43-4c8e-9a0e-1f2d3c4b5a69", "2026-11", "qualified_watch_v1",
-                   [("00000000-0000-4000-8000-000000000002", 7), ("00000000-0000-4000-8000-000000000001", 3)],
-                   "0e5b7e6b3fec2afc12897190c3afe80c4d0bf181963c9231acceef365a58e111")
+def load_contract_vector():
+    """The shared views-snapshot vector (packages/contracts/vectors/views_snapshot_v1.json)."""
+    path = Path(__file__).resolve().parents[3] / "packages/contracts/vectors/views_snapshot_v1.json"
+    data = json.loads(path.read_text())
+    return data["snapshot_id"], data["period"], data["rule_version"], [tuple(r) for r in data["rows"]], data["sha256"]
+
+
+CONTRACT_VECTOR = load_contract_vector()
 
 
 class ViewsSnapshotContractTests(SimpleTestCase):
