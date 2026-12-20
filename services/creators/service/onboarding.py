@@ -262,6 +262,11 @@ def eligibility(request):
     return onboarding(request, "eligibility")
 
 
+def standing(request):
+    """The actor's own creator standing alone, pinned to its operation (D-07: the comments journey needs it)."""
+    return onboarding(request, "standing")
+
+
 def ownership(request):
     """The account-to-creator ownership lookup alone, pinned to its operation; same caller, envelope and role checks.
 

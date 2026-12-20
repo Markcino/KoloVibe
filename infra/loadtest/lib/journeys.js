@@ -38,7 +38,16 @@ export function browseFeed(baseUrl, videoIds) {
     const id = pick(videoIds);
     const detail = http.get(`${baseUrl}/api/v1/videos/${id}`, tagged('/api/v1/videos/{id}'));
     check(detail, { 'video 200': (r) => r.status === 200 });
-    const comments = http.get(`${baseUrl}/api/v1/videos/${id}/comments`, tagged('/api/v1/videos/{id}/comments'));
+  });
+}
+
+// Comments are read only by a signed-in account (the Gateway answers 401 otherwise), so this journey needs a
+// test-account token; the anonymous browse above never requests them (local control test D-13).
+export function readComments(baseUrl, videoIds, token) {
+  group('read comments', () => {
+    const id = pick(videoIds);
+    const comments = http.get(`${baseUrl}/api/v1/videos/${id}/comments`,
+      tagged('/api/v1/videos/{id}/comments', authHeaders(token)));
     check(comments, { 'comments 200': (r) => r.status === 200 });
   });
 }

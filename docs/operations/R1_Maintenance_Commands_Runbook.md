@@ -40,6 +40,16 @@
 | Cadence | every 15 to 30 minutes during upload activity, and once after any broker or media-worker outage |
 | Done when | `requeued: 0`. `failed` above `0` means the broker was unreachable: check the broker, then run again. Do not raise `--limit` to force it |
 
+## 4. `dispatch_engagement_events --release-parked` (Engagement, local control test D-08, 20 December 2026)
+
+| | |
+| --- | --- |
+| What | The Engagement dispatcher sends each outbox event on its own. An event it cannot prepare (for example a fact whose signature fails) is skipped for that batch and counted; after 10 failed batches (the DEC-P2-08 delivery bound) it is **parked**: left unpublished, never deleted, and logged as `Engagement outbox event not sent id=... type=... cause_type=... attempts=... parked=yes` (identifiers and the exception type only). Other events keep flowing; only the facts of one comment wait for each other. Broker outages are not counted and park nothing |
+| Prevention | In staging and production the dispatcher refuses to start, and its readiness check fails, without a valid `KOLOVIBE_EVENT_SIGNING_KEY_FILE` |
+| Run | After the cause is fixed: `python manage.py dispatch_engagement_events --release-parked` in the Engagement image (optionally `--event-type <type>`); the next dispatcher batch sends them |
+| Output | `Released N parked engagement events` |
+| Done when | The dispatcher prints no `could not be prepared` count. If the same events park again, the cause is not fixed: stop and report |
+
 ## What this does not do
 
 It does not start anything, change a retention period, or touch accounts, security events or audit rows. Retention of those is an owner policy decision (ADR-020, OD-08).

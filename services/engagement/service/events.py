@@ -7,6 +7,7 @@ import json
 import uuid
 from django.db import connection, transaction
 
+from .delivery_policy import MAX_DELIVERY_ATTEMPTS as MAX_PREPARE_ATTEMPTS
 from .event_signing import domain_envelope, domain_wire_args, wire_args
 
 SERVICE = "engagement"
@@ -25,16 +26,51 @@ NOTIFY_TASK, NOTIFY_QUEUE = "kolovibe.identity.domain_event.v1", "kolovibe.ident
 VIEWS_SNAPSHOT_FINALIZED = "kolovibe.engagement.qualified_views_snapshot.finalized.v1"
 FINANCE_TASK, FINANCE_QUEUE = "kolovibe.finance.domain_event.v1", "kolovibe.finance"
 DOMAIN_TYPES = NOTIFY_TYPES + (VIEWS_SNAPSHOT_FINALIZED,)
-NEXT_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
-              "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
-NEXT_PRIVACY_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
-                      "AND event_type IN (%s, %s) "
-                      "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
-# The same, plus the FP-NT facts for Identity: they flow wherever the `notifications` capability is on, with or without
-# local points.
-NEXT_PRIVACY_OR_NOTIFY_EVENT = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
-                                "AND event_type IN (%s, %s, %s, %s, %s) "
-                                "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
+# D-08 (local control test, 20 December 2026): one event that cannot be prepared (a domain fact whose signing key is
+# missing or invalid, a malformed stored payload) must not hold back every event behind it. Preparation failures are
+# counted per event in `attempts`; an unpublished event that has failed MAX_PREPARE_ATTEMPTS times is parked (left
+# unpublished and logged, never deleted) until an operator fixes the cause and runs `dispatch_engagement_events
+# --release-parked`. The bound reuses the owner's delivery bound (DEC-P2-08, MAX_PREPARE_ATTEMPTS above).
+# Broker failures are not counted: they stop the batch, as before, so an outage never parks good events.
+
+# Ordering is kept only where a consumer depends on it: the facts of one comment (created before removed). Every other
+# event is independent and is delivered as soon as it can be prepared.
+ORDERED_TYPES = (COMMENT_CREATED, COMMENT_REMOVED)
+_SELECT = "SELECT id,event_type,payload FROM event_outbox AS o WHERE o.published_at IS NULL AND o.attempts < %s"
+_ORDERED = (" AND NOT (o.event_type IN (%s, %s) AND EXISTS (SELECT 1 FROM event_outbox AS earlier"
+            " WHERE earlier.published_at IS NULL AND earlier.event_type IN (%s, %s)"
+            " AND earlier.payload->>'aggregate_id' = o.payload->>'aggregate_id' AND earlier.created_at < o.created_at))")
+_ORDER = " ORDER BY o.created_at FOR UPDATE SKIP LOCKED LIMIT 1"
+
+
+class EventPreparationError(RuntimeError):
+    """One outbox event could not be turned into a message (counted against that event only)."""
+
+    def __init__(self, event_id, event_type):
+        super().__init__("Engagement outbox event could not be prepared")
+        self.event_id, self.event_type = str(event_id), event_type
+
+
+def next_event_query(privacy_only=False, notify=False, skip=()):
+    """(sql, parameters) for the next sendable event.
+
+    privacy_only limits the batch to privacy replies (and, with notify, the notification facts for Identity). Without
+    notify the notification facts are never selected: they stay in the outbox, as points events do without points.
+    `skip` holds the events that already failed in this batch.
+    """
+    sql, parameters = _SELECT, [MAX_PREPARE_ATTEMPTS]
+    if privacy_only:
+        types = PRIVACY_REPLIES + (NOTIFY_TYPES if notify else ())
+        sql += " AND o.event_type IN (%s)" % ", ".join(["%s"] * len(types))
+        parameters += list(types)
+    elif not notify:
+        sql += " AND o.event_type NOT IN (%s)" % ", ".join(["%s"] * len(NOTIFY_TYPES))
+        parameters += list(NOTIFY_TYPES)
+    if skip:
+        sql += " AND o.id NOT IN (%s)" % ", ".join(["%s"] * len(skip))
+        parameters += [str(ident) for ident in skip]
+    return sql + _ORDERED + _ORDER, parameters + list(ORDERED_TYPES) * 2
+
 
 def record_event(event_type, payload):
     if not connection.in_atomic_block:
@@ -108,32 +144,39 @@ def _destination(event_type):
     )
     return task_name, queue, {"exchange": name, "routing_key": name}
 
-def dispatch_one(celery_app, privacy_only=False, notify=False):
-    """At-least-once dispatch: publishing may succeed before DB acknowledgment.
+def _message_args(ident, event_type, payload):
+    if event_type in NOTIFY_TYPES:
+        return domain_wire_args(payload, audience="identity")
+    if event_type == VIEWS_SNAPSHOT_FINALIZED:
+        return domain_wire_args(payload, audience="finance")
+    task_name = _destination(event_type)[0]
+    return wire_args(ident, event_type, payload, producer=SERVICE, audience=task_name.split(".")[1])
 
-    privacy_only limits the batch to erasure confirmations, which must flow even where local points are disabled;
-    with notify, the notification facts for Identity flow too.
+
+def dispatch_one(celery_app, privacy_only=False, notify=False, skip=()):
+    """At-least-once dispatch of one event: publishing may succeed before DB acknowledgment.
+
+    Raises EventPreparationError when this one event cannot be prepared (nothing was published; the caller records the
+    failure with `record_failure` and goes on with the next event), and lets a broker error propagate unchanged.
     """
+    sql, parameters = next_event_query(privacy_only=privacy_only, notify=notify, skip=skip)
     with transaction.atomic():
         with connection.cursor() as cur:
-            if privacy_only and notify:
-                cur.execute(NEXT_PRIVACY_OR_NOTIFY_EVENT, list(PRIVACY_REPLIES + NOTIFY_TYPES))
-            elif privacy_only:
-                cur.execute(NEXT_PRIVACY_EVENT, list(PRIVACY_REPLIES))
-            else:
-                cur.execute(NEXT_EVENT)
+            cur.execute(sql, parameters)
             row = cur.fetchone()
             if row is None:
                 return False
             ident, event_type, payload = row
-            if isinstance(payload, str):
-                payload = json.loads(payload)
-            task_name, queue, publish_options = _destination(event_type)
+            try:
+                if isinstance(payload, str):
+                    payload = json.loads(payload)
+                args = _message_args(ident, event_type, payload)
+                task_name, queue, publish_options = _destination(event_type)
+            except Exception as error:  # noqa: BLE001 - any preparation failure belongs to this event alone
+                raise EventPreparationError(ident, event_type) from error
             celery_app.send_task(
                 task_name,
-                args=domain_wire_args(payload, audience="identity") if event_type in NOTIFY_TYPES else
-                domain_wire_args(payload, audience="finance") if event_type == VIEWS_SNAPSHOT_FINALIZED else
-                wire_args(ident, event_type, payload, producer=SERVICE, audience=task_name.split(".")[1]),
+                args=args,
                 queue=queue,
                 task_id=str(ident),
                 delivery_mode=2,
@@ -144,6 +187,56 @@ def dispatch_one(celery_app, privacy_only=False, notify=False):
                 "WHERE id = %s", [ident]
             )
     return True
+
+
+def record_failure(event_id):
+    """Count one preparation failure against one unpublished event; returns its attempts so far (None if it is gone
+    or was published meanwhile)."""
+    with transaction.atomic():
+        with connection.cursor() as cur:
+            cur.execute("UPDATE event_outbox SET attempts = attempts + 1 WHERE id = %s AND published_at IS NULL "
+                        "RETURNING attempts", [str(event_id)])
+            row = cur.fetchone()
+    return None if row is None else row[0]
+
+
+def dispatch_batch(celery_app, limit, *, privacy_only=False, notify=False, log=None):
+    """Send up to `limit` events; an event that cannot be prepared is counted, skipped for this batch and parked
+    after MAX_PREPARE_ATTEMPTS, so it never blocks the others. Returns (sent, failed, parked)."""
+    sent = failed = parked = 0
+    skip = []
+    while sent < limit and len(skip) < limit:
+        try:
+            if not dispatch_one(celery_app, privacy_only=privacy_only, notify=notify, skip=skip):
+                break
+            sent += 1
+        except EventPreparationError as error:
+            skip.append(error.event_id)
+            failed += 1
+            attempts = record_failure(error.event_id)
+            now_parked = attempts is not None and attempts >= MAX_PREPARE_ATTEMPTS
+            parked += now_parked
+            if log is not None:
+                # Identifiers and the exception type only: never the payload or the exception text.
+                cause = error.__cause__
+                log(f"Engagement outbox event not sent id={error.event_id} type={error.event_type} "
+                    f"cause_type={type(cause).__name__ if cause is not None else 'none'} attempts={attempts} "
+                    f"parked={'yes' if now_parked else 'no'}")
+    return sent, failed, parked
+
+
+def release_parked(event_type=None):
+    """Make parked events eligible again once their cause is fixed (operator action); returns how many."""
+    sql = "UPDATE event_outbox SET attempts = 0 WHERE published_at IS NULL AND attempts >= %s"
+    parameters = [MAX_PREPARE_ATTEMPTS]
+    if event_type is not None:
+        sql += " AND event_type = %s"
+        parameters.append(event_type)
+    with transaction.atomic():
+        with connection.cursor() as cur:
+            cur.execute(sql, parameters)
+            return cur.rowcount
+
 
 def accept_once(event_id, event_type):
     """Call within the SAME DB transaction as every resulting business mutation."""

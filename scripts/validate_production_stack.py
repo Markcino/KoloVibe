@@ -181,9 +181,9 @@ def trusted_peer_requirements(stack):
     required = {}
     for service in API_SERVICES:
         accounts, privileged, caps = check_activation(service, service, stack["services"][service]["environment"])
-        peers = policy.gateway_peers(caps, accounts) if service == "gateway" else set(policy.receiver_peers(service, caps))
-        if service == "identity" and privileged:
-            peers.add("audit")  # privileged sessions deliver security audit to Audit
+        # The runtime's own rule (staging_runtime.capabilities.trusted_peers): Identity with privileged sessions needs
+        # Audit as well as the peers its capabilities call (D-11).
+        peers = set(policy.trusted_peers(service, caps, accounts=accounts, privileged=privileged))
         if peers:
             required[service] = sorted(peers)
     return dict(sorted(required.items()))

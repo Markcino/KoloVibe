@@ -3,7 +3,7 @@
 // result is the SLO thresholds below plus the absence of drift in memory, queue depth and dead letters.
 // Same safety rules as write-journeys.js; writes run only when KOLOVIBE_LOADTEST_ALLOW_WRITES=yes.
 import { loadConfig, loadTokens, pick, sloThresholds } from './lib/config.js';
-import { browseFeed, discoverVideos, engage, searchCreators } from './lib/journeys.js';
+import { browseFeed, discoverVideos, engage, readComments, searchCreators } from './lib/journeys.js';
 
 const config = loadConfig();
 const writes = __ENV.KOLOVIBE_LOADTEST_ALLOW_WRITES === 'yes';
@@ -40,6 +40,9 @@ export default function (data) {
     return;
   }
   browseFeed(config.baseUrl, data.videoIds);
+  if (tokens.length > 0) {
+    readComments(config.baseUrl, data.videoIds, pick(tokens));
+  }
   if (Math.random() < 0.1) {
     searchCreators(config.baseUrl);
   }
