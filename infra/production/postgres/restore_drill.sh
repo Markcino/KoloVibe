@@ -36,33 +36,40 @@ t0=$(now)
 pgbackrest --stanza="$STANZA" --pg1-path="$SCRATCH" --type=time --target="$TARGET" \
   --target-action=promote --archive-mode=off --delta=n restore
 t1=$(now)
+# D-09: on a Debian/PGDG host the cluster configuration lives in /etc/postgresql/<major>/<cluster>, outside the data
+# directory, so a restored copy has no postgresql.conf, pg_hba.conf or pg_ident.conf and cannot start. Write a minimal
+# drill-only set: nothing from production is copied (no archive_command, no listener, no replication), and only the
+# local OS user that runs the drill may connect, over the private Unix socket.
+if [ ! -e "$SCRATCH/postgresql.conf" ]; then
+  printf '%s\n' "# KoloVibe restore drill only; settings are passed on the pg_ctl command line." > "$SCRATCH/postgresql.conf"
+fi
+if [ ! -e "$SCRATCH/pg_hba.conf" ]; then
+  printf '%s\n' "local all $(id -un) peer" > "$SCRATCH/pg_hba.conf"
+fi
+[ -e "$SCRATCH/pg_ident.conf" ] || : > "$SCRATCH/pg_ident.conf"
+chmod 600 "$SCRATCH/postgresql.conf" "$SCRATCH/pg_hba.conf" "$SCRATCH/pg_ident.conf"
 "$bindir/pg_ctl" -D "$SCRATCH" -w -t 14400 -l "$SCRATCH/drill.log" \
   -o "-c listen_addresses='' -c unix_socket_directories='$socket' -c archive_mode=off -c port=55432 -c synchronous_standby_names=''" start
+# Never leave the restored copy running if a later step fails.
+trap '"$bindir/pg_ctl" -D "$SCRATCH" -m immediate stop >/dev/null 2>&1 || true' EXIT
 # Wait until recovery has reached the target and promoted.
-until [ "$(psql -h "$socket" -p 55432 -XAtc 'select pg_is_in_recovery()' postgres)" = f ]; do sleep 5; done
+until [ "$(psql -h "$socket" -p 55432 -X -q -A -t -c 'select pg_is_in_recovery()' postgres)" = f ]; do sleep 5; done
 t2=$(now)
-db="$(psql -h "$socket" -p 55432 -XAtc "select datname from pg_database where datname not in ('postgres','template0','template1') order by 1 limit 1" postgres)"
-psql -h "$socket" -p 55432 -X -d "$db" -c 'ANALYZE' >/dev/null
-results="$(psql -h "$socket" -p 55432 -X -d "$db" -f "$here/restore_drill_verify.sql")"
+db="$(psql -h "$socket" -p 55432 -X -q -A -t -c "select datname from pg_database where datname not in ('postgres','template0','template1') order by 1 limit 1" postgres)"
+psql -h "$socket" -p 55432 -X -q -d "$db" -c 'ANALYZE' >/dev/null
+# D-10: -q keeps psql's `\pset` confirmations out of the rows; -A -t -F '|' give exactly check|result|detail lines.
+# A verification error is evidence too: it becomes a FAIL row instead of ending the drill without a record.
+status=0
+results="$(psql -h "$socket" -p 55432 -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -d "$db" \
+  -f "$here/restore_drill_verify.sql" 2>"$socket/verify.err")" || status=$?
+if [ "$status" != 0 ]; then
+  results="$results
+verification_sql|FAIL|psql exited $status: $(tr '\n|' '  ' < "$socket/verify.err" | cut -c1-500)"
+fi
 t3=$(now)
 "$bindir/pg_ctl" -D "$SCRATCH" -m fast stop
+trap - EXIT
 [ "$KEEP" = 1 ] || rm -rf "${SCRATCH:?}"/*
 rm -rf "$socket"
 
-python3 - "$EVIDENCE" "$TARGET" "$t0" "$t1" "$t2" "$t3" "$results" <<'PY'
-import json, sys
-path, target, t0, t1, t2, t3, results = sys.argv[1], sys.argv[2], *map(int, sys.argv[3:7]), sys.argv[7]
-checks = [dict(zip(("check", "result", "detail"), line.split("|", 2))) for line in results.splitlines() if line.strip()]
-failed = [c["check"] for c in checks if c["result"] == "FAIL"]
-evidence = {
-    "drill": "kolovibe-pitr", "target_time": target,
-    "seconds": {"restore_fetch": t1 - t0, "wal_replay_and_promote": t2 - t1, "verification": t3 - t2, "total": t3 - t0},
-    "rto_target_seconds": 4 * 3600, "within_rto_target": (t3 - t0) <= 4 * 3600,
-    "checks": checks, "result": "FAIL" if failed else "PASS",
-    "note": "Drill on an isolated copy. RPO is assessed by the operator from latest_outbox_* versus the target time and "
-            "the archive-freshness alert history; a PASS here is one drill's evidence, not production acceptance.",
-}
-open(path, "w").write(json.dumps(evidence, indent=2) + "\n")
-print(json.dumps({k: evidence[k] for k in ("result", "seconds", "within_rto_target")}))
-sys.exit(1 if failed else 0)
-PY
+printf '%s\n' "$results" | python3 -I "$here/restore_drill_evidence.py" "$EVIDENCE" "$TARGET" "$t0" "$t1" "$t2" "$t3"

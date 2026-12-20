@@ -48,6 +48,7 @@ for case in cases:
         "CSRF_TRUSTED_ORIGINS": list(getattr(settings, "CSRF_TRUSTED_ORIGINS", [])),
         "ENGINE": default["ENGINE"], "NAME": str(default["NAME"]), "HOST": default.get("HOST"),
         "USER": default.get("USER"), "PORT": default.get("PORT"), "SSLMODE": default.get("OPTIONS", {}).get("sslmode"),
+        "DB_OPTIONS": default.get("OPTIONS", {}).get("options"),
         "CAPABILITIES": sorted(getattr(settings, "STAGING_CAPABILITIES", ())),
         "SWITCHES_ON": sorted(name for name in dir(settings)
                               if name.startswith("LOCAL_") and name.endswith("_ENABLED") and getattr(settings, name)),

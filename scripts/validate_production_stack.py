@@ -18,6 +18,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 STACK = ROOT / "infra/production/stack/production.yml"
 MIGRATIONS = ROOT / "infra/production/stack/migrations.yml"
+DATA_RELAY = ROOT / "infra/production/stack/data-relay.yml"
+EDGE_CONFIG = ROOT / "infra/production/edge/edge-haproxy.cfg"
 OWNER_INPUTS = ROOT / "infra/production/owner-inputs.env.template"
 REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
 # The one input form that must be SET but may be EMPTY (`${NAME?reason}`): a service's capability list, whose empty
@@ -33,7 +35,7 @@ SERVICES_IMAGE = r"ghcr\.io/markcino/kolovibe/services" + DIGEST
 MEDIA_IMAGE = r"ghcr\.io/markcino/kolovibe/media-worker" + DIGEST
 API_SERVICES = ("gateway", "identity", "audit", "creators", "content", "moderation",
                 "business", "engagement", "points", "finance", "events", "advertising")
-INFRA = ("web", "rabbitmq-1", "rabbitmq-2", "rabbitmq-3", "edge-bridge", "db-relay", "r2-proxy")
+INFRA = ("web", "rabbitmq-1", "rabbitmq-2", "rabbitmq-3", "edge-bridge", "r2-proxy")  # db-relay: data-relay.yml
 EGRESS_ALLOWED = ("db-relay", "r2-proxy")  # plus Identity's own processes (mail and push)
 CREDENTIAL_KEY = re.compile(r"(PASSWORD|SECRET|SECRET_KEY|TOKEN|_KEY|COOKIE|CALLERS|PEERS|RABBITMQ_URL|APPROVALS?)$")
 NODES = ("m1", "m2", "m3")
@@ -49,6 +51,19 @@ WEB_ENVIRONMENT = ("KOLOVIBE_ENV", "KOLOVIBE_GATEWAY_URL", "KOLOVIBE_WEB_ALLOWED
 MIGRATION_TARGETS = {"django_key", "db_password", "tls_cert", "tls_key", "caller_keys", "probe_token", "internal_ca",
                      "db_ca"}
 WEB_HEALTH = ["CMD", "python", "-m", "web.healthcheck"]
+# D-02: what the console production profile loads for `manage.py migrate` (no TLS pair: it serves nothing).
+# (mount target, Swarm secret name): names only, never values.
+WEB_MIGRATION_SECRETS = dict(zip(
+    ("web_django_key", "web_token_key", "web_db_password", "web_db_ca", "web_gateway_ca"),
+    ("prod_web_django_v1", "prod_web_token_v1", "prod_web_db_migrator_v1", "prod_db_ca_v1", "prod_internal_ca_v1")))
+# D-03: the only writable paths in a read-only container are these tmpfs volumes (`docker stack deploy` ignores the
+# compose `tmpfs:` key, so that key is refused). /tmp everywhere; Squid's runtime directories on the R2 proxy only.
+# An in-memory mount target inside the container, not a host temporary file (Bandit B108).
+CONTAINER_TMP = "/tmp"  # nosec B108
+TMPFS_TARGETS = {"r2-proxy": (CONTAINER_TMP, "/var/run/squid", "/var/spool/squid", "/var/log/squid")}
+# D-08: (target, secret purpose, variable) of the signed-event key files (service/event_signing.py).
+EVENT_KEYS = (("event_signing_key", "event_signing", "KOLOVIBE_EVENT_SIGNING_KEY_FILE"),
+              ("event_trust", "event_trust", "KOLOVIBE_EVENT_TRUST_FILE"))
 # SEC-02: (service, target, secret, variable). Only that service's API process holds it.
 STEP_UP = (("identity", "step_up_signing_key", "prod_identity_step_up_signing_v1", "KOLOVIBE_STEP_UP_SIGNING_KEY_FILE"),
            ("finance", "step_up_trust", "prod_finance_step_up_trust_v1", "KOLOVIBE_STEP_UP_TRUST_FILE"))
@@ -221,6 +236,9 @@ def check_common(name, definition, stack, *, job=False):
         raise ValueError(f"{name}: cap_drop must be [ALL]")
     if definition.get("read_only") is not True:
         raise ValueError(f"{name}: the root filesystem must be read-only")
+    if "tmpfs" in definition:
+        raise ValueError(f"{name}: `docker stack deploy` ignores the tmpfs key; use a type: tmpfs volume")
+    check_tmpfs(name, definition)
     uid = uid_of(definition.get("user"))
     health = definition.get("healthcheck") or {}
     if job:
@@ -239,6 +257,10 @@ def check_common(name, definition, stack, *, job=False):
         update = deploy.get("update_config") or {}
         if update.get("failure_action") != "rollback" or not deploy.get("rollback_config"):
             raise ValueError(f"{name}: updates must roll back automatically on failure")
+        restart = deploy.get("restart_policy") or {}
+        if restart.get("condition") != "any" or not restart.get("delay") or "max_attempts" in restart:
+            raise ValueError(f"{name}: a long-running task restarts on any exit, after a delay, without a give-up "
+                             "limit (an unhealthy task is stopped with exit 0, D-06)")
     environment = definition.get("environment") or {}
     for key, value in environment.items():
         if CREDENTIAL_KEY.search(key) and not key.endswith("_FILE"):
@@ -261,6 +283,49 @@ def check_common(name, definition, stack, *, job=False):
         if not stack["networks"].get(network, {}).get("external"):
             raise ValueError(f"{name}: network {network} must be an existing external overlay")
     return networks
+
+
+def check_tmpfs(name, definition):
+    """The writable tmpfs volumes are exactly the reviewed targets, in order; nothing else is a tmpfs."""
+    found = [v for v in definition.get("volumes") or () if isinstance(v, dict) and v.get("type") == "tmpfs"]
+    expected = [{"type": "tmpfs", "target": t} for t in TMPFS_TARGETS.get(name, (CONTAINER_TMP,))]
+    if found != expected:
+        raise ValueError(f"{name}: tmpfs volumes must be exactly " + ", ".join(v["target"] for v in expected))
+
+
+def persistent_volumes(definition):
+    return [v for v in definition.get("volumes") or () if not (isinstance(v, dict) and v.get("type") == "tmpfs")]
+
+
+def check_edge_config(path=EDGE_CONFIG):
+    """D-12: the edge bridge resolves its upstream service names at run time and may start before they resolve."""
+    text = Path(path).read_text()
+    lines = [line.split("#", 1)[0].split() for line in text.splitlines()]
+    sections = {tuple(fields[:2]) for fields in lines if fields}
+    if ("resolvers", "docker") not in sections or ["nameserver", "swarm", "127.0.0.11:53"] not in lines:
+        raise ValueError("edge-bridge: a `resolvers docker` section must use Swarm's embedded DNS (127.0.0.11)")
+    defaults = [fields for fields in lines if fields[:1] == ["default-server"]]
+    servers = [fields for fields in lines if fields[:1] == ["server"]]
+    if len(defaults) != 1 or not servers:
+        raise ValueError("edge-bridge: one default-server line must cover every upstream server")
+    options = defaults[0]
+    if "resolvers" not in options or options[options.index("resolvers") + 1] != "docker" \
+            or "init-addr" not in options or "none" not in options[options.index("init-addr") + 1].split(","):
+        raise ValueError("edge-bridge: upstreams resolve at run time (resolvers docker) and start unresolved "
+                         "(init-addr ...,none) instead of exiting")
+    for fields in servers:
+        if "init-addr" in fields or "resolvers" in fields:
+            raise ValueError("edge-bridge: a server line must not override the run-time resolution defaults")
+
+
+def check_event_keys(name, service, targets, environment, broker):
+    """D-08: a broker-connected process holds exactly its own service's event signing key and trust file."""
+    for target, purpose, variable in EVENT_KEYS:
+        holds = target in targets or variable in environment
+        if holds != broker or (holds and (targets.get(target) != f"prod_{service}_{purpose}_v1"
+                                          or environment.get(variable) != "/run/secrets/" + target)):
+            raise ValueError(f"{name}: every broker-connected process, and only those, mounts its own service's "
+                             f"{target} file")
 
 
 def placement_node(name, definition):
@@ -296,7 +361,7 @@ def validate(stack):
         raise ValueError("FFmpeg starts at one concurrent job cluster-wide (architecture section 8)")
     for name, definition in stack["services"].items():
         networks = check_common(name, definition, stack)
-        volumes = definition.get("volumes") or []
+        volumes = persistent_volumes(definition)
         if name.startswith("rabbitmq-"):
             index = name.split("-")[1]
             if volumes != [f"rabbitmq_{index}_data:/var/lib/rabbitmq"]:
@@ -310,6 +375,8 @@ def validate(stack):
         identity = (definition.get("environment") or {}).get("KOLOVIBE_SERVICE_NAME") == "identity"
         if egress and not (name in EGRESS_ALLOWED or identity):
             raise ValueError(f"{name}: only db-relay, r2-proxy and Identity may reach the egress overlay")
+        if name == "db-relay":
+            raise ValueError("db-relay belongs to data-relay.yml, deployed before migrations (D-01)")
         if "r2" in networks and name not in ("content", "media-worker", "r2-proxy"):
             raise ValueError(f"{name}: only Content, its media worker and the R2 proxy join the R2 network")
         environment = definition.get("environment") or {}
@@ -327,6 +394,7 @@ def validate(stack):
                 raise ValueError(f"{name}: joins the messaging overlay exactly when it holds a broker account")
             if "rabbitmq_url" in targets and targets["rabbitmq_url"] != f"prod_{service}_rabbitmq_url_v1":
                 raise ValueError(f"{name}: a process uses only its own service's broker account")
+            check_event_keys(name, service, targets, environment, "rabbitmq_url" in targets)
             activation[name] = (service, check_activation(name, service, environment))
             for owner, target, source, variable in STEP_UP:
                 holds = target in targets or variable in environment
@@ -354,6 +422,7 @@ def validate(stack):
             raise ValueError(f"{service}: every process of one service carries the same activation inputs")
     if len({placement_node(f"rabbitmq-{i}", stack["services"][f"rabbitmq-{i}"]) for i in (1, 2, 3)}) != 3:
         raise ValueError("The three broker members must be on three different nodes")
+    check_edge_config()
     used = {s["source"] for d in stack["services"].values() for s in d.get("secrets") or ()}
     if set(stack["secrets"]) != used:
         raise ValueError("Declared secrets and mounted secrets must be the same set")
@@ -373,10 +442,17 @@ def validate_migrations(jobs):
     order = jobs.get("x-migration-order") or []
     if sorted(order) != sorted(jobs["services"]) or len(set(order)) != len(order):
         raise ValueError("x-migration-order must list every migration job exactly once")
+    if order[-1:] != ["migrate-web"]:
+        raise ValueError("The console's migration job runs last (D-02)")
     for name, definition in jobs["services"].items():
         service = name.removeprefix("migrate-")
         check_common(name, definition, jobs, job=True)
+        if persistent_volumes(definition):
+            raise ValueError(f"{name}: a migration job has no volumes or host paths")
         environment = definition["environment"]
+        if service == "web":
+            validate_web_migration(name, definition)
+            continue
         if (environment.get("KOLOVIBE_DB_MIGRATION_ROLE") != f"kolovibe_{service}"
                 or environment.get("KOLOVIBE_DB_USER") != f"kolovibe_{service}_migrator"
                 or environment.get("KOLOVIBE_ENV") != "production"):
@@ -399,6 +475,39 @@ def validate_migrations(jobs):
     return order
 
 
+def validate_web_migration(name, definition):
+    environment = definition["environment"]
+    if (environment.get("KOLOVIBE_ENV") != "production" or environment.get("KOLOVIBE_WEB_DB_HOST") != "kolovibe-db"
+            or environment.get("KOLOVIBE_WEB_DB_USER") != "kolovibe_web_migrator"
+            or environment.get("KOLOVIBE_WEB_DB_MIGRATION_ROLE") != "kolovibe_web"):
+        raise ValueError(f"{name}: the console migrates with its own migration login as the web schema owner role")
+    if definition["entrypoint"] != ["python", "/app/web/manage.py"] or definition["command"] != ["migrate", "--noinput"]:
+        raise ValueError(f"{name}: runs exactly the console's `manage.py migrate --noinput`")
+    deploy = definition["deploy"]
+    if deploy.get("mode") != "replicated-job" or deploy.get("restart_policy") != {"condition": "none"}:
+        raise ValueError(f"{name}: a migration is a one-shot job that is never restarted automatically")
+    if definition["networks"] != ["data"]:
+        raise ValueError(f"{name}: a migration job reaches only the database")
+    if {s["target"]: s["source"] for s in definition["secrets"]} != WEB_MIGRATION_SECRETS:
+        raise ValueError(f"{name}: mounts only the console's profile files, its migration login and the CAs")
+    placement_node(name, definition)
+
+
+def validate_data_relay(relay):
+    """D-01: the database relay is its own stack, so it runs (and its alias resolves) before any migration job."""
+    if set(relay["services"]) != {"db-relay"}:
+        raise ValueError("data-relay.yml holds the db-relay service and nothing else")
+    definition = relay["services"]["db-relay"]
+    networks = check_common("db-relay", definition, relay)
+    if persistent_volumes(definition):
+        raise ValueError("db-relay: no volumes or host paths")
+    if dict(networks) != {"data": {"aliases": ["kolovibe-db"]}, "egress": {}}:
+        raise ValueError("db-relay: the `kolovibe-db` alias on the data overlay, and egress to the host database")
+    if definition.get("secrets"):
+        raise ValueError("db-relay: TCP passthrough holds no secret (libpq verifies PostgreSQL end to end)")
+    return ["db-relay"]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = parser.add_mutually_exclusive_group(required=True)
@@ -413,6 +522,7 @@ def main(argv=None):
 
         values = read_inputs(args.inputs)
     try:
+        relay = validate_data_relay(load_stack(DATA_RELAY, values))
         stack = load_stack(STACK, values)
         services = validate(stack)
         order = validate_migrations(load_stack(MIGRATIONS, values))
@@ -421,7 +531,8 @@ def main(argv=None):
         print("production stack refused: " + str(error), file=sys.stderr)
         return 1
     kind = "STRUCTURE ONLY (sample inputs)" if args.structure_only else "with the supplied owner inputs"
-    print(f"production stack passed offline {kind}: {len(services)} services, {len(order)} ordered migration jobs. "
+    print(f"production stack passed offline {kind}: {len(services)} services, {len(relay)} data relay, "
+          f"{len(order)} ordered migration jobs. "
           "Not deployed; capacity, secrets and runtime acceptance are unverified.")
     print("trusted-peers files must hold exactly these keys for these activation inputs (runbook section 3): "
           + describe_peers(peers))

@@ -16,8 +16,9 @@ sections 5 to 10. Gap source: audit `05_infra_data.md`, Critical rows OPS-01, 02
 | Path | What | Audit row |
 | --- | --- | --- |
 | [`owner-inputs.env.template`](owner-inputs.env.template) | **the one list** of every provider, sizing, network and version value (`<OWNER_VALUE>`) | all |
-| [`stack/production.yml`](stack/production.yml) | 12 APIs, 18 reviewed workers/jobs, console, 3 broker members, edge bridge, db-relay, R2 egress proxy (generated) | OPS-01 |
-| [`stack/migrations.yml`](stack/migrations.yml) | 11 ordered one-shot migration jobs (generated; run by `scripts/ops/production_migrate.py`) | OPS-14 |
+| [`stack/production.yml`](stack/production.yml) | 12 APIs, 18 reviewed workers/jobs, console, 3 broker members, edge bridge, R2 egress proxy (generated) | OPS-01 |
+| [`stack/data-relay.yml`](stack/data-relay.yml) | db-relay alone, deployed as `kolovibe_prod_data` before migrations and the application (generated; D-01) | OPS-01 |
+| [`stack/migrations.yml`](stack/migrations.yml) | 12 ordered one-shot migration jobs, the console's `migrate-web` last (generated; run by `scripts/ops/production_migrate.py`) | OPS-14 |
 | [`host/`](host/) | cloud-init baseline and idempotent steps 10 to 60 (`--check` default, `--apply` to change) | OPS-02 |
 | [`nginx/`](nginx/), [`cloudflared/`](cloudflared/), [`edge/`](edge/) | loopback-only host Nginx, tunnel ingress, socket bridge, db-relay, R2 egress proxy | OPS-03, OPS-18 |
 | [`postgres/`](postgres/) | PostgreSQL config, pg_hba, pgBackRest (WAL + PITR), fenced failover, timed restore drill | OPS-07, 08, 09 |
