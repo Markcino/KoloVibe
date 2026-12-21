@@ -12,8 +12,11 @@ start them all at once).
     # one service only (e.g. after a failure has been fixed); later services still follow in order
     ... --from migrate-finance
 
-Before: run infra/postgres/schema_isolation.sql as the DBA (roles, schemas, grants). After: re-run it so grants cover
-tables the migrations created (Finance column grants in particular), as that file instructs.
+Before: run infra/postgres/schema_isolation.sql as the DBA (roles, schemas, grants), and deploy the database relay
+stack (infra/production/stack/data-relay.yml as `kolovibe_prod_data`): every job reaches PostgreSQL only through its
+`kolovibe-db` alias, which Swarm publishes only once the relay is healthy (D-01). `--execute` refuses to start while the
+relay is not fully running. After: re-run schema_isolation.sql so grants cover tables the migrations created (Finance
+column grants in particular), as that file instructs. The console's `migrate-web` job runs last (D-02).
 Rollback never reverses a migration: releases must be expand/contract compatible (runbook section 6).
 """
 
@@ -28,6 +31,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts/ops"))
 MIGRATIONS = ROOT / "infra/production/stack/migrations.yml"
 STACK_PREFIX = "kolovibe_prod"
+RELAY_SERVICE = "kolovibe_prod_data_db-relay"
 
 
 def load(inputs):
@@ -44,11 +48,14 @@ def create_command(name, spec, networks):
     argv = ["docker", "service", "create", "--name", f"{STACK_PREFIX}_{name}", "--mode", "replicated-job",
             "--restart-condition", "none", "--detach",
             "--user", spec["user"], "--read-only", "--cap-drop", "ALL",
-            "--mount", "type=tmpfs,destination=/tmp",
             "--limit-cpu", str(limits["cpus"]), "--limit-memory", str(limits["memory"]),
             "--reserve-cpu", str(reserve["cpus"]), "--reserve-memory", str(reserve["memory"]),
             "--no-healthcheck", "--label", "kolovibe.migration=" + name,
             "--entrypoint", spec["entrypoint"][0]]
+    for volume in spec.get("volumes", ()):
+        if not (isinstance(volume, dict) and volume.get("type") == "tmpfs"):
+            raise ValueError("A migration job mounts only tmpfs volumes")
+        argv += ["--mount", "type=tmpfs,destination=" + volume["target"]]
     for constraint in deploy["placement"]["constraints"]:
         argv += ["--constraint", constraint]
     for network in spec["networks"]:
@@ -87,7 +94,23 @@ def wait(name, run=subprocess.run, sleep=time.sleep, timeout=1800):
     return False
 
 
+def relay_ready(run=subprocess.run):
+    """D-01: the database relay stack is deployed and every one of its tasks is running (that is, healthy)."""
+    result = run(["docker", "service", "ls", "--filter", "name=" + RELAY_SERVICE, "--format", "{{.Name}} {{.Replicas}}"],
+                 capture_output=True, text=True, check=True)
+    for line in result.stdout.splitlines():
+        name, _, replicas = line.partition(" ")
+        if name == RELAY_SERVICE:
+            running, _, desired = replicas.split(" ")[0].partition("/")
+            return running.isdigit() and desired.isdigit() and int(desired) > 0 and running == desired
+    return False
+
+
 def execute(steps, run=subprocess.run, sleep=time.sleep):
+    if not relay_ready(run):
+        print(f"STOPPED: {RELAY_SERVICE} is not deployed or not fully running. Deploy the relay stack first "
+              "(runbook section 5) and wait until every task is running. No migration was started.", file=sys.stderr)
+        return 1
     for name, argv in steps:
         print("starting", name, flush=True)
         run(argv, check=True, stdout=subprocess.DEVNULL)

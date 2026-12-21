@@ -2,6 +2,7 @@
 refuses before Django's own security and clickjacking middleware run (they used to carry none)."""
 from pathlib import Path
 import sys
+import json
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,10 @@ class ApiSecurityHeadersTests(unittest.TestCase):
         gate = middleware.RestrictedStagingMiddleware(lambda request: JsonResponse({}))
         response = self.call(gate, path="/internal/not-a-route")
         self.assertEqual(response.status_code, 403)
+        # People read `detail` in the app: plain words, never how the route is gated.
+        body = json.loads(response.content)
+        self.assertEqual(body, {"detail": "This feature isn't available yet.", "code": "feature_unavailable"})
+        self.assertNotIn("staging", response.content.decode().lower())
         for name, value in middleware.API_SECURITY_HEADERS.items():
             self.assertEqual(response[name], value, name)
         self.assertEqual(response["Strict-Transport-Security"], "max-age=3600")

@@ -11,10 +11,18 @@ service's URL table, so a route added to a service stays closed in staging until
 is reachable. Reviewer and administrative routes are `privileged`: they are additionally closed unless the
 MFA capability (`KOLOVIBE_STAGING_PRIVILEGED=1`) is on, and the MFA, RBAC and audit checks that exist in
 Identity and the Gateway stay the authority; this module only decides whether a route is reachable at all.
+
+Only the Gateway and Identity may hold the privileged switch (PRIVILEGED_HOLDERS; the runtime refuses it anywhere
+else), so only their rules may be marked `privileged`. A receiver's administrator door (Creators, Engagement, Business)
+opens with its capability alone: its only callers are signed peers, the Gateway route in front of it is the
+privileged-gated one, and the receiver rechecks the caller and role itself. Marking such a rule `privileged` would close
+it forever (local control test D-07, 20 December 2026), so `_rules` refuses that.
 """
 
 import re
 
+# The services that may carry KOLOVIBE_STAGING_PRIVILEGED (staging_runtime.configure refuses it on any other).
+PRIVILEGED_HOLDERS = frozenset({"gateway", "identity"})
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit", "business")
 CAPABILITIES = ("account_management", "analytics", "audit_read", "business", "comments", "engagement", "media",
                 "moderation", "notifications", "points", "watch")
@@ -122,6 +130,8 @@ def _rules():
     r = []
 
     def add(service, capability, methods, *patterns, privileged=False):
+        if privileged and service not in PRIVILEGED_HOLDERS:
+            raise RuntimeError("Only the Gateway and Identity can hold the privileged switch")
         r.extend(Rule(service, capability, methods, p, privileged) for p in patterns)
 
     # ---- Gateway: the public mobile API -------------------------------------------------------------
@@ -282,15 +292,22 @@ def _rules():
     # standing stay behind the separate privileged creator-onboarding flag (KOLOVIBE_STAGING_CREATOR_ONBOARDING).
     add("creators", "media", "POST", r"/internal/creators/onboarding/eligibility",
         r"/internal/creators/onboarding/ownership", r"/internal/creators/onboarding/review_policy")
+    # D-07: every comment by a viewer or creator composes the author's own creator standing through this exact
+    # literal (the Gateway's `_creator_standing`); Creators answers only for the envelope's actor and role.
+    add("creators", "comments", "POST", r"/internal/creators/onboarding/standing")
 
     # Decision F: enforcement reads and the creator's own measures travel with the media journey; the
-    # administrator operations (issue, lift, list, appeal queue, decision) need the privileged switch.
+    # administrator operations (issue, lift, list, appeal queue, decision) are reached only through the Gateway's
+    # privileged admin routes.
     add("creators", "media", "POST", r"/internal/creators/restrictions/(?:mine|appeal|capabilities)")
-    add("creators", "comments", "POST", r"/internal/creators/restrictions/standing", privileged=True)
+    # The comment author's standing for an assigned reviewer (Gateway `comment-context`, privileged there); Creators
+    # accepts only the Gateway and a moderator or administrator role.
+    add("creators", "comments", "POST", r"/internal/creators/restrictions/standing")
     # FP-NT: a creator's account, for the notification-context reads of Engagement (and Content, Batch 5b).
     add("creators", "notifications", "POST", r"/internal/creators/notification-recipient")
-    add("creators", "media", "POST", r"/internal/creators/restrictions/(?:issue|lift|list|appeals|decide)",
-        privileged=True)
+    # Administrator operations: reached only through the privileged Gateway admin routes (MFA checked there); Creators
+    # accepts only the Gateway and the administrator role (D-07).
+    add("creators", "media", "POST", r"/internal/creators/restrictions/(?:issue|lift|list|appeals|decide)")
 
     # ---- Content (internal) -----------------------------------------------------------------------
     add("content", "engagement", "POST", r"/internal/videos/lookup")
@@ -303,7 +320,9 @@ def _rules():
         r"/internal/follows/membership", r"/internal/engagement/shares",
         r"/internal/engagement/(?:like-counts|play-counts|follower-count|trending)", r"/internal/engagement/fraud-holds")
     add("engagement", "comments", "POST", r"/internal/engagement/comments")
-    add("engagement", "comments", "POST", rf"/internal/moderation/comments/{UUID}", privileged=True)
+    # Moderation's one door into comments: report auto-hide (any signed-in reporter) and reviewer decisions. Engagement
+    # accepts only Moderation's credential here (service_auth and the view), so the door needs no privileged switch.
+    add("engagement", "comments", "POST", rf"/internal/moderation/comments/{UUID}")
     # FP-NT: Identity's signed recipient read for Engagement's own facts; no person's session is involved.
     add("engagement", "notifications", "POST", rf"/internal/engagement/notification-context/{UUID}")
     add("engagement", "analytics", "POST", r"/internal/engagement/analytics/(?:video|creator)")
@@ -369,6 +388,20 @@ def receiver_peers(service, caps):
     peers = set()
     for cap in caps:
         peers |= RECEIVER_PEERS.get((service, cap), frozenset())
+    return peers
+
+
+def trusted_peers(service, caps, *, accounts, privileged):
+    """The exact keys of a service's trusted-peers file for its activation inputs (runtime and validator share it).
+
+    Identity with privileged sessions delivers security audit to Audit, in the same file as the peers its capabilities
+    call (notifications: Engagement), so the requirement is the union (local control test D-11).
+    """
+    if service == "gateway":
+        return gateway_peers(caps, accounts)
+    peers = receiver_peers(service, caps)
+    if service == "identity" and privileged:
+        peers.add("audit")
     return peers
 
 

@@ -57,6 +57,15 @@ class SharedCodeTests(unittest.TestCase):
                     self.assertIn("wire_args(ident, event_type, payload, producer=SERVICE, audience=service)", text)
                     self.assertNotIn("args=[str(ident)", text)
                     continue
+                if service == "engagement":
+                    # D-08: the message is prepared before the publish, so a preparation failure is the event's own.
+                    self.assertIn('return domain_wire_args(payload, audience="identity")', text)
+                    self.assertIn('return domain_wire_args(payload, audience="finance")', text)
+                    self.assertIn('return wire_args(ident, event_type, payload, producer=SERVICE', text)
+                    self.assertIn("args = _message_args(ident, event_type, payload)", text)
+                    self.assertIn("args=args,", text)
+                    self.assertNotIn("args=[str(ident)", text)
+                    continue
                 # FP-NT: an ids-only domain-v1 fact is always signed, through domain_wire_args.
                 # Engagement's views snapshot (DEC-P2-27 O11) is a domain-v1 fact signed for Finance alone.
                 self.assertRegex(text, r'args=(domain_wire_args\(payload, audience="identity"\) if event_type in '

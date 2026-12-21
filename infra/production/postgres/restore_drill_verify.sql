@@ -13,13 +13,14 @@ FROM pg_namespace
 WHERE nspname IN ('gateway','identity','creators','content','engagement','points','moderation','audit',
                   'business','finance','events','advertising');
 
--- 2. D11-002 ownership: every table and sequence in a service schema is owned by that schema's owner role.
+-- 2. D11-002 ownership: every table and sequence in a service schema (and the console's `web` schema, D-02) is owned
+--    by that schema's owner role.
 SELECT 'ownership_d11_002',
        CASE WHEN count(*) = 0 THEN 'PASS' ELSE 'FAIL' END,
        coalesce(string_agg(n.nspname || '.' || c.relname || '=' || pg_get_userbyid(c.relowner), ',' ), 'none wrong')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname IN ('gateway','identity','creators','content','engagement','points','moderation','audit',
-                    'business','finance','events','advertising')
+                    'business','finance','events','advertising','web')
   AND c.relkind IN ('r','p','S')
   AND pg_get_userbyid(c.relowner) <> 'kolovibe_' || n.nspname;
 

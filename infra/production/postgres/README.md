@@ -14,7 +14,7 @@ the server certificate carries the SAN `kolovibe-db`.
 | `postgresql.production.conf.template` | TLS 1.3, SCRAM, WAL archiving through pgBackRest, replication, no statement/parameter logging |
 | `pg_hba.conf.template` | `hostssl` + `scram-sha-256` only, per login pattern and private source; everything else `reject` |
 | `pgbackrest.conf.template` | S3-compatible off-site repository at another provider, client-side AES-256 encryption, time-based retention |
-| `restore_drill.sh`, `restore_drill_verify.sql` | timed PITR restore on an isolated host plus invariant checks, JSON evidence |
+| `restore_drill.sh`, `restore_drill_verify.sql`, `restore_drill_evidence.py` | timed PITR restore on an isolated host plus invariant checks, JSON evidence |
 
 Installed by [`../host/60-postgres.sh`](../host/60-postgres.sh) (`--check` first). Roles, schemas and grants come from
 [`infra/postgres/schema_isolation.sql`](../../postgres/schema_isolation.sql) run by the DBA on a **fresh** cluster
@@ -26,7 +26,8 @@ Installed by [`../host/60-postgres.sh`](../host/60-postgres.sh) (`--check` first
 | --- | --- | --- |
 | `kolovibe_<svc>_app` | `kolovibe_<svc>_rt` only | the service's API and workers |
 | `kolovibe_<svc>_migrator` | `kolovibe_<svc>` (owner role) | that service's migration job only (`KOLOVIBE_DB_MIGRATION_ROLE`) |
-| `kolovibe_web_app` | console role | privileged console |
+| `kolovibe_web_app` | `kolovibe_web_rt` only | privileged console |
+| `kolovibe_web_migrator` | `kolovibe_web` (owner role of the `web` schema) | the console's `migrate-web` job only (`KOLOVIBE_WEB_DB_MIGRATION_ROLE`) |
 | `kolovibe_replicator` | `REPLICATION` attribute | the standby only |
 
 Create each login with `CREATE ROLE ... LOGIN CONNECTION LIMIT <n>`; the per-login limits must sum below
@@ -60,7 +61,8 @@ owner decision with an RPO/availability trade-off; the template forces an explic
 4. Promote: `sudo -u postgres pg_ctl promote -D /var/lib/postgresql/<major>/main`, then on m2 run
    `pgbackrest --stanza=kolovibe check` so archiving continues from the new primary.
 5. Re-route: render `db-relay-haproxy.cfg` with `PG_PRIMARY_PRIVATE_ADDRESS` = m2, export the new content-addressed
-   `DB_RELAY_CONF_VERSION` it prints, `docker stack deploy` the unchanged release, then scale back up.
+   `DB_RELAY_CONF_VERSION` it prints, `docker stack deploy -c data-relay.yml kolovibe_prod_data` (the relay is its
+   own stack), then scale the application back up.
 6. Reconcile before reopening ingress: Finance `verify_ledger`, outbox/inbox backlogs, the deletion/legal-hold journal
    and the audit chain (architecture section 10).
 7. The old primary rejoins only after `pg_rewind` (or a fresh `pg_basebackup`) as a standby. Never start it as a primary.

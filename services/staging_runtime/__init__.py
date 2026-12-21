@@ -312,7 +312,8 @@ def configure(settings):
                     raise RuntimeError("Invalid MFA encryption credential") from None
                 secret("KOLOVIBE_OUTBOUND_KEY_FILE")
                 audit_peers = json_file("KOLOVIBE_TRUSTED_PEERS_FILE")
-                if set(audit_peers) != {"audit"}:
+                # D-11: Audit plus exactly the peers Identity's own capabilities call (notifications: Engagement).
+                if set(audit_peers) != policy.trusted_peers(service, caps, accounts=accounts, privileged=True):
                     raise RuntimeError("Identity requires the approved audit destination")
                 if not isinstance(audit_peers["audit"], str):
                     raise RuntimeError("Invalid audit destination")
@@ -343,7 +344,8 @@ def configure(settings):
                     or url.password or url.path not in ("", "/")
                     or url.query or url.fragment):
                 raise RuntimeError("Staging peers require canonical HTTPS origins")
-    wanted = policy.receiver_peers(service, caps)
+    wanted = set() if service == "gateway" else policy.trusted_peers(service, caps, accounts=accounts,
+                                                                     privileged=privileged == "1")
     if wanted:
         secret("KOLOVIBE_OUTBOUND_KEY_FILE")
         receiver_peers = json_file("KOLOVIBE_TRUSTED_PEERS_FILE")

@@ -34,9 +34,11 @@ IMAGES = {
 }
 DIGEST = r"@sha256:[0-9a-f]{64}"
 HASHED_FILES = ("infra/production/stack/production.yml", "infra/production/stack/migrations.yml",
-                "infra/production/rabbitmq/definitions.template.json")
+                "infra/production/stack/data-relay.yml", "infra/production/rabbitmq/definitions.template.json")
 MIGRATION_SERVICES = ("identity", "audit", "creators", "content", "moderation", "business", "engagement", "points",
-                      "finance", "events", "advertising")
+                      "finance", "events", "advertising", "web")
+# The console (D-02) keeps its migrations in its own app; every service keeps them in service/migrations.
+MIGRATION_DIRECTORIES = {"web": "apps/web_django/web/migrations"}
 
 
 def sha256(path):
@@ -46,7 +48,8 @@ def sha256(path):
 def migration_heads():
     heads = {}
     for service in MIGRATION_SERVICES:
-        names = sorted(p.stem for p in (ROOT / "services" / service / "service/migrations").glob("[0-9][0-9][0-9][0-9]_*.py"))
+        directory = ROOT / MIGRATION_DIRECTORIES.get(service, f"services/{service}/service/migrations")
+        names = sorted(p.stem for p in directory.glob("[0-9][0-9][0-9][0-9]_*.py"))
         heads[service] = names[-1] if names else None
     return heads
 

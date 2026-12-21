@@ -24,12 +24,18 @@ ROOT = Path(__file__).resolve().parents[2]
 STACK_DIR = ROOT / "infra/production/stack"
 PRODUCTION = STACK_DIR / "production.yml"
 MIGRATIONS = STACK_DIR / "migrations.yml"
+# D-01 (local control test, 20 December 2026): the database relay is its own stack, deployed before the migrations,
+# because the migration jobs and every application process reach PostgreSQL only through its `kolovibe-db` alias.
+DATA_RELAY = STACK_DIR / "data-relay.yml"
 AWS_STACK = ROOT / "infra/swarm/staging-aws.yml"
 
 UID = "10001"
 # The tmpfs mount target inside every read-only container; Swarm creates a fresh in-memory filesystem per task.
 # It is not a host temporary file, which is what Bandit B108 warns about.
 CONTAINER_TMP = "/tmp"  # nosec B108
+# D-03: `docker stack deploy` ignores the compose `tmpfs:` key (it is a `docker compose` key), which left /tmp
+# read-only. A long-form `type: tmpfs` volume is the form the stack loader turns into a Swarm tmpfs mount.
+SQUID_TMPFS = ("/var/run/squid", "/var/spool/squid", "/var/log/squid")
 
 API_SERVICES = ("gateway", "identity", "audit", "creators", "content", "moderation",
                 "business", "engagement", "points", "finance", "events", "advertising")
@@ -38,7 +44,7 @@ NODE = {"gateway": "m1", "identity": "m1", "audit": "m1", "web": "m1",
         "creators": "m2", "content": "m2", "moderation": "m2",
         "business": "m3", "engagement": "m3", "points": "m3", "finance": "m3", "events": "m3", "advertising": "m3"}
 BROKER_NODES = ("m1", "m2", "m3")
-# Ordered migration run (one-off job per service). Gateway has no models. Identity and Audit first: every other service
+# Ordered migration run (one-off job per service; the console's `migrate-web` runs last, D-02). Gateway has no models. Identity and Audit first: every other service
 # records identities and audit evidence, so their schemas must be current before any producer's new code starts.
 MIGRATION_ORDER = ("identity", "audit", "creators", "content", "moderation", "business", "engagement", "points",
                    "finance", "events", "advertising")
@@ -75,6 +81,13 @@ API_ONLY = {
     "identity": (("step_up_signing_key", "step_up_signing", "KOLOVIBE_STEP_UP_SIGNING_KEY_FILE"),),
     "finance": (("step_up_trust", "step_up_trust", "KOLOVIBE_STEP_UP_TRUST_FILE"),),
 }
+# D-08: signed RabbitMQ events (DEC-P2-21 item 4, service/event_signing.py). Every process that holds its service's
+# broker account also holds that service's own Ed25519 event signing key and its trust file (the public keys of the
+# producers it accepts). The key gives a process no more than the broker account it already holds: publishing as its
+# own service. Producers per consumer are the reviewed table of scripts/ops/generate_r1_secrets.py
+# (PROPOSED_EVENT_TRUST), narrowed to the services that run a broker process in this stack.
+EVENT_KEYS = (("event_signing_key", "event_signing", "KOLOVIBE_EVENT_SIGNING_KEY_FILE"),
+              ("event_trust", "event_trust", "KOLOVIBE_EVENT_TRUST_FILE"))
 # Production activation is an owner decision (production reuses the staging capability variables). No input has a
 # default that opens anything: the switches are required 0/1 inputs, and each capability list is a required input
 # whose empty value keeps every capability of that service closed. A switch is rendered only on the services the
@@ -112,7 +125,10 @@ def rollout(order="stop-first"):
     return {"update_config": {"parallelism": 1, "order": order, "failure_action": "rollback", "monitor": "60s",
                               "max_failure_ratio": 0},
             "rollback_config": {"parallelism": 1, "order": order, "monitor": "60s"},
-            "restart_policy": {"condition": "on-failure", "delay": "10s", "max_attempts": 5, "window": "120s"}}
+            # D-06: Swarm stops an unhealthy task and the process exits 0, which `on-failure` never restarts. `any`
+            # restarts whatever the exit code, without a give-up limit, so a task returns once a dependency it lost
+            # (database, broker, peer) is back. A crashing new image is still caught by the update rollback.
+            "restart_policy": {"condition": "any", "delay": "10s"}}
 
 
 def mount(source, target, uid=UID, mode=0o400):
@@ -132,7 +148,23 @@ def service_secrets(service, *, api=False):
 
 def broker_mounts(service):
     return [mount(f"prod_{service}_rabbitmq_url_v1", "rabbitmq_url"),
-            mount(SHARED_SECRETS["rabbitmq_ca"], "rabbitmq_ca")]
+            mount(SHARED_SECRETS["rabbitmq_ca"], "rabbitmq_ca")] + [
+        mount(f"prod_{service}_{purpose}_v1", target) for target, purpose, _ in EVENT_KEYS]
+
+
+def broker_services():
+    """Services with at least one broker-connected process in this stack (the event signers and verifiers)."""
+    return sorted(set(BROKER_APIS) | {service for name, service, _, kind in worker_table()
+                                      if kind == "celery" or name.endswith("-dispatch")})
+
+
+def event_trust():
+    """{consumer: sorted producers} its event trust file names: the reviewed table, narrowed to this stack."""
+    sys.path[:0] = [str(ROOT / "scripts/ops")]
+    from generate_r1_secrets import PROPOSED_EVENT_TRUST
+
+    signers = set(broker_services())
+    return {consumer: sorted(set(PROPOSED_EVENT_TRUST.get(consumer, ())) & signers) for consumer in sorted(signers)}
 
 
 def capability_inputs():
@@ -168,7 +200,9 @@ def environment(service, *, broker=False, migration=False, api=False):
         "DJANGO_DEBUG": "0",
         "KOLOVIBE_SERVICE_NAME": service,
         # The console calls the Gateway as https://gateway:8000, so the Gateway also answers to its service name.
-        "KOLOVIBE_ALLOWED_HOSTS": var("PROD_API_HOSTNAME", "approved public API hostname") + ",gateway"
+        # Each process's own name comes first: the image probe (staging_runtime.probe) connects to loopback and
+        # presents it as Host and TLS name (D-04), and the service certificate carries it.
+        "KOLOVIBE_ALLOWED_HOSTS": "gateway," + var("PROD_API_HOSTNAME", "approved public API hostname")
         if service == "gateway" else service,
         "DJANGO_SECRET_KEY_FILE": "/run/secrets/django_key",
         "KOLOVIBE_DB_NAME": var("PROD_DB_NAME", "approved production database name"),
@@ -204,12 +238,18 @@ def environment(service, *, broker=False, migration=False, api=False):
     if broker:
         env["KOLOVIBE_RABBITMQ_URL_FILE"] = "/run/secrets/rabbitmq_url"
         env["KOLOVIBE_RABBITMQ_CA_FILE"] = "/run/secrets/rabbitmq_ca"
+        for target, _, name in EVENT_KEYS:
+            env[name] = "/run/secrets/" + target
     return env
 
 
+def tmpfs(*targets):
+    return [Flow(type="tmpfs", target=target) for target in targets]
+
+
 def hardened(image):
-    return {"image": image, "user": f"{UID}:{UID}", "read_only": True, "tmpfs": [CONTAINER_TMP], "cap_drop": ["ALL"],
-            "stop_grace_period": "40s"}
+    return {"image": image, "user": f"{UID}:{UID}", "read_only": True, "volumes": tmpfs(CONTAINER_TMP),
+            "cap_drop": ["ALL"], "stop_grace_period": "40s"}
 
 
 def networks_for(service, *, broker):
@@ -333,7 +373,6 @@ def broker_node(index, node):
         # The reviewed image's own unprivileged rabbitmq user, read from the exact digest (never root).
         "user": RMQ_UID + ":" + RMQ_UID,
         "read_only": True,
-        "tmpfs": [CONTAINER_TMP],
         "cap_drop": ["ALL"],
         "stop_grace_period": "120s",
         "networks": {"messaging": {"aliases": [name, "kolovibe-rabbitmq"]}},  # cert SANs: both names
@@ -345,7 +384,7 @@ def broker_node(index, node):
                     mount("prod_rmq_definitions_v1", "rmq_definitions", uid=RMQ_UID),
                     # Verify the absolute target on the exact DHI digest before activation (runbook gate G-7).
                     mount("prod_rmq_erlang_cookie_v1", "/var/lib/rabbitmq/.erlang.cookie", uid=RMQ_UID)],
-        "volumes": [f"rabbitmq_{index}_data:/var/lib/rabbitmq"],
+        "volumes": [f"rabbitmq_{index}_data:/var/lib/rabbitmq"] + tmpfs(CONTAINER_TMP),
         "healthcheck": {"test": ["CMD", "rabbitmq-diagnostics", "-q", "check_running"], "interval": "30s",
                         "timeout": "20s", "retries": 5, "start_period": "120s"},
         # A broker member is never rescheduled elsewhere: its volume lives on one node. Upgrade one member at a
@@ -361,12 +400,11 @@ def edge_bridge():
         # gid 33 (www-data on Ubuntu) owns the sockets, so host Nginx can connect and nothing else on the host can.
         "user": "99:33",
         "read_only": True,
-        "tmpfs": [CONTAINER_TMP],
         "cap_drop": ["ALL"],
         "networks": ["services"],
         "configs": [Flow(source="edge_haproxy", target="/usr/local/etc/haproxy/haproxy.cfg", mode=Octal(0o444))],
         # The single reviewed host path: host Nginx reaches Gateway and the console only through these sockets.
-        "volumes": [Flow(type="bind", source="/srv/kolovibe-edge/run", target="/relay")],
+        "volumes": [Flow(type="bind", source="/srv/kolovibe-edge/run", target="/relay")] + tmpfs(CONTAINER_TMP),
         "healthcheck": {"test": ["CMD", "haproxy", "-c", "-q", "-f", "/usr/local/etc/haproxy/haproxy.cfg"],
                         "interval": "30s", "timeout": "5s", "retries": 3, "start_period": "10s"},
         "deploy": {"mode": "global", "placement": {"constraints": ["node.labels.kolovibe.ingress == true"]},
@@ -379,7 +417,7 @@ def db_relay():
         "image": var("EDGE_BRIDGE_IMAGE", "release manifest reviewed haproxy digest required"),
         "user": "99:99",
         "read_only": True,
-        "tmpfs": [CONTAINER_TMP],
+        "volumes": tmpfs(CONTAINER_TMP),
         "cap_drop": ["ALL"],
         # TCP passthrough: libpq verifies the PostgreSQL certificate end to end (sslmode=verify-full, SAN kolovibe-db).
         "networks": {"data": {"aliases": ["kolovibe-db"]}, "egress": {}},
@@ -396,7 +434,7 @@ def r2_proxy():
         "image": var("R2_PROXY_IMAGE", "release manifest reviewed squid digest required"),
         "user": "13:13",
         "read_only": True,
-        "tmpfs": [CONTAINER_TMP, "/var/run/squid", "/var/spool/squid", "/var/log/squid"],
+        "volumes": tmpfs(CONTAINER_TMP, *SQUID_TMPFS),
         "cap_drop": ["ALL"],
         "networks": {"r2": {"aliases": ["kolovibe-r2-proxy"]}, "egress": {}},
         "configs": [Flow(source="r2_proxy_squid", target="/etc/squid/squid.conf", mode=Octal(0o444))],
@@ -446,7 +484,6 @@ def production():
     for index, node in enumerate(BROKER_NODES, 1):
         services[f"rabbitmq-{index}"] = broker_node(index, node)
     services["edge-bridge"] = edge_bridge()
-    services["db-relay"] = db_relay()
     services["r2-proxy"] = r2_proxy()
     secrets = sorted({s["source"] for d in services.values() for s in d.get("secrets", ())})
     return {
@@ -457,14 +494,45 @@ def production():
             "rabbitmq_conf": {"name": var("RABBITMQ_CONF_VERSION", "rendered config version"), "file": "../rendered/rabbitmq.conf"},
             "rabbitmq_plugins": {"name": "kolovibe_rabbitmq_plugins_v1", "file": "../rabbitmq/enabled_plugins"},
             "edge_haproxy": {"name": "kolovibe_edge_haproxy_v1", "file": "../edge/edge-haproxy.cfg"},
-            "db_relay_haproxy": {"name": var("DB_RELAY_CONF_VERSION", "rendered config version"),
-                                 "file": "../rendered/db-relay-haproxy.cfg"},
             "r2_proxy_squid": {"name": var("R2_PROXY_CONF_VERSION", "rendered config version"),
                                "file": "../rendered/r2-proxy-squid.conf"},
         },
         "volumes": {f"rabbitmq_{index}_data": {} for index in range(1, len(BROKER_NODES) + 1)},
         "secrets": {name: {"external": True} for name in secrets},
     }
+
+
+def data_relay():
+    """The database relay alone (D-01): deployed and healthy before any migration job or application process."""
+    return {
+        "version": "3.8",
+        "services": {"db-relay": db_relay()},
+        "networks": {key: {"external": True, "name": NETWORKS[key]} for key in ("data", "egress")},
+        "configs": {"db_relay_haproxy": {"name": var("DB_RELAY_CONF_VERSION", "rendered config version"),
+                                         "file": "../rendered/db-relay-haproxy.cfg"}},
+    }
+
+
+def web_migration():
+    """The console's migration job (D-02): its migration login, acting as the `web` schema owner role."""
+    definition = hardened(var("KOLOVIBE_WEB_IMAGE", "release manifest console digest required"))
+    environment = dict(console()["environment"])
+    environment.update(KOLOVIBE_WEB_DB_USER="kolovibe_web_migrator", KOLOVIBE_WEB_DB_MIGRATION_ROLE="kolovibe_web")
+    # The production console profile loads its own key files and both CAs even for `migrate`; no TLS pair is needed.
+    secrets = [mount("prod_web_django_v1", "web_django_key"), mount("prod_web_token_v1", "web_token_key"),
+               mount("prod_web_db_migrator_v1", "web_db_password"), mount(SHARED_SECRETS["db_ca"], "web_db_ca"),
+               mount(SHARED_SECRETS["internal_ca"], "web_gateway_ca")]
+    definition.update({
+        "entrypoint": ["python", "/app/web/manage.py"],
+        "command": ["migrate", "--noinput"],
+        "networks": ["data"],
+        "environment": environment,
+        "secrets": secrets,
+        "healthcheck": {"disable": True},
+        "deploy": {"mode": "replicated-job", "placement": placement(NODE["web"]),
+                   "resources": tier("MIGRATION"), "restart_policy": {"condition": "none"}},
+    })
+    return definition
 
 
 def migrations():
@@ -488,10 +556,11 @@ def migrations():
                        "resources": tier("MIGRATION"), "restart_policy": {"condition": "none"}},
         })
         services["migrate-" + service] = definition
+    services["migrate-web"] = web_migration()
     secrets = sorted({s["source"] for d in services.values() for s in d["secrets"]})
     return {
         "version": "3.8",
-        "x-migration-order": ["migrate-" + service for service in MIGRATION_ORDER],
+        "x-migration-order": ["migrate-" + service for service in MIGRATION_ORDER + ("web",)],
         "services": services,
         "networks": {"data": {"external": True, "name": NETWORKS["data"]}},
         "secrets": {name: {"external": True} for name in secrets},
@@ -505,8 +574,16 @@ MIGRATION_HEADER = """# GENERATED by scripts/ops/render_production_stack.py. Do 
 """
 
 
+DATA_RELAY_HEADER = """# GENERATED by scripts/ops/render_production_stack.py. Do not edit by hand.
+# The database relay, deployed as its own stack (kolovibe_prod_data) BEFORE the migration jobs and the application
+# stack: its `kolovibe-db` alias is the only database route on the data overlay, and Swarm publishes the alias only
+# once the relay task is healthy (D-01, local control test of 20 December 2026). PREPARED, NOT PROVEN.
+"""
+
+
 def rendered():
-    return {PRODUCTION: HEADER + dump(production()), MIGRATIONS: MIGRATION_HEADER + dump(migrations())}
+    return {PRODUCTION: HEADER + dump(production()), MIGRATIONS: MIGRATION_HEADER + dump(migrations()),
+            DATA_RELAY: DATA_RELAY_HEADER + dump(data_relay())}
 
 
 def main(argv=None):

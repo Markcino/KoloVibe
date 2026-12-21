@@ -51,6 +51,21 @@ class LoadTestSafetyTests(unittest.TestCase):
                 self.assertIn("['local', 'disposable'].includes(config.environment)", text)
         self.assertNotIn("engage(", (LOADTEST / "read-journeys.js").read_text())
 
+    def test_comments_are_read_only_signed_in(self):
+        """D-13 regression: the Gateway answers 401 to an anonymous comments read, so the check could never pass."""
+        journeys = (LOADTEST / "lib/journeys.js").read_text()
+        browse = journeys.split("export function browseFeed")[1].split("export function")[0]
+        self.assertNotIn("/comments", browse)
+        reads = journeys.split("export function readComments(baseUrl, videoIds, token)")[1].split("export function")[0]
+        self.assertIn("http.get(", reads)
+        self.assertIn("authHeaders(token)", reads)
+        read = (LOADTEST / "read-journeys.js").read_text()
+        self.assertIn("const tokens = loadTokens(__ENV.KOLOVIBE_LOADTEST_TOKENS_FILE);", read)
+        self.assertIn("if (tokens.length > 0) {\n    readComments(config.baseUrl, data.videoIds, pick(tokens));", read)
+        for name in ENTRY_POINTS:
+            self.assertNotRegex((LOADTEST / name).read_text(), r"http\.(get|post)\([^)]*/comments",
+                                f"{name}: comments requests go through the signed-in journeys")
+
     def test_tokens_are_read_from_a_file_and_never_logged(self):
         for path in SCRIPTS:
             self.assertNotRegex(path.read_text(), r"console\.(log|info|warn|error)\([^)]*token", path.name)

@@ -29,6 +29,7 @@ def run_role(root, directory, service, role, interval, limit):
 
     django.setup()
     roles.require_capability(settings, capability)
+    roles.preflight(service, role, settings)
     if kind == "celery":
         roles.run_celery(target, queue)
     else:
@@ -48,11 +49,12 @@ def main():
     os.chdir(directory)
     sys.path.insert(0, str(directory))
     if args.check_settings:
-        importlib.import_module("service.settings")
+        settings = importlib.import_module("service.settings")
         if args.role:
             from staging_runtime import roles
 
             roles.resolve(service, args.role)
+            roles.preflight(service, args.role, settings)
         return
     if args.role:
         run_role(root, directory, service, args.role, args.interval, args.limit)

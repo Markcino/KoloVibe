@@ -37,6 +37,10 @@ def jobs():
     return v.load_stack(v.MIGRATIONS, v.sample_inputs())
 
 
+def relay():
+    return v.load_stack(v.DATA_RELAY, v.sample_inputs())
+
+
 class GeneratedFiles(unittest.TestCase):
     def test_committed_stack_files_are_the_renderer_output(self):
         self.assertEqual(renderer.main(["--check"]), 0)
@@ -52,9 +56,10 @@ class GeneratedFiles(unittest.TestCase):
 class StackInvariants(unittest.TestCase):
     def test_structure_passes_with_every_api_worker_and_infrastructure_service(self):
         services = v.validate(stack())
-        self.assertEqual(len(services), 12 + 18 + 7)
+        self.assertEqual(len(services), 12 + 18 + 6)
         self.assertEqual(v.validate_migrations(jobs())[0], "migrate-identity")
-        self.assertEqual(len(jobs()["services"]), 11)
+        self.assertEqual(len(jobs()["services"]), 11 + 1)
+        self.assertEqual(v.validate_data_relay(relay()), ["db-relay"])
 
     def test_raw_text_refuses_latest_tags_defaults_and_literal_images(self):
         for text in ("image: x:latest\n", "a: ${X:-fallback}\n", "a: ${X}\n", "image: ghcr.io/x/y@sha256:" + "a" * 64,
@@ -77,7 +82,7 @@ class StackInvariants(unittest.TestCase):
             v.load_stack(v.STACK, values)
 
     def test_every_image_is_a_digest_and_no_file_mentions_latest(self):
-        for path in (v.STACK, v.MIGRATIONS):
+        for path in (v.STACK, v.MIGRATIONS, v.DATA_RELAY):
             self.assertNotIn(":latest", path.read_text())
         for definition in stack()["services"].values():
             self.assertRegex(definition["image"], v.DIGEST + "$")
@@ -180,9 +185,25 @@ class StackInvariants(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "capability inputs refused"):
             v.validate(v.load_stack(v.STACK, values))
 
+    def test_identity_peer_requirement_is_the_runtime_union_of_audit_and_notifications(self):
+        """D-11 regression: the validator names the very set the runtime accepts (one shared rule)."""
+        values = v.sample_inputs()
+        values.update(PROD_ACCOUNTS_ENABLED="1", PROD_PRIVILEGED_ENABLED="1",
+                      PROD_IDENTITY_CAPABILITIES="account_management,notifications")
+        document = v.load_stack(v.STACK, values)
+        peers = v.trusted_peer_requirements(document)
+        self.assertEqual(peers["identity"], ["audit", "engagement"])
+        sys.path.insert(0, str(ROOT / "services"))
+        from staging_runtime import capabilities
+
+        self.assertEqual(set(peers["identity"]), capabilities.trusted_peers(
+            "identity", frozenset({"account_management", "notifications"}), accounts=True, privileged=True))
+        values["PROD_PRIVILEGED_ENABLED"] = "0"
+        self.assertEqual(v.trusted_peer_requirements(v.load_stack(v.STACK, values))["identity"], ["engagement"])
+
     def test_gateway_answers_to_its_service_name_for_the_console(self):
         hosts = stack()["services"]["gateway"]["environment"]["KOLOVIBE_ALLOWED_HOSTS"].split(",")
-        self.assertEqual(hosts, ["SAMPLE", "gateway"])
+        self.assertEqual(hosts, ["gateway", "SAMPLE"])  # its own name first: the loopback probe presents it (D-04)
         self.assertEqual(stack()["services"]["web"]["environment"]["KOLOVIBE_GATEWAY_URL"], "https://gateway:8000")
         self.assert_refused(lambda s: s["services"]["gateway"]["environment"].update(KOLOVIBE_ALLOWED_HOSTS="SAMPLE"),
                             "gateway")
@@ -227,10 +248,10 @@ class StackInvariants(unittest.TestCase):
                             "SEC-02")
 
     def test_migration_jobs_mount_what_the_production_profile_loads(self):
-        for definition in jobs()["services"].values():
+        for name, definition in jobs()["services"].items():
             environment = definition["environment"]
             targets = {s["target"] for s in definition["secrets"]}
-            self.assertEqual(targets, v.MIGRATION_TARGETS)
+            self.assertEqual(targets, set(v.WEB_MIGRATION_SECRETS) if name == "migrate-web" else v.MIGRATION_TARGETS)
             for key, value in environment.items():
                 if key.endswith("_FILE"):
                     self.assertIn(value.removeprefix("/run/secrets/"), targets, key)
@@ -245,6 +266,115 @@ class StackInvariants(unittest.TestCase):
         self.assert_refused(lambda j: j["services"]["migrate-audit"]["deploy"].update(
             restart_policy={"condition": "on-failure"}), "never restarted", target)
         self.assert_refused(lambda j: j["x-migration-order"].pop(), "exactly once", target)
+
+    def test_D_01_the_database_relay_is_its_own_stack_deployed_first(self):
+        self.assertNotIn("db-relay", stack()["services"])
+        definition = relay()["services"]["db-relay"]
+        self.assertEqual(definition["networks"]["data"], {"aliases": ["kolovibe-db"]})
+        self.assert_refused(lambda s: s["services"].update(db_relay_copy=copy.deepcopy(definition)))
+        for mutate, message in ((lambda r: r["services"]["db-relay"]["networks"]["data"].update(aliases=[]), "alias"),
+                                (lambda r: r["services"].update(extra=copy.deepcopy(definition)), "nothing else"),
+                                (lambda r: r["services"]["db-relay"]["deploy"]["restart_policy"].update(
+                                    condition="on-failure"), "any exit")):
+            document = relay()
+            mutate(document)
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                v.validate_data_relay(document)
+        runbook = (ROOT / "docs/operations/Production_Deploy_and_Rollback_Runbook.md").read_text()
+        deploy = runbook[runbook.index("## 5. Deploy"):runbook.index("## 6.")]
+        self.assertLess(deploy.index("data-relay.yml"), deploy.index("production_migrate.py"))
+        self.assertLess(deploy.index("production_migrate.py"), deploy.index("-c production.yml"))
+
+    def test_D_02_the_console_has_its_own_migration_job_and_schema(self):
+        web = jobs()["services"]["migrate-web"]
+        self.assertEqual(jobs()["x-migration-order"][-1], "migrate-web")
+        self.assertEqual(web["environment"]["KOLOVIBE_WEB_DB_MIGRATION_ROLE"], "kolovibe_web")
+        self.assertEqual(web["entrypoint"], ["python", "/app/web/manage.py"])
+        target = jobs()
+        self.assert_refused(lambda j: j["services"]["migrate-web"]["environment"].update(
+            KOLOVIBE_WEB_DB_USER="kolovibe_web_app"), "migration login", target)
+        self.assert_refused(lambda j: j["services"]["migrate-web"]["secrets"][2].update(source="prod_internal_ca_v1"),
+                            "migration login and the CAs", target)
+        self.assert_refused(lambda j: j["x-migration-order"].insert(0, j["x-migration-order"].pop()), "last", target)
+        isolation = (ROOT / "infra/postgres/schema_isolation.sql").read_text()
+        for statement in ("CREATE SCHEMA IF NOT EXISTS web AUTHORIZATION kolovibe_web",
+                          "GRANT USAGE ON SCHEMA web TO kolovibe_web_rt",
+                          "ALTER DEFAULT PRIVILEGES FOR ROLE kolovibe_web IN SCHEMA web"):
+            self.assertIn(statement, isolation)
+        self.assertNotRegex(isolation, r"GRANT kolovibe_web\b")  # role membership is the DBA's, per login
+
+    def test_D_03_writable_paths_are_tmpfs_volumes_never_the_ignored_tmpfs_key(self):
+        for name, definition in list(stack()["services"].items()) + list(jobs()["services"].items()) + \
+                list(relay()["services"].items()):
+            with self.subTest(name=name):
+                self.assertNotIn("tmpfs", definition)
+                self.assertIn({"type": "tmpfs", "target": v.CONTAINER_TMP}, definition["volumes"])
+        self.assertEqual([v_["target"] for v_ in stack()["services"]["r2-proxy"]["volumes"]],
+                         list(v.TMPFS_TARGETS["r2-proxy"]))
+        self.assertEqual(v.TMPFS_TARGETS["r2-proxy"][1:], renderer.SQUID_TMPFS)
+        self.assert_refused(lambda s: s["services"]["points"].update(tmpfs=[v.CONTAINER_TMP]), "ignores the tmpfs key")
+        self.assert_refused(lambda s: s["services"]["points"].update(volumes=[]), "tmpfs volumes")
+        self.assert_refused(lambda s: s["services"]["points"]["volumes"].append({"type": "tmpfs", "target": "/app"}),
+                            "tmpfs volumes")
+        self.assert_refused(lambda s: s["services"]["points"]["volumes"].append(
+            {"type": "bind", "source": "/srv", "target": "/srv"}), "no volumes")
+        self.assert_refused(lambda s: s["services"]["edge-bridge"]["volumes"].append(
+            {"type": "tmpfs", "target": "/var/run/squid"}), "tmpfs volumes")
+        self.assert_refused(lambda j: j["services"]["migrate-points"]["volumes"].append("data:/data"),
+                            "no volumes", jobs())
+        argv = dict(migrate.plan(jobs()))["migrate-web"]
+        self.assertEqual(argv[argv.index("--mount") + 1], "type=tmpfs,destination=/tmp")
+
+    def test_D_06_long_running_tasks_restart_on_any_exit_without_giving_up(self):
+        for name, definition in stack()["services"].items():
+            with self.subTest(name=name):
+                self.assertEqual(definition["deploy"]["restart_policy"], {"condition": "any", "delay": "10s"})
+        self.assert_refused(lambda s: s["services"]["gateway"]["deploy"]["restart_policy"].update(
+            condition="on-failure"), "any exit")
+        self.assert_refused(lambda s: s["services"]["gateway"]["deploy"]["restart_policy"].update(max_attempts=5),
+                            "give-up limit")
+        self.assert_refused(lambda s: s["services"]["rabbitmq-1"]["deploy"]["restart_policy"].pop("delay"),
+                            "after a delay")
+
+    def test_D_08_broker_processes_hold_their_own_event_signing_key_and_trust(self):
+        document = stack()
+        holders = set()
+        for name, definition in document["services"].items():
+            targets = {s["target"]: s["source"] for s in definition.get("secrets", ())}
+            if "rabbitmq_url" in targets:
+                service = definition["environment"]["KOLOVIBE_SERVICE_NAME"]
+                holders.add(service)
+                self.assertEqual(targets["event_signing_key"], f"prod_{service}_event_signing_v1", name)
+                self.assertEqual(targets["event_trust"], f"prod_{service}_event_trust_v1", name)
+                self.assertEqual(definition["environment"]["KOLOVIBE_EVENT_SIGNING_KEY_FILE"],
+                                 "/run/secrets/event_signing_key")
+            else:
+                self.assertFalse({"event_signing_key", "event_trust"} & set(targets), name)
+        self.assertEqual(holders, set(renderer.broker_services()))
+        self.assertEqual(holders, {"content", "creators", "engagement", "identity", "moderation", "points"})
+        self.assert_refused(lambda s: s["services"]["engagement-dispatch"]["secrets"].pop(), "KOLOVIBE_EVENT_TRUST_FILE")
+        self.assert_refused(lambda s: [m.update(source="prod_points_event_signing_v1")
+                                       for m in s["services"]["engagement-dispatch"]["secrets"]
+                                       if m["target"] == "event_signing_key"], "own service")
+        self.assert_refused(lambda s: s["services"]["finance"]["environment"].update(
+            KOLOVIBE_EVENT_SIGNING_KEY_FILE="/run/secrets/caller_keys"), "event_signing_key")
+        trust = renderer.event_trust()
+        self.assertEqual(trust["engagement"], ["engagement", "identity"])
+        self.assertEqual(trust["identity"], ["content", "creators", "engagement", "moderation", "points"])
+
+    def test_D_12_the_edge_bridge_resolves_upstreams_at_run_time(self):
+        v.check_edge_config()
+        text = v.EDGE_CONFIG.read_text()
+        for bad, message in ((text.replace("init-addr last,libc,none", "init-addr last,libc"), "init-addr"),
+                             (text.replace("resolvers docker resolve-prefer", "resolve-prefer"), "resolvers docker"),
+                             (text.replace("nameserver swarm 127.0.0.11:53", "nameserver swarm 127.0.0.53:53"),
+                              "embedded DNS"),
+                             (text.replace("gateway:8000 check", "gateway:8000 init-addr libc check"), "override")):
+            with self.subTest(message=message), tempfile.NamedTemporaryFile("w", suffix=".cfg") as handle:
+                handle.write(bad)
+                handle.flush()
+                with self.assertRaisesRegex(ValueError, message):
+                    v.check_edge_config(handle.name)
 
     def test_missing_or_placeholder_inputs_are_refused(self):
         values = v.sample_inputs()
@@ -267,7 +397,7 @@ class StackInvariants(unittest.TestCase):
             for name in ("rabbitmq.conf", "db-relay-haproxy.cfg", "r2-proxy-squid.conf"):
                 if not (rendered / name).exists():
                     (rendered / name).write_text("# test placeholder\n")
-            for path in (v.STACK, v.MIGRATIONS):
+            for path in (v.STACK, v.MIGRATIONS, v.DATA_RELAY):
                 result = subprocess.run(["docker", "stack", "config", "-c", path.name], cwd=path.parent,
                                         env=environment, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -292,7 +422,7 @@ class OwnerInputs(unittest.TestCase):
 
     def test_no_real_addresses_in_production_artifacts(self):
         for path in PRODUCTION.rglob("*"):
-            if path.is_file() and "rendered" not in path.parts:
+            if path.is_file() and "rendered" not in path.parts and "__pycache__" not in path.parts:
                 text = path.read_text()
                 for address in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", text):
                     parsed = ipaddress.ip_address(address)
@@ -419,6 +549,48 @@ class SecretsBootstrap(unittest.TestCase):
         message = secrets.token_bytes(16)
         public.verify(private.sign(message), message)  # raises if the pair does not match
 
+    def test_D_08_event_keys_sign_and_verify_with_the_services_own_module(self):
+        import importlib.util
+        import os
+        from unittest import mock
+
+        table = bootstrap.inventory()
+        events = sorted(n for n, k in table.items() if k == "event-key")
+        self.assertEqual(len(events), 2 * len(renderer.broker_services()))
+        docker = FakeDocker()
+        bootstrap.create(docker, table, line=lambda n: secrets.token_urlsafe(24), file=lambda n: "-----BEGIN TEST-----")
+        trust = {service: json.loads(docker.created[f"prod_{service}_event_trust_v1"])
+                 for service in renderer.broker_services()}
+        self.assertEqual({s: sorted(t) for s, t in trust.items()}, renderer.event_trust())
+        for service in renderer.broker_services():
+            signing = json.loads(docker.created[f"prod_{service}_event_signing_v1"])
+            for consumer, producers in trust.items():
+                if service in producers:
+                    self.assertNotIn(signing["private_key"], json.dumps(producers))
+        spec = importlib.util.spec_from_file_location("kv_event_signing",
+                                                      ROOT / "services/engagement/service/event_signing.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as directory:
+            key, trusted = Path(directory) / "key", Path(directory) / "trust"
+            key.write_text(docker.created["prod_engagement_event_signing_v1"])
+            trusted.write_text(docker.created["prod_points_event_trust_v1"])
+            with mock.patch.dict(os.environ, {"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(key),
+                                              "KOLOVIBE_EVENT_TRUST_FILE": str(trusted)}):
+                header = module.sign(str(__import__("uuid").uuid4()), "engagement.liked", {"n": 1},
+                                     producer="engagement", audience="points")
+                public = module._trusted("engagement", header["key_id"])
+                self.assertTrue(public)
+                with self.assertRaises(module.UnverifiedEvent):
+                    module._trusted("content", header["key_id"])  # Points does not trust Content's events
+
+    def test_partial_event_key_set_is_refused(self):
+        table = bootstrap.inventory()
+        existing = {n for n, k in table.items() if k in ("broker-url", "definitions", "step-up")}
+        existing.add("prod_engagement_event_signing_v1")
+        with self.assertRaisesRegex(ValueError, "event key set"):
+            bootstrap.create(FakeDocker(existing=existing), table)
+
     def test_half_a_step_up_pair_is_refused(self):
         table = bootstrap.inventory()
         existing = {n for n, k in table.items() if k in ("broker-url", "definitions")} | {bootstrap.STEP_UP_TRUST}
@@ -465,6 +637,8 @@ class MigrationRunner(unittest.TestCase):
 
         def run(argv, **kwargs):
             calls.append(argv)
+            if argv[:3] == ["docker", "service", "ls"]:
+                return Result(migrate.RELAY_SERVICE + " 1/1\n")
             if argv[:3] == ["docker", "service", "ps"]:
                 return Result("Failed 1 second ago\n" if "audit" in argv[3] else "Complete 1 second ago\n")
             return Result()
@@ -473,6 +647,193 @@ class MigrationRunner(unittest.TestCase):
             self.assertEqual(migrate.execute(migrate.plan(jobs()), run=run, sleep=lambda s: None), 1)
         started = [c[4] for c in calls if c[:3] == ["docker", "service", "create"]]
         self.assertEqual(started, ["kolovibe_prod_migrate-identity", "kolovibe_prod_migrate-audit"])
+
+
+class RelayPreflight(unittest.TestCase):
+    """D-01: no migration job starts until the database relay stack is deployed and every task is running."""
+
+    def run_with(self, listing):
+        calls = []
+
+        class Result:
+            stdout = listing
+
+        def run(argv, **kwargs):
+            calls.append(argv)
+            return Result()
+
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = migrate.execute(migrate.plan(jobs()), run=run, sleep=lambda s: None)
+        return code, [c for c in calls if c[:3] == ["docker", "service", "create"]]
+
+    def test_missing_or_starting_relay_stops_before_any_job(self):
+        for listing in ("", migrate.RELAY_SERVICE + " 0/1\n", migrate.RELAY_SERVICE + " 2/3\n",
+                        migrate.RELAY_SERVICE + " 0/0\n", "kolovibe_prod_data_db-relay-old 1/1\n"):
+            with self.subTest(listing=listing):
+                self.assertEqual(self.run_with(listing), (1, []))
+
+    def test_running_relay_lets_the_ordered_jobs_start(self):
+        self.assertTrue(migrate.relay_ready(lambda argv, **k: type("R", (), {"stdout": migrate.RELAY_SERVICE
+                                                                              + " 3/3\n"})()))
+
+
+class ReadinessProbe(unittest.TestCase):
+    """D-04: the image probe connects to loopback and never resolves the Swarm name of its own service."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "services"))
+        from staging_runtime import probe
+
+        cls.probe = probe
+
+    def test_the_probe_name_is_the_service_name_when_allowed(self):
+        self.assertEqual(self.probe.probe_name({"KOLOVIBE_ALLOWED_HOSTS": "api.example.test,gateway",
+                                                "KOLOVIBE_SERVICE_NAME": "gateway"}), "gateway")
+        self.assertEqual(self.probe.probe_name({"KOLOVIBE_ALLOWED_HOSTS": "finance", "KOLOVIBE_SERVICE_NAME": "finance"}),
+                         "finance")
+        self.assertEqual(self.probe.probe_name({"KOLOVIBE_ALLOWED_HOSTS": "first.example.test, second",
+                                                "KOLOVIBE_SERVICE_NAME": "other"}), "first.example.test")
+
+    def fake(self, status, body):
+        seen = {}
+
+        class Response:
+            def __init__(self):
+                self.status = status
+
+            def read(self, limit):
+                return body[:limit]
+
+        class Connection:
+            def __init__(self, name, context, timeout):
+                seen.update(name=name, verify=context.verify_mode, check_hostname=context.check_hostname)
+
+            def request(self, method, path, headers):
+                seen.update(method=method, path=path, headers=headers)
+
+            def getresponse(self):
+                return Response()
+
+            def close(self):
+                seen["closed"] = True
+
+        return Connection, seen
+
+    def test_loopback_request_presents_the_service_name_as_tls_name_and_host(self):
+        import ssl
+
+        with tempfile.TemporaryDirectory() as directory:
+            sys.path.insert(0, str(ROOT / "services"))
+            from staging_runtime.tests import production_profile as profile_testing
+
+            cert, _ = profile_testing.certificate(Path(directory))
+            environ = {"KOLOVIBE_ALLOWED_HOSTS": "gateway,api.example.test", "KOLOVIBE_SERVICE_NAME": "gateway",
+                       "KOLOVIBE_INTERNAL_CA_FILE": str(cert)}
+            connection, seen = self.fake(200, b'{"status": "ok"}')
+            self.assertTrue(self.probe.ready(environ, connection))
+            self.assertEqual((seen["name"], seen["path"], seen["headers"]),
+                             ("gateway", "/health/ready", {"Host": "gateway:8000"}))
+            self.assertEqual((seen["verify"], seen["check_hostname"]), (ssl.CERT_REQUIRED, True))
+            self.assertTrue(seen["closed"])
+            for status, body in ((503, b'{"status": "unavailable"}'), (301, b""), (200, b'{"status": "no"}')):
+                connection, _ = self.fake(status, body)
+                self.assertFalse(self.probe.ready(environ, connection))
+
+    def test_the_connection_dials_loopback_and_verifies_the_service_name(self):
+        connection = self.probe.LoopbackHTTPSConnection("identity", __import__("ssl").create_default_context(), 1)
+        self.assertEqual((connection.host, connection.port, connection.server_name), ("127.0.0.1", 8000, "identity"))
+        source = (ROOT / "services/staging_runtime/probe.py").read_text()
+        self.assertNotIn("getaddrinfo", source)
+        self.assertNotIn("https://{", source)
+
+
+class RestoreDrillEvidence(unittest.TestCase):
+    """D-10: the evidence parser on captured verification output; D-09: drill-only config for Debian/PGDG hosts."""
+
+    ROWS = ("schemas_present|PASS|advertising,audit,business,content,creators,engagement,events,finance,gateway,"
+            "identity,moderation,points\n"
+            "ownership_d11_002|PASS|none wrong\n"
+            "finance_append_only_triggers|PASS|finance_journal_append_only,finance_posting_append_only\n"
+            "latest_outbox_identity|PASS|2026-12-20 10:41:07.112+00\n")
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(PRODUCTION / "postgres"))
+        sys.dont_write_bytecode, previous = True, sys.dont_write_bytecode
+        try:
+            import restore_drill_evidence
+        finally:
+            sys.dont_write_bytecode = previous
+
+        cls.evidence = restore_drill_evidence
+
+    def test_quiet_output_parses_to_one_check_per_row(self):
+        document = self.evidence.evidence("2026-12-20 10:45:00+00", 0, 5, 12, 17, self.ROWS)
+        self.assertEqual(document["result"], "PASS")
+        self.assertEqual([c["check"] for c in document["checks"]],
+                         ["schemas_present", "ownership_d11_002", "finance_append_only_triggers",
+                          "latest_outbox_identity"])
+        self.assertEqual(document["seconds"], {"restore_fetch": 5, "wal_replay_and_promote": 7, "verification": 5,
+                                               "total": 17})
+        self.assertTrue(document["within_rto_target"])
+
+    def test_pset_chatter_captured_on_20_december_fails_closed_instead_of_crashing(self):
+        noisy = "Output format is unaligned.\nField separator is \"|\".\nTuples only is on.\n" + self.ROWS
+        document = self.evidence.evidence("t", 0, 1, 2, 3, noisy)
+        self.assertEqual(document["result"], "FAIL")
+        self.assertEqual(document["checks"][-1]["check"], "unparsed_output")
+        self.assertIn("Output format is unaligned.", document["checks"][-1]["detail"])
+        self.assertEqual(self.evidence.evidence("t", 0, 1, 2, 3, "")["checks"][0]["check"], "no_output")
+        failing = self.ROWS.replace("ownership_d11_002|PASS", "ownership_d11_002|FAIL")
+        self.assertEqual(self.evidence.evidence("t", 0, 1, 2, 3, failing)["result"], "FAIL")
+
+    def test_main_writes_the_evidence_file_and_exit_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = self.evidence.main([str(path), "t", "0", "1", "2", "3"], stdin=io.StringIO(self.ROWS))
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(path.read_text())["result"], "PASS")
+
+    def test_drill_script_uses_quiet_unaligned_psql_and_writes_drill_only_config(self):
+        script = (PRODUCTION / "postgres/restore_drill.sh").read_text()
+        for line in script.splitlines():
+            if re.search(r"\bpsql -h", line):
+                self.assertIn(" -X -q ", line, line)
+        self.assertIn("-A -t -F '|'", script)
+        self.assertIn('if [ ! -e "$SCRATCH/postgresql.conf" ]', script)
+        self.assertIn('"local all $(id -un) peer"', script)
+        self.assertIn("restore_drill_evidence.py", script)
+
+    @unittest.skipUnless(shutil.which("initdb") and shutil.which("pg_ctl") and hasattr(__import__("os"), "geteuid")
+                         and __import__("os").geteuid() != 0, "PostgreSQL server tools and a non-root user needed")
+    def test_drill_runs_on_a_restored_copy_without_configuration_files(self):
+        """A stand-in `pgbackrest` copies a cluster whose configuration was removed, as on a Debian/PGDG host."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            subprocess.run(["initdb", "-A", "peer", "-D", str(source)], check=True, capture_output=True)
+            for name in ("postgresql.conf", "pg_hba.conf", "pg_ident.conf"):
+                (source / name).unlink()
+            tools = root / "bin"
+            tools.mkdir()
+            fake = tools / "pgbackrest"
+            fake.write_text("#!/bin/sh\nfor a; do case $a in --pg1-path=*) dest=${a#--pg1-path=};; esac; done\n"
+                            f"cp -a '{source}/.' \"$dest\"/\n")
+            fake.chmod(0o755)
+            evidence = root / "evidence.json"
+            environment = {"PATH": f"{tools}:{Path(shutil.which('pg_ctl')).parent}:/usr/bin:/bin",
+                           "HOME": directory}
+            result = subprocess.run(["bash", str(PRODUCTION / "postgres/restore_drill.sh"), "--target-time", "t",
+                                     "--scratch", str(root / "scratch"), "--evidence", str(evidence)],
+                                    env=environment, capture_output=True, text=True, timeout=300)
+            document = json.loads(evidence.read_text())
+            # A fresh cluster has no KoloVibe schemas, so the checks FAIL, but every row parses and evidence exists.
+            self.assertEqual(result.returncode, 1, result.stderr[-2000:])
+            self.assertNotIn("unparsed_output", [c["check"] for c in document["checks"]])
+            self.assertEqual(document["checks"][0]["check"], "schemas_present")
+            self.assertIn("verification_sql", [c["check"] for c in document["checks"]])  # recorded, not lost
 
 
 class ReleaseManifest(unittest.TestCase):
