@@ -10,7 +10,7 @@
 {% else %}<p class="supporting-text">A reviewer sees and decides only what a grant covers. Leave the business empty to cover every business. You cannot grant yourself access. Existing grants cannot be listed yet: revoke by repeating the grant with Revoke selected.</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="form" value="reviewer"><input type="hidden" name="intent" value="{{ reviewer_intent }}">
 <label>Moderator<select name="reviewer" required><option value="">Select a moderator</option>{% for id, name in people %}<option value="{{ id }}">{{ name }} ({{ id|slice:':8' }})</option>{% endfor %}</select></label>
-<label>Scope<select name="scope" required>{% for scope in scopes %}<option value="{{ scope }}">{{ scope|cut:"_"|title }}</option>{% endfor %}</select></label>
+<label>Scope<select name="scope" required>{% for scope, label in scopes %}<option value="{{ scope }}">{{ label }}</option>{% endfor %}</select></label>
 <label>Business ID (optional)<input name="target" maxlength="40" autocomplete="off" spellcheck="false" pattern="\s*[0-9a-fA-F-]{36}\s*"></label>
 <label>Change<select name="active"><option value="1">Grant</option><option value="0">Revoke</option></select></label>
 <p><button type="submit">Save reviewer access</button></p></form>{% endif %}</section>

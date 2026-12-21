@@ -584,6 +584,8 @@ class AdministrationTests(ConsoleCase):
             with self.serve()[1]:
                 page = self.client.get(reverse("business-grants"))
             self.assertContains(page, "Ada Moderator")
+            self.assertContains(page, '<option value="profile_review">Profile review</option>', html=True)
+            self.assertContains(page, '<option value="review_queue">Review queue</option>', html=True)
             intent = page.context["reviewer_intent"]
             target = uid()
             form = {"form": "reviewer", "intent": intent, "reviewer": moderator, "scope": "verification", "target": target, "active": "1"}
