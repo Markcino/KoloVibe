@@ -356,11 +356,19 @@ def categories(request):
 
 # ---- access: reviewer and registration grants (C4, administrators) -------------------------------------------------
 
+REVIEWER_SCOPE_LABELS = {
+    "profile_review": "Profile review",
+    "review_queue": "Review queue",
+    "verification": "Verification",
+}
+
 def _grants_page(request, *, candidate=None, error=None, status=200, lookup_error=None):
     people = assignment_views.roster(request)
     return views._render(request, "business_grants.html", _context(
         request, "grants", title="Business access", people=sorted((people or {}).items(), key=lambda p: (p[1].casefold(), p[0])),
-        people_available=people is not None, scopes=sorted(contracts.SCOPES), candidate=candidate, error=error,
+        people_available=people is not None,
+        scopes=[(scope, REVIEWER_SCOPE_LABELS[scope]) for scope in sorted(contracts.SCOPES)],
+        candidate=candidate, error=error,
         lookup_error=lookup_error, notice=request.session.pop(NOTICE, None),
         reviewer_intent=_sign(request, "reviewer-grants", "reviewer", "reviewer"),
         lookup_intent=_sign(request, "registration-grants", "lookup", "lookup"),

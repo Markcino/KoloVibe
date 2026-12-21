@@ -162,6 +162,22 @@ class ModeratorInvitationWebTests(TestCase):
         self.assertEqual(api.call_args.kwargs["data"], {"email": "reviewer@example.test",
             "invitation_code": self.invite_code, "code": "123456"})
 
+    def test_manual_key_is_plain_text_and_only_available_in_the_live_enrollment_session(self):
+        path = "/moderator-invitation/key/"
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.setup()
+        page = self.client.get("/moderator-invitation/")
+        self.assertContains(page, f'href="{path}"')
+        self.assertNotContains(page, self.secret)
+        key = self.client.get(path)
+        self.assertEqual(key.status_code, 200)
+        self.assertEqual(key["Content-Type"], "text/plain; charset=utf-8")
+        self.assertIn("no-store", key["Cache-Control"])
+        self.assertEqual(key.content.decode(), self.secret + "\n")
+        self.assertEqual(self.client.get(path + "?setup=1").status_code, 404)
+        with patch("django.utils.timezone.now", return_value=timezone.now() + timedelta(minutes=6)):
+            self.assertEqual(self.client.get(path).status_code, 404)
+
     def test_tampered_expired_or_wrong_response_state_fails_closed(self):
         self.setup()
         with patch("django.utils.timezone.now", return_value=timezone.now() + timedelta(minutes=6)):

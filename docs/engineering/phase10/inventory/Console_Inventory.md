@@ -1,6 +1,6 @@
 # Administrator and moderator dashboard inventory (generated)
 
-Source: `apps/web_django/web/urls.py`. 78 route declarations (some are generated in loops over a kind), 68 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
+Source: `apps/web_django/web/urls.py`. 79 route declarations (some are generated in loops over a kind), 68 templates. Static declarations are not evidence of implemented journeys, route security, deployment or acceptance. Loop placeholders below are declarations, not expanded URLs. The console is reserved for administrators and moderators. Route-security checks are in `apps/web_django/tests/test_route_security_matrix.py`; consult exact-revision results for authentication, MFA, object authorization and CSRF evidence.
 
 | Path | Route name | View |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ Source: `apps/web_django/web/urls.py`. 78 route declarations (some are generated
 | /login/mfa/ |  | views.login_mfa |
 | /moderator-invitation/ |  | invitation_views.accept |
 | /moderator-invitation/qr/ |  | invitation_views.enrollment_qr |
+| /moderator-invitation/key/ |  | invitation_views.enrollment_key |
 | /admin/team/ |  | invitation_views.team |
 | /admin/creators/ |  | creator_views.creators |
 | /admin/rights-holders/ |  | rights_holder_views.rights_holders |
