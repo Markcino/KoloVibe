@@ -688,6 +688,15 @@ void main() {
               ? 'Request account data'
               : 'Verify identity to continue',
         );
+        expect(
+          find.textContaining(kind == 'access'
+              ? 'submit your data export request'
+              : 'return to the deletion confirmation'),
+          findsOneWidget,
+        );
+        if (kind == 'access') {
+          expect(find.textContaining('deletion confirmation'), findsNothing);
+        }
         await fill(tester, 16);
         await tap(tester, 'Verify identity');
         if (kind == 'deletion') {
@@ -776,6 +785,8 @@ void main() {
       await settle(tester);
       expect(find.text('Status: completed'), findsOneWidget);
       await tap(tester, 'View my data');
+      expect(find.textContaining('open your data export'), findsOneWidget);
+      expect(find.textContaining('deletion confirmation'), findsNothing);
       await fill(tester, 16);
       await tap(tester, 'Verify identity');
       expect(exportCalls, 1);
