@@ -365,7 +365,8 @@ class StackInvariants(unittest.TestCase):
     def test_D_12_the_edge_bridge_resolves_upstreams_at_run_time(self):
         v.check_edge_config()
         text = v.EDGE_CONFIG.read_text()
-        for bad, message in ((text.replace("init-addr last,libc,none", "init-addr last,libc"), "init-addr"),
+        for bad, message in ((text.replace("init-addr none", "init-addr last,libc"), "init-addr"),
+                             (text.replace("init-addr none", "init-addr last,libc,none"), "init-addr"),
                              (text.replace("resolvers docker resolve-prefer", "resolve-prefer"), "resolvers docker"),
                              (text.replace("nameserver swarm 127.0.0.11:53", "nameserver swarm 127.0.0.53:53"),
                               "embedded DNS"),

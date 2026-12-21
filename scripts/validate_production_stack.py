@@ -310,9 +310,10 @@ def check_edge_config(path=EDGE_CONFIG):
         raise ValueError("edge-bridge: one default-server line must cover every upstream server")
     options = defaults[0]
     if "resolvers" not in options or options[options.index("resolvers") + 1] != "docker" \
-            or "init-addr" not in options or "none" not in options[options.index("init-addr") + 1].split(","):
+            or "init-addr" not in options or options[options.index("init-addr") + 1] != "none":
+        # E-03: `init-addr none` exactly; a libc lookup makes `haproxy -c` (the health check) block on a missing name.
         raise ValueError("edge-bridge: upstreams resolve at run time (resolvers docker) and start unresolved "
-                         "(init-addr ...,none) instead of exiting")
+                         "(init-addr none, with no libc lookup) instead of exiting")
     for fields in servers:
         if "init-addr" in fields or "resolvers" in fields:
             raise ValueError("edge-bridge: a server line must not override the run-time resolution defaults")
