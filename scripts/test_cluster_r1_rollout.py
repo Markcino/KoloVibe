@@ -59,7 +59,9 @@ def entry(report, service):
 class R1TableTests(unittest.TestCase):
     def test_tool_tables_mirror_the_runtime_capability_policy(self):
         self.assertEqual(cluster.R1_CAPABILITIES, frozenset(policy.CAPABILITIES) - NOT_R1)
+        # The worker-only `privacy_erasure` (E-09, DEC-P2-33) runs only the production erasure-only processes.
         self.assertEqual(cluster.R1_APPLICABLE, {s: frozenset(c) - NOT_R1 - policy.ERASURE_ONLY.get(s, frozenset())
+                                                 - frozenset(policy.WORKER_CAPABILITIES)
                                                  for s, c in policy.APPLICABLE.items()})
 
     def test_the_erasure_row_adds_only_account_management_to_creators_and_moderation(self):

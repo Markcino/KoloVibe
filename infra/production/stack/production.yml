@@ -913,6 +913,324 @@ services:
       restart_policy:
         condition: any
         delay: 10s
+  advertising-consumer:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, consumer]
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: advertising
+      KOLOVIBE_ALLOWED_HOSTS: advertising
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_advertising_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
+      KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
+      KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
+    secrets:
+    - {source: prod_advertising_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
+  advertising-dispatch:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, dispatch-events, --interval, '30', --limit, '100']
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: advertising
+      KOLOVIBE_ALLOWED_HOSTS: advertising
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_advertising_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
+      KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
+      KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
+    secrets:
+    - {source: prod_advertising_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_advertising_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
+  business-consumer:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, consumer]
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: business
+      KOLOVIBE_ALLOWED_HOSTS: business
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_business_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+    secrets:
+    - {source: prod_business_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
+  business-dispatch:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, dispatch-events, --interval, '30', --limit, '100']
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: business
+      KOLOVIBE_ALLOWED_HOSTS: business
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_business_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+    secrets:
+    - {source: prod_business_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_business_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
   content-audit:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001
@@ -1536,6 +1854,330 @@ services:
     - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
+  events-consumer:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, consumer]
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: events
+      KOLOVIBE_ALLOWED_HOSTS: events
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_events_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
+      KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
+      KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
+    secrets:
+    - {source: prod_events_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
+  events-dispatch:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, dispatch-events, --interval, '30', --limit, '100']
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: events
+      KOLOVIBE_ALLOWED_HOSTS: events
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_events_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
+      KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
+      KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
+    secrets:
+    - {source: prod_events_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_events_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
+  finance-consumer:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, consumer]
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: finance
+      KOLOVIBE_ALLOWED_HOSTS: finance
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_finance_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
+      KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
+      KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
+    secrets:
+    - {source: prod_finance_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, consumer]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m3]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
+  finance-dispatch:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, dispatch-events, --interval, '30', --limit, '100']
+    networks: [services, data, messaging]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: finance
+      KOLOVIBE_ALLOWED_HOSTS: finance
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_finance_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: '0'
+      KOLOVIBE_STAGING_PRIVILEGED: '0'
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: privacy_erasure
+      KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
+      KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
+      KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
+      KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
+      KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
+      KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
+    secrets:
+    - {source: prod_finance_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_rmq_ca_v1, target: rabbitmq_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_event_signing_v1, target: event_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_finance_event_trust_v1, target: event_trust, uid: '10001', gid: '10001', mode: 0400}
     healthcheck:
       test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-events]
       interval: 60s
@@ -2762,7 +3404,13 @@ secrets:
     external: true
   prod_advertising_django_v1:
     external: true
+  prod_advertising_event_signing_v1:
+    external: true
+  prod_advertising_event_trust_v1:
+    external: true
   prod_advertising_probe_v1:
+    external: true
+  prod_advertising_rabbitmq_url_v1:
     external: true
   prod_advertising_tls_cert_v1:
     external: true
@@ -2786,7 +3434,13 @@ secrets:
     external: true
   prod_business_django_v1:
     external: true
+  prod_business_event_signing_v1:
+    external: true
+  prod_business_event_trust_v1:
+    external: true
   prod_business_probe_v1:
+    external: true
+  prod_business_rabbitmq_url_v1:
     external: true
   prod_business_tls_cert_v1:
     external: true
@@ -2870,7 +3524,13 @@ secrets:
     external: true
   prod_events_django_v1:
     external: true
+  prod_events_event_signing_v1:
+    external: true
+  prod_events_event_trust_v1:
+    external: true
   prod_events_probe_v1:
+    external: true
+  prod_events_rabbitmq_url_v1:
     external: true
   prod_events_tls_cert_v1:
     external: true
@@ -2882,7 +3542,13 @@ secrets:
     external: true
   prod_finance_django_v1:
     external: true
+  prod_finance_event_signing_v1:
+    external: true
+  prod_finance_event_trust_v1:
+    external: true
   prod_finance_probe_v1:
+    external: true
+  prod_finance_rabbitmq_url_v1:
     external: true
   prod_finance_step_up_trust_v1:
     external: true

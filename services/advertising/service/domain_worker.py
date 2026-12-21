@@ -1,4 +1,9 @@
-"""Local-only Advertising worker for signed domain-v1 privacy requests."""
+"""Advertising's worker for signed domain-v1 privacy requests on `kolovibe.advertising`.
+
+It accepts only Identity's privacy erasure and export requests, in every mode. Local development runs it as before;
+staging and production run it only as the erasure-only worker (owner decision of 21 December 2026, E-09;
+service/broker.privacy_only). Anything else is refused at verification and dead-lettered as terminal.
+"""
 from .broker import build_app
 from .delivery_policy import consumer_task_base
 
@@ -11,6 +16,7 @@ PRODUCERS = {
     EXPORT_REQUESTED: frozenset({"identity"}),
 }
 
+# Explicit worker entrypoint: celery -A service.domain_worker:app worker -Q kolovibe.advertising
 app = build_app(QUEUE, "kolovibe-advertising")
 
 

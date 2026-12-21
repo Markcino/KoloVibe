@@ -81,9 +81,12 @@ def production_closed(settings, caps):
     """After the capability policy ran: no money or advertising capability or switch may be open in production."""
     from . import capabilities as policy
 
-    if any(policy.APPLICABLE.get(name) for name in MONEY_AND_ADVERTISING_SERVICES):
+    # E-09: the only capability these services may carry is `privacy_erasure`, which opens no route and runs only a
+    # worker that accepts Identity's erasure and export requests (and its reply dispatcher).
+    allowed = frozenset(policy.WORKER_CAPABILITIES)
+    if any(policy.APPLICABLE.get(name, frozenset()) - allowed for name in MONEY_AND_ADVERTISING_SERVICES):
         raise RuntimeError("Production keeps money and advertising capabilities closed")
-    if settings["KOLOVIBE_SERVICE_NAME"] in MONEY_AND_ADVERTISING_SERVICES and caps:
+    if settings["KOLOVIBE_SERVICE_NAME"] in MONEY_AND_ADVERTISING_SERVICES and caps - allowed:
         raise RuntimeError("Production keeps money and advertising capabilities closed")
     if any(settings.get(name) for name in MONEY_AND_ADVERTISING_SWITCHES):
         raise RuntimeError("Production keeps money and advertising capabilities closed")

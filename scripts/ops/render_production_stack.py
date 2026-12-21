@@ -102,9 +102,28 @@ SWITCHES = (
     ("KOLOVIBE_STAGING_PRIVILEGED", "PROD_PRIVILEGED_ENABLED", ("gateway", "identity")),
     ("KOLOVIBE_STAGING_CREATOR_ONBOARDING", "PROD_CREATOR_ONBOARDING_ENABLED", ("gateway", "creators")),
 )
-# Services whose API process publishes to the broker (the reviewed staging set). Finance, Events, Business and
-# Advertising have broker grants designed (generate_r1_secrets.py) but no runtime broker process yet: see README.
+# Services whose API process publishes to the broker (the reviewed staging set). Business, Finance, Events and
+# Advertising publish only from their E-09 erasure-only processes below, never from their API.
 BROKER_APIS = ("content", "engagement", "points")
+# E-09 (owner decision of 21 December 2026, "Add erasure-only workers"): Identity's erasure and export fan-out reaches
+# these four services, so each runs an erasure-only queue worker and the dispatcher that returns its replies to
+# Identity. They carry exactly the worker-only `privacy_erasure` capability, which opens no route: every feature of
+# these services stays closed, and outside local development their workers accept only Identity's two privacy requests
+# (services/<service>/service/broker.py, celery_app.py). No AWS staging process exists for these roles, so the
+# commands are built here; the dispatcher reuses the reviewed Decision C dispatcher interval and batch limit
+# (`creators-dispatch` in infra/swarm/staging-aws.yml).
+PRIVACY_ERASURE_SERVICES = ("business", "finance", "events", "advertising")
+PRIVACY_ERASURE_CAPABILITY = "privacy_erasure"
+PRIVACY_ERASURE_DISPATCH_TEMPLATE = "creators-dispatch"
+# Finance, Events and Advertising build their broker connection with explicit connect, publish and confirm timeouts
+# (service/broker.py). They are infrastructure values with no default: owner inputs.
+BROKER_TIMEOUTS = (("KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS", "PROD_BROKER_CONNECT_TIMEOUT_SECONDS",
+                    "owner broker connect timeout in whole seconds"),
+                   ("KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS", "PROD_BROKER_PUBLISH_TIMEOUT_SECONDS",
+                    "owner broker publish timeout in whole seconds"),
+                   ("KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS", "PROD_BROKER_CONFIRM_TIMEOUT_SECONDS",
+                    "owner broker confirm timeout in whole seconds"))
+TIMEOUT_SERVICES = ("finance", "events", "advertising")
 # Audit-delivery jobs that sign to Audit with their own key, distinct from their API's (D13-002).
 AUDIT_JOB_KEYS = ("content-audit", "creators-audit")
 R2_PROXY_URL = "http://kolovibe-r2-proxy:3128"
@@ -169,19 +188,27 @@ def event_trust():
     from generate_r1_secrets import PROPOSED_EVENT_TRUST
 
     signers = set(broker_services())
-    return {consumer: sorted(set(PROPOSED_EVENT_TRUST.get(consumer, ())) & signers) for consumer in sorted(signers)}
+    trust = {consumer: sorted(set(PROPOSED_EVENT_TRUST.get(consumer, ())) & signers) for consumer in sorted(signers)}
+    # E-09: an erasure-only worker accepts Identity alone, so its trust file names Identity alone (Events' reviewed
+    # Finance payment-fact trust is not needed while money stays closed).
+    for consumer in PRIVACY_ERASURE_SERVICES:
+        if consumer in trust:
+            trust[consumer] = [producer for producer in trust[consumer] if producer == "identity"]
+    return trust
 
 
 def capability_inputs():
     """The services whose capability set is an owner input: every service the policy gives any capability to.
 
     Finance, Events and Advertising have none (money and advertising stay closed; production_closed refuses any),
-    so theirs is a literal empty set rather than an input.
+    so theirs is a literal empty set rather than an input. A worker-only capability (`privacy_erasure`, E-09) is never
+    an input: only the erasure-only processes carry it, as a literal.
     """
     sys.path[:0] = [str(ROOT / "services")]
     from staging_runtime import capabilities
 
-    return {service: bool(capabilities.APPLICABLE[service]) for service in API_SERVICES}
+    worker_only = frozenset(capabilities.WORKER_CAPABILITIES)
+    return {service: bool(capabilities.APPLICABLE[service] - worker_only) for service in API_SERVICES}
 
 
 def optional_var(name, why):
@@ -316,9 +343,18 @@ def worker_table():
         role = definition["command"][1]
         service = definition["environment"]["KOLOVIBE_SERVICE_NAME"]
         by_role[(service, role)] = (name, definition["command"])
-    missing = set(roles.ROLES) - set(by_role)
+    missing = set(roles.ROLES) - set(by_role) - roles.PRIVACY_ERASURE_ROLES
     if missing:
         raise ValueError("A reviewed role has no staging-reviewed process definition: " + repr(sorted(missing)))
+    dispatch = aws[PRIVACY_ERASURE_DISPATCH_TEMPLATE]["command"]
+    for service, role in sorted(roles.PRIVACY_ERASURE_ROLES):
+        if (service, role) in by_role:
+            raise ValueError("An erasure-only role must not also have a staging process: " + service + "/" + role)
+        kind = roles.ROLES[(service, role)][1]
+        if kind == "celery":
+            by_role[(service, role)] = (f"{service}-consumer", ["--role", role])
+        else:
+            by_role[(service, role)] = (f"{service}-dispatch", ["--role", role] + dispatch[2:])
     return sorted((name, service, command, roles.ROLES[(service, role)][1])
                   for (service, role), (name, command) in by_role.items())
 
@@ -331,6 +367,10 @@ def worker(name, service, command, kind):
     env = environment(service, broker=broker)
     if (service, command[1]) == ("identity", "consumer"):
         env["KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"] = EXPORT_WINDOW
+    if service in PRIVACY_ERASURE_SERVICES:
+        env["KOLOVIBE_STAGING_CAPABILITIES"] = PRIVACY_ERASURE_CAPABILITY
+        if service in TIMEOUT_SERVICES:
+            env.update({variable: var(name, why) for variable, name, why in BROKER_TIMEOUTS})
     secrets = service_secrets(service) + (broker_mounts(service) if broker else [])
     networks = networks_for(service, broker=broker)
     if service == "content" and not media:

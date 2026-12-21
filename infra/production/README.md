@@ -71,9 +71,16 @@ files and the shared-video fallback in addition to the API and health routes. Se
   Host and `X-Forwarded-Proto: https`, `gateway` among the Gateway's allowed hosts, the profile files the migration
   jobs load, and the SEC-02 step-up key on Identity and trust file on Finance. Runtime acceptance is still unproven.
 * **B-2 Private network** between the three VPS must be provider-confirmed (architecture section 6). No public 4789.
-* **B-3 Broker processes for Finance, Events, Business and Advertising** do not exist as runtime roles yet
-  (`staging_runtime/roles.py`), so they have no broker account here. When they land, re-render: the validator requires
-  the stack to equal the reviewed role table.
+* **B-3 Broker processes for Finance, Events, Business and Advertising.** Resolved for erasure only by
+  [DEC-P2-33](../../docs/governance/Owner_Decisions_Phase2_2026-11-30.md#dec-p2-33--erasure-only-workers-for-business-finance-events-and-advertising-e-09)
+  (local end-to-end test E-09, 21 December 2026). Each service runs `<service>-consumer` and `<service>-dispatch`
+  (roles in `staging_runtime/roles.py`, production only), carrying exactly the worker-only `privacy_erasure` capability.
+  Outside local development the worker accepts only Identity's privacy erasure and export requests; every other event
+  is refused at verification and dead-lettered as terminal. Each account consumes only its own queue and writes only to
+  it and Identity's exchange (Finance's payment-fact write to Events is withheld), and each trust file names Identity
+  alone. Their APIs carry no broker account. Every feature of these services, and every money, payout, ticket and ad
+  path, stays closed. Finance, Events and Advertising need the owner broker timeouts
+  `PROD_BROKER_{CONNECT,PUBLISH,CONFIRM}_TIMEOUT_SECONDS`. Prepared, not proven: never run on a host.
 * **B-4 HMAC caller/peer maps** (`*_callers`, `*_trusted_peers`, `*_outbound`, `*_audit_*`, approvals) are supplied as
   prepared files; a production profile of `scripts/ops/generate_r1_secrets.py` is audit OPS-04 (High).
 * **RMQ-1/RMQ-2** client certificates and Erlang distribution TLS; **G-7** the absolute Erlang-cookie secret target and

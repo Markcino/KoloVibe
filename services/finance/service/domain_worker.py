@@ -4,6 +4,10 @@ Identity privacy requests go to service/privacy.py. The revenue and allocation-b
 allowlist as service/inbox.py) go to `inbox.receive`, which verifies the signature again, and commits the inbox row
 with its effect. A verified message that breaks its contract or restates a known fact differently is terminal and is
 dead-lettered at once; a missing Finance policy file is transient (the delivery is retried, never guessed).
+
+Outside local development the worker runs only as the erasure-only worker (owner decision of 21 December 2026, E-09;
+service/broker.privacy_only): its allow-list is the two Identity privacy requests alone, so a revenue or allocation
+fact fails verification and is dead-lettered as terminal, never applied and never acknowledged as handled.
 """
 from .broker import build_app
 from .delivery_policy import consumer_task_base
@@ -19,20 +23,25 @@ INBOX_PRODUCERS = {
     INVOICE_ISSUED: frozenset({"advertising"}),
     VIEWS_SNAPSHOT_FINALIZED: frozenset({"engagement"}),
 }
-PRODUCERS = {
+PRIVACY_PRODUCERS = {
     ERASURE_REQUESTED: frozenset({"identity"}),
     EXPORT_REQUESTED: frozenset({"identity"}),
-    **INBOX_PRODUCERS,
 }
+PRODUCERS = {**PRIVACY_PRODUCERS, **INBOX_PRODUCERS}
 
-app = build_app(queue=QUEUE)
+# Explicit worker entrypoint: celery -A service.domain_worker:app worker -Q kolovibe.finance
+app = build_app(queue=QUEUE, privacy=True)
+PRIVACY_ONLY = app.conf.kolovibe_privacy_only
+ACCEPTED = PRIVACY_PRODUCERS if PRIVACY_ONLY else PRODUCERS
 
 
 @app.task(name=TASK, ignore_result=True, base=consumer_task_base("finance", QUEUE, transient=(PolicyUnavailable,)))
 def receive_event(event_id, event_type, payload, signature=None):
     from .event_signing import verify_domain
 
-    verify_domain(event_id, event_type, payload, signature, audience="finance", producers=PRODUCERS)
+    verify_domain(event_id, event_type, payload, signature, audience="finance", producers=ACCEPTED)
+    if event_type not in ACCEPTED:  # unreachable after verification; kept so no later edit can widen the worker
+        raise ValueError("Unexpected Finance domain event")
     import django
     django.setup()
 

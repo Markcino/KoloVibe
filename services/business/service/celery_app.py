@@ -1,9 +1,12 @@
 """RabbitMQ-backed Celery worker for Business: erasure requests (Decision C slice 2d).
 
 Not imported by Django's HTTP settings. The worker needs an explicitly provisioned RabbitMQ account and verified TLS,
-like the other services' workers. It reads its broker URI from settings (DJANGO_SETTINGS_MODULE must be set), so this
-module touches neither the environment nor the file system. Business is not deployed to staging yet, so outside local
-development the worker refuses to start until the owner approves a staging and broker plan.
+like the other services' workers. It accepts only Identity's privacy erasure and export requests, in every mode.
+
+Local development reads the broker URI from settings (DJANGO_SETTINGS_MODULE must be set). Staging and production run
+the worker and its confirmation dispatcher only as the erasure-only worker of the owner decision of 21 December 2026
+(E-09, "Add erasure-only workers"): only when the validated capability set names `privacy_erasure`, with the broker URI
+and CA from the deployed secret files (staging_runtime.broker_url, broker_ca). Anything else refuses to start.
 """
 import ssl
 from urllib.parse import urlsplit
@@ -27,15 +30,26 @@ def validate_broker_url(value: str) -> str:
     return value
 
 
+PRIVACY_CAPABILITY = "privacy_erasure"
+
+
 def build_app():
-    if settings.ENVIRONMENT != "local":
+    ca_file = None
+    if settings.ENVIRONMENT == "local":
+        broker = validate_broker_url(settings.ERASURE_BROKER_URL)
+    elif settings.ENVIRONMENT in ("staging", "production") and PRIVACY_CAPABILITY in getattr(
+            settings, "STAGING_CAPABILITIES", frozenset()):
+        from staging_runtime import broker_ca, broker_url
+
+        broker, ca_file = validate_broker_url(broker_url()), broker_ca()
+    else:
         raise RuntimeError("Celery worker deployment is blocked until environment review")
-    broker = validate_broker_url(settings.ERASURE_BROKER_URL)
     from celery import Celery
 
     app = Celery("kolovibe-business")
     app.conf.update(
-        broker_url=broker, broker_use_ssl={"cert_reqs": ssl.CERT_REQUIRED},
+        broker_url=broker,
+        broker_use_ssl={"cert_reqs": ssl.CERT_REQUIRED, **({"ca_certs": ca_file} if ca_file else {})},
         broker_connection_retry_on_startup=True, broker_transport_options={"confirm_publish": True},
         broker_heartbeat=30, task_default_queue=QUEUE, task_serializer="json", accept_content=["json"],
         result_backend=None, task_ignore_result=True, task_acks_late=True, task_reject_on_worker_lost=True,

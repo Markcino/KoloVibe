@@ -84,7 +84,8 @@ Any gate that is BLOCKED, NOT RUN or PARTIAL is not PASS.
    rotated.
    It also generates the signed-event keys (D-08, `service/event_signing.py`): one Ed25519 signing key
    `prod_<service>_event_signing_v1` and one trust file `prod_<service>_event_trust_v1` for every service with a
-   broker-connected process (Content, Creators, Engagement, Identity, Moderation, Points). Each trust file holds the
+   broker-connected process (Content, Creators, Engagement, Identity, Moderation, Points, and the E-09 erasure-only
+   processes of Business, Finance, Events and Advertising, DEC-P2-33). Each trust file holds the
    public keys of exactly the producers that service accepts (`render_production_stack.event_trust()`). They are mounted
    only on processes that hold that service's broker account. The set is all or nothing: private keys cannot be read
    back to rebuild a trust file, so a partial set refuses and the whole set is rotated to `_v2`. Rotation: create a `_v2` pair, first deploy a Finance trust file that holds both public keys, then switch
@@ -126,6 +127,11 @@ Any gate that is BLOCKED, NOT RUN or PARTIAL is not PASS.
    `docker service ps --no-trunc` (no unexpected restarts), every healthcheck healthy (the API probe connects to the
    task's own loopback listener and verifies the certificate for the service name, D-04), `curl` the public `/health/ready` through Cloudflare, a privileged console
    login with MFA, and the synthetic journeys of the release checklist. Record outputs in the release record.
+   E-09 (DEC-P2-33): the eight erasure-only processes (`business-`, `finance-`, `events-` and `advertising-consumer`
+   and `-dispatch`) are running, and `rabbitmqctl list_queues -p /kolovibe name consumers` shows one consumer on each
+   of `kolovibe.business`, `kolovibe.finance`, `kolovibe.events` and `kolovibe.advertising` (each worker declares its
+   own exchange and queue on first start; until then Identity's erasure fan-out cannot reach that service). An approved
+   test deletion then completes with a confirmation from all nine services.
 
 ## 6. Migration compatibility rule (what makes rollback safe)
 

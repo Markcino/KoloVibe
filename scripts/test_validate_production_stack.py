@@ -56,7 +56,7 @@ class GeneratedFiles(unittest.TestCase):
 class StackInvariants(unittest.TestCase):
     def test_structure_passes_with_every_api_worker_and_infrastructure_service(self):
         services = v.validate(stack())
-        self.assertEqual(len(services), 12 + 18 + 6)
+        self.assertEqual(len(services), 12 + 18 + 8 + 6)  # APIs, staging-reviewed roles, E-09 erasure-only, infra
         self.assertEqual(v.validate_migrations(jobs())[0], "migrate-identity")
         self.assertEqual(len(jobs()["services"]), 11 + 1)
         self.assertEqual(v.validate_data_relay(relay()), ["db-relay"])
@@ -413,7 +413,8 @@ class StackInvariants(unittest.TestCase):
             else:
                 self.assertFalse({"event_signing_key", "event_trust"} & set(targets), name)
         self.assertEqual(holders, set(renderer.broker_services()))
-        self.assertEqual(holders, {"content", "creators", "engagement", "identity", "moderation", "points"})
+        self.assertEqual(holders, {"content", "creators", "engagement", "identity", "moderation", "points",
+                                   "business", "finance", "events", "advertising"})
         self.assert_refused(lambda s: s["services"]["engagement-dispatch"]["secrets"].pop(), "KOLOVIBE_EVENT_TRUST_FILE")
         self.assert_refused(lambda s: [m.update(source="prod_points_event_signing_v1")
                                        for m in s["services"]["engagement-dispatch"]["secrets"]
@@ -422,7 +423,108 @@ class StackInvariants(unittest.TestCase):
             KOLOVIBE_EVENT_SIGNING_KEY_FILE="/run/secrets/caller_keys"), "event_signing_key")
         trust = renderer.event_trust()
         self.assertEqual(trust["engagement"], ["engagement", "identity"])
-        self.assertEqual(trust["identity"], ["content", "creators", "engagement", "moderation", "points"])
+        self.assertEqual(trust["identity"], ["advertising", "business", "content", "creators", "engagement", "events",
+                                             "finance", "moderation", "points"])
+        # E-09: an erasure-only worker trusts Identity alone (not Finance's payment-fact key, while money is closed).
+        for service in v.PRIVACY_ERASURE_SERVICES:
+            self.assertEqual(trust[service], ["identity"], service)
+
+
+class ErasureOnlyWorkers(unittest.TestCase):
+    """E-09 (owner decision of 21 December 2026, "Add erasure-only workers")."""
+
+    assert_refused = StackInvariants.assert_refused
+
+    def test_the_four_services_each_run_a_hardened_erasure_worker_and_dispatcher(self):
+        document = stack()
+        services = document["services"]
+        for service in v.PRIVACY_ERASURE_SERVICES:
+            for name, role in ((f"{service}-consumer", "consumer"), (f"{service}-dispatch", "dispatch-events")):
+                with self.subTest(name):
+                    definition = services[name]
+                    environment = definition["environment"]
+                    self.assertEqual(definition["command"][:2], ["--role", role])
+                    self.assertEqual(environment["KOLOVIBE_SERVICE_NAME"], service)
+                    self.assertEqual(environment["KOLOVIBE_STAGING_CAPABILITIES"], "privacy_erasure")
+                    self.assertEqual(definition["user"], "10001:10001")
+                    self.assertIs(definition["read_only"], True)
+                    self.assertEqual(definition["cap_drop"], ["ALL"])
+                    self.assertEqual(definition["volumes"], [{"type": "tmpfs", "target": v.CONTAINER_TMP}])
+                    self.assertEqual(definition["networks"], ["services", "data", "messaging"])
+                    self.assertEqual(definition["deploy"]["restart_policy"], {"condition": "any", "delay": "10s"})
+                    self.assertEqual(definition["healthcheck"]["test"][-2:], ["--role", role])
+                    targets = {m["target"]: m["source"] for m in definition["secrets"]}
+                    self.assertEqual(targets["rabbitmq_url"], f"prod_{service}_rabbitmq_url_v1")
+                    self.assertEqual(targets["db_password"], f"prod_{service}_db_v1")
+                    self.assertFalse({"outbound_key", "trusted_peers", "step_up_trust"} & set(targets))
+                    self.assertTrue(all(m["mode"] == 0o400 for m in definition["secrets"]))
+                    timeouts = {k for k in environment if k.startswith("KOLOVIBE_BROKER_") and k.endswith("_SECONDS")}
+                    self.assertEqual(timeouts, set(v.BROKER_TIMEOUTS) if service in v.MONEY_AND_ADVERTISING else set())
+            # The API process keeps every feature closed and never carries the worker-only capability.
+            self.assertNotIn("privacy_erasure", str(services[service]["environment"]["KOLOVIBE_STAGING_CAPABILITIES"]))
+            self.assertNotIn("rabbitmq_url", {m["target"] for m in services[service]["secrets"]})
+        # The dispatcher reuses the reviewed Decision C interval and batch limit.
+        self.assertEqual(services["finance-dispatch"]["command"][2:], services["creators-dispatch"]["command"][2:])
+
+    def test_the_validator_refuses_a_missing_or_widened_erasure_process(self):
+        self.assert_refused(lambda s: s["services"].pop("finance-consumer"), "reviewed roles")
+        self.assert_refused(lambda s: s["services"]["events-consumer"]["environment"].update(
+            KOLOVIBE_STAGING_CAPABILITIES=""), "exactly privacy_erasure")
+        self.assert_refused(lambda s: s["services"]["business-consumer"]["environment"].update(
+            KOLOVIBE_STAGING_CAPABILITIES="business,privacy_erasure"), "exactly privacy_erasure")
+        self.assert_refused(lambda s: s["services"]["finance"]["environment"].update(
+            KOLOVIBE_STAGING_CAPABILITIES="privacy_erasure"), "only to the erasure-only processes")
+        self.assert_refused(lambda s: s["services"]["points-consumer"]["environment"].update(
+            KOLOVIBE_STAGING_CAPABILITIES="privacy_erasure"), "capability inputs refused")
+        self.assert_refused(lambda s: s["services"]["advertising-consumer"]["networks"].append("egress"),
+                            "egress overlay")
+        self.assert_refused(lambda s: s["services"]["advertising-dispatch"]["networks"].remove("services"), "joins exactly")
+        self.assert_refused(lambda s: s["services"]["finance-consumer"].update(command=["--role", "dispatch-events"]),
+                            "reviewed roles")
+        self.assert_refused(lambda s: s["services"]["events-consumer"]["environment"].pop(
+            "KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS"), "broker timeouts")
+        self.assert_refused(lambda s: s["services"]["events-consumer"]["environment"].update(
+            KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS="0"), "positive whole number")
+        self.assert_refused(lambda s: s["services"]["events-consumer"]["environment"].update(
+            KOLOVIBE_DEAD_LETTER_MODE="publish"), "dead-letter")
+        self.assert_refused(lambda s: [m.update(source="prod_identity_rabbitmq_url_v1")
+                                       for m in s["services"]["business-dispatch"]["secrets"]
+                                       if m["target"] == "rabbitmq_url"], "own service")
+        self.assert_refused(lambda s: s["services"]["business-consumer"].pop("healthcheck"), "healthcheck")
+        self.assert_refused(lambda s: s["services"]["finance-dispatch"].update(read_only=False), "read-only")
+        self.assert_refused(lambda s: s["services"]["finance-dispatch"]["deploy"]["restart_policy"].update(
+            condition="on-failure"), "restarts on any exit")
+
+    def test_broker_grants_are_least_privilege_and_never_reach_a_money_route(self):
+        document = json.loads((PRODUCTION / "rabbitmq/definitions.template.json").read_text())
+        grants = v.check_broker_grants(document)
+        for service in v.PRIVACY_ERASURE_SERVICES:
+            configure, write, read = grants["kolovibe_" + service]
+            for resource in (f"kolovibe.{service}",):
+                self.assertTrue(re.fullmatch(read, resource) and re.fullmatch(configure, resource))
+            self.assertTrue(re.fullmatch(write, "kolovibe.identity"))
+            for other in ("kolovibe.identity", "kolovibe.events", "kolovibe.finance", "kolovibe.points",
+                          f"kolovibe.{service}.deadletter", "amq.default", ""):
+                if other != f"kolovibe.{service}":
+                    self.assertFalse(re.fullmatch(read, other), (service, other))
+                    self.assertFalse(re.fullmatch(configure, other), (service, other))
+            for other in ("kolovibe.events", "kolovibe.finance", "kolovibe.advertising", "kolovibe.points"):
+                if other != f"kolovibe.{service}":
+                    self.assertFalse(re.fullmatch(write, other), (service, other))
+        widened = copy.deepcopy(document)
+        for permission in widened["permissions"]:
+            if permission["user"] == "kolovibe_finance":
+                permission["write"] = r"^(kolovibe\.events|kolovibe\.identity|kolovibe\.finance)$"
+        with self.assertRaisesRegex(ValueError, "kolovibe_finance"):
+            v.check_broker_grants(widened)
+
+    def test_secrets_bootstrap_creates_the_new_broker_accounts_and_event_keys(self):
+        table = bootstrap.inventory()
+        for service in v.PRIVACY_ERASURE_SERVICES:
+            self.assertEqual(table[f"prod_{service}_rabbitmq_url_v1"], "broker-url")
+            self.assertEqual(table[f"prod_{service}_event_signing_v1"], "event-key")
+            self.assertEqual(table[f"prod_{service}_event_trust_v1"], "event-key")
+        self.assertEqual(v.main(["--structure-only"]), 0)
 
     def test_D_12_the_edge_bridge_resolves_upstreams_at_run_time(self):
         v.check_edge_config()

@@ -404,3 +404,19 @@ On 19 December 2026 at 11:43 UTC the owner, Mark Allen Gbalazeh, answered "Which
 - The Figma file still draws the red play mark in its emblem slots. The app now differs from those frames on purpose; updating the Figma frames is a separate design task.
 
 **What this record does not do.** It changes no Phase 2 verdict. It submits nothing to a store and does not accept the iPhone parity gate, which needs a physical-device check of the icon and launch screens.
+
+## DEC-P2-33 — Erasure-only workers for Business, Finance, Events and Advertising (E-09)
+
+On 21 December 2026 the owner, Mark Allen Gbalazeh, answered the decision card "How should account deletion reach Business, Finance, Events and Advertising?" in the project thread by choosing **"Add erasure-only workers"**: four workers join the production stack, and while a feature stays closed they accept only Identity's delete and export requests. This records his choice as product owner under DEC-P2-01. It settles defect E-09 of the [local end-to-end test of 20 and 21 December 2026](../engineering/local_staging/Local_End_to_End_Test_2026-12-20.md): approved deletions never finished, because Identity's erasure fan-out reaches nine services and these four had no worker, so their exchanges never existed. It also resolves production blocker B-3 for erasure ([infra/production/README.md](../../infra/production/README.md)).
+
+| Item | Decision as built |
+| --- | --- |
+| Processes | `business-consumer`, `finance-consumer`, `events-consumer` and `advertising-consumer` (queue workers), each with the matching `-dispatch` job that returns the erasure confirmations and export deliveries to Identity. Without the dispatchers Identity would still wait for the four replies |
+| Switch | The worker-only capability `privacy_erasure` (`staging_runtime.capabilities.WORKER_CAPABILITIES`). It opens no route, the Gateway never carries it, and in production only these eight processes carry it, as a fixed value. The four API processes keep every feature closed |
+| What a worker accepts | Outside local development: only `kolovibe.identity.privacy.erasure_requested.v1` and `export_requested.v1`, signed by Identity for that service. Any other event (Finance revenue and allocation facts, Events payment and refund facts, Advertising invoices) fails verification and is dead-lettered as terminal, never applied and never acknowledged as handled. Local development keeps the full workers |
+| Unchanged | Signature, audience and producer verification, inbox idempotency, the bounded retry policy and dead-lettering. No money, payout, ticket or ad-charging path becomes reachable: Finance's payment-fact publisher stays local-only, and Finance's broker account in production cannot write to the Events exchange |
+| Broker | One account per service: configure and read its own queue only; write its own exchange and Identity's |
+
+**Owner inputs this adds.** `PROD_BROKER_CONNECT_TIMEOUT_SECONDS`, `PROD_BROKER_PUBLISH_TIMEOUT_SECONDS` and `PROD_BROKER_CONFIRM_TIMEOUT_SECONDS` for the Finance, Events and Advertising workers (no default is supplied). The resource tier is the existing `WORKER_*` set.
+
+**What this record does not do.** It deploys nothing and opens no feature of the four services. It changes no Phase 2 verdict. Runtime acceptance needs a repeat of the end-to-end deletion journey on the local stack built from the merged code.

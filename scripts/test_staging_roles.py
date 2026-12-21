@@ -25,7 +25,9 @@ class RoleTests(unittest.TestCase):
             ("content", "requeue-media"), ("content", "deliver-audit"), ("creators", "deliver-audit"),
             ("identity", "consumer"), ("identity", "dispatch-events"), ("creators", "consumer"),
             ("creators", "dispatch-events"), ("moderation", "consumer"), ("moderation", "dispatch-events"),
-            ("content", "dispatch-events")})
+            ("content", "dispatch-events"),
+            *((service, role) for service in ("business", "finance", "events", "advertising")
+              for role in ("consumer", "dispatch-events"))})
         for service, role in (("gateway", "consumer"), ("audit", "media-worker"), ("content", "consumer"),
                               ("content", "bash"), ("points", "../x")):
             with self.subTest(service, role=role), self.assertRaises(RuntimeError):
@@ -49,6 +51,24 @@ class RoleTests(unittest.TestCase):
                 roles.require_capability(bad, "media")
         with self.assertRaises(RuntimeError):
             roles.require_capability(settings(), "privileged")
+
+    def test_the_e09_erasure_only_roles_need_privacy_erasure_and_sign_their_replies(self):
+        expected = {(service, role) for service in ("business", "finance", "events", "advertising")
+                    for role in ("consumer", "dispatch-events")}
+        self.assertEqual(roles.PRIVACY_ERASURE_ROLES, expected)
+        for service, role in expected:
+            capability, kind, target, queue = roles.resolve(service, role)
+            self.assertEqual(capability, "privacy_erasure")
+            self.assertEqual(queue, f"kolovibe.{service}" if kind == "celery" else None)
+            if kind == "job":
+                self.assertIn((service, role), roles.SIGNING_ROLES)
+            for caps in (frozenset(), frozenset({"business"})):
+                with self.subTest(service, role=role, caps=caps), self.assertRaises(RuntimeError):
+                    roles.require_capability(settings(STAGING_CAPABILITIES=caps), capability)
+            roles.require_capability(settings(ENVIRONMENT="production",
+                                              STAGING_CAPABILITIES=frozenset({"privacy_erasure"})), capability)
+        # The money publisher and any other Finance command are never a role.
+        self.assertNotIn("dispatch_payment_facts", {target for _, _, target, _ in roles.ROLES.values()})
 
     def signing_module(self):
         """Engagement's own event_signing module, loaded under a private name so no `service` package is cached."""

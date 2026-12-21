@@ -33,12 +33,23 @@ BROKER_HOST, BROKER_PORT = "kolovibe-rabbitmq", 5671
 DELIVERY_LIMIT = 10
 
 
+# E-09 (owner decision of 21 December 2026, "Add erasure-only workers"): in production Business, Finance, Events and
+# Advertising run only their erasure-only worker and reply dispatcher. Each account declares and consumes its own queue
+# (a Celery retry and a dead-letter record republish to its own exchange) and writes only the replies to Identity's
+# exchange. Finance's reviewed payment-fact write to the Events exchange is withheld: money stays closed.
+PRIVACY_ERASURE_SERVICES = ("business", "finance", "events", "advertising")
+PRIVACY_ERASURE_BROKER_PERMISSIONS = {
+    service: (rf"^kolovibe\.{service}$", rf"^(kolovibe\.{service}|kolovibe\.identity)$", rf"^kolovibe\.{service}$")
+    for service in PRIVACY_ERASURE_SERVICES}
+
+
 def permission_table():
     import generate_r1_secrets as reviewed
 
     table = dict(reviewed.BROKER_PERMISSIONS)
     table.update(reviewed.PROPOSED_BROKER_PERMISSIONS)
     table.update(reviewed.PROPOSED_FINANCE_EVENTS_BROKER_PERMISSIONS)
+    table.update(PRIVACY_ERASURE_BROKER_PERMISSIONS)
     return table
 
 
