@@ -60,7 +60,9 @@ Some workers were scaled to zero during the suites and the phone retest.
 | E-10 | High | Once a deletion is approved, the console's privacy page breaks. It knows five services and refuses rows that name nine | The approval succeeded (Gateway 200) but the console answered 503, and the other waiting request could no longer be decided |
 | E-11 | High | Sharing a video cannot be switched on: the production stack has no input for the app-link settings. Several other settings the code reads have no input either, among them minimum app versions, the privacy lifecycle and erasure retention policies, and the comment and photo policy versions (E-05) | 503 `share_unavailable`; names compared between the code and the stack |
 | E-12 | Low | Business reviewer scopes are shown as "Profilereview" and "Reviewqueue" | Console, Business access |
-| E-13 | Unknown, blocks the phone test | On 21 December the installed app could not reach the local stack. Sign-in showed "Application error. The request could not be completed" twice. No request from the app arrived at the edge, not even the start-up check, which arrived the day before. Safari on the same phone reached the same address over TLS, KoloVibe's Local Network permission was on, and every Mac address answered. The app's own error is not visible from the Mac, so the cause is not identified. Also unclear: a connection failure should show the app's "service unavailable" screen, as it did on mobile data | Edge log, Safari test, Settings |
+| E-13 | Resolved by reinstalling | On 21 December the copy of the app installed the day before could not reach the local stack: no request arrived, while Safari on the same phone could. A fresh build from current main, installed over it, connected at once. The cause is not identified | Edge log; reinstall at 07:15 UTC |
+| E-14 | Medium | When a reply is lost after the server has acted, the app says the action failed. A business question was stored (2xx at the server) but the phone showed "Not sent", so a person would likely send it again. Whether a retry would create a duplicate was not checked | Edge log and phone screen |
+| E-15 | Low | Requesting a data export asks for the password on a screen that talks about "the deletion confirmation" | Phone, privacy settings |
 
 Owner inputs still needed, not defects: posting a comment is refused until the comment policy values are set ("Comments
 are not available yet"). With throwaway values a comment was posted and listed.
@@ -88,13 +90,30 @@ are not available yet"). With throwaway values a comment was posted and listed.
 
 | Journey | Result |
 | --- | --- |
-| Sign-up, emailed code, sign-in, sign-out | PASS |
-| Wrong password | PASS, "Email or password not recognised" |
-| Feed, follow, like, video details | PASS |
-| Comments open | PASS; posting refused as described in section 3 |
-| Events and Advertising | Closed, "This feature isn't available yet." Organizer, check-in and advertiser screens BLOCKED |
-| Profile edit, settings, share, report, Business, become a creator, Points screen, notifications | **BLOCKED** (E-13); the same journeys passed against the server (section 6), except sharing |
+| Sign-up, emailed code, sign-in, sign-out (20 Dec) | PASS |
+| Wrong password (20 Dec) | PASS, "Email or password not recognised" |
+| Feed, follow, like, video details (20 Dec) | PASS |
+| Comments open (20 Dec) | PASS; posting refused as described in section 3 |
+| Events, Advertising, notifications inbox | Closed, "This feature isn't available yet." Organizer, check-in and advertiser screens BLOCKED |
+| App reaches the stack on 21 Dec, old install | **FAIL** (E-13); fixed by reinstalling |
+| Sign in after reinstalling | PASS |
+| Edit profile name | PASS |
+| Privacy settings | PASS after one retry (the first load timed out) |
+| Request a data export, with password check | PASS; wording is E-15 |
+| Notification preferences | Shown as "The service timed out", while the server had answered 403 at once. Likely the same dropped link; not counted as a defect |
+| Share | **FAIL** (E-11), clear "Sharing isn't available" message |
+| Automatic sign-in refresh when the access token expired | PASS |
+| Report a video | BLOCKED: the form timed out twice with no request arriving (dropped link) |
+| Business directory, business page | PASS |
+| Ask a business a question | **FAIL** as seen by the person: stored by the server, shown as "Not sent" (E-14) |
+| Become a creator: invitation shown, apply, approval in the console | PASS |
+| Session ends when the role changes; sign in again as a creator | PASS (by design) |
+| Creator Studio, analytics | PASS |
+| Lone Stars (non-cash Points) | PASS, "Lone Stars are non-cash points" |
 | Creator upload and video playback | NOT RUN: no bucket or media worker |
+
+The phone's Wi-Fi link to the Mac dropped requests several times on 21 December: the server answered in about 40 ms,
+but some replies never reached the phone. Results affected only by that are BLOCKED, not FAIL.
 
 ## 6. Server-side journeys
 
@@ -124,14 +143,15 @@ Sent straight to the Gateway, not from the phone, so they do not replace the pho
 | Stack and recovery (section 1) | 9 | 1 | 0 | 0 |
 | First-round defects D-01 to D-15 (section 2) | 11 fixed | 2 still failing | 0 | 2 partly fixed |
 | Console (section 4) | 9 | 1 | 2 | 0 |
-| Phone (section 5) | 5 | 0 | 2 | 1 |
+| Phone (section 5) | 14 | 3 | 2 | 1 |
 | Server-side journeys (section 6) | 9 | 2 | 1 | 2 |
-| Open defects (section 3) | 13, numbered E-01 to E-13 | | | |
+| Open defects (section 3) | 14 open, numbered E-01 to E-15 (E-13 resolved) | | | |
 
 Counts are table rows, not individual checks. Rows that pass with a caveat count as PASS. Section 6 counts the
 upload row as NOT RUN. The 45 smoke checks and 14 suites are counted in their own rows.
 
 ## 8. Still to do
 
-1. Find E-13: run the app from a debug build or Xcode on the phone to see its error, then repeat the phone journeys.
-2. Fix E-01 to E-12, then repeat this whole test from the committed files.
+1. Fix E-01 to E-12, E-14 and E-15, then repeat this whole test from the committed files.
+2. Repeat the report and notification-preference screens on a steady Wi-Fi link.
+3. Run upload, playback, Events organizer, check-in and Advertising screens once those parts are available.
