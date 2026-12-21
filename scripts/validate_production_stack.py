@@ -25,7 +25,9 @@ REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
 # The inputs that must be set but may be empty (`${NAME?reason}`). Empty keeps a capability or console action
 # unavailable. Every other input is `${NAME:?reason}`.
 EMPTY_ALLOWED_NAME = re.compile(
-    r"PROD_(?:[A-Z]+_CAPABILITIES|COMMENT_POLICY_VERSION|PHOTO_POLICY_VERSION|IMAGE_PREVIEW_ORIGIN)")
+    r"PROD_(?:[A-Z]+_CAPABILITIES|COMMENT_POLICY_VERSION|PHOTO_POLICY_VERSION|IMAGE_PREVIEW_ORIGIN"
+    r"|APP_LINK_(?:ORIGIN|IOS_APP_ID|ANDROID_PACKAGE|ANDROID_SHA256)"
+    r"|APP_(?:MIN_VERSION|LATEST_VERSION|STORE_URL)_(?:IOS|ANDROID)|EXPORT_RETRIEVAL_SECONDS)")
 EMPTY_ALLOWED_INPUT = re.compile(r"\$\{" + EMPTY_ALLOWED_NAME.pattern + r"\?[^}]*\}")
 ANY_REQUIRED = re.compile(r"\$\{([A-Z][A-Z0-9_]*):?\?[^}]*\}")
 # Docker's own interpolation misreads a hyphen inside a `:?` message as a default, so messages stay plain words.
@@ -108,7 +110,9 @@ def load_stack(path, values):
         empty_allowed = EMPTY_ALLOWED_INPUT.fullmatch(match[0]) is not None
         if value is None or PLACEHOLDER in value or (not value and not empty_allowed):
             raise ValueError(f"Missing owner input: {match[1]}")
-        if value and not re.fullmatch(r"[A-Za-z0-9_.:/@,=+-]+", value):
+        allowed = r"[A-Za-z0-9_.:/@,=+?&%~-]+" if match[1] in {
+            "PROD_APP_STORE_URL_IOS", "PROD_APP_STORE_URL_ANDROID"} else r"[A-Za-z0-9_.:/@,=+-]+"
+        if value and not re.fullmatch(allowed, value):
             raise ValueError(f"Owner input {match[1]} has characters a stack value must not carry")
         if empty_allowed:
             # The offline validator substitutes before loading YAML. Preserve environment strings just as Docker does.
@@ -409,6 +413,9 @@ def validate(stack):
             hosts = str(environment.get("KOLOVIBE_ALLOWED_HOSTS", "")).split(",")
             if "gateway" not in hosts or len(hosts) < 2:
                 raise ValueError("gateway: allowed hosts are the public API hostname and `gateway` (the console's name)")
+            origin = environment.get("KOLOVIBE_APP_LINK_ORIGIN", "")
+            if origin and origin.rstrip("/") not in {f"https://{host}" for host in hosts if host != "gateway"}:
+                raise ValueError("gateway: app link origin must use the public API hostname served by production ingress")
         if name == "web":
             missing = [key for key in WEB_ENVIRONMENT if not environment.get(key)]
             if missing:

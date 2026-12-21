@@ -113,6 +113,42 @@ class StackInvariants(unittest.TestCase):
         for definition in stack()["services"].values():
             self.assertRegex(definition["image"], v.DIGEST + "$")
 
+    def test_app_release_inputs_keep_scope_and_preserve_app_store_url_queries(self):
+        values = v.sample_inputs()
+        values.update(PROD_API_HOSTNAME="api.example.test", PROD_APP_LINK_ORIGIN="https://api.example.test",
+                      PROD_APP_LINK_IOS_APP_ID="ABCDE12345.test.example.kolovibe",
+                      PROD_APP_LINK_ANDROID_PACKAGE="test.example.kolovibe",
+                      PROD_APP_LINK_ANDROID_SHA256=":".join(["AB"] * 32),
+                      PROD_APP_MIN_VERSION_ANDROID="1.2.3", PROD_APP_LATEST_VERSION_ANDROID="1.2.4",
+                      PROD_APP_STORE_URL_ANDROID="https://play.google.com/store/apps/details?id=test.example.kolovibe&hl=en",
+                      PROD_EXPORT_RETRIEVAL_SECONDS="120")
+        document = v.load_stack(v.STACK, values)
+        v.validate(document)
+        for name, definition in document["services"].items():
+            env = definition.get("environment", {})
+            self.assertEqual(env.get("KOLOVIBE_APP_STORE_URL_ANDROID"),
+                             values["PROD_APP_STORE_URL_ANDROID"] if name == "gateway" else None)
+            self.assertEqual(env.get("KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"),
+                             "120" if name in {"identity", "identity-consumer"} else None)
+        gateway = document["services"]["gateway"]["environment"]
+        self.assertEqual(gateway["KOLOVIBE_APP_LINK_ANDROID_SHA256"], values["PROD_APP_LINK_ANDROID_SHA256"])
+        self.assertEqual(gateway["KOLOVIBE_APP_MIN_VERSION_ANDROID"], "1.2.3")
+        self.assertNotIn("KOLOVIBE_EXPORT_RETRIEVAL_SECONDS", jobs()["services"]["migrate-identity"]["environment"])
+        self.assert_refused(lambda s: s["services"]["gateway"]["environment"].update(
+            KOLOVIBE_APP_LINK_ORIGIN="https://unrouted.example.test"), "API hostname")
+
+    def test_public_api_ingress_only_adds_the_three_app_link_routes(self):
+        source = (PRODUCTION / "nginx/kolovibe-production.conf.template").read_text()
+        locations = re.findall(r'^\s+location ~ "?([^" ]+)"? \{', source, re.M)
+        ingress, = locations
+        for path in ("/api/v1/me", "/health/ready", "/.well-known/apple-app-site-association",
+                     "/.well-known/assetlinks.json", "/open/videos/13dbb200-aaaa-4bbb-cccc-123456789abc"):
+            self.assertRegex(path, ingress)
+        for path in ("/", "/admin/", "/.well-known/anything", "/.well-known/assetlinks.json/",
+                     "/open/videos/13dbb200-aaaa-4bbb-cccc-123456789abc/extra"):
+            self.assertNotRegex(path, ingress)
+        self.assertIn("location / { return 404; }", source)
+
     def assert_refused(self, mutate, message=None, target=None):
         document = copy.deepcopy(target or stack())
         mutate(document)

@@ -189,6 +189,21 @@ def optional_var(name, why):
     return "${%s?%s}" % (name, why)
 
 
+APP_RELEASE_INPUTS = {
+    "APP_LINK_ORIGIN": "owner https app link origin",
+    "APP_LINK_IOS_APP_ID": "approved Apple app identifier",
+    "APP_LINK_ANDROID_PACKAGE": "approved Android package",
+    "APP_LINK_ANDROID_SHA256": "approved Android signing fingerprints",
+    "APP_MIN_VERSION_IOS": "owner minimum iOS version",
+    "APP_LATEST_VERSION_IOS": "owner latest iOS version",
+    "APP_STORE_URL_IOS": "approved iOS store URL",
+    "APP_MIN_VERSION_ANDROID": "owner minimum Android version",
+    "APP_LATEST_VERSION_ANDROID": "owner latest Android version",
+    "APP_STORE_URL_ANDROID": "approved Android store URL",
+}
+EXPORT_WINDOW = optional_var("PROD_EXPORT_RETRIEVAL_SECONDS", "owner access export retrieval window in seconds")
+
+
 def capability_environment(service):
     env = {}
     for variable, name, services in SWITCHES:
@@ -232,10 +247,14 @@ def environment(service, *, broker=False, migration=False, api=False):
         env[name] = "/run/secrets/" + target
     if service == "gateway":
         env["KOLOVIBE_TRUSTED_CLIENT_IP_HEADER"] = "CF-Connecting-IP"
+        env.update({f"KOLOVIBE_{name}": optional_var(f"PROD_{name}", reason)
+                    for name, reason in APP_RELEASE_INPUTS.items()})
     if service == "identity":
         env.update({"KOLOVIBE_SMTP_HOST": var("PROD_SMTP_HOST", "approved transactional mail host"),
                     "KOLOVIBE_SMTP_PORT": var("PROD_SMTP_PORT", "approved transactional mail port"),
                     "KOLOVIBE_FROM_EMAIL": var("PROD_FROM_EMAIL", "approved sender address")})
+        if api:
+            env["KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"] = EXPORT_WINDOW
     if service == "content":
         env.update({"KOLOVIBE_R2_ACCOUNT_ID": var("PROD_R2_ACCOUNT_ID", "R2 account identifier (not a secret)"),
                     "KOLOVIBE_R2_MEDIA_BUCKET": var("PROD_R2_MEDIA_BUCKET", "private production R2 bucket"),
@@ -310,6 +329,8 @@ def worker(name, service, command, kind):
     image = var("KOLOVIBE_MEDIA_IMAGE", "release manifest media worker digest required") if media else SHARED_IMAGE
     definition = hardened(image)
     env = environment(service, broker=broker)
+    if (service, command[1]) == ("identity", "consumer"):
+        env["KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"] = EXPORT_WINDOW
     secrets = service_secrets(service) + (broker_mounts(service) if broker else [])
     networks = networks_for(service, broker=broker)
     if service == "content" and not media:

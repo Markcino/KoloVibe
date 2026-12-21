@@ -39,6 +39,16 @@ services:
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_ACCOUNT_APPROVAL_FILE: /run/secrets/account_approvals
       KOLOVIBE_TRUSTED_CLIENT_IP_HEADER: CF-Connecting-IP
+      KOLOVIBE_APP_LINK_ORIGIN: ${PROD_APP_LINK_ORIGIN?owner https app link origin}
+      KOLOVIBE_APP_LINK_IOS_APP_ID: ${PROD_APP_LINK_IOS_APP_ID?approved Apple app identifier}
+      KOLOVIBE_APP_LINK_ANDROID_PACKAGE: ${PROD_APP_LINK_ANDROID_PACKAGE?approved Android package}
+      KOLOVIBE_APP_LINK_ANDROID_SHA256: ${PROD_APP_LINK_ANDROID_SHA256?approved Android signing fingerprints}
+      KOLOVIBE_APP_MIN_VERSION_IOS: ${PROD_APP_MIN_VERSION_IOS?owner minimum iOS version}
+      KOLOVIBE_APP_LATEST_VERSION_IOS: ${PROD_APP_LATEST_VERSION_IOS?owner latest iOS version}
+      KOLOVIBE_APP_STORE_URL_IOS: ${PROD_APP_STORE_URL_IOS?approved iOS store URL}
+      KOLOVIBE_APP_MIN_VERSION_ANDROID: ${PROD_APP_MIN_VERSION_ANDROID?owner minimum Android version}
+      KOLOVIBE_APP_LATEST_VERSION_ANDROID: ${PROD_APP_LATEST_VERSION_ANDROID?owner latest Android version}
+      KOLOVIBE_APP_STORE_URL_ANDROID: ${PROD_APP_STORE_URL_ANDROID?approved Android store URL}
     secrets:
     - {source: prod_gateway_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_gateway_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -121,6 +131,7 @@ services:
       KOLOVIBE_SMTP_HOST: ${PROD_SMTP_HOST:?approved transactional mail host}
       KOLOVIBE_SMTP_PORT: ${PROD_SMTP_PORT:?approved transactional mail port}
       KOLOVIBE_FROM_EMAIL: ${PROD_FROM_EMAIL:?approved sender address}
+      KOLOVIBE_EXPORT_RETRIEVAL_SECONDS: ${PROD_EXPORT_RETRIEVAL_SECONDS?owner access export retrieval window in seconds}
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1684,6 +1695,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EXPORT_RETRIEVAL_SECONDS: ${PROD_EXPORT_RETRIEVAL_SECONDS?owner access export retrieval window in seconds}
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
