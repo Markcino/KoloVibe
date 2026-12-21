@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/screen_route.dart';
+import '../../core/network/api_client.dart';
 import '../../core/presentation/design_node.dart';
 import '../../core/theme/kolovibe_theme.dart';
 import '../../shared/widgets/kolo_components.dart';
@@ -12,15 +13,17 @@ import 'business_screens.dart';
 import 'business_ui.dart';
 import 'live_business_repository.dart';
 
-/// A failed send, with a sign-in button when the session ended.
+/// A refused or unconfirmed send, with a sign-in button when the session ended.
 class _SendError extends StatelessWidget {
   const _SendError(
       {required this.error,
       required this.returnTo,
+      this.deliveryUnconfirmed = false,
       this.actionLabel,
       this.onAction});
   final Object error;
   final int returnTo;
+  final bool deliveryUnconfirmed;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -28,8 +31,10 @@ class _SendError extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: KoloInlineState(
-          title: 'Not sent',
-          message: failureText(error),
+          title: deliveryUnconfirmed ? 'Delivery not confirmed' : 'Not sent',
+          message: deliveryUnconfirmed
+              ? 'Your question may have been sent. Check My questions, or try again without editing your question.'
+              : failureText(error),
           icon: Icons.error_outline,
           actionLabel: needsSignIn(error) ? 'Sign in' : actionLabel,
           onAction: needsSignIn(error)
@@ -58,7 +63,7 @@ class _BusinessAskScreenState extends State<BusinessAskScreen> {
   final _body = TextEditingController();
   final _attempt = AttemptKey();
   String? _subject;
-  bool _busy = false, _sent = false;
+  bool _busy = false, _sent = false, _deliveryUnconfirmed = false;
   Object? _error;
   String? _problem;
 
@@ -94,9 +99,18 @@ class _BusinessAskScreenState extends State<BusinessAskScreen> {
       if (!mounted) return;
       _sent = true;
       notifySuccess(context, 'Question sent');
-      replaceBusiness(context, BusinessScreens.conversation, entityId: thread.id);
+      replaceBusiness(context, BusinessScreens.conversation,
+          entityId: thread.id);
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) {
+        setState(() {
+          // A lost or unreadable reply can follow a successful write. An
+          // unchanged retry uses the same key, even after a second refusal.
+          _deliveryUnconfirmed |=
+              error is ApiFailure && (error.offline || error.status >= 500);
+          _error = error;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -157,8 +171,10 @@ class _BusinessAskScreenState extends State<BusinessAskScreen> {
                 _SendError(
                   error: _error!,
                   returnTo: BusinessScreens.ask,
-                  actionLabel: (_error is Exception &&
-                          failureText(_error!).contains('already have an open'))
+                  deliveryUnconfirmed: _deliveryUnconfirmed,
+                  actionLabel: (_deliveryUnconfirmed ||
+                          (_error is ApiFailure &&
+                              (_error as ApiFailure).code == 'thread_exists'))
                       ? 'Open my questions'
                       : null,
                   onAction: () =>
