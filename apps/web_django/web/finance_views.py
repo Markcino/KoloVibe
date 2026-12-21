@@ -223,7 +223,7 @@ def _refused(request, status, payload, *, read=False):
             return _message(request, *NOT_AVAILABLE_TO_YOU, 403)
         return _message(request, *REFUSALS[code], status)
     if status in (400, 403, 409, 429):
-        return views._gateway_error(request, status)
+        return views._gateway_error(request, status, payload)
     return _message(request, *UNAVAILABLE, 503)
 
 

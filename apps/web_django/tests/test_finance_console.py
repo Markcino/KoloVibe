@@ -157,6 +157,12 @@ class FinanceConsoleTests(TestCase):
         response, _ = self.call("get", reverse("finance-periods"), table=table)
         self.assertContains(response, "Finance periods are not available to you", status_code=403)
         self.assertNotContains(response, DETAIL, status_code=403)
+        for feature in ("grants", "periods"):
+            table = {("GET", f"/admin/finance/{feature}"): (403, {"detail": DETAIL, "code": "feature_unavailable"})}
+            response, _ = self.call("get", reverse(f"finance-{feature}"), table=table)
+            self.assertContains(response, "This feature isn&#x27;t available yet.", status_code=403)
+            self.assertNotContains(response, "ask an administrator", status_code=403)
+            self.assertNotContains(response, DETAIL, status_code=403)
 
     def grants_form(self):
         table = {("GET", "/admin/finance/grants"): (200, {"items": [], "next_cursor": None})}
