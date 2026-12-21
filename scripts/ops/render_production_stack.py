@@ -70,6 +70,11 @@ EXTRA = {
                  ("account_approvals", "approvals", "KOLOVIBE_ACCOUNT_APPROVAL_FILE")),
     "content": (("r2_access_key", "r2_access_key", "KOLOVIBE_R2_ACCESS_KEY_FILE"),
                 ("r2_secret_key", "r2_secret_key", "KOLOVIBE_R2_SECRET_KEY_FILE")),
+    # E-04 (local end-to-end test, 21 December 2026): Engagement asks Creators who receives a notification
+    # (service/notification_context.py), so without these the `notifications` capability could never be switched on.
+    # The peers file names Creators only; Creators' callers file must list this key.
+    "engagement": (("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
+                   ("trusted_peers", "trusted_peers", "KOLOVIBE_TRUSTED_PEERS_FILE")),
     "points": (("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
                ("trusted_peers", "audit_peers", "KOLOVIBE_TRUSTED_PEERS_FILE")),
     "moderation": (("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
