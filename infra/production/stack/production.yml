@@ -2472,7 +2472,7 @@ services:
     - rabbitmq_1_data:/var/lib/rabbitmq
     - {type: tmpfs, target: /tmp}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 30s
       timeout: 20s
       retries: 5
@@ -2525,7 +2525,7 @@ services:
     - rabbitmq_2_data:/var/lib/rabbitmq
     - {type: tmpfs, target: /tmp}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 30s
       timeout: 20s
       retries: 5
@@ -2578,7 +2578,7 @@ services:
     - rabbitmq_3_data:/var/lib/rabbitmq
     - {type: tmpfs, target: /tmp}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 30s
       timeout: 20s
       retries: 5

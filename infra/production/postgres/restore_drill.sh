@@ -42,6 +42,15 @@ t1=$(now)
 # local OS user that runs the drill may connect, over the private Unix socket.
 if [ ! -e "$SCRATCH/postgresql.conf" ]; then
   printf '%s\n' "# KoloVibe restore drill only; settings are passed on the pg_ctl command line." > "$SCRATCH/postgresql.conf"
+  # E-02 (local end-to-end test, 21 December 2026): recovery refuses to run with a lower value than the primary had
+  # for these settings ("max_connections = 100 is a lower setting than on the primary server"). Copy exactly the
+  # values the restored control file records, so the drill matches whatever the production cluster used.
+  "$bindir/pg_controldata" "$SCRATCH" | awk -F': *' '
+    $1 == "max_connections setting"           { print "max_connections = " $2 }
+    $1 == "max_worker_processes setting"      { print "max_worker_processes = " $2 }
+    $1 == "max_wal_senders setting"           { print "max_wal_senders = " $2 }
+    $1 == "max_prepared_xacts setting"        { print "max_prepared_transactions = " $2 }
+    $1 == "max_locks_per_xact setting"        { print "max_locks_per_transaction = " $2 }' >> "$SCRATCH/postgresql.conf"
 fi
 if [ ! -e "$SCRATCH/pg_hba.conf" ]; then
   printf '%s\n' "local all $(id -un) peer" > "$SCRATCH/pg_hba.conf"
@@ -53,9 +62,21 @@ chmod 600 "$SCRATCH/postgresql.conf" "$SCRATCH/pg_hba.conf" "$SCRATCH/pg_ident.c
 # Never leave the restored copy running if a later step fails.
 trap '"$bindir/pg_ctl" -D "$SCRATCH" -m immediate stop >/dev/null 2>&1 || true' EXIT
 # Wait until recovery has reached the target and promoted.
-until [ "$(psql -h "$socket" -p 55432 -X -q -A -t -c 'select pg_is_in_recovery()' postgres)" = f ]; do sleep 5; done
+# E-02: stop waiting if recovery ends the server (for example a target time with no later commit), instead of looping
+# forever; the evidence then records the failure.
+until [ "$(psql -h "$socket" -p 55432 -X -q -A -t -c 'select pg_is_in_recovery()' postgres 2>/dev/null)" = f ]; do
+  if ! "$bindir/pg_ctl" -D "$SCRATCH" status >/dev/null 2>&1; then
+    echo "restore drill: the restored server stopped during recovery; see $SCRATCH/drill.log" >&2
+    trap - EXIT
+    exit 1
+  fi
+  sleep 5
+done
 t2=$(now)
 db="$(psql -h "$socket" -p 55432 -X -q -A -t -c "select datname from pg_database where datname not in ('postgres','template0','template1') order by 1 limit 1" postgres)"
+# A copy with no application database still gets verified (against postgres), so the missing schemas are recorded as
+# FAIL rows in the evidence instead of the drill ending without one.
+db="${db:-postgres}"
 psql -h "$socket" -p 55432 -X -q -d "$db" -c 'ANALYZE' >/dev/null
 # D-10: -q keeps psql's `\pset` confirmations out of the rows; -A -t -F '|' give exactly check|result|detail lines.
 # A verification error is evidence too: it becomes a FAIL row instead of ending the drill without a record.

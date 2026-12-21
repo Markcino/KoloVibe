@@ -788,6 +788,23 @@ class RestoreDrillEvidence(unittest.TestCase):
         failing = self.ROWS.replace("ownership_d11_002|PASS", "ownership_d11_002|FAIL")
         self.assertEqual(self.evidence.evidence("t", 0, 1, 2, 3, failing)["result"], "FAIL")
 
+    def test_info_rows_are_evidence_not_unparsed_output(self):
+        """E-02: the verification prints INFO rows (row estimates, latest outbox); they must not fail the drill."""
+        rows = self.ROWS + "rows_finance|INFO|120 estimated rows (run ANALYZE first)\n"
+        document = self.evidence.evidence("t", 0, 1, 2, 3, rows)
+        self.assertEqual(document["result"], "PASS")
+        self.assertNotIn("unparsed_output", [c["check"] for c in document["checks"]])
+        self.assertIn("rows_finance", [c["check"] for c in document["checks"]])
+
+    def test_drill_copies_the_primary_limits_and_stops_waiting_if_recovery_ends(self):
+        """E-02: recovery refuses a lower max_connections than the primary; an ended server must not hang the drill."""
+        script = (PRODUCTION / "postgres/restore_drill.sh").read_text()
+        self.assertIn('pg_controldata" "$SCRATCH"', script)
+        for setting in ("max_connections", "max_worker_processes", "max_wal_senders", "max_prepared_transactions",
+                        "max_locks_per_transaction"):
+            self.assertIn(f'print "{setting} = "', script)
+        self.assertIn('pg_ctl" -D "$SCRATCH" status', script)
+
     def test_main_writes_the_evidence_file_and_exit_status(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "evidence.json"

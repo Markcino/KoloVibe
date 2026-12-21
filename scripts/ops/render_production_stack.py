@@ -385,7 +385,13 @@ def broker_node(index, node):
                     # Verify the absolute target on the exact DHI digest before activation (runbook gate G-7).
                     mount("prod_rmq_erlang_cookie_v1", "/var/lib/rabbitmq/.erlang.cookie", uid=RMQ_UID)],
         "volumes": [f"rabbitmq_{index}_data:/var/lib/rabbitmq"] + tmpfs(CONTAINER_TMP),
-        "healthcheck": {"test": ["CMD", "rabbitmq-diagnostics", "-q", "check_running"], "interval": "30s",
+        # E-01 (local end-to-end test, 21 December 2026): `ping`, not `check_running`. Swarm publishes a member's
+        # DNS name only once its task is healthy, and `check_running` passes only after peer discovery has found the
+        # other members, so on a first deploy no member ever became healthy and the cluster never formed. `ping`
+        # passes once the Erlang node answers, which lets the names appear; clients still retry until the broker
+        # accepts connections. Proven locally: three members clustered within 30 s with `ping`, never with
+        # `check_running`.
+        "healthcheck": {"test": ["CMD", "rabbitmq-diagnostics", "-q", "ping"], "interval": "30s",
                         "timeout": "20s", "retries": 5, "start_period": "120s"},
         # A broker member is never rescheduled elsewhere: its volume lives on one node. Upgrade one member at a
         # time with the rolling procedure in the runbook, never by redeploying all three together.
