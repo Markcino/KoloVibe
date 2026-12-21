@@ -13,6 +13,7 @@
 {% else %}<form method="post">{% csrf_token %}
 {% if enrollment %}<p>Open your authenticator app and choose <strong>Add account</strong> or <strong>Scan QR code</strong>. Scan the code below to add KoloVibe. The setup expires after five minutes.</p>
 <p class="invitation-qr"><img src="{% url 'moderator-invitation-qr' %}" width="240" height="240" alt="Scan to add KoloVibe to your authenticator app"></p>
+<p>Can't scan the code? <a href="{% url 'moderator-invitation-key' %}">Open your setup key</a>. Add a time-based account named KoloVibe using the key, then return here. Keep the key private.</p>
 <p>Enable automatic date and time on your device. Enter the current six-digit code shown by the authenticator app to complete enrollment.</p>
 <label>Current authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required autofocus></label>
 <button type="submit">Complete MFA enrollment</button>

@@ -132,6 +132,16 @@ def enrollment_qr(request):
 
 
 @never_cache
+@require_GET
+def enrollment_key(request):
+    """Offer manual entry only in the live enrollment session, keeping the seed out of URLs and HTML."""
+    state = pending(request)
+    if state is None or request.GET:
+        return HttpResponseNotFound()
+    return HttpResponse(state["secret"] + "\n", content_type="text/plain; charset=utf-8")
+
+
+@never_cache
 @sensitive_post_parameters("invitation_code", "password", "code")
 def accept(request):
     if request.method not in ("GET", "POST"):

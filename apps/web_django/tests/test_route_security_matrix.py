@@ -21,7 +21,7 @@ from web.models import WebCredential
 SAMPLE = str(uuid.uuid4())
 # Reachable without a console session. Each answers for itself and is covered by its own tests.
 PUBLIC = {"web-liveness", "web-static", "root", "moderator-home", "dashboard-alias", "login", "login-mfa",
-          "moderator-invitation", "moderator-invitation-qr"}
+          "moderator-invitation", "moderator-invitation-qr", "moderator-invitation-key"}
 # Administrator-only pages the console itself refuses a moderator on (403, before any gateway call), as defence in
 # depth on top of the owning service's own check.
 BUSINESS_DETAILS = {"business-verifications-detail", "business-profiles-detail", "business-reports-detail"}
