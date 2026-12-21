@@ -859,6 +859,40 @@ class RestoreDrillEvidence(unittest.TestCase):
         self.assertNotIn("unparsed_output", [c["check"] for c in document["checks"]])
         self.assertIn("rows_finance", [c["check"] for c in document["checks"]])
 
+    def test_info_rows_alone_do_not_count_as_successful_verification(self):
+        document = self.evidence.evidence("t", 0, 1, 2, 3, "rows_finance|INFO|120 estimated rows\n")
+        self.assertEqual(document["result"], "FAIL")
+        self.assertEqual([c["result"] for c in document["checks"]], ["INFO", "FAIL"])
+
+    def test_recovery_failure_writes_failed_evidence(self):
+        for startup in ("fails", "starts"):
+            with self.subTest(startup=startup), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                tools = root / "bin"
+                tools.mkdir()
+                commands = {
+                    "pgbackrest": "exit 0",
+                    "pg_config": 'dirname "$0"',
+                    "pg_controldata": "exit 0",
+                    "pg_ctl": 'case "$*" in *start) [ "$DRILL_TEST_STARTUP" = starts ] ;; *status) exit 1 ;; esac',
+                    "psql": "exit 1",
+                }
+                for name, body in commands.items():
+                    executable = tools / name
+                    executable.write_text(f"#!/bin/sh\n{body}\n")
+                    executable.chmod(0o700)
+                evidence = root / "evidence.json"
+                env = {"PATH": f"{tools}:{Path(sys.executable).parent}:/usr/bin:/bin",
+                       "TMPDIR": directory, "DRILL_TEST_STARTUP": startup}
+                result = subprocess.run(
+                    ["bash", str(PRODUCTION / "postgres/restore_drill.sh"), "--target-time", "t",
+                     "--scratch", str(root / "scratch"), "--evidence", str(evidence)],
+                    env=env, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                document = json.loads(evidence.read_text())
+                self.assertEqual(document["result"], "FAIL")
+                self.assertEqual(document["checks"][0]["check"], "restore_recovery")
+
     def test_drill_copies_the_primary_limits_and_stops_waiting_if_recovery_ends(self):
         """E-02: recovery refuses a lower max_connections than the primary; an ended server must not hang the drill."""
         script = (PRODUCTION / "postgres/restore_drill.sh").read_text()

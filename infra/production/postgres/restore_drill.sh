@@ -45,7 +45,7 @@ if [ ! -e "$SCRATCH/postgresql.conf" ]; then
   # E-02 (local end-to-end test, 21 December 2026): recovery refuses to run with a lower value than the primary had
   # for these settings ("max_connections = 100 is a lower setting than on the primary server"). Copy exactly the
   # values the restored control file records, so the drill matches whatever the production cluster used.
-  "$bindir/pg_controldata" "$SCRATCH" | awk -F': *' '
+  LC_ALL=C "$bindir/pg_controldata" "$SCRATCH" | awk -F': *' '
     $1 == "max_connections setting"           { print "max_connections = " $2 }
     $1 == "max_worker_processes setting"      { print "max_worker_processes = " $2 }
     $1 == "max_wal_senders setting"           { print "max_wal_senders = " $2 }
@@ -57,18 +57,25 @@ if [ ! -e "$SCRATCH/pg_hba.conf" ]; then
 fi
 [ -e "$SCRATCH/pg_ident.conf" ] || : > "$SCRATCH/pg_ident.conf"
 chmod 600 "$SCRATCH/postgresql.conf" "$SCRATCH/pg_hba.conf" "$SCRATCH/pg_ident.conf"
-"$bindir/pg_ctl" -D "$SCRATCH" -w -t 14400 -l "$SCRATCH/drill.log" \
-  -o "-c listen_addresses='' -c unix_socket_directories='$socket' -c archive_mode=off -c port=55432 -c synchronous_standby_names=''" start
 # Never leave the restored copy running if a later step fails.
-trap '"$bindir/pg_ctl" -D "$SCRATCH" -m immediate stop >/dev/null 2>&1 || true' EXIT
+trap '"$bindir/pg_ctl" -D "$SCRATCH" -m immediate stop >/dev/null 2>&1 || true; rmdir "$socket" 2>/dev/null || true' EXIT
+record_recovery_failure() {
+  local failed_at
+  failed_at="$(now)"
+  printf 'restore_recovery|FAIL|%s\n' "$1" \
+    | python3 -I "$here/restore_drill_evidence.py" "$EVIDENCE" "$TARGET" "$t0" "$t1" "$failed_at" "$failed_at"
+  exit 1
+}
+if ! "$bindir/pg_ctl" -D "$SCRATCH" -w -t 14400 -l "$SCRATCH/drill.log" \
+  -o "-c listen_addresses='' -c unix_socket_directories='$socket' -c archive_mode=off -c port=55432 -c synchronous_standby_names=''" start; then
+  record_recovery_failure "The restored server could not start. See drill.log in the scratch directory."
+fi
 # Wait until recovery has reached the target and promoted.
 # E-02: stop waiting if recovery ends the server (for example a target time with no later commit), instead of looping
 # forever; the evidence then records the failure.
 until [ "$(psql -h "$socket" -p 55432 -X -q -A -t -c 'select pg_is_in_recovery()' postgres 2>/dev/null)" = f ]; do
   if ! "$bindir/pg_ctl" -D "$SCRATCH" status >/dev/null 2>&1; then
-    echo "restore drill: the restored server stopped during recovery; see $SCRATCH/drill.log" >&2
-    trap - EXIT
-    exit 1
+    record_recovery_failure "The restored server stopped before promotion. See drill.log in the scratch directory."
   fi
   sleep 5
 done
