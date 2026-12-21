@@ -67,7 +67,7 @@ class StackInvariants(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 v.check_raw(text, "test")
 
-    def test_only_capability_lists_may_be_set_empty(self):
+    def test_only_allowlisted_inputs_may_be_set_empty(self):
         v.check_raw("a: ${PROD_POINTS_CAPABILITIES?owner activation decision, empty keeps it closed}\n", "test")
         for text in ("a: ${PROD_DB_NAME?approved name}\n", "a: ${PROD_POINTS_CAPABILITIES-}\n"):
             with self.subTest(text=text), self.assertRaises(ValueError):
@@ -80,6 +80,32 @@ class StackInvariants(unittest.TestCase):
         values["PROD_ACCOUNTS_ENABLED"] = ""
         with self.assertRaisesRegex(ValueError, "PROD_ACCOUNTS_ENABLED"):
             v.load_stack(v.STACK, values)
+
+    def test_console_moderation_inputs_are_explicit_and_runtime_only(self):
+        settings = {
+            "COMMENT_POLICY_VERSION": "on",  # valid policy identifier, a YAML boolean when unquoted
+            "PHOTO_POLICY_VERSION": "photo_review_v1",
+            "IMAGE_PREVIEW_ORIGIN": "https://preview.example.test",
+        }
+        values = v.sample_inputs()
+        for name, value in settings.items():
+            values[f"PROD_{name}"] = value
+        document = v.load_stack(v.STACK, values)
+        web = document["services"]["web"]["environment"]
+        for name, value in settings.items():
+            with self.subTest(setting=name):
+                key = f"KOLOVIBE_{name}"
+                self.assertEqual(web[key], value)
+                self.assertFalse(any(key in service.get("environment", {}) for service_name, service
+                                     in document["services"].items() if service_name != "web"))
+                owner_input = f"PROD_{name}"
+                values.pop(owner_input)
+                with self.assertRaisesRegex(ValueError, owner_input):
+                    v.load_stack(v.STACK, values)
+                self.assertNotIn(key, v.load_stack(v.MIGRATIONS, values)["services"]["migrate-web"]["environment"])
+                values[owner_input] = ""
+        closed = v.load_stack(v.STACK, values)["services"]["web"]["environment"]
+        self.assertTrue(all(closed[f"KOLOVIBE_{name}"] == "" for name in settings))
 
     def test_every_image_is_a_digest_and_no_file_mentions_latest(self):
         for path in (v.STACK, v.MIGRATIONS, v.DATA_RELAY):

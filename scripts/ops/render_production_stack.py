@@ -185,7 +185,7 @@ def capability_inputs():
 
 
 def optional_var(name, why):
-    """Required to be SET (Docker refuses an unset name) but may be empty: the closed capability set."""
+    """Required to be set (Docker refuses an unset name), but an empty value keeps the feature closed."""
     return "${%s?%s}" % (name, why)
 
 
@@ -339,7 +339,7 @@ def worker(name, service, command, kind):
 WEB_HEALTH = ["CMD", "python", "-m", "web.healthcheck"]
 
 
-def console():
+def console(*, migration=False):
     definition = hardened(var("KOLOVIBE_WEB_IMAGE", "release manifest console digest required"))
     definition.update({
         "networks": {"services": {"aliases": ["web"]}, "data": {}},
@@ -367,6 +367,12 @@ def console():
                         "interval": "30s", "timeout": "5s", "retries": 3, "start_period": "30s"},
         "deploy": {"replicas": 1, "placement": placement(NODE["web"]), "resources": tier("CONSOLE"), **rollout()},
     })
+    if not migration:
+        definition["environment"].update(
+            KOLOVIBE_COMMENT_POLICY_VERSION=optional_var("PROD_COMMENT_POLICY_VERSION", "owner comment policy version"),
+            KOLOVIBE_PHOTO_POLICY_VERSION=optional_var("PROD_PHOTO_POLICY_VERSION", "owner profile photo policy version"),
+            KOLOVIBE_IMAGE_PREVIEW_ORIGIN=optional_var("PROD_IMAGE_PREVIEW_ORIGIN", "owner https image preview origin"),
+        )
     return definition
 
 
@@ -527,7 +533,7 @@ def data_relay():
 def web_migration():
     """The console's migration job (D-02): its migration login, acting as the `web` schema owner role."""
     definition = hardened(var("KOLOVIBE_WEB_IMAGE", "release manifest console digest required"))
-    environment = dict(console()["environment"])
+    environment = console(migration=True)["environment"]
     environment.update(KOLOVIBE_WEB_DB_USER="kolovibe_web_migrator", KOLOVIBE_WEB_DB_MIGRATION_ROLE="kolovibe_web")
     # The production console profile loads its own key files and both CAs even for `migrate`; no TLS pair is needed.
     secrets = [mount("prod_web_django_v1", "web_django_key"), mount("prod_web_token_v1", "web_token_key"),
