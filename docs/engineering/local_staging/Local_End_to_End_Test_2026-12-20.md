@@ -1,9 +1,8 @@
 # Local end-to-end test after the first fixes, 20 December 2026
 
-**Status: INCOMPLETE.** The stack, suites, console and server-side journeys ran. The remaining phone journeys were NOT
-RUN because access to the mirrored phone expired. Engineering evidence from one laptop, not staging, capacity or
-production acceptance. Nothing was fixed or worked around in the repository. Follows the
-[first control test](Local_Control_Test_2026-12-20.md).
+**Status: COMPLETE, with blocked items.** Every planned item was run or is recorded as BLOCKED or NOT RUN with the
+reason. Engineering evidence from one laptop, not staging, capacity or production acceptance. Nothing was fixed or
+worked around in the repository. Follows the [first control test](Local_Control_Test_2026-12-20.md).
 
 Stack deployment, outage, restore, rollback and the 14 suites ran on `598c8a0d`. The phone, console and k6 parts ran on
 `dc1686b4` (PR 487), reached by a rolling update of the same stack.
@@ -22,6 +21,7 @@ Some workers were scaled to zero during the suites and the phone retest.
 | PostgreSQL and RabbitMQ suites | 14 of 14 PASS |
 | Database outage of 4 minutes | PASS: Gateway ready after 17 s, all processes after 34 s |
 | Automatic rollback of a crashing image | PASS (78 s) |
+| Docker Desktop stopped overnight, then restarted | PASS: all 32 processes and the database relay came back without help within 70 s |
 | Restore drill, committed script | **FAIL** (E-02) |
 | k6 read script, 1/s | PASS, p95 580 ms; not a capacity result |
 
@@ -60,6 +60,7 @@ Some workers were scaled to zero during the suites and the phone retest.
 | E-10 | High | Once a deletion is approved, the console's privacy page breaks. It knows five services and refuses rows that name nine | The approval succeeded (Gateway 200) but the console answered 503, and the other waiting request could no longer be decided |
 | E-11 | High | Sharing a video cannot be switched on: the production stack has no input for the app-link settings. Several other settings the code reads have no input either, among them minimum app versions, the privacy lifecycle and erasure retention policies, and the comment and photo policy versions (E-05) | 503 `share_unavailable`; names compared between the code and the stack |
 | E-12 | Low | Business reviewer scopes are shown as "Profilereview" and "Reviewqueue" | Console, Business access |
+| E-13 | Unknown, blocks the phone test | On 21 December the installed app could not reach the local stack. Sign-in showed "Application error. The request could not be completed" twice. No request from the app arrived at the edge, not even the start-up check, which arrived the day before. Safari on the same phone reached the same address over TLS, KoloVibe's Local Network permission was on, and every Mac address answered. The app's own error is not visible from the Mac, so the cause is not identified. Also unclear: a connection failure should show the app's "service unavailable" screen, as it did on mobile data | Edge log, Safari test, Settings |
 
 Owner inputs still needed, not defects: posting a comment is refused until the comment policy values are set ("Comments
 are not available yet"). With throwaway values a comment was posted and listed.
@@ -92,7 +93,7 @@ are not available yet"). With throwaway values a comment was posted and listed.
 | Feed, follow, like, video details | PASS |
 | Comments open | PASS; posting refused as described in section 3 |
 | Events and Advertising | Closed, "This feature isn't available yet." Organizer, check-in and advertiser screens BLOCKED |
-| Profile edit, settings, share, report, Business, become a creator, Points screen, notifications | NOT RUN on the phone (server side in section 6) |
+| Profile edit, settings, share, report, Business, become a creator, Points screen, notifications | **BLOCKED** (E-13); the same journeys passed against the server (section 6), except sharing |
 | Creator upload and video playback | NOT RUN: no bucket or media worker |
 
 ## 6. Server-side journeys
@@ -116,7 +117,21 @@ Sent straight to the Gateway, not from the phone, so they do not replace the pho
 | Data export | BLOCKED by E-10 |
 | Block a person | NOT RUN: no valid account to block was used |
 
-## 7. Still to do
+## 7. Counts
 
-Run the NOT RUN phone journeys in section 5. The creator invitation, food category and business registration grant for
-the phone test account are already in place on the local stack.
+| Area | PASS | FAIL | BLOCKED | NOT RUN |
+| --- | --- | --- | --- | --- |
+| Stack and recovery (section 1) | 9 | 1 | 0 | 0 |
+| First-round defects D-01 to D-15 (section 2) | 11 fixed | 2 still failing | 0 | 2 partly fixed |
+| Console (section 4) | 9 | 1 | 2 | 0 |
+| Phone (section 5) | 5 | 0 | 2 | 1 |
+| Server-side journeys (section 6) | 9 | 2 | 1 | 2 |
+| Open defects (section 3) | 13, numbered E-01 to E-13 | | | |
+
+Counts are table rows, not individual checks. Rows that pass with a caveat count as PASS. Section 6 counts the
+upload row as NOT RUN. The 45 smoke checks and 14 suites are counted in their own rows.
+
+## 8. Still to do
+
+1. Find E-13: run the app from a debug build or Xcode on the phone to see its error, then repeat the phone journeys.
+2. Fix E-01 to E-12, then repeat this whole test from the committed files.
