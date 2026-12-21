@@ -1,12 +1,17 @@
-"""The RabbitMQ connection Finance's payment-fact publisher uses (issue 383): authenticated amqps on 5671, verified TLS,
-publisher confirms.
+"""The RabbitMQ connection Finance uses (issue 383): authenticated amqps on 5671, verified TLS, publisher confirms.
 
-Finance only publishes; it consumes no queue. Finance carries no staging capability (staging_runtime.capabilities), so
-only the local profile may build this app: a staging publisher needs the owner's approved broker plan first. Not
-imported by Django's HTTP settings.
-Local startup also requires explicit positive connect, publish and confirm timeouts in
+The payment-fact publisher and producer replay (`build_app()`) run only in local development: a deployed publisher
+needs the owner's approved broker plan first, and production keeps money closed.
+
+The domain-event worker and its privacy-reply dispatcher (`build_app(..., privacy=True)`) also run in staging and
+production, but only as the erasure-only worker of the owner decision of 21 December 2026 (E-09, "Add erasure-only
+workers"), and only when KOLOVIBE_STAGING_CAPABILITIES names `privacy_erasure` (`privacy_only`). That worker accepts only
+Identity's privacy erasure and export requests; revenue and allocation facts are refused. Its broker URI and CA come
+from the deployed secret files (staging_runtime.broker_url, broker_ca), never from the environment.
+Not imported by Django's HTTP settings.
+Startup also requires explicit positive connect, publish and confirm timeouts in
 KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS, KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS and
-KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS; no production values are supplied here.
+KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS; no production values are supplied here (they are owner inputs).
 """
 import os
 import ssl
@@ -36,11 +41,35 @@ def _timeout(name):
     return value
 
 
-def build_app(name="kolovibe-finance", queue=None):
-    if os.getenv("KOLOVIBE_ENV") != "local":
+PRIVACY_CAPABILITY = "privacy_erasure"
+
+
+def privacy_only():
+    """False for the full local worker; True for the deployed erasure-only worker. Refuses every other start."""
+    environment = os.getenv("KOLOVIBE_ENV")
+    if environment == "local":
+        return False
+    if environment in ("staging", "production") and PRIVACY_CAPABILITY in os.getenv(
+            "KOLOVIBE_STAGING_CAPABILITIES", "").split(","):
+        return True
+    raise RuntimeError("The Finance worker runs outside local development only as the erasure-only worker "
+                       "(privacy_erasure capability)")
+
+
+def build_app(name="kolovibe-finance", queue=None, *, privacy=False):
+    """`privacy=False` (payment facts, producer replay): local only. `privacy=True`: see `privacy_only`."""
+    ca_file = None
+    if privacy:
+        privacy = privacy_only()
+    elif os.getenv("KOLOVIBE_ENV") != "local":
         raise RuntimeError("Finance broker publishing is blocked outside local development until the broker plan is "
                            "approved")
-    broker = validate_broker_url(os.getenv("KOLOVIBE_RABBITMQ_URL", ""))
+    if os.getenv("KOLOVIBE_ENV") == "local":
+        broker = validate_broker_url(os.getenv("KOLOVIBE_RABBITMQ_URL", ""))
+    else:
+        from staging_runtime import broker_ca, broker_url
+
+        broker, ca_file = validate_broker_url(broker_url()), broker_ca()
     connect_timeout = _timeout("KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS")
     publish_timeout = _timeout("KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS")
     confirm_timeout = _timeout("KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS")
@@ -49,10 +78,11 @@ def build_app(name="kolovibe-finance", queue=None):
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "service.settings")
     app = Celery(name)
     app.conf.update(
-        broker_url=broker, broker_use_ssl={"cert_reqs": ssl.CERT_REQUIRED},
+        broker_url=broker,
+        broker_use_ssl={"cert_reqs": ssl.CERT_REQUIRED, **({"ca_certs": ca_file} if ca_file else {})},
         broker_connection_retry_on_startup=True, broker_transport_options={"confirm_publish": True},
         broker_connection_timeout=connect_timeout, kolovibe_publish_timeout=publish_timeout,
-        kolovibe_confirm_timeout=confirm_timeout,
+        kolovibe_confirm_timeout=confirm_timeout, kolovibe_privacy_only=privacy,
         broker_heartbeat=30, task_serializer="json", accept_content=["json"], result_backend=None,
         task_ignore_result=True, task_publish_retry=True,
         task_publish_retry_policy={"max_retries": 3, "interval_start": 0, "interval_step": 1, "interval_max": 3},

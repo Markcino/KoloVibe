@@ -101,6 +101,15 @@ class ProductionProfileGuardTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "money and advertising"):
                 staging_runtime.production_closed({"KOLOVIBE_SERVICE_NAME": "gateway"}, caps)
 
+    def test_money_and_advertising_may_carry_only_the_erasure_worker_capability(self):
+        # E-09: `privacy_erasure` opens no route; anything beside it stays refused.
+        for service in staging_runtime.MONEY_AND_ADVERTISING_SERVICES:
+            with self.subTest(service):
+                staging_runtime.production_closed({"KOLOVIBE_SERVICE_NAME": service}, frozenset({"privacy_erasure"}))
+                with self.assertRaisesRegex(RuntimeError, "money and advertising"):
+                    staging_runtime.production_closed({"KOLOVIBE_SERVICE_NAME": service},
+                                                      frozenset({"privacy_erasure", "business"}))
+
     def test_production_secret_key_needs_fifty_characters(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "key"

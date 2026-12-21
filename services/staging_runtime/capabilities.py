@@ -26,6 +26,13 @@ PRIVILEGED_HOLDERS = frozenset({"gateway", "identity"})
 SERVICES = ("gateway", "identity", "creators", "content", "engagement", "points", "moderation", "audit", "business")
 CAPABILITIES = ("account_management", "analytics", "audit_read", "business", "comments", "engagement", "media",
                 "moderation", "notifications", "points", "watch")
+# E-09 (owner decision of 21 December 2026, "Add erasure-only workers"): capabilities that only a service's own queue
+# worker and outbox dispatcher read. They open no route (no rule below names them), the Gateway never carries them,
+# and they are not part of the Gateway-derived slice. `privacy_erasure` lets Business, Finance, Events and Advertising
+# run a worker that accepts only Identity's privacy erasure and export requests, and a dispatcher that returns only the
+# replies; every feature of those services stays closed.
+WORKER_CAPABILITIES = ("privacy_erasure",)
+PRIVACY_ERASURE_SERVICES = ("business", "finance", "events", "advertising")
 
 # Which capabilities each service may carry. Creator onboarding keeps its own, older flag.
 APPLICABLE = {
@@ -40,13 +47,13 @@ APPLICABLE = {
     "moderation": frozenset({"moderation", "account_management", "comments"}),
     "audit": frozenset({"audit_read"}),
     # Dependency-ready Business slice: every route is still closed unless the single `business` capability is named.
-    "business": frozenset({"business"}),
-    # Events (Phase 6 development) carries no staging capability: nothing is reachable through it in staging.
-    "events": frozenset(),
-    # Advertising (Phase 7 development) likewise carries none; live advertising stays unauthorized.
-    "advertising": frozenset(),
-    # Finance (Phase 5 sandbox ledger) carries none: no route is exposed and only sandbox books can exist.
-    "finance": frozenset(),
+    # `privacy_erasure` (E-09) runs only its erasure worker and dispatcher and opens no route.
+    "business": frozenset({"business", "privacy_erasure"}),
+    # Events (Phase 6 development), Advertising (Phase 7, live advertising unauthorized) and Finance (Phase 5 sandbox
+    # ledger) carry only `privacy_erasure` (E-09): their erasure worker and dispatcher, and no route at all.
+    "events": frozenset({"privacy_erasure"}),
+    "advertising": frozenset({"privacy_erasure"}),
+    "finance": frozenset({"privacy_erasure"}),
 }
 
 # Capabilities a service may carry only on its erasure processes, never as part of the Gateway-derived slice: the
@@ -344,7 +351,7 @@ def parse(value):
     if value is None or value == "":
         return frozenset()
     names = value.split(",")
-    if any(name not in CAPABILITIES for name in names):
+    if any(name not in CAPABILITIES + WORKER_CAPABILITIES for name in names):
         raise RuntimeError("Unknown staging capability")
     if names != sorted(set(names)):
         raise RuntimeError("Staging capabilities must be unique and sorted")

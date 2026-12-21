@@ -38,7 +38,24 @@ ROLES = {
     # media jobs. Both are bounded, idempotent and print counts only.
     ("identity", "purge-security-rows"): ("account_management", "job", "purge_expired_security_rows", None),
     ("content", "requeue-media"): ("media", "job", "requeue_stalled_media", None),
+    # E-09 (owner decision of 21 December 2026, "Add erasure-only workers"): Identity's erasure and export fan-out also
+    # reaches Business, Finance, Events and Advertising. Each gets an erasure-only queue worker, which outside local
+    # development accepts only Identity's two privacy requests, and the dispatcher that returns its replies to Identity.
+    # They need only `privacy_erasure`, which opens no route, so every feature of those services stays closed.
+    ("business", "consumer"): ("privacy_erasure", "celery", "service.celery_app:app", "kolovibe.business"),
+    ("business", "dispatch-events"): ("privacy_erasure", "job", "dispatch_business_events", None),
+    ("finance", "consumer"): ("privacy_erasure", "celery", "service.domain_worker:app", "kolovibe.finance"),
+    ("finance", "dispatch-events"): ("privacy_erasure", "job", "dispatch_privacy_replies", None),
+    ("events", "consumer"): ("privacy_erasure", "celery", "service.domain_worker:app", "kolovibe.events"),
+    ("events", "dispatch-events"): ("privacy_erasure", "job", "dispatch_privacy_replies", None),
+    ("advertising", "consumer"): ("privacy_erasure", "celery", "service.domain_worker:app", "kolovibe.advertising"),
+    ("advertising", "dispatch-events"): ("privacy_erasure", "job", "dispatch_privacy_replies", None),
 }
+
+# The E-09 erasure-only roles run in the production stack only: no AWS staging process exists for them
+# (infra/swarm/staging-aws.yml), so the production renderer builds their commands itself (render_production_stack.py).
+PRIVACY_ERASURE_ROLES = frozenset(role for role, (capability, *_rest) in ROLES.items()
+                                  if capability == "privacy_erasure")
 
 # Read-only health signals a job emits after each batch (staging_runtime/signals.py, #145). Only the job that owns a
 # backlog reports it, so no extra process runs.
@@ -70,7 +87,8 @@ def resolve(service, role):
 # Roles that sign domain-v1 facts (catalogue `transport.security`): in a deployed profile they refuse to start, and
 # their readiness check fails, without a valid event signing key. Before this, Engagement's dispatcher started without
 # one and its first follow or comment fact stopped every event behind it (local control test D-08).
-SIGNING_ROLES = frozenset({("engagement", "dispatch-events")})
+SIGNING_ROLES = frozenset({("engagement", "dispatch-events")}) | frozenset(
+    role for role in PRIVACY_ERASURE_ROLES if role[1] == "dispatch-events")
 
 
 def preflight(service, role, settings):

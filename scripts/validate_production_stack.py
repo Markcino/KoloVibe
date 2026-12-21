@@ -9,6 +9,7 @@ A pass means the files keep the reviewed invariants. It is not deployment, capac
 """
 
 import argparse
+import json
 from pathlib import Path
 import re
 import sys
@@ -21,6 +22,7 @@ MIGRATIONS = ROOT / "infra/production/stack/migrations.yml"
 DATA_RELAY = ROOT / "infra/production/stack/data-relay.yml"
 EDGE_CONFIG = ROOT / "infra/production/edge/edge-haproxy.cfg"
 OWNER_INPUTS = ROOT / "infra/production/owner-inputs.env.template"
+BROKER_TEMPLATE = ROOT / "infra/production/rabbitmq/definitions.template.json"
 REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
 # The inputs that must be set but may be empty (`${NAME?reason}`). Empty keeps a capability or console action
 # unavailable. Every other input is `${NAME:?reason}`.
@@ -47,6 +49,21 @@ NODES = ("m1", "m2", "m3")
 SWITCHES = {"KOLOVIBE_STAGING_ACCOUNTS": ("gateway", "identity"), "KOLOVIBE_STAGING_PRIVILEGED": ("gateway", "identity"),
             "KOLOVIBE_STAGING_CREATOR_ONBOARDING": ("gateway", "creators")}
 MONEY_AND_ADVERTISING = ("finance", "advertising", "events")
+# E-09 (owner decision of 21 December 2026, "Add erasure-only workers"): each of these services runs exactly an
+# erasure-only queue worker and its reply dispatcher. They carry exactly the worker-only `privacy_erasure` capability
+# (no other process may), reach only the database and the broker besides the service overlay, and hold a broker
+# account limited to their own queue plus writing replies to Identity's exchange.
+PRIVACY_ERASURE_SERVICES = ("business", "finance", "events", "advertising")
+PRIVACY_ERASURE_CAPABILITY = "privacy_erasure"
+PRIVACY_ERASURE_NETWORKS = ["services", "data", "messaging"]
+# Their broker grants: (configure, write, read). Own queue and exchange only; the only other write is Identity's
+# exchange, for the replies. Finance's reviewed payment-fact write to the Events exchange is not granted.
+PRIVACY_ERASURE_GRANTS = {
+    service: (rf"^kolovibe\.{service}$", rf"^(kolovibe\.{service}|kolovibe\.identity)$", rf"^kolovibe\.{service}$")
+    for service in PRIVACY_ERASURE_SERVICES}
+BROKER_TIMEOUTS = {"KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS": "PROD_BROKER_CONNECT_TIMEOUT_SECONDS",
+                   "KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS": "PROD_BROKER_PUBLISH_TIMEOUT_SECONDS",
+                   "KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS": "PROD_BROKER_CONFIRM_TIMEOUT_SECONDS"}
 WEB_ENVIRONMENT = ("KOLOVIBE_ENV", "KOLOVIBE_GATEWAY_URL", "KOLOVIBE_WEB_ALLOWED_HOSTS", "KOLOVIBE_WEB_DB_NAME",
                    "KOLOVIBE_WEB_DB_HOST", "KOLOVIBE_WEB_DB_USER", "KOLOVIBE_WEB_SECRET_KEY_FILE",
                    "KOLOVIBE_WEB_TOKEN_KEY_FILE", "KOLOVIBE_WEB_DB_PASSWORD_FILE", "KOLOVIBE_WEB_DB_CA_FILE",
@@ -142,6 +159,8 @@ def sample_inputs():
             values[name] = ""  # every optional feature closed
         elif name.endswith("_ENABLED"):
             values[name] = "0"
+        elif name.endswith("_TIMEOUT_SECONDS"):
+            values[name] = "1"
     values.update({
         "KOLOVIBE_IMAGE": "ghcr.io/markcino/kolovibe/services@sha256:" + "1" * 64,
         "KOLOVIBE_MEDIA_IMAGE": "ghcr.io/markcino/kolovibe/media-worker@sha256:" + "2" * 64,
@@ -168,9 +187,10 @@ def capability_policy():
     return capabilities
 
 
-def check_activation(name, service, environment):
+def check_activation(name, service, environment, *, erasure_only=False):
     """The owner activation inputs: valid, only where the runtime accepts them, closed for money and advertising.
 
+    An E-09 erasure-only process carries exactly `privacy_erasure` and every switch off; no other process carries it.
     Returns (accounts, privileged, capability set) so the caller can derive the trusted-peer requirements.
     """
     policy = capability_policy()
@@ -192,6 +212,13 @@ def check_activation(name, service, environment):
                      privileged=flags["KOLOVIBE_STAGING_PRIVILEGED"])
     except RuntimeError as error:
         raise ValueError(f"{name}: capability inputs refused: {error}") from None
+    if erasure_only:
+        if caps != {PRIVACY_ERASURE_CAPABILITY} or any(flags.values()):
+            raise ValueError(f"{name}: an erasure-only process carries exactly {PRIVACY_ERASURE_CAPABILITY} and no "
+                             "switch (E-09)")
+        return False, False, caps
+    if PRIVACY_ERASURE_CAPABILITY in caps:
+        raise ValueError(f"{name}: {PRIVACY_ERASURE_CAPABILITY} belongs only to the erasure-only processes (E-09)")
     if service in MONEY_AND_ADVERTISING and caps:
         raise ValueError(f"{name}: money and advertising capabilities stay closed in production")
     return flags["KOLOVIBE_STAGING_ACCOUNTS"], flags["KOLOVIBE_STAGING_PRIVILEGED"], caps
@@ -336,6 +363,52 @@ def check_event_keys(name, service, targets, environment, broker):
                              f"{target} file")
 
 
+def erasure_only_roles(roles):
+    """{(service, role)} of the E-09 erasure-only processes: the roles that need the worker-only capability."""
+    return {key for key, value in roles.items() if value[0] == PRIVACY_ERASURE_CAPABILITY}
+
+
+def check_erasure_process(name, service, role, kind, definition):
+    """E-09: the exact command, networks, broker account, keys and timeouts of an erasure-only worker or dispatcher."""
+    command = definition.get("command") or []
+    if kind == "celery":
+        if command != ["--role", role] or name != f"{service}-consumer":
+            raise ValueError(f"{name}: the erasure-only worker is `{service}-consumer` running exactly --role {role}")
+    elif command[:2] != ["--role", role] or name != f"{service}-dispatch" or len(command) != 6 \
+            or [command[2], command[4]] != ["--interval", "--limit"]:
+        raise ValueError(f"{name}: the erasure-only dispatcher is `{service}-dispatch` with an interval and limit")
+    if list(definition.get("networks") or ()) != PRIVACY_ERASURE_NETWORKS:
+        raise ValueError(f"{name}: an erasure-only process joins exactly " + ", ".join(PRIVACY_ERASURE_NETWORKS))
+    targets = {s["target"]: s["source"] for s in definition["secrets"]}
+    if targets.get("rabbitmq_url") != f"prod_{service}_rabbitmq_url_v1":
+        raise ValueError(f"{name}: an erasure-only process uses its own service's broker account")
+    if set(targets) & {"outbound_key", "trusted_peers", "step_up_trust", "account_approvals"}:
+        raise ValueError(f"{name}: an erasure-only process calls no peer and holds no peer or step-up key")
+    health = (definition.get("healthcheck") or {}).get("test")
+    if health != ["CMD", "python", "-m", "staging_runtime.launch", "--check-settings", "--role", role]:
+        raise ValueError(f"{name}: the healthcheck must check this exact role's settings")
+    environment = definition.get("environment") or {}
+    expected = set(BROKER_TIMEOUTS) if service in MONEY_AND_ADVERTISING else set()
+    found = {key for key in environment if key in BROKER_TIMEOUTS}
+    if found != expected:
+        raise ValueError(f"{name}: Finance, Events and Advertising workers need the owner broker timeouts")
+    for key in found:
+        if not re.fullmatch(r"[1-9][0-9]{0,5}", str(environment[key])):
+            raise ValueError(f"{name}: {key} must be a positive whole number of seconds")
+    if environment.get("KOLOVIBE_DEAD_LETTER_MODE") not in (None, "log"):
+        raise ValueError(f"{name}: production has no dead-letter queue topology, so the record is logged")
+
+
+def check_broker_grants(document):
+    """E-09: the erasure-only services' broker accounts consume their own queue and write only to it and Identity."""
+    grants = {p["user"]: (p["configure"], p["write"], p["read"]) for p in document["permissions"]}
+    for service, expected in PRIVACY_ERASURE_GRANTS.items():
+        if grants.get("kolovibe_" + service) != expected:
+            raise ValueError(f"kolovibe_{service}: the broker grant must be exactly its own queue plus writing "
+                             "replies to Identity's exchange")
+    return grants
+
+
 def placement_node(name, definition):
     constraints = (definition.get("deploy") or {}).get("placement", {}).get("constraints") or []
     nodes = [c.split("==")[1].strip() for c in constraints if c.startswith("node.labels.kolovibe.node ==")]
@@ -356,6 +429,9 @@ def validate(stack):
         workers[(service, command[1] if len(command) > 1 else None)] = name
     if set(workers) != set(roles):
         raise ValueError("The worker processes must be exactly the reviewed roles of staging_runtime/roles.py")
+    erasure = {workers[key]: key for key in erasure_only_roles(roles)}
+    if {service for service, _ in erasure.values()} != set(PRIVACY_ERASURE_SERVICES):
+        raise ValueError("Business, Finance, Events and Advertising each run their erasure-only processes (E-09)")
     if set(stack["services"]) != set(API_SERVICES) | set(INFRA) | set(workers.values()):
         raise ValueError("Unexpected or missing production services")
     shared = {stack["services"][n]["image"] for n in API_SERVICES} | {
@@ -403,7 +479,11 @@ def validate(stack):
             if "rabbitmq_url" in targets and targets["rabbitmq_url"] != f"prod_{service}_rabbitmq_url_v1":
                 raise ValueError(f"{name}: a process uses only its own service's broker account")
             check_event_keys(name, service, targets, environment, "rabbitmq_url" in targets)
-            activation[name] = (service, check_activation(name, service, environment))
+            if name in erasure:
+                check_erasure_process(name, service, erasure[name][1], roles[erasure[name]][1], definition)
+                check_activation(name, service, environment, erasure_only=True)
+            else:
+                activation[name] = (service, check_activation(name, service, environment))
             for owner, target, source, variable in STEP_UP:
                 holds = target in targets or variable in environment
                 if holds != (name == owner) or (holds and (targets.get(target) != source
@@ -538,6 +618,7 @@ def main(argv=None):
         services = validate(stack)
         order = validate_migrations(load_stack(MIGRATIONS, values))
         peers = trusted_peer_requirements(stack)
+        check_broker_grants(json.loads(BROKER_TEMPLATE.read_text()))
     except ValueError as error:
         print("production stack refused: " + str(error), file=sys.stderr)
         return 1

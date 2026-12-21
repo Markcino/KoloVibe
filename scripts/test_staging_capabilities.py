@@ -27,7 +27,9 @@ NOT_CAPABILITY = ("/health/live", "/internal/probe")
 # dispatcher and, through `watch`, the watch API that feeds it.
 NO_ROUTES = {("engagement", "points"), ("creators", "account_management"), ("moderation", "account_management"),
              # Moderation's operations sit behind one `<slug:operation>` route; the comment ones are named in the rule.
-             ("moderation", "comments")}
+             ("moderation", "comments"),
+             # E-09: the erasure-only worker and dispatcher capability of four services; it never opens a route.
+             *((service, "privacy_erasure") for service in policy.PRIVACY_ERASURE_SERVICES)}
 IMAGE_ROUTES = {("identity", "/internal/auth/image-session"), ("identity", "/internal/avatar/authority"),
                 ("identity", "/internal/auth/profile-photo"), ("content", "/internal/image-attachments"),
                 ("identity", "/internal/moderation/profile-photos"), ("content", "/internal/image-reads"),
@@ -99,6 +101,25 @@ class PolicyDefinitionTests(unittest.TestCase):
             if capability != "business":
                 with self.assertRaises(RuntimeError, msg=capability):
                     policy.check("business", frozenset({capability}), accounts=False, privileged=False)
+
+    def test_privacy_erasure_is_a_worker_only_capability_of_four_services(self):
+        # E-09: it applies to Business, Finance, Events and Advertising only, never to the Gateway, opens no route and
+        # is never part of the Gateway-derived slice.
+        self.assertEqual(policy.parse("privacy_erasure"), {"privacy_erasure"})
+        self.assertEqual(policy.parse("business,privacy_erasure"), {"business", "privacy_erasure"})
+        self.assertNotIn("privacy_erasure", policy.CAPABILITIES)
+        for service in policy.APPLICABLE:
+            caps = frozenset({"privacy_erasure"})
+            if service in policy.PRIVACY_ERASURE_SERVICES:
+                policy.check(service, caps, accounts=False, privileged=False)
+            else:
+                with self.subTest(service), self.assertRaises(RuntimeError):
+                    policy.check(service, caps, accounts=True, privileged=True)
+        self.assertFalse([rule for rule in policy.RULES if rule.capability == "privacy_erasure"])
+        for service in policy.PRIVACY_ERASURE_SERVICES:
+            self.assertNotIn("privacy_erasure", policy.slice_for(service, ALL))
+            for path in ("/internal/business/register", "/internal/event-replay", "/api/v1/me/businesses"):
+                self.assertFalse(reachable(service, path, capability_set=frozenset({"privacy_erasure"})))
 
     def test_gateway_dependencies_are_enforced(self):
         policy.check("gateway", ALL, accounts=True, privileged=True)

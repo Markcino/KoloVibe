@@ -1,6 +1,8 @@
 """Decision C slice 2d: Business erases only what needs no pending decision, and confirms it."""
 import json
+import sys
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 
 from django.db import connection, transaction
@@ -10,6 +12,8 @@ from service import events, privacy
 from service.models import (BusinessMembership, InquiryThread, RegistrationGrant, ReviewerGrant, StaffInvitation)
 
 from .support import BusinessTestCase
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # staging_runtime, as in the deployed image
 
 
 class BusinessErasureTests(BusinessTestCase):
@@ -106,4 +110,26 @@ class BusinessWorkerTests(SimpleTestCase):
             self.assertTrue(celery_app.receive_event.run("e", "privacy.erasure_requested", {"a": 1}))
         erase.assert_called_once_with("e", {"a": 1})
         with override_settings(ENVIRONMENT="staging"), self.assertRaises(RuntimeError):
+            celery_app.build_app()
+
+    def test_deployed_worker_starts_only_as_the_erasure_only_worker(self):
+        # E-09 (owner decision of 21 December 2026): staging and production need `privacy_erasure`; `business` alone,
+        # no capability or an unknown environment still refuse, and the URI comes from the deployed secret file.
+        from service import celery_app
+        url = "amqps://u:p@kolovibe-rabbitmq:5671/%2Fkolovibe"
+        for environment in ("staging", "production"):
+            for caps in (frozenset(), frozenset({"business"})):
+                with self.subTest(environment, caps=caps), override_settings(
+                        ENVIRONMENT=environment, STAGING_CAPABILITIES=caps), self.assertRaises(RuntimeError):
+                    celery_app.build_app()
+            with self.subTest(environment), override_settings(
+                    ENVIRONMENT=environment, STAGING_CAPABILITIES=frozenset({"privacy_erasure"})), \
+                    patch("staging_runtime.broker_url", return_value=url), \
+                    patch("staging_runtime.broker_ca", return_value="/run/secrets/rabbitmq_ca"):
+                app = celery_app.build_app()
+            self.assertEqual(app.conf.broker_url, url)
+            self.assertEqual(app.conf.broker_use_ssl["ca_certs"], "/run/secrets/rabbitmq_ca")
+            self.assertTrue(app.conf.task_acks_late)
+        with override_settings(ENVIRONMENT="unknown", STAGING_CAPABILITIES=frozenset({"privacy_erasure"})), \
+                self.assertRaises(RuntimeError):
             celery_app.build_app()
