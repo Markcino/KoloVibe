@@ -2,8 +2,8 @@
 
     python3 restore_drill_evidence.py EVIDENCE TARGET T0 T1 T2 T3 < verification-output
 
-The verification output is `psql -X -q -A -t -F '|'` of restore_drill_verify.sql: one `check|PASS or FAIL|detail` row
-per check. D-10 (local control test, 20 December 2026): without `-q`, psql printed its `\\pset` confirmations among the
+The verification output is `psql -X -q -A -t -F '|'` of restore_drill_verify.sql: one `check|PASS, FAIL or INFO|detail`
+row per check. D-10 (local control test, 20 December 2026): without `-q`, psql printed its `\\pset` confirmations among the
 rows and the old inline parser crashed (`KeyError: 'result'`) after the restore had already run. Any line that is not
 a well-formed check row is now recorded as a FAILED `unparsed_output` check instead of crashing or being ignored, so
 the evidence is always written and never silently PASSes.
@@ -24,14 +24,14 @@ def parse(results):
         if not line.strip():
             continue
         fields = line.split("|", 2)
-        if len(fields) == 3 and fields[0].strip() and fields[1] in ("PASS", "FAIL"):
+        if len(fields) == 3 and fields[0].strip() and fields[1] in ("PASS", "FAIL", "INFO"):
             checks.append(dict(zip(("check", "result", "detail"), fields)))
         else:
             unparsed.append(line[:200])
     if unparsed:
         checks.append({"check": "unparsed_output", "result": "FAIL", "detail": " / ".join(unparsed)[:1000]})
-    if not checks:
-        checks.append({"check": "no_output", "result": "FAIL", "detail": "the verification printed no check rows"})
+    if not any(check["result"] in ("PASS", "FAIL") for check in checks):
+        checks.append({"check": "no_output", "result": "FAIL", "detail": "the verification printed no pass or fail rows"})
     return checks
 
 

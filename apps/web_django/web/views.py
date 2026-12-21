@@ -111,14 +111,17 @@ ERROR_COPY = {
 
 
 @never_cache
-def error_page(request, exception=None, status=503):
+def error_page(request, exception=None, status=503, *, feature_unavailable=False):
     # One non-enumerating message. Never render gateway response bodies.
     title, message = ERROR_COPY.get(status, ERROR_COPY[503])
+    if feature_unavailable:
+        title, message = "This feature isn't available yet.", ""
     # A signed-in person stays signed in and is offered the dashboard; only visitors are offered sign-in.
     account = getattr(request, "admin_account", None)
     signed_in = bool(request.session.get("authenticated")) and isinstance(account, dict)
     return render(request, "status.html", {
         "title": title, "message": message, "code": status, "signed_in": signed_in,
+        "feature_unavailable": feature_unavailable,
         "role": account["roles"][0] if signed_in else None}, status=status)
 
 
@@ -188,9 +191,11 @@ def _render(request, template, context=None, *, status=200):
     }, status=status)
 
 
-def _gateway_error(request, status):
+def _gateway_error(request, status, payload=None):
     if status == 401:
         return _expired(request)
+    if status == 403 and isinstance(payload, dict) and payload.get("code") == "feature_unavailable":
+        return error_page(request, status=403, feature_unavailable=True)
     return error_page(request, status=status if status in (400, 403, 404, 409, 429) else 503)
 
 

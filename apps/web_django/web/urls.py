@@ -30,6 +30,7 @@ urlpatterns = [
     path("login/mfa/", views.login_mfa, name="login-mfa"),
     path("moderator-invitation/", invitation_views.accept, name="moderator-invitation"),
     path("moderator-invitation/qr/", invitation_views.enrollment_qr, name="moderator-invitation-qr"),
+    path("moderator-invitation/key/", invitation_views.enrollment_key, name="moderator-invitation-key"),
     path("admin/team/", invitation_views.team, name="team"),
     path("admin/creators/", creator_views.creators, name="creators"),
     path("admin/rights-holders/", rights_holder_views.rights_holders, name="rights-holders"),

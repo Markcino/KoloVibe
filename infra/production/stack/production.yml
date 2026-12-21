@@ -39,6 +39,16 @@ services:
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_ACCOUNT_APPROVAL_FILE: /run/secrets/account_approvals
       KOLOVIBE_TRUSTED_CLIENT_IP_HEADER: CF-Connecting-IP
+      KOLOVIBE_APP_LINK_ORIGIN: ${PROD_APP_LINK_ORIGIN?owner https app link origin}
+      KOLOVIBE_APP_LINK_IOS_APP_ID: ${PROD_APP_LINK_IOS_APP_ID?approved Apple app identifier}
+      KOLOVIBE_APP_LINK_ANDROID_PACKAGE: ${PROD_APP_LINK_ANDROID_PACKAGE?approved Android package}
+      KOLOVIBE_APP_LINK_ANDROID_SHA256: ${PROD_APP_LINK_ANDROID_SHA256?approved Android signing fingerprints}
+      KOLOVIBE_APP_MIN_VERSION_IOS: ${PROD_APP_MIN_VERSION_IOS?owner minimum iOS version}
+      KOLOVIBE_APP_LATEST_VERSION_IOS: ${PROD_APP_LATEST_VERSION_IOS?owner latest iOS version}
+      KOLOVIBE_APP_STORE_URL_IOS: ${PROD_APP_STORE_URL_IOS?approved iOS store URL}
+      KOLOVIBE_APP_MIN_VERSION_ANDROID: ${PROD_APP_MIN_VERSION_ANDROID?owner minimum Android version}
+      KOLOVIBE_APP_LATEST_VERSION_ANDROID: ${PROD_APP_LATEST_VERSION_ANDROID?owner latest Android version}
+      KOLOVIBE_APP_STORE_URL_ANDROID: ${PROD_APP_STORE_URL_ANDROID?approved Android store URL}
     secrets:
     - {source: prod_gateway_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_gateway_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -121,6 +131,7 @@ services:
       KOLOVIBE_SMTP_HOST: ${PROD_SMTP_HOST:?approved transactional mail host}
       KOLOVIBE_SMTP_PORT: ${PROD_SMTP_PORT:?approved transactional mail port}
       KOLOVIBE_FROM_EMAIL: ${PROD_FROM_EMAIL:?approved sender address}
+      KOLOVIBE_EXPORT_RETRIEVAL_SECONDS: ${PROD_EXPORT_RETRIEVAL_SECONDS?owner access export retrieval window in seconds}
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -561,6 +572,8 @@ services:
       KOLOVIBE_STAGING_PRIVILEGED: '0'
       KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
+      KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
+      KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
@@ -572,6 +585,8 @@ services:
     - {source: prod_engagement_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_outbound_v1, target: outbound_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_trusted_peers_v1, target: trusted_peers, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
@@ -1418,6 +1433,8 @@ services:
       KOLOVIBE_STAGING_PRIVILEGED: '0'
       KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
+      KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
+      KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
@@ -1429,6 +1446,8 @@ services:
     - {source: prod_engagement_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_outbound_v1, target: outbound_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_trusted_peers_v1, target: trusted_peers, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
@@ -1496,6 +1515,8 @@ services:
       KOLOVIBE_STAGING_PRIVILEGED: '0'
       KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
       KOLOVIBE_STAGING_CAPABILITIES: ${PROD_ENGAGEMENT_CAPABILITIES?owner activation decision, empty keeps it closed}
+      KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
+      KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
       KOLOVIBE_RABBITMQ_URL_FILE: /run/secrets/rabbitmq_url
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
@@ -1507,6 +1528,8 @@ services:
     - {source: prod_engagement_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_outbound_v1, target: outbound_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_engagement_trusted_peers_v1, target: trusted_peers, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_rabbitmq_url_v1, target: rabbitmq_url, uid: '10001', gid: '10001', mode: 0400}
@@ -1672,6 +1695,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EXPORT_RETRIEVAL_SECONDS: ${PROD_EXPORT_RETRIEVAL_SECONDS?owner access export retrieval window in seconds}
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2411,6 +2435,9 @@ services:
       KOLOVIBE_WEB_DB_PASSWORD_FILE: /run/secrets/web_db_password
       KOLOVIBE_WEB_DB_CA_FILE: /run/secrets/web_db_ca
       KOLOVIBE_WEB_GATEWAY_CA_FILE: /run/secrets/web_gateway_ca
+      KOLOVIBE_COMMENT_POLICY_VERSION: ${PROD_COMMENT_POLICY_VERSION?owner comment policy version}
+      KOLOVIBE_PHOTO_POLICY_VERSION: ${PROD_PHOTO_POLICY_VERSION?owner profile photo policy version}
+      KOLOVIBE_IMAGE_PREVIEW_ORIGIN: ${PROD_IMAGE_PREVIEW_ORIGIN?owner https image preview origin}
     secrets:
     - {source: prod_web_django_v1, target: web_django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_web_token_v1, target: web_token_key, uid: '10001', gid: '10001', mode: 0400}
@@ -2472,7 +2499,7 @@ services:
     - rabbitmq_1_data:/var/lib/rabbitmq
     - {type: tmpfs, target: /tmp}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 30s
       timeout: 20s
       retries: 5
@@ -2525,7 +2552,7 @@ services:
     - rabbitmq_2_data:/var/lib/rabbitmq
     - {type: tmpfs, target: /tmp}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 30s
       timeout: 20s
       retries: 5
@@ -2578,7 +2605,7 @@ services:
     - rabbitmq_3_data:/var/lib/rabbitmq
     - {type: tmpfs, target: /tmp}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
       interval: 30s
       timeout: 20s
       retries: 5
@@ -2825,6 +2852,8 @@ secrets:
     external: true
   prod_engagement_event_trust_v1:
     external: true
+  prod_engagement_outbound_v1:
+    external: true
   prod_engagement_probe_v1:
     external: true
   prod_engagement_rabbitmq_url_v1:
@@ -2832,6 +2861,8 @@ secrets:
   prod_engagement_tls_cert_v1:
     external: true
   prod_engagement_tls_key_v1:
+    external: true
+  prod_engagement_trusted_peers_v1:
     external: true
   prod_events_callers_v1:
     external: true

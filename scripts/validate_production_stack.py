@@ -22,9 +22,13 @@ DATA_RELAY = ROOT / "infra/production/stack/data-relay.yml"
 EDGE_CONFIG = ROOT / "infra/production/edge/edge-haproxy.cfg"
 OWNER_INPUTS = ROOT / "infra/production/owner-inputs.env.template"
 REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
-# The one input form that must be SET but may be EMPTY (`${NAME?reason}`): a service's capability list, whose empty
-# value is the closed state. Every other input is `${NAME:?reason}`.
-EMPTY_ALLOWED_INPUT = re.compile(r"\$\{(PROD_[A-Z]+_CAPABILITIES)\?[^}]*\}")
+# The inputs that must be set but may be empty (`${NAME?reason}`). Empty keeps a capability or console action
+# unavailable. Every other input is `${NAME:?reason}`.
+EMPTY_ALLOWED_NAME = re.compile(
+    r"PROD_(?:[A-Z]+_CAPABILITIES|COMMENT_POLICY_VERSION|PHOTO_POLICY_VERSION|IMAGE_PREVIEW_ORIGIN"
+    r"|APP_LINK_(?:ORIGIN|IOS_APP_ID|ANDROID_PACKAGE|ANDROID_SHA256)"
+    r"|APP_(?:MIN_VERSION|LATEST_VERSION|STORE_URL)_(?:IOS|ANDROID)|EXPORT_RETRIEVAL_SECONDS)")
+EMPTY_ALLOWED_INPUT = re.compile(r"\$\{" + EMPTY_ALLOWED_NAME.pattern + r"\?[^}]*\}")
 ANY_REQUIRED = re.compile(r"\$\{([A-Z][A-Z0-9_]*):?\?[^}]*\}")
 # Docker's own interpolation misreads a hyphen inside a `:?` message as a default, so messages stay plain words.
 REQUIRED_MESSAGE = re.compile(r"\$\{[A-Z][A-Z0-9_]*:?\?[A-Za-z0-9 ,.()]+\}")
@@ -106,10 +110,13 @@ def load_stack(path, values):
         empty_allowed = EMPTY_ALLOWED_INPUT.fullmatch(match[0]) is not None
         if value is None or PLACEHOLDER in value or (not value and not empty_allowed):
             raise ValueError(f"Missing owner input: {match[1]}")
-        if not value:
-            return "''"  # the closed capability set; Docker interpolates the same empty string
-        if not re.fullmatch(r"[A-Za-z0-9_.:/@,=+-]+", value):
+        allowed = r"[A-Za-z0-9_.:/@,=+?&%~-]+" if match[1] in {
+            "PROD_APP_STORE_URL_IOS", "PROD_APP_STORE_URL_ANDROID"} else r"[A-Za-z0-9_.:/@,=+-]+"
+        if value and not re.fullmatch(allowed, value):
             raise ValueError(f"Owner input {match[1]} has characters a stack value must not carry")
+        if empty_allowed:
+            # The offline validator substitutes before loading YAML. Preserve environment strings just as Docker does.
+            return f"'{value}'"
         return value
 
     return yaml.safe_load(ANY_REQUIRED.sub(replace, text))
@@ -131,8 +138,8 @@ def sample_inputs():
             values[name] = "2"
         elif name.endswith("_CPU_RESERVATION"):
             values[name] = "1"
-        elif name.endswith("_CAPABILITIES"):
-            values[name] = ""  # every capability closed
+        elif EMPTY_ALLOWED_NAME.fullmatch(name):
+            values[name] = ""  # every optional feature closed
         elif name.endswith("_ENABLED"):
             values[name] = "0"
     values.update({
@@ -310,9 +317,10 @@ def check_edge_config(path=EDGE_CONFIG):
         raise ValueError("edge-bridge: one default-server line must cover every upstream server")
     options = defaults[0]
     if "resolvers" not in options or options[options.index("resolvers") + 1] != "docker" \
-            or "init-addr" not in options or "none" not in options[options.index("init-addr") + 1].split(","):
+            or "init-addr" not in options or options[options.index("init-addr") + 1] != "none":
+        # E-03: `init-addr none` exactly; a libc lookup makes `haproxy -c` (the health check) block on a missing name.
         raise ValueError("edge-bridge: upstreams resolve at run time (resolvers docker) and start unresolved "
-                         "(init-addr ...,none) instead of exiting")
+                         "(init-addr none, with no libc lookup) instead of exiting")
     for fields in servers:
         if "init-addr" in fields or "resolvers" in fields:
             raise ValueError("edge-bridge: a server line must not override the run-time resolution defaults")
@@ -405,6 +413,9 @@ def validate(stack):
             hosts = str(environment.get("KOLOVIBE_ALLOWED_HOSTS", "")).split(",")
             if "gateway" not in hosts or len(hosts) < 2:
                 raise ValueError("gateway: allowed hosts are the public API hostname and `gateway` (the console's name)")
+            origin = environment.get("KOLOVIBE_APP_LINK_ORIGIN", "")
+            if origin and origin.rstrip("/") not in {f"https://{host}" for host in hosts if host != "gateway"}:
+                raise ValueError("gateway: app link origin must use the public API hostname served by production ingress")
         if name == "web":
             missing = [key for key in WEB_ENVIRONMENT if not environment.get(key)]
             if missing:

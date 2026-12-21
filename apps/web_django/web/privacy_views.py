@@ -33,8 +33,12 @@ HOLD_REASONS = {"LEGAL_CLAIM": "Legal claim or dispute", "AUTHORITY_REQUEST": "R
                 "FRAUD_INVESTIGATION": "Fraud or security investigation"}
 ROW = {"id", "account_id", "kind", "status", "created_at", "review_started_at", "decided_at", "decline_code", "held",
        "erasure", "export"}
+# Every erasure participant Identity can name (services/identity/service/events.py ERASURE_SERVICES). E-10 (local
+# end-to-end test, 21 December 2026): with only the first five here, a request naming all nine was refused as
+# malformed, the page answered 503 after a successful approval and no other request could be decided.
 SERVICE_LABELS = {"engagement": "Engagement", "creators": "Creators", "moderation": "Moderation",
-                  "content": "Content", "business": "Business"}
+                  "content": "Content", "business": "Business", "finance": "Finance", "events": "Events",
+                  "advertising": "Advertising", "points": "Points"}
 CATEGORY = re.compile(r"[a-z][a-z0-9_]{0,39}")
 HOLD = {"id", "account_id", "reason_code", "note", "placed_by", "placed_at", "released_at"}
 UNAVAILABLE = "Privacy requests are unavailable right now. They may not be enabled in this environment."

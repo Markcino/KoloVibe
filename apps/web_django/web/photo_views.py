@@ -137,7 +137,7 @@ def queue(request):
     answer, page = views._api("/moderation/photos" + ("?" + urlencode({"cursor": cursor}) if cursor else ""),
                               token=request.gateway_token)
     if answer != 200:
-        return views._gateway_error(request, answer)
+        return views._gateway_error(request, answer, page)
     if not valid_queue(page, cursor):
         return views.error_page(request)
     return views._render(request, "photo_queue.html", {
@@ -164,7 +164,7 @@ def photo(request, target_id):
                                     data={"action": action, "reason_code": reason_code or None,
                                           "policy_version": policy})
         if answer != 200:
-            return views._gateway_error(request, answer)
+            return views._gateway_error(request, answer, result)
         if not valid_decision(result, target_id, action):
             return views.error_page(request)
         return views._render(request, "comment_result.html", {
@@ -172,7 +172,7 @@ def photo(request, target_id):
             "back": reverse("photo-queue")})
     answer, item = views._api(f"/moderation/photos/{target_id}", token=request.gateway_token)
     if answer != 200:
-        return views._gateway_error(request, answer)
+        return views._gateway_error(request, answer, item)
     if not valid_photo(item, target_id):
         return views.error_page(request)
     origin = preview_origin()

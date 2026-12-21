@@ -152,6 +152,10 @@ def _forward(operation, actor, role, data, *, mfa_verified=False):
                 try:
                     raw = error.read(513)
                     result = json.loads(raw) if len(raw) <= 512 else None
+                    if (error.code == 403 and operation in COMMENT_QUEUE_FIELDS and isinstance(result, dict)
+                            and set(result) == {"detail", "code"} and isinstance(result["detail"], str)
+                            and result["code"] == "assignment_required"):
+                        return _error("Assigned resource required", 403)
                     if (error.code == 409 and operation == "report" and isinstance(result, dict)
                             and set(result) == {"detail", "code"} and isinstance(result["detail"], str)
                             and result["code"] == "already_reported"):

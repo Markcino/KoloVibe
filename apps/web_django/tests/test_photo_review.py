@@ -63,6 +63,12 @@ class PhotoReviewConsoleTests(TestCase):
             response, _ = self.call("get", reverse("photo-queue"), lambda p, k, b=page: (200, b))
             self.assertEqual(response.status_code, 503, page)
 
+    def test_closed_photo_queue_is_not_treated_as_a_missing_assignment(self):
+        for code, message in (("feature_unavailable", "This feature isn&#x27;t available yet."),
+                              ("assignment_required", "Access denied")):
+            response, _ = self.call("get", reverse("photo-queue"), lambda p, k: (403, {"code": code}))
+            self.assertContains(response, message, status_code=403)
+
     def test_the_preview_loads_only_from_the_approved_origin_and_only_on_this_page(self):
         response, calls = self.page(photo())
         self.assertEqual((response.status_code, calls[0][0]), (200, f"/moderation/photos/{PHOTO}"))
