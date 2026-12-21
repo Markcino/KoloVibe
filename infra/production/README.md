@@ -32,6 +32,12 @@ Tools: `scripts/ops/render_production_stack.py` (renders the stack, `--check`), 
 `scripts/validate_production_stack.py` with its tests in `scripts/test_validate_production_stack.py` (run in CI by the
 existing `unittest discover -s scripts` step).
 
+For console moderation (OI-22), use the approved `PROD_COMMENT_POLICY_VERSION`, `PROD_PHOTO_POLICY_VERSION` and
+`PROD_IMAGE_PREVIEW_ORIGIN`. Set an input to an explicit empty value until approved. Empty versions keep the
+corresponding decisions unavailable; an empty origin withholds signed previews. Use the exact approved HTTPS origin
+without a path. These inputs apply only to the web runtime; privileged access and Gateway capabilities are separately
+controlled.
+
 ## Topology choices made here (technical decisions delegated to this change, reviewable)
 
 1. **PostgreSQL on the host, not in Swarm** (m1 primary, m2 standby). pgBackRest, streaming replication, `pg_rewind`

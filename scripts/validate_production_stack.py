@@ -22,9 +22,11 @@ DATA_RELAY = ROOT / "infra/production/stack/data-relay.yml"
 EDGE_CONFIG = ROOT / "infra/production/edge/edge-haproxy.cfg"
 OWNER_INPUTS = ROOT / "infra/production/owner-inputs.env.template"
 REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
-# The one input form that must be SET but may be EMPTY (`${NAME?reason}`): a service's capability list, whose empty
-# value is the closed state. Every other input is `${NAME:?reason}`.
-EMPTY_ALLOWED_INPUT = re.compile(r"\$\{(PROD_[A-Z]+_CAPABILITIES)\?[^}]*\}")
+# The inputs that must be set but may be empty (`${NAME?reason}`). Empty keeps a capability or console action
+# unavailable. Every other input is `${NAME:?reason}`.
+EMPTY_ALLOWED_NAME = re.compile(
+    r"PROD_(?:[A-Z]+_CAPABILITIES|COMMENT_POLICY_VERSION|PHOTO_POLICY_VERSION|IMAGE_PREVIEW_ORIGIN)")
+EMPTY_ALLOWED_INPUT = re.compile(r"\$\{" + EMPTY_ALLOWED_NAME.pattern + r"\?[^}]*\}")
 ANY_REQUIRED = re.compile(r"\$\{([A-Z][A-Z0-9_]*):?\?[^}]*\}")
 # Docker's own interpolation misreads a hyphen inside a `:?` message as a default, so messages stay plain words.
 REQUIRED_MESSAGE = re.compile(r"\$\{[A-Z][A-Z0-9_]*:?\?[A-Za-z0-9 ,.()]+\}")
@@ -106,10 +108,11 @@ def load_stack(path, values):
         empty_allowed = EMPTY_ALLOWED_INPUT.fullmatch(match[0]) is not None
         if value is None or PLACEHOLDER in value or (not value and not empty_allowed):
             raise ValueError(f"Missing owner input: {match[1]}")
-        if not value:
-            return "''"  # the closed capability set; Docker interpolates the same empty string
-        if not re.fullmatch(r"[A-Za-z0-9_.:/@,=+-]+", value):
+        if value and not re.fullmatch(r"[A-Za-z0-9_.:/@,=+-]+", value):
             raise ValueError(f"Owner input {match[1]} has characters a stack value must not carry")
+        if empty_allowed:
+            # The offline validator substitutes before loading YAML. Preserve environment strings just as Docker does.
+            return f"'{value}'"
         return value
 
     return yaml.safe_load(ANY_REQUIRED.sub(replace, text))
@@ -131,8 +134,8 @@ def sample_inputs():
             values[name] = "2"
         elif name.endswith("_CPU_RESERVATION"):
             values[name] = "1"
-        elif name.endswith("_CAPABILITIES"):
-            values[name] = ""  # every capability closed
+        elif EMPTY_ALLOWED_NAME.fullmatch(name):
+            values[name] = ""  # every optional feature closed
         elif name.endswith("_ENABLED"):
             values[name] = "0"
     values.update({

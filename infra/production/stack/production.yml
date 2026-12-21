@@ -2423,6 +2423,9 @@ services:
       KOLOVIBE_WEB_DB_PASSWORD_FILE: /run/secrets/web_db_password
       KOLOVIBE_WEB_DB_CA_FILE: /run/secrets/web_db_ca
       KOLOVIBE_WEB_GATEWAY_CA_FILE: /run/secrets/web_gateway_ca
+      KOLOVIBE_COMMENT_POLICY_VERSION: ${PROD_COMMENT_POLICY_VERSION?owner comment policy version}
+      KOLOVIBE_PHOTO_POLICY_VERSION: ${PROD_PHOTO_POLICY_VERSION?owner profile photo policy version}
+      KOLOVIBE_IMAGE_PREVIEW_ORIGIN: ${PROD_IMAGE_PREVIEW_ORIGIN?owner https image preview origin}
     secrets:
     - {source: prod_web_django_v1, target: web_django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_web_token_v1, target: web_token_key, uid: '10001', gid: '10001', mode: 0400}
