@@ -67,7 +67,7 @@ class StackInvariants(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 v.check_raw(text, "test")
 
-    def test_only_capability_lists_may_be_set_empty(self):
+    def test_only_allowlisted_inputs_may_be_set_empty(self):
         v.check_raw("a: ${PROD_POINTS_CAPABILITIES?owner activation decision, empty keeps it closed}\n", "test")
         for text in ("a: ${PROD_DB_NAME?approved name}\n", "a: ${PROD_POINTS_CAPABILITIES-}\n"):
             with self.subTest(text=text), self.assertRaises(ValueError):
@@ -81,11 +81,73 @@ class StackInvariants(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PROD_ACCOUNTS_ENABLED"):
             v.load_stack(v.STACK, values)
 
+    def test_console_moderation_inputs_are_explicit_and_runtime_only(self):
+        settings = {
+            "COMMENT_POLICY_VERSION": "on",  # valid policy identifier, a YAML boolean when unquoted
+            "PHOTO_POLICY_VERSION": "photo_review_v1",
+            "IMAGE_PREVIEW_ORIGIN": "https://preview.example.test",
+        }
+        values = v.sample_inputs()
+        for name, value in settings.items():
+            values[f"PROD_{name}"] = value
+        document = v.load_stack(v.STACK, values)
+        web = document["services"]["web"]["environment"]
+        for name, value in settings.items():
+            with self.subTest(setting=name):
+                key = f"KOLOVIBE_{name}"
+                self.assertEqual(web[key], value)
+                self.assertFalse(any(key in service.get("environment", {}) for service_name, service
+                                     in document["services"].items() if service_name != "web"))
+                owner_input = f"PROD_{name}"
+                values.pop(owner_input)
+                with self.assertRaisesRegex(ValueError, owner_input):
+                    v.load_stack(v.STACK, values)
+                self.assertNotIn(key, v.load_stack(v.MIGRATIONS, values)["services"]["migrate-web"]["environment"])
+                values[owner_input] = ""
+        closed = v.load_stack(v.STACK, values)["services"]["web"]["environment"]
+        self.assertTrue(all(closed[f"KOLOVIBE_{name}"] == "" for name in settings))
+
     def test_every_image_is_a_digest_and_no_file_mentions_latest(self):
         for path in (v.STACK, v.MIGRATIONS, v.DATA_RELAY):
             self.assertNotIn(":latest", path.read_text())
         for definition in stack()["services"].values():
             self.assertRegex(definition["image"], v.DIGEST + "$")
+
+    def test_app_release_inputs_keep_scope_and_preserve_app_store_url_queries(self):
+        values = v.sample_inputs()
+        values.update(PROD_API_HOSTNAME="api.example.test", PROD_APP_LINK_ORIGIN="https://api.example.test",
+                      PROD_APP_LINK_IOS_APP_ID="ABCDE12345.test.example.kolovibe",
+                      PROD_APP_LINK_ANDROID_PACKAGE="test.example.kolovibe",
+                      PROD_APP_LINK_ANDROID_SHA256=":".join(["AB"] * 32),
+                      PROD_APP_MIN_VERSION_ANDROID="1.2.3", PROD_APP_LATEST_VERSION_ANDROID="1.2.4",
+                      PROD_APP_STORE_URL_ANDROID="https://play.google.com/store/apps/details?id=test.example.kolovibe&hl=en",
+                      PROD_EXPORT_RETRIEVAL_SECONDS="120")
+        document = v.load_stack(v.STACK, values)
+        v.validate(document)
+        for name, definition in document["services"].items():
+            env = definition.get("environment", {})
+            self.assertEqual(env.get("KOLOVIBE_APP_STORE_URL_ANDROID"),
+                             values["PROD_APP_STORE_URL_ANDROID"] if name == "gateway" else None)
+            self.assertEqual(env.get("KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"),
+                             "120" if name in {"identity", "identity-consumer"} else None)
+        gateway = document["services"]["gateway"]["environment"]
+        self.assertEqual(gateway["KOLOVIBE_APP_LINK_ANDROID_SHA256"], values["PROD_APP_LINK_ANDROID_SHA256"])
+        self.assertEqual(gateway["KOLOVIBE_APP_MIN_VERSION_ANDROID"], "1.2.3")
+        self.assertNotIn("KOLOVIBE_EXPORT_RETRIEVAL_SECONDS", jobs()["services"]["migrate-identity"]["environment"])
+        self.assert_refused(lambda s: s["services"]["gateway"]["environment"].update(
+            KOLOVIBE_APP_LINK_ORIGIN="https://unrouted.example.test"), "API hostname")
+
+    def test_public_api_ingress_only_adds_the_three_app_link_routes(self):
+        source = (PRODUCTION / "nginx/kolovibe-production.conf.template").read_text()
+        locations = re.findall(r'^\s+location ~ "?([^" ]+)"? \{', source, re.M)
+        ingress, = locations
+        for path in ("/api/v1/me", "/health/ready", "/.well-known/apple-app-site-association",
+                     "/.well-known/assetlinks.json", "/open/videos/13dbb200-aaaa-4bbb-cccc-123456789abc"):
+            self.assertRegex(path, ingress)
+        for path in ("/", "/admin/", "/.well-known/anything", "/.well-known/assetlinks.json/",
+                     "/open/videos/13dbb200-aaaa-4bbb-cccc-123456789abc/extra"):
+            self.assertNotRegex(path, ingress)
+        self.assertIn("location / { return 404; }", source)
 
     def assert_refused(self, mutate, message=None, target=None):
         document = copy.deepcopy(target or stack())
@@ -365,7 +427,8 @@ class StackInvariants(unittest.TestCase):
     def test_D_12_the_edge_bridge_resolves_upstreams_at_run_time(self):
         v.check_edge_config()
         text = v.EDGE_CONFIG.read_text()
-        for bad, message in ((text.replace("init-addr last,libc,none", "init-addr last,libc"), "init-addr"),
+        for bad, message in ((text.replace("init-addr none", "init-addr last,libc"), "init-addr"),
+                             (text.replace("init-addr none", "init-addr last,libc,none"), "init-addr"),
                              (text.replace("resolvers docker resolve-prefer", "resolve-prefer"), "resolvers docker"),
                              (text.replace("nameserver swarm 127.0.0.11:53", "nameserver swarm 127.0.0.53:53"),
                               "embedded DNS"),
@@ -787,6 +850,23 @@ class RestoreDrillEvidence(unittest.TestCase):
         self.assertEqual(self.evidence.evidence("t", 0, 1, 2, 3, "")["checks"][0]["check"], "no_output")
         failing = self.ROWS.replace("ownership_d11_002|PASS", "ownership_d11_002|FAIL")
         self.assertEqual(self.evidence.evidence("t", 0, 1, 2, 3, failing)["result"], "FAIL")
+
+    def test_info_rows_are_evidence_not_unparsed_output(self):
+        """E-02: the verification prints INFO rows (row estimates, latest outbox); they must not fail the drill."""
+        rows = self.ROWS + "rows_finance|INFO|120 estimated rows (run ANALYZE first)\n"
+        document = self.evidence.evidence("t", 0, 1, 2, 3, rows)
+        self.assertEqual(document["result"], "PASS")
+        self.assertNotIn("unparsed_output", [c["check"] for c in document["checks"]])
+        self.assertIn("rows_finance", [c["check"] for c in document["checks"]])
+
+    def test_drill_copies_the_primary_limits_and_stops_waiting_if_recovery_ends(self):
+        """E-02: recovery refuses a lower max_connections than the primary; an ended server must not hang the drill."""
+        script = (PRODUCTION / "postgres/restore_drill.sh").read_text()
+        self.assertIn('pg_controldata" "$SCRATCH"', script)
+        for setting in ("max_connections", "max_worker_processes", "max_wal_senders", "max_prepared_transactions",
+                        "max_locks_per_transaction"):
+            self.assertIn(f'print "{setting} = "', script)
+        self.assertIn('pg_ctl" -D "$SCRATCH" status', script)
 
     def test_main_writes_the_evidence_file_and_exit_status(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -70,6 +70,11 @@ EXTRA = {
                  ("account_approvals", "approvals", "KOLOVIBE_ACCOUNT_APPROVAL_FILE")),
     "content": (("r2_access_key", "r2_access_key", "KOLOVIBE_R2_ACCESS_KEY_FILE"),
                 ("r2_secret_key", "r2_secret_key", "KOLOVIBE_R2_SECRET_KEY_FILE")),
+    # E-04 (local end-to-end test, 21 December 2026): Engagement asks Creators who receives a notification
+    # (service/notification_context.py), so without these the `notifications` capability could never be switched on.
+    # The peers file names Creators only; Creators' callers file must list this key.
+    "engagement": (("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
+                   ("trusted_peers", "trusted_peers", "KOLOVIBE_TRUSTED_PEERS_FILE")),
     "points": (("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
                ("trusted_peers", "audit_peers", "KOLOVIBE_TRUSTED_PEERS_FILE")),
     "moderation": (("outbound_key", "outbound", "KOLOVIBE_OUTBOUND_KEY_FILE"),
@@ -180,8 +185,23 @@ def capability_inputs():
 
 
 def optional_var(name, why):
-    """Required to be SET (Docker refuses an unset name) but may be empty: the closed capability set."""
+    """Required to be set (Docker refuses an unset name), but an empty value keeps the feature closed."""
     return "${%s?%s}" % (name, why)
+
+
+APP_RELEASE_INPUTS = {
+    "APP_LINK_ORIGIN": "owner https app link origin",
+    "APP_LINK_IOS_APP_ID": "approved Apple app identifier",
+    "APP_LINK_ANDROID_PACKAGE": "approved Android package",
+    "APP_LINK_ANDROID_SHA256": "approved Android signing fingerprints",
+    "APP_MIN_VERSION_IOS": "owner minimum iOS version",
+    "APP_LATEST_VERSION_IOS": "owner latest iOS version",
+    "APP_STORE_URL_IOS": "approved iOS store URL",
+    "APP_MIN_VERSION_ANDROID": "owner minimum Android version",
+    "APP_LATEST_VERSION_ANDROID": "owner latest Android version",
+    "APP_STORE_URL_ANDROID": "approved Android store URL",
+}
+EXPORT_WINDOW = optional_var("PROD_EXPORT_RETRIEVAL_SECONDS", "owner access export retrieval window in seconds")
 
 
 def capability_environment(service):
@@ -227,10 +247,14 @@ def environment(service, *, broker=False, migration=False, api=False):
         env[name] = "/run/secrets/" + target
     if service == "gateway":
         env["KOLOVIBE_TRUSTED_CLIENT_IP_HEADER"] = "CF-Connecting-IP"
+        env.update({f"KOLOVIBE_{name}": optional_var(f"PROD_{name}", reason)
+                    for name, reason in APP_RELEASE_INPUTS.items()})
     if service == "identity":
         env.update({"KOLOVIBE_SMTP_HOST": var("PROD_SMTP_HOST", "approved transactional mail host"),
                     "KOLOVIBE_SMTP_PORT": var("PROD_SMTP_PORT", "approved transactional mail port"),
                     "KOLOVIBE_FROM_EMAIL": var("PROD_FROM_EMAIL", "approved sender address")})
+        if api:
+            env["KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"] = EXPORT_WINDOW
     if service == "content":
         env.update({"KOLOVIBE_R2_ACCOUNT_ID": var("PROD_R2_ACCOUNT_ID", "R2 account identifier (not a secret)"),
                     "KOLOVIBE_R2_MEDIA_BUCKET": var("PROD_R2_MEDIA_BUCKET", "private production R2 bucket"),
@@ -305,6 +329,8 @@ def worker(name, service, command, kind):
     image = var("KOLOVIBE_MEDIA_IMAGE", "release manifest media worker digest required") if media else SHARED_IMAGE
     definition = hardened(image)
     env = environment(service, broker=broker)
+    if (service, command[1]) == ("identity", "consumer"):
+        env["KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"] = EXPORT_WINDOW
     secrets = service_secrets(service) + (broker_mounts(service) if broker else [])
     networks = networks_for(service, broker=broker)
     if service == "content" and not media:
@@ -334,7 +360,7 @@ def worker(name, service, command, kind):
 WEB_HEALTH = ["CMD", "python", "-m", "web.healthcheck"]
 
 
-def console():
+def console(*, migration=False):
     definition = hardened(var("KOLOVIBE_WEB_IMAGE", "release manifest console digest required"))
     definition.update({
         "networks": {"services": {"aliases": ["web"]}, "data": {}},
@@ -362,6 +388,12 @@ def console():
                         "interval": "30s", "timeout": "5s", "retries": 3, "start_period": "30s"},
         "deploy": {"replicas": 1, "placement": placement(NODE["web"]), "resources": tier("CONSOLE"), **rollout()},
     })
+    if not migration:
+        definition["environment"].update(
+            KOLOVIBE_COMMENT_POLICY_VERSION=optional_var("PROD_COMMENT_POLICY_VERSION", "owner comment policy version"),
+            KOLOVIBE_PHOTO_POLICY_VERSION=optional_var("PROD_PHOTO_POLICY_VERSION", "owner profile photo policy version"),
+            KOLOVIBE_IMAGE_PREVIEW_ORIGIN=optional_var("PROD_IMAGE_PREVIEW_ORIGIN", "owner https image preview origin"),
+        )
     return definition
 
 
@@ -385,7 +417,13 @@ def broker_node(index, node):
                     # Verify the absolute target on the exact DHI digest before activation (runbook gate G-7).
                     mount("prod_rmq_erlang_cookie_v1", "/var/lib/rabbitmq/.erlang.cookie", uid=RMQ_UID)],
         "volumes": [f"rabbitmq_{index}_data:/var/lib/rabbitmq"] + tmpfs(CONTAINER_TMP),
-        "healthcheck": {"test": ["CMD", "rabbitmq-diagnostics", "-q", "check_running"], "interval": "30s",
+        # E-01 (local end-to-end test, 21 December 2026): `ping`, not `check_running`. Swarm publishes a member's
+        # DNS name only once its task is healthy, and `check_running` passes only after peer discovery has found the
+        # other members, so on a first deploy no member ever became healthy and the cluster never formed. `ping`
+        # passes once the Erlang node answers, which lets the names appear; clients still retry until the broker
+        # accepts connections. Proven locally: three members clustered within 30 s with `ping`, never with
+        # `check_running`.
+        "healthcheck": {"test": ["CMD", "rabbitmq-diagnostics", "-q", "ping"], "interval": "30s",
                         "timeout": "20s", "retries": 5, "start_period": "120s"},
         # A broker member is never rescheduled elsewhere: its volume lives on one node. Upgrade one member at a
         # time with the rolling procedure in the runbook, never by redeploying all three together.
@@ -516,7 +554,7 @@ def data_relay():
 def web_migration():
     """The console's migration job (D-02): its migration login, acting as the `web` schema owner role."""
     definition = hardened(var("KOLOVIBE_WEB_IMAGE", "release manifest console digest required"))
-    environment = dict(console()["environment"])
+    environment = console(migration=True)["environment"]
     environment.update(KOLOVIBE_WEB_DB_USER="kolovibe_web_migrator", KOLOVIBE_WEB_DB_MIGRATION_ROLE="kolovibe_web")
     # The production console profile loads its own key files and both CAs even for `migrate`; no TLS pair is needed.
     secrets = [mount("prod_web_django_v1", "web_django_key"), mount("prod_web_token_v1", "web_token_key"),

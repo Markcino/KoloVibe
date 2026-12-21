@@ -1,4 +1,6 @@
 import json
+from io import BytesIO
+from urllib.error import HTTPError
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -128,6 +130,17 @@ class CommentModerationGatewayTests(SimpleTestCase):
                         self.assertEqual(self.peer.call_args.args[1], f"/internal/moderation/{target}")
                         self.assertEqual(json.loads(self.peer.call_args.kwargs["payload"])["data"],
                                          {"cursor": cursor, "status": status})
+
+    def test_unassigned_comment_queues_return_a_refusal_instead_of_an_outage(self):
+        request = RequestFactory().get("/x", {"target_type": "comment"})
+        for operation in ("reports", "appeals"):
+            for code, status in (("assignment_required", 403), ("unexpected", 503)):
+                with self.subTest(operation=operation, code=code):
+                    body = json.dumps({"detail": "Peer text", "code": code}).encode()
+                    self.peer.side_effect = HTTPError("https://moderation.invalid", 403, "", {}, BytesIO(body))
+                    response = moderation_endpoint(request, operation)
+                    self.assertEqual(response.status_code, status)
+                    self.assertNotIn("Peer text", response.content.decode())
 
     def test_a_target_aware_body_becomes_a_comment_decision(self):
         report = str(uuid4())

@@ -47,7 +47,8 @@ server {
     access_log off;
     error_log /var/log/nginx/kolovibe-error.log warn;
 
-    location ~ ^/(api/|health/(live|ready)$) {
+    # SIM-02: only the store fallback and OS association resources are public besides the API and health.
+    location ~ "^/(api/|health/(live|ready)$|[.]well-known/(apple-app-site-association|assetlinks[.]json)$|open/videos/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$)" {
         proxy_pass https://kolovibe_private_gateway;
         proxy_http_version 1.1;
         proxy_ssl_trusted_certificate /etc/nginx/kolovibe/internal-ca.crt;

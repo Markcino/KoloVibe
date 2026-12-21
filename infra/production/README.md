@@ -32,6 +32,19 @@ Tools: `scripts/ops/render_production_stack.py` (renders the stack, `--check`), 
 `scripts/validate_production_stack.py` with its tests in `scripts/test_validate_production_stack.py` (run in CI by the
 existing `unittest discover -s scripts` step).
 
+For console moderation (OI-22), use the approved `PROD_COMMENT_POLICY_VERSION`, `PROD_PHOTO_POLICY_VERSION` and
+`PROD_IMAGE_PREVIEW_ORIGIN`. Set an input to an explicit empty value until approved. Empty versions keep the
+corresponding decisions unavailable; an empty origin withholds signed previews. Use the exact approved HTTPS origin
+without a path. These inputs apply only to the web runtime; privileged access and Gateway capabilities are separately
+controlled.
+
+For app sharing (SIM-02), set the approved `PROD_APP_LINK_ORIGIN` to the HTTPS origin of `PROD_API_HOSTNAME`.
+The Android and iOS builds must claim that same hostname, and the association inputs must match their signed
+identities. Set unapproved inputs explicitly empty; no association means sharing remains unavailable. Store URLs
+may be set independently for platform update and fallback links. The API ingress routes only the two association
+files and the shared-video fallback in addition to the API and health routes. Separately, Identity uses the approved
+`PROD_EXPORT_RETRIEVAL_SECONDS`; leave it empty until approved. This window does not set data retention policy.
+
 ## Topology choices made here (technical decisions delegated to this change, reviewable)
 
 1. **PostgreSQL on the host, not in Swarm** (m1 primary, m2 standby). pgBackRest, streaming replication, `pg_rewind`

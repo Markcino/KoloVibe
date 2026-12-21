@@ -24,7 +24,7 @@ def parse(results):
         if not line.strip():
             continue
         fields = line.split("|", 2)
-        if len(fields) == 3 and fields[0].strip() and fields[1] in ("PASS", "FAIL"):
+        if len(fields) == 3 and fields[0].strip() and fields[1] in ("PASS", "FAIL", "INFO"):
             checks.append(dict(zip(("check", "result", "detail"), fields)))
         else:
             unparsed.append(line[:200])

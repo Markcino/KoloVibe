@@ -77,6 +77,20 @@ class PrivacyReviewConsoleTests(TestCase):
             {"service": "creators", "confirmed": True, "retained": ["<b>x</b>"]}])])
         self.assertContains(response, "unavailable", msg_prefix="a category that is not a plain name is refused")
 
+    def test_a_deletion_naming_all_nine_participants_is_shown(self):
+        """E-10: Identity names nine participants; the queue must still render and stay decidable."""
+        self.login()
+        services = ("engagement", "creators", "moderation", "content", "business", "finance", "events",
+                    "advertising", "points")
+        jobs = [{"service": service, "confirmed": service != "finance", "retained": []} for service in services]
+        response, _ = self.open([self.row(status="processing", erasure=jobs)])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Waiting on Finance")
+        self.assertNotContains(response, "unavailable")
+        response, _ = self.open([self.row(status="processing", erasure=jobs + [
+            {"service": "unknown", "confirmed": False, "retained": []}])])
+        self.assertContains(response, "unavailable", msg_prefix="a service Identity cannot name is still refused")
+
     def test_an_access_export_shows_its_state_never_its_data(self):
         self.login()
         export = {"waiting_on": ["creators", "business"], "ready_at": None, "expires_at": None, "purged": False,
@@ -91,7 +105,7 @@ class PrivacyReviewConsoleTests(TestCase):
         self.assertContains(response, "downloaded 1 time")
         response, _ = self.open([self.row(kind="access", status="completed", export=ready | {"purged": True})])
         self.assertContains(response, "Expired and removed")
-        for wrong in (export | {"data": {}}, export | {"waiting_on": ["finance"]}):
+        for wrong in (export | {"data": {}}, export | {"waiting_on": ["unknown"]}):
             response, _ = self.open([self.row(kind="access", status="processing", export=wrong)])
             self.assertContains(response, "unavailable")
         response, _ = self.open([self.row(status="processing", export=export)])
