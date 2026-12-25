@@ -56,7 +56,7 @@ class GeneratedFiles(unittest.TestCase):
 class StackInvariants(unittest.TestCase):
     def test_structure_passes_with_every_api_worker_and_infrastructure_service(self):
         services = v.validate(stack())
-        self.assertEqual(len(services), 12 + 18 + 8 + 6)  # APIs, staging-reviewed roles, E-09 erasure-only, infra
+        self.assertEqual(len(services), 12 + 18 + 8 + 1 + 6)  # APIs, staging roles, E-09 erasure-only, Points sender, infra
         self.assertEqual(v.validate_migrations(jobs())[0], "migrate-identity")
         self.assertEqual(len(jobs()["services"]), 11 + 1)
         self.assertEqual(v.validate_data_relay(relay()), ["db-relay"])

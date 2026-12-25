@@ -343,13 +343,13 @@ def worker_table():
         role = definition["command"][1]
         service = definition["environment"]["KOLOVIBE_SERVICE_NAME"]
         by_role[(service, role)] = (name, definition["command"])
-    missing = set(roles.ROLES) - set(by_role) - roles.PRIVACY_ERASURE_ROLES
+    missing = set(roles.ROLES) - set(by_role) - roles.PRODUCTION_ONLY_ROLES
     if missing:
         raise ValueError("A reviewed role has no staging-reviewed process definition: " + repr(sorted(missing)))
     dispatch = aws[PRIVACY_ERASURE_DISPATCH_TEMPLATE]["command"]
-    for service, role in sorted(roles.PRIVACY_ERASURE_ROLES):
+    for service, role in sorted(roles.PRODUCTION_ONLY_ROLES):
         if (service, role) in by_role:
-            raise ValueError("An erasure-only role must not also have a staging process: " + service + "/" + role)
+            raise ValueError("A production-only role must not also have a staging process: " + service + "/" + role)
         kind = roles.ROLES[(service, role)][1]
         if kind == "celery":
             by_role[(service, role)] = (f"{service}-consumer", ["--role", role])

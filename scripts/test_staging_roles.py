@@ -25,7 +25,7 @@ class RoleTests(unittest.TestCase):
             ("content", "requeue-media"), ("content", "deliver-audit"), ("creators", "deliver-audit"),
             ("identity", "consumer"), ("identity", "dispatch-events"), ("creators", "consumer"),
             ("creators", "dispatch-events"), ("moderation", "consumer"), ("moderation", "dispatch-events"),
-            ("content", "dispatch-events"),
+            ("content", "dispatch-events"), ("points", "dispatch-events"),
             *((service, role) for service in ("business", "finance", "events", "advertising")
               for role in ("consumer", "dispatch-events"))})
         for service, role in (("gateway", "consumer"), ("audit", "media-worker"), ("content", "consumer"),
@@ -69,6 +69,15 @@ class RoleTests(unittest.TestCase):
                                               STAGING_CAPABILITIES=frozenset({"privacy_erasure"})), capability)
         # The money publisher and any other Finance command are never a role.
         self.assertNotIn("dispatch_payment_facts", {target for _, _, target, _ in roles.ROLES.values()})
+
+    def test_E_09c_points_sends_its_privacy_replies(self):
+        """E-09c (local retest, 21 December 2026): Points' replies sat unsent; a signed dispatcher now sends them."""
+        self.assertEqual(roles.resolve("points", "dispatch-events"), ("points", "job", "dispatch_points_events", None))
+        self.assertIn(("points", "dispatch-events"), roles.SIGNING_ROLES)
+        self.assertIn(("points", "dispatch-events"), roles.PRODUCTION_ONLY_ROLES)
+        self.assertTrue(roles.PRIVACY_ERASURE_ROLES < roles.PRODUCTION_ONLY_ROLES)
+        with self.assertRaises(RuntimeError):
+            roles.require_capability(settings(STAGING_CAPABILITIES=frozenset({"privacy_erasure"})), "points")
 
     def signing_module(self):
         """Engagement's own event_signing module, loaded under a private name so no `service` package is cached."""

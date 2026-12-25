@@ -50,12 +50,17 @@ ROLES = {
     ("events", "dispatch-events"): ("privacy_erasure", "job", "dispatch_privacy_replies", None),
     ("advertising", "consumer"): ("privacy_erasure", "celery", "service.domain_worker:app", "kolovibe.advertising"),
     ("advertising", "dispatch-events"): ("privacy_erasure", "job", "dispatch_privacy_replies", None),
+    # E-09c (local retest, 21 December 2026): Points' consumer recorded erasure confirmations and export parts that no
+    # process sent. Its dispatcher sends only those replies to Identity, under the `points` capability it already holds.
+    ("points", "dispatch-events"): ("points", "job", "dispatch_points_events", None),
 }
 
 # The E-09 erasure-only roles run in the production stack only: no AWS staging process exists for them
 # (infra/swarm/staging-aws.yml), so the production renderer builds their commands itself (render_production_stack.py).
 PRIVACY_ERASURE_ROLES = frozenset(role for role, (capability, *_rest) in ROLES.items()
                                   if capability == "privacy_erasure")
+# Roles that, like the erasure-only ones, have no AWS staging process and are rendered for production only.
+PRODUCTION_ONLY_ROLES = PRIVACY_ERASURE_ROLES | {("points", "dispatch-events")}
 
 # Read-only health signals a job emits after each batch (staging_runtime/signals.py, #145). Only the job that owns a
 # backlog reports it, so no extra process runs.
@@ -87,7 +92,7 @@ def resolve(service, role):
 # Roles that sign domain-v1 facts (catalogue `transport.security`): in a deployed profile they refuse to start, and
 # their readiness check fails, without a valid event signing key. Before this, Engagement's dispatcher started without
 # one and its first follow or comment fact stopped every event behind it (local control test D-08).
-SIGNING_ROLES = frozenset({("engagement", "dispatch-events")}) | frozenset(
+SIGNING_ROLES = frozenset({("engagement", "dispatch-events"), ("points", "dispatch-events")}) | frozenset(
     role for role in PRIVACY_ERASURE_ROLES if role[1] == "dispatch-events")
 
 
