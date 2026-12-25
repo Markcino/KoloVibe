@@ -148,6 +148,7 @@ class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
       context,
       widget.account,
       widget.catalog,
+      purpose: IdentityConfirmationPurpose.deletion,
     );
     if (!mounted) {
       verified?.dispose();
@@ -248,6 +249,7 @@ class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
       context,
       widget.account,
       widget.catalog,
+      purpose: IdentityConfirmationPurpose.requestExport,
     );
     if (!mounted) {
       verified?.dispose();
@@ -280,6 +282,7 @@ class _LiveSettingsScreenState extends State<LiveSettingsScreen> {
       context,
       widget.account,
       widget.catalog,
+      purpose: IdentityConfirmationPurpose.viewExport,
     );
     if (!mounted) {
       verified?.dispose();

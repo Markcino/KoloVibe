@@ -17,18 +17,29 @@ import '../legal/live_legal_repository.dart';
 
 const accountFormScreens = {4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 80, 82};
 
+enum IdentityConfirmationPurpose {
+  general,
+  deletion,
+  requestExport,
+  viewExport
+}
+
 /// Typed, in-memory return to the sensitive caller. The proof is not put in
 /// ScreenRoute, AppSession, a URL, restoration state or persistent storage.
 Future<Reauthentication?> confirmIdentity(
   BuildContext context,
   LiveAccountRepository account,
-  DesignCatalog catalog,
-) =>
+  DesignCatalog catalog, {
+  IdentityConfirmationPurpose purpose = IdentityConfirmationPurpose.general,
+}) =>
     Navigator.of(context).push<Reauthentication>(
       MaterialPageRoute<Reauthentication>(
         settings: const RouteSettings(name: '/mobile/M-016'),
         builder: (_) => LiveAccountFlowScreen(
-            screen: 16, account: account, catalog: catalog),
+            screen: 16,
+            account: account,
+            catalog: catalog,
+            confirmationPurpose: purpose),
       ),
     );
 
@@ -48,6 +59,7 @@ class LiveAccountFlowScreen extends StatefulWidget {
     this.returnTo,
     this.returnEntityId,
     this.allowFlaggedReturn = false,
+    this.confirmationPurpose = IdentityConfirmationPurpose.general,
   });
   final int screen;
   final LiveAccountRepository account;
@@ -58,6 +70,7 @@ class LiveAccountFlowScreen extends StatefulWidget {
   final int? returnTo;
   final String? returnEntityId;
   final bool allowFlaggedReturn;
+  final IdentityConfirmationPurpose confirmationPurpose;
   @override
   State<LiveAccountFlowScreen> createState() => _LiveAccountFlowScreenState();
 }
@@ -966,15 +979,22 @@ class _LiveAccountFlowScreenState extends State<LiveAccountFlowScreen> {
             const KoloMedallion(KoloIcons.shieldCheckPlain, plain: true),
             const SizedBox(height: 16),
             headline('A little extra\nprotection.'),
-            lead(
-                'Verify your identity before continuing. Nothing is deleted at this step.'),
+            lead('Verify your identity before continuing.'),
             field('Account email', email, readOnly: true, maximum: 254),
             field('Current password', current,
                 secret: true, hint: 'Enter current password'),
-            const KoloNote(
+            KoloNote(
                 title: 'Secure return',
-                message:
+                message: switch (widget.confirmationPurpose) {
+                  IdentityConfirmationPurpose.deletion =>
                     'After verification, you’ll return to the deletion confirmation. Nothing is deleted at this step.',
+                  IdentityConfirmationPurpose.requestExport =>
+                    'After verification, we’ll submit your data export request.',
+                  IdentityConfirmationPurpose.viewExport =>
+                    'After verification, we’ll open your data export.',
+                  IdentityConfirmationPurpose.general =>
+                    'After verification, you can continue with your request.',
+                },
                 asset: KoloIcons.info),
             button('Verify identity', UiOperation.reauthenticate),
             OutlinedButton(

@@ -195,7 +195,8 @@ def media_flag_table(baseline):
             for service in SERVICES}
 
 
-# Mirrors `staging_runtime.capabilities` (APPLICABLE less ERASURE_ONLY, REQUIRES); scripts/test_cluster_r1_rollout.py keeps them equal.
+# Mirrors `staging_runtime.capabilities` (APPLICABLE less ERASURE_ONLY and WORKER_CAPABILITIES, REQUIRES);
+# scripts/test_cluster_r1_rollout.py keeps them equal.
 R1_CAPABILITIES = frozenset({'account_management', 'analytics', 'engagement', 'media', 'moderation', 'points', 'watch'})
 R1_APPLICABLE = {
     'gateway': R1_CAPABILITIES, 'identity': frozenset({'account_management', 'moderation'}),

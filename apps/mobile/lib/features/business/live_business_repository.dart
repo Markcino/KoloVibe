@@ -165,18 +165,25 @@ class LiveBusinessRepository {
   // ---- customer -----------------------------------------------------------------------------------------------
 
   Future<CustomerInquiry> ask(
-          {required String businessId,
-          required String subject,
-          required String body,
-          required String key}) async =>
-      CustomerInquiry.fromJson(await _send(
-          '/businesses/${_id(businessId)}/inquiries',
-          method: 'POST',
-          key: key,
-          body: {
-            'subject_code': _code(subject, inquirySubjects, 'subject'),
-            'body': _clean(body, 'message', min: 1, max: 1000, multiline: true),
-          }));
+      {required String businessId,
+      required String subject,
+      required String body,
+      required String key}) async {
+    final response = await _send('/businesses/${_id(businessId)}/inquiries',
+        method: 'POST',
+        key: key,
+        body: {
+          'subject_code': _code(subject, inquirySubjects, 'subject'),
+          'body': _clean(body, 'message', min: 1, max: 1000, multiline: true),
+        });
+    // A successful status does not confirm delivery if the reply does not
+    // identify the conversation. Input validation, above, is a definite refusal.
+    try {
+      return CustomerInquiry.fromJson(response);
+    } on FormatException {
+      throw const ApiFailure(503, 'The service returned an invalid response.');
+    }
+  }
 
   Future<ResultPage<CustomerInquiry>> myInquiries({String? cursor}) async =>
       ResultPage.parse(await _send('/me/inquiries', query: _page(cursor)),

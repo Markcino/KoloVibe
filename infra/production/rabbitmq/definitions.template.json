@@ -4,6 +4,20 @@
   "parameters": [],
   "permissions": [
     {
+      "configure": "^kolovibe\\.advertising$",
+      "read": "^kolovibe\\.advertising$",
+      "user": "kolovibe_advertising",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.advertising|kolovibe\\.identity)$"
+    },
+    {
+      "configure": "^kolovibe\\.business$",
+      "read": "^kolovibe\\.business$",
+      "user": "kolovibe_business",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.business|kolovibe\\.identity)$"
+    },
+    {
       "configure": "^kolovibe\\.content\\.media$",
       "read": "^kolovibe\\.content\\.media$",
       "user": "kolovibe_content",
@@ -23,6 +37,20 @@
       "user": "kolovibe_engagement",
       "vhost": "/kolovibe",
       "write": "^(kolovibe\\.engagement|kolovibe\\.points|kolovibe\\.identity)$"
+    },
+    {
+      "configure": "^kolovibe\\.events$",
+      "read": "^kolovibe\\.events$",
+      "user": "kolovibe_events",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.events|kolovibe\\.identity)$"
+    },
+    {
+      "configure": "^kolovibe\\.finance$",
+      "read": "^kolovibe\\.finance$",
+      "user": "kolovibe_finance",
+      "vhost": "/kolovibe",
+      "write": "^(kolovibe\\.finance|kolovibe\\.identity)$"
     },
     {
       "configure": "^kolovibe\\.identity$",
@@ -63,6 +91,14 @@
   "topic_permissions": [],
   "users": [
     {
+      "name": "kolovibe_advertising",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_business",
+      "tags": []
+    },
+    {
       "name": "kolovibe_content",
       "tags": []
     },
@@ -72,6 +108,14 @@
     },
     {
       "name": "kolovibe_engagement",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_events",
+      "tags": []
+    },
+    {
+      "name": "kolovibe_finance",
       "tags": []
     },
     {

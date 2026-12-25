@@ -16,6 +16,12 @@ Delivery (service/delivery_policy.py, the shared copy):
 The broker acknowledges a delivery only after the task returns (late acks), so only after the inbox row and the effect
 committed. The worker refuses to start without a readable, valid trusted key for every allowed producer. Not imported
 by Django's HTTP settings.
+
+Outside local development the worker runs only as the erasure-only worker (owner decision of 21 December 2026, E-09;
+service/broker.privacy_only): its allow-list is the two Identity privacy requests alone, so a Finance payment or
+refund fact fails verification and is dead-lettered as terminal, never applied and never acknowledged as handled. It
+then needs a trusted key for Identity only, and uses the platform's dead-letter mode (the publish requirement protects
+the payment facts' replay receipts, which this mode never accepts).
 """
 from .broker import build_app
 from .delivery_policy import TransientError, consumer_task_base
@@ -67,19 +73,23 @@ def require_trust(producers):
 
 # Explicit worker entrypoint: celery -A service.domain_worker:app worker -Q kolovibe.events
 app = build_app(QUEUE, "kolovibe-events")
-require_trust({**PRODUCERS, **PRIVACY_PRODUCERS})
+PRIVACY_ONLY = app.conf.kolovibe_privacy_only
+ACCEPTED = dict(PRIVACY_PRODUCERS) if PRIVACY_ONLY else {**PRODUCERS, **PRIVACY_PRODUCERS}
+require_trust(ACCEPTED)
 
 
 @app.task(name="kolovibe.events.domain_event.v1", ignore_result=True,
-          base=consumer_task_base("events", QUEUE, transient=(TransientError,), required_dead_letter_mode="publish",
+          base=consumer_task_base("events", QUEUE, transient=(TransientError,),
+                                  required_dead_letter_mode=None if PRIVACY_ONLY else "publish",
                                   publish_timeout=app.conf.kolovibe_publish_timeout,
                                   confirm_timeout=app.conf.kolovibe_confirm_timeout))
 def receive_event(event_id, event_type, payload, signature=None):
     """Verify, then apply one Finance payment fact once. Returns the finance_facts outcome code."""
     from .event_signing import verify_domain
 
-    verify_domain(event_id, event_type, payload, signature, audience="events",
-                  producers={**PRODUCERS, **PRIVACY_PRODUCERS})
+    verify_domain(event_id, event_type, payload, signature, audience="events", producers=ACCEPTED)
+    if event_type not in ACCEPTED:  # unreachable after verification; kept so no later edit can widen the worker
+        raise ValueError("Unexpected Events domain event")
     import django
     django.setup()
     if event_type in PRIVACY_PRODUCERS:

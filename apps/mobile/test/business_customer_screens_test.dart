@@ -75,29 +75,56 @@ void main() {
       expect(harness.requests.where((r) => r.method == 'POST'), isEmpty);
     });
 
-    testWidgets('a retry re-sends the same key; changed words get a new one',
+    testWidgets(
+        'a lost response leaves delivery unconfirmed and retry reuses the key',
         (tester) async {
-      var fail = true;
+      var sent = false;
       final (harness, bed) = await open(tester, (r) {
         if (r.method != 'POST') return detail(r);
-        if (fail) return failure(503);
+        if (!sent) {
+          sent = true;
+          return offline();
+        }
         return fx('inquiry_create');
       });
       await fill(tester);
       await bed.tap(tester, 'Send question');
-      expect(find.text('Not sent'), findsOneWidget);
+      expect(find.text('Delivery not confirmed'), findsOneWidget);
+      expect(find.text('Not sent'), findsNothing);
+      expect(find.text('Open my questions'), findsOneWidget);
       await bed.tap(tester, 'Send question');
       final posts = harness.requests.where((r) => r.method == 'POST').toList();
       expect(posts.length, 2);
       expect(posts[1].headers['Idempotency-Key'],
           posts[0].headers['Idempotency-Key']);
+      expect(posts[1].body, posts[0].body);
+      expect(bed.last, 'M-120:$thread');
+    });
+
+    testWidgets(
+        'a definite refusal still says not sent and edited words get a new key',
+        (tester) async {
+      final (harness, bed) = await open(
+          tester, (r) => r.method == 'POST' ? failure(400) : detail(r));
+      await fill(tester);
+      await bed.tap(tester, 'Send question');
+      expect(find.text('Not sent'), findsOneWidget);
       await enter(tester, 0, 'A different question?');
       await bed.tap(tester, 'Send question');
-      final third =
-          harness.requests.where((r) => r.method == 'POST').toList()[2];
-      expect(third.headers['Idempotency-Key'],
+      final posts = harness.requests.where((r) => r.method == 'POST').toList();
+      expect(posts[1].headers['Idempotency-Key'],
           isNot(posts[0].headers['Idempotency-Key']));
-      fail = false;
+    });
+
+    testWidgets(
+        'an unreadable success response still leaves delivery unconfirmed',
+        (tester) async {
+      final (_, bed) = await open(tester,
+          (r) => r.method == 'POST' ? (status: 201, body: {}) : detail(r));
+      await fill(tester);
+      await bed.tap(tester, 'Send question');
+      expect(find.text('Delivery not confirmed'), findsOneWidget);
+      expect(find.text('Not sent'), findsNothing);
     });
 
     testWidgets('an existing open conversation is explained, with a way to it',
@@ -134,7 +161,7 @@ void main() {
           await open(tester, (r) => r.method == 'POST' ? offline() : detail(r));
       await fill(tester);
       await bed.tap(tester, 'Send question');
-      expect(find.textContaining('You are offline. Nothing was sent'),
+      expect(find.textContaining('Your question may have been sent'),
           findsOneWidget);
 
       (harness, bed) = await open(
