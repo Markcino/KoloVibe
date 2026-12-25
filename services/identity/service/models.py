@@ -659,3 +659,47 @@ class ProfilePhoto(models.Model):
             models.UniqueConstraint(fields=["account"], condition=models.Q(state="approved"),
                                     name="one_approved_profile_photo"),
         ]
+
+
+class OutboundEmail(models.Model):
+    """E-18: one transactional email waiting for Identity's mail dispatcher (service/outbound_mail.py).
+
+    Queued in the same transaction as the row it belongs to (a verification or reset code, a registration notice, a
+    moderator invitation), so an HTTP request never waits for SMTP. The body is encrypted at rest because it can hold
+    a one-time code; the address and the body are cleared as soon as the email is sent, fails for good, expires or is
+    superseded by a newer email of the same kind.
+    """
+
+    class Kind(models.TextChoices):
+        VERIFICATION = "verification", "Email verification code"
+        RESET_CODE = "reset_code", "Password reset code"
+        REGISTRATION_NOTICE = "registration_notice", "Existing-address registration notice"
+        MODERATOR_INVITATION = "moderator_invitation", "Moderator invitation"
+
+    class State(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+        EXPIRED = "expired", "Expired"
+        SUPERSEDED = "superseded", "Superseded"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, null=True, blank=True)
+    kind = models.CharField(max_length=24, choices=Kind.choices)
+    address = models.CharField(max_length=254, blank=True)
+    subject = models.CharField(max_length=200)
+    encrypted_body = models.TextField(blank=True)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.QUEUED)
+    reason = models.CharField(max_length=32, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["state", "next_attempt_at"], name="outbound_email_due"),
+                   models.Index(fields=["account", "kind", "state"], name="outbound_email_account")]
+        constraints = [models.CheckConstraint(
+            condition=models.Q(state="queued") | (models.Q(address="") & models.Q(encrypted_body="")),
+            name="outbound_email_content_only_queued")]

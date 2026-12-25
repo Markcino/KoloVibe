@@ -78,6 +78,16 @@ class Stack:
             versions[kind] = document["version"]
         return versions
 
+    def deliver_mail(self):
+        """E-18: Identity only queues email; run one dispatcher batch, as the deployed `identity-mail` job would."""
+        result = subprocess.run([sys.executable, str(SCRIPTS / "verify_local_journeys.py"), "--dispatch-mail"],
+                                env=self.environments["identity"], capture_output=True, timeout=30)
+        assert result.returncode == 0, "Identity mail dispatch failed"
+
+    def mail_code(self):
+        self.deliver_mail()
+        return mailed_code(self.base)
+
     # ---- accounts -----------------------------------------------------------------------------------
     def new_user(self, label=None, *, verify=True):
         label = label or secrets.token_hex(4)
@@ -87,7 +97,7 @@ class Stack:
         user = {**body}
         self.secrets.add(body["password"])
         if verify:
-            code = mailed_code(self.base)
+            code = self.mail_code()
             status, _ = self.post("/auth/verify", {"email": body["email"], "code": code})
             assert status == 200, ("verify", status)
         return user

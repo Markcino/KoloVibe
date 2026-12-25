@@ -8,8 +8,8 @@ version: "3.8"
 #
 # The eight API services already run on AWS and are moved to the R1 configuration with
 # `kolovibe_cluster.py update --profile aws-staging --enable-r1-capabilities` (see README), not by this file.
-# This file adds the eighteen processes that do not exist yet (nine reviewed on 14 November, the Content and
-# Creators audit-delivery jobs of D13-002, and the seven Decision C erasure processes of D13-003). Seventeen are the same shared image digest as the
+# This file adds the nineteen processes that do not exist yet (nine reviewed on 14 November, the Content and
+# Creators audit-delivery jobs of D13-002, and the seven Decision C erasure processes of D13-003, and the E-18 Identity mail dispatcher). Eighteen are the same shared image digest as the
 # APIs, selected by `--role` (the media worker alone uses the separate media-worker image: only it carries FFmpeg,
 # on the Alpine 3.24 base; both digests come from the same `published-image-<sha>` CI artifact); each mounts
 # exactly the secrets of the API service it belongs to (the staging
@@ -600,6 +600,20 @@ services:
   identity-purge:
     <<: *process
     command: ["--role", "purge-security-rows", "--interval", "3600", "--limit", "1000"]
+    networks: [private, data_private]
+    environment: *identity-environment
+    secrets: *identity-secrets
+    deploy:
+      <<: *deploy
+      resources:
+        limits: {cpus: "0.5", memory: 160M}
+        reservations: {cpus: "0.1", memory: 80M}
+
+  # --- Identity: transactional email (E-18). Requests only queue the email; this job sends it with bounded retries.
+  # The 5-second interval is the runtime minimum, so a code reaches the mail server within seconds of the request.
+  identity-mail:
+    <<: *process
+    command: ["--role", "dispatch-mail", "--interval", "5", "--limit", "100"]
     networks: [private, data_private]
     environment: *identity-environment
     secrets: *identity-secrets

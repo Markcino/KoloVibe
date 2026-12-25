@@ -31,7 +31,7 @@ class AwsStackTests(unittest.TestCase):
     def test_the_committed_stack_passes_and_reports_its_memory_budget(self):
         budget = validate_aws(stack())
         self.assertEqual(set(budget), set(AWS_ROLES))
-        self.assertEqual(sum(budget.values()), memory_bytes("3296M"))
+        self.assertEqual(sum(budget.values()), memory_bytes("3456M"))  # E-18 adds identity-mail (160M)
 
     def test_the_oracle_stack_validator_still_refuses_aws(self):
         with self.assertRaisesRegex(ValueError, "oracle-staging candidate"):

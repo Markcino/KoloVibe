@@ -12,7 +12,6 @@ import json
 import logging
 import re
 import secrets
-import smtplib
 import uuid
 from datetime import date, timedelta, timezone as dt_timezone
 
@@ -21,7 +20,6 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
@@ -30,7 +28,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (Account, LegalAcceptance, CodeKind, EmailVerification, LoginSession, LoginThrottle,
                      PasswordReset, ReauthenticationToken, UsedRefreshToken)
-from . import legal, notifications
+from . import legal, notifications, outbound_mail
 from .mfa import challenge, privileged_enabled, session_allowed
 from .retention import maybe_purge
 from .security_audit import record
@@ -275,13 +273,15 @@ def _send_allowed(model, account, now):
 
 
 def _send_verification(account, now):
-    code = _issue_code(EmailVerification, "verify", account, now, timedelta(minutes=VERIFY_MINUTES))
-    send_mail("Your KoloVibe verification code",
-              "Your verification code: " + code + "\n\n"
-              "It expires in " + str(VERIFY_MINUTES) + " minutes and works once. "
-              "KoloVibe will never ask you to share it. "
-              "If you did not create an account, ignore this message.",
-              settings.DEFAULT_FROM_EMAIL, [account.email], fail_silently=False)
+    """E-18: the code email is queued in the caller's transaction; the mail dispatcher sends it."""
+    lifetime = timedelta(minutes=VERIFY_MINUTES)
+    code = _issue_code(EmailVerification, "verify", account, now, lifetime)
+    outbound_mail.queue(outbound_mail.Kind.VERIFICATION, account.email, "Your KoloVibe verification code",
+                        "Your verification code: " + code + "\n\n"
+                        "It expires in " + str(VERIFY_MINUTES) + " minutes and works once. "
+                        "KoloVibe will never ask you to share it. "
+                        "If you did not create an account, ignore this message.",
+                        now + lifetime, account=account, now=now)
 
 
 def _spend_guess(guards, now, challenge):
@@ -340,19 +340,16 @@ def resend_verification(request):
         return _error("Invalid email address")
     if not settings.EMAIL_HOST or not settings.DEFAULT_FROM_EMAIL:
         return _error("Email delivery unavailable", 503)
-    try:
-        with transaction.atomic():
-            now = timezone.now()
-            account = Account.objects.select_for_update().filter(
-                email=email, is_active=False, email_verified_at__isnull=True,
-            ).first()
-            if not _send_budget_spent("verify", origin, now) and account is not None \
-                    and _send_allowed(EmailVerification, account, now):
-                EmailVerification.objects.filter(account=account, used_at__isnull=True).update(used_at=now)
-                _send_verification(account, now)
-                record("account.verification_resent", account.id)
-    except (smtplib.SMTPException, OSError):
-        logger.error("Verification resend email delivery failed")
+    with transaction.atomic():
+        now = timezone.now()
+        account = Account.objects.select_for_update().filter(
+            email=email, is_active=False, email_verified_at__isnull=True,
+        ).first()
+        if not _send_budget_spent("verify", origin, now) and account is not None \
+                and _send_allowed(EmailVerification, account, now):
+            EmailVerification.objects.filter(account=account, used_at__isnull=True).update(used_at=now)
+            _send_verification(account, now)
+            record("account.verification_resent", account.id)
     return HttpResponse(status=204)
 
 
@@ -426,9 +423,6 @@ def register(request):
             account_id = uuid.uuid4()
     except (KeyError, ValueError, ValidationError, json.JSONDecodeError):
         return _error("Invalid registration")
-    except (smtplib.SMTPException, OSError):
-        logger.error("Account verification email delivery failed")
-        return _error("Email delivery unavailable", 503)
     return JsonResponse({"id": str(account_id), "verification_required": True}, status=201)
 
 
@@ -454,12 +448,14 @@ def _notify_existing_registration(email, now):
         if _bucket_full(key, CODE_SENDS_PER_HOUR, now, CODE_HOUR):
             return
         _bucket_add(key, now, CODE_HOUR)
-        send_mail("Someone tried to create a KoloVibe account with your email",
-                  "Someone tried to create a new KoloVibe account with this email address, which already has an "
-                  "account.\n\nIf it was you, sign in instead, or reset your password from the sign-in screen if "
-                  "you have forgotten it. If it was not you, you can ignore this message: no new account was "
-                  "created and your account was not changed.",
-                  settings.DEFAULT_FROM_EMAIL, [account.email], fail_silently=False)
+        outbound_mail.queue(
+            outbound_mail.Kind.REGISTRATION_NOTICE, account.email,
+            "Someone tried to create a KoloVibe account with your email",
+            "Someone tried to create a new KoloVibe account with this email address, which already has an "
+            "account.\n\nIf it was you, sign in instead, or reset your password from the sign-in screen if "
+            "you have forgotten it. If it was not you, you can ignore this message: no new account was "
+            "created and your account was not changed.",
+            now + CODE_HOUR, account=account, now=now)
         record("account.registration_attempt_existing", account.id)
 
 
@@ -533,31 +529,29 @@ def request_password_reset(request):
         return _error("Invalid email address")
     if not settings.EMAIL_HOST or not settings.DEFAULT_FROM_EMAIL:
         return _error("Email delivery unavailable", 503)
-    try:
-        with transaction.atomic():
-            now = timezone.now()
-            account = Account.objects.select_for_update().filter(
-                email=email, is_active=True, email_verified_at__isnull=False,
-                role__in=(Account.Role.VIEWER, Account.Role.CREATOR),
-            ).first()
-            if not _send_budget_spent("reset", origin, now) and account is not None:
-                rows = PasswordReset.objects.filter(account=account)
-                # A first request has no earlier row, so the "has a row" test of resend is skipped.
-                if (not rows.filter(created_at__gt=now - CODE_RESEND_COOLDOWN).exists()
-                        and rows.filter(created_at__gt=now - CODE_HOUR).count() < CODE_SENDS_PER_HOUR):
-                    rows.filter(used_at__isnull=True).update(used_at=now)
-                    code = _issue_code(PasswordReset, "reset", account, now,
-                                       timedelta(minutes=RESET_MINUTES))
-                    send_mail("Your KoloVibe password reset code",
-                              "Your password reset code: " + code + "\n\n"
-                              "It expires in " + str(RESET_MINUTES) + " minutes and works once. "
-                              "KoloVibe will never ask you to share it. "
-                              "If you did not ask to reset your password, ignore this message.",
-                              settings.DEFAULT_FROM_EMAIL, [account.email], fail_silently=False)
-                    record("account.password_reset_requested", account.id)
-    except (smtplib.SMTPException, OSError):
-        logger.error("Password reset email delivery failed")
-        # Delivery errors must not disclose that this address has an account.
+    with transaction.atomic():
+        now = timezone.now()
+        account = Account.objects.select_for_update().filter(
+            email=email, is_active=True, email_verified_at__isnull=False,
+            role__in=(Account.Role.VIEWER, Account.Role.CREATOR),
+        ).first()
+        if not _send_budget_spent("reset", origin, now) and account is not None:
+            rows = PasswordReset.objects.filter(account=account)
+            # A first request has no earlier row, so the "has a row" test of resend is skipped.
+            if (not rows.filter(created_at__gt=now - CODE_RESEND_COOLDOWN).exists()
+                    and rows.filter(created_at__gt=now - CODE_HOUR).count() < CODE_SENDS_PER_HOUR):
+                rows.filter(used_at__isnull=True).update(used_at=now)
+                lifetime = timedelta(minutes=RESET_MINUTES)
+                code = _issue_code(PasswordReset, "reset", account, now, lifetime)
+                # E-18: queued with the code row; the mail dispatcher sends it after the commit.
+                outbound_mail.queue(outbound_mail.Kind.RESET_CODE, account.email,
+                                    "Your KoloVibe password reset code",
+                                    "Your password reset code: " + code + "\n\n"
+                                    "It expires in " + str(RESET_MINUTES) + " minutes and works once. "
+                                    "KoloVibe will never ask you to share it. "
+                                    "If you did not ask to reset your password, ignore this message.",
+                                    now + lifetime, account=account, now=now)
+                record("account.password_reset_requested", account.id)
     return HttpResponse(status=204)
 
 

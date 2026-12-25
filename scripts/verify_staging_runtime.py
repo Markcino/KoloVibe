@@ -359,6 +359,13 @@ def verify():
                    "display_name": "Staging fixture", "accepted": accepted,
                    "date_of_birth": "1990-01-01"}
         assert api("gateway", "/api/v1/auth/register", data=account)[0] == 201
+        # E-18: registration only queues the email; one batch of the `identity`/`dispatch-mail` job delivers it.
+        mail = subprocess.run(
+            [sys.executable, "manage.py", "dispatch_identity_mail", "--limit", "100"],
+            cwd=ROOT / "services/identity", env=environments["identity"],
+            capture_output=True, text=True, timeout=60)
+        if mail.returncode:
+            raise AssertionError("Identity mail dispatch failed")
         from smtp_fixture import mailed_code
         code = mailed_code(base)
         assert api("gateway", "/api/v1/auth/verify", data={"email": account["email"], "code": code})[0] == 200

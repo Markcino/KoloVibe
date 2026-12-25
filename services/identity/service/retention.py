@@ -21,7 +21,7 @@ from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import (EmailVerification, LoginSession, LoginThrottle, MfaChallenge, PasswordReset,
+from .models import (EmailVerification, LoginSession, LoginThrottle, MfaChallenge, OutboundEmail, PasswordReset,
                      ReauthenticationToken, StepUpProof, UsedRefreshToken)
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,8 @@ def _rules(now):
         ("mfa_challenges", MfaChallenge.objects.filter(expires_at__lt=now - day)),
         ("email_verifications", EmailVerification.objects.filter(expires_at__lt=now - 7 * day)),
         ("password_resets", PasswordReset.objects.filter(expires_at__lt=now - 7 * day)),
+        # E-18: a finished email row holds no address or body; it is kept a week as delivery evidence.
+        ("outbound_emails", OutboundEmail.objects.filter(finished_at__lt=now - 7 * day)),
         ("sessions", LoginSession.objects.filter(
             Q(expires_at__lt=now - 30 * day) | Q(revoked_at__lt=now - 30 * day))),
     )

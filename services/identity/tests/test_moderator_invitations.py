@@ -9,14 +9,14 @@ from unittest.mock import patch
 
 import pyotp
 from cryptography.fernet import Fernet
-from django.core import mail
 from django.db import DatabaseError, transaction
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
-from service import accounts, moderator_invitations as invitations
+from service import accounts, moderator_invitations as invitations, outbound_mail
 from service.models import (Account, AuditDelivery, LoginSession, ModeratorInvitation,
-                            ModeratorInvitationEvent, RecoveryCode, SecurityEvent, TotpFactor)
+                            ModeratorInvitationEvent, OutboundEmail, RecoveryCode, SecurityEvent, TotpFactor)
+from tests.mailbox import outbox
 
 
 @override_settings(STAGING_PRIVILEGED=True, EMAIL_HOST="smtp.fixture", DEFAULT_FROM_EMAIL="noreply@example.test",
@@ -56,7 +56,7 @@ class ModeratorInvitationTests(TestCase):
     def create(self, **changes):
         response = self.post(invitations.administer, {**self.data, **changes})
         self.assertEqual(response.status_code, 202, response.content)
-        token = re.search(r"\n([A-Za-z0-9_-]{64})\n", mail.outbox[-1].body).group(1)
+        token = re.search(r"\n([A-Za-z0-9_-]{64})\n", outbox()[-1].body).group(1)
         return ModeratorInvitation.objects.get(pk=json.loads(response.content)["id"]), token, response
 
     def begin(self, token, **changes):
@@ -73,7 +73,7 @@ class ModeratorInvitationTests(TestCase):
         self.assertNotIn(token, item.token_digest)
         replay = self.post(invitations.administer, self.data)
         self.assertEqual(replay.content, response.content)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(outbox()), 1)
         self.assertEqual(SecurityEvent.objects.filter(kind="moderator.invitation_created").count(), 1)
         self.assertEqual(self.post(invitations.administer, {**self.data, "reason": "Different reason"}).status_code, 409)
         started = self.begin(token)
@@ -123,7 +123,7 @@ class ModeratorInvitationTests(TestCase):
         self.session.mfa_verified_at = self.now - timedelta(minutes=5)
         self.session.save()
         self.assertEqual(self.post(invitations.administer, self.data).status_code, 403)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(outbox()), 1)
         self.assertTrue(SecurityEvent.objects.filter(kind="moderator.invitation_denied").exists())
         self.session.mfa_verified_at = None
         self.session.save()
@@ -190,13 +190,26 @@ class ModeratorInvitationTests(TestCase):
         self.assertEqual(row["account_id"], str(Account.objects.get(email=item.email).id))
         self.assertEqual(set(row), {"id", "display_name", "email_masked", "status", "expires_at", "account_id"})
 
-    def test_send_failure_rolls_back_invitation_and_success_event(self):
-        with patch("service.moderator_invitations.send_mail", side_effect=OSError("fixture outage")):
-            with self.assertLogs("service.moderator_invitations", level="ERROR"):
-                result = self.post(invitations.administer, self.data)
-        self.assertEqual(result.status_code, 503)
-        self.assertFalse(ModeratorInvitation.objects.exists())
-        self.assertFalse(SecurityEvent.objects.filter(kind="moderator.invitation_created").exists())
+    def test_send_failure_is_retried_by_the_mail_dispatcher(self):
+        # E-18: the invitation email is queued with the invitation; an outage is retried, never shown as a 503.
+        with patch("service.outbound_mail.send_mail", side_effect=OSError("fixture outage")) as send:
+            result = self.post(invitations.administer, self.data)
+            send.assert_not_called()
+            with self.assertLogs("service.outbound_mail", level="WARNING"):
+                outbound_mail.dispatch_due()
+        self.assertEqual(result.status_code, 202)
+        self.assertTrue(ModeratorInvitation.objects.exists())
+        self.assertEqual(OutboundEmail.objects.get().state, OutboundEmail.State.QUEUED)
+        OutboundEmail.objects.update(next_attempt_at=self.now)
+        self.assertEqual(len(outbox()), 1)
+
+    def test_revoking_an_invitation_withdraws_its_unsent_email(self):
+        created = json.loads(self.post(invitations.administer, self.data).content)
+        revoke = {"access_token": self.access, "operation": "revoke", "id": created["id"],
+                  "key": secrets.token_urlsafe(32), "reason": "Invitation sent in error"}
+        self.assertEqual(self.post(invitations.administer, revoke).status_code, 204)
+        self.assertEqual(OutboundEmail.objects.get().state, OutboundEmail.State.SUPERSEDED)
+        self.assertEqual(outbox(), [])
 
     def test_invites_are_bounded_per_administrator(self):
         for number in range(5):

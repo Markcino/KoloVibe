@@ -37,6 +37,11 @@ ROLES = {
     # Maintenance (Phase 3 A5): retention of expired throttle/code/session rows and re-publication of stalled
     # media jobs. Both are bounded, idempotent and print counts only.
     ("identity", "purge-security-rows"): ("account_management", "job", "purge_expired_security_rows", None),
+    # E-18 (local retest of 25 December 2026): Identity's transactional email (verification and reset codes, the
+    # existing-address notice, moderator invitations) is queued by the request and sent by this job. It runs whenever
+    # accounts are switched on, because every one of those emails needs accounts (`accounts` below means the
+    # KOLOVIBE_STAGING_ACCOUNTS switch, as `privileged` means the privileged switch).
+    ("identity", "dispatch-mail"): ("accounts", "job", "dispatch_identity_mail", None),
     ("content", "requeue-media"): ("media", "job", "requeue_stalled_media", None),
     # E-09 (owner decision of 21 December 2026, "Add erasure-only workers"): Identity's erasure and export fan-out also
     # reaches Business, Finance, Events and Advertising. Each gets an erasure-only queue worker, which outside local
@@ -124,7 +129,12 @@ def preflight(service, role, settings):
 
 
 def require_capability(settings, capability):
-    approved = settings.STAGING_PRIVILEGED if capability == "privileged" else capability in settings.STAGING_CAPABILITIES
+    if capability == "privileged":
+        approved = settings.STAGING_PRIVILEGED
+    elif capability == "accounts":
+        approved = settings.STAGING_ACCOUNTS
+    else:
+        approved = capability in settings.STAGING_CAPABILITIES
     if settings.ENVIRONMENT not in ("staging", "production") or not approved:
         raise RuntimeError("The worker role is not approved for this service")
 

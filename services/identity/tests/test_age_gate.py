@@ -4,13 +4,13 @@ import json
 import secrets
 from datetime import datetime, timezone as dt_timezone
 
-from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
 
 from service import accounts, legal
 from service.access_export import identity_part
 from service.erasure import deidentify
 from service.models import Account, EmailVerification
+from tests.mailbox import outbox
 
 ACCEPTED = {kind: legal.DOCUMENTS[kind].version for kind in legal.REQUIRED}
 
@@ -42,7 +42,7 @@ class AgeGateTests(TestCase):
         self.assertEqual(json.loads(response.content)["code"], "age_requirement_not_met")
         self.assertFalse(Account.objects.exists())
         self.assertFalse(EmailVerification.objects.exists())
-        self.assertEqual(mail.outbox, [])
+        self.assertEqual(outbox(), [])
 
     def test_a_missing_malformed_future_or_implausible_date_is_invalid(self):
         for born in (None, "", "1990-5-17", "17/05/1990", "1990-02-30", "2999-01-01", "1800-01-01", 19900517,

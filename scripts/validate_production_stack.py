@@ -533,6 +533,11 @@ def validate(stack):
         workers[(service, command[1] if len(command) > 1 else None)] = name
     if set(workers) != set(roles):
         raise ValueError("The worker processes must be exactly the reviewed roles of staging_runtime/roles.py")
+    mailer = stack["services"][workers[("identity", "dispatch-mail")]]
+    # E-18: requests only queue Identity's transactional email; this one job sends it, so it must reach the mail
+    # server (the egress overlay) and needs no broker account.
+    if "egress" not in (mailer.get("networks") or ()) or "messaging" in (mailer.get("networks") or ()):
+        raise ValueError("identity-mail: the Identity mail dispatcher reaches egress and holds no broker account")
     erasure = {workers[key]: key for key in erasure_only_roles(roles)}
     if {service for service, _ in erasure.values()} != set(PRIVACY_ERASURE_SERVICES):
         raise ValueError("Business, Finance, Events and Advertising each run their erasure-only processes (E-09)")
