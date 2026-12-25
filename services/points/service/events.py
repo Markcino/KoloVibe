@@ -56,18 +56,29 @@ def record_reply(event_type, data, *, account_id, correlation_id):
         ])
     return ident
 
-def dispatch_one(celery_app):
-    """At-least-once dispatch: publishing may succeed before DB acknowledgment."""
+
+_SELECT_ANY_POSTGRES = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                        "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
+_SELECT_ANY_SQLITE = "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL ORDER BY created_at LIMIT 1"
+_SELECT_REPLY_POSTGRES = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                          "AND event_type IN (%s,%s) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
+_SELECT_REPLY_SQLITE = ("SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
+                        "AND event_type IN (%s,%s) ORDER BY created_at LIMIT 1")
+
+
+def dispatch_one(celery_app, privacy_only=False):
+    """At-least-once dispatch: publishing may succeed before DB acknowledgment.
+
+    privacy_only selects only the two privacy replies to Identity (the production reply dispatcher, E-09c); every
+    other outbox event stays where it is.
+    """
+    postgres = connection.vendor == "postgresql"
     with transaction.atomic():
         with connection.cursor() as cur:
-            statement = (
-                "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
-                "ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1"
-                if connection.vendor == "postgresql"
-                else "SELECT id,event_type,payload FROM event_outbox WHERE published_at IS NULL "
-                     "ORDER BY created_at LIMIT 1"
-            )
-            cur.execute(statement)
+            if privacy_only:
+                cur.execute(_SELECT_REPLY_POSTGRES if postgres else _SELECT_REPLY_SQLITE, list(PRIVACY_REPLIES))
+            else:
+                cur.execute(_SELECT_ANY_POSTGRES if postgres else _SELECT_ANY_SQLITE)
             row = cur.fetchone()
             if row is None:
                 return False

@@ -99,6 +99,26 @@ class PointsPrivacyTests(TestCase):
             *args, audience="identity",
             producers={ERASURE_CONFIRMED: frozenset({"points"})}), "points")
 
+    def test_reply_dispatcher_sends_only_privacy_replies(self):
+        """E-09c: the production reply dispatcher sends the replies to Identity and leaves every other event."""
+        from io import StringIO
+
+        from django.core.management import call_command
+        other = str(uuid4())
+        with connection.cursor() as cursor:
+            cursor.execute("INSERT INTO event_outbox (id,event_type,payload) VALUES (%s,%s,%s)",
+                           [other, "dec003.points_test", "{}"])
+        self.assertTrue(privacy.erase(str(uuid4()), self.payload()))
+        app = Mock()
+        out = StringIO()
+        with patch("service.celery_app.app", app):
+            call_command("dispatch_privacy_replies", "--limit", "10", stdout=out)
+        self.assertEqual(out.getvalue().strip(), "Dispatched 1 points privacy replies")
+        self.assertEqual([c.args[0] for c in app.send_task.call_args_list], ["kolovibe.identity.domain_event.v1"])
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT published_at FROM event_outbox WHERE id = %s", [other])
+            self.assertIsNone(cursor.fetchone()[0], "a non-reply event stays in the outbox")
+
     def test_export_payload_is_scrubbed_after_publish_commit(self):
         from service.events import dispatch_one
 

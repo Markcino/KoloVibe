@@ -50,12 +50,19 @@ ROLES = {
     ("events", "dispatch-events"): ("privacy_erasure", "job", "dispatch_privacy_replies", None),
     ("advertising", "consumer"): ("privacy_erasure", "celery", "service.domain_worker:app", "kolovibe.advertising"),
     ("advertising", "dispatch-events"): ("privacy_erasure", "job", "dispatch_privacy_replies", None),
+    # E-09c (local retest of 21 to 25 December 2026): Points consumed Identity's requests and wrote its replies, but no
+    # process ever sent them. Its reply dispatcher sends only those two reply types to Identity, under the same
+    # `points` capability as the Points worker that writes them.
+    ("points", "dispatch-events"): ("points", "job", "dispatch_privacy_replies", None),
 }
 
 # The E-09 erasure-only roles run in the production stack only: no AWS staging process exists for them
 # (infra/swarm/staging-aws.yml), so the production renderer builds their commands itself (render_production_stack.py).
 PRIVACY_ERASURE_ROLES = frozenset(role for role, (capability, *_rest) in ROLES.items()
                                   if capability == "privacy_erasure")
+# Every role the production renderer builds without an AWS staging process: the erasure-only roles and the Points
+# reply dispatcher (E-09c).
+PRODUCTION_ONLY_ROLES = PRIVACY_ERASURE_ROLES | frozenset({("points", "dispatch-events")})
 
 # Read-only health signals a job emits after each batch (staging_runtime/signals.py, #145). Only the job that owns a
 # backlog reports it, so no extra process runs.
@@ -88,12 +95,25 @@ def resolve(service, role):
 # their readiness check fails, without a valid event signing key. Before this, Engagement's dispatcher started without
 # one and its first follow or comment fact stopped every event behind it (local control test D-08).
 SIGNING_ROLES = frozenset({("engagement", "dispatch-events")}) | frozenset(
-    role for role in PRIVACY_ERASURE_ROLES if role[1] == "dispatch-events")
+    role for role in PRODUCTION_ONLY_ROLES if role[1] == "dispatch-events")
 
 
 def preflight(service, role, settings):
-    """Role-specific start-up checks, run before the role starts and by `launch --check-settings --role`."""
-    if (service, role) in SIGNING_ROLES and getattr(settings, "ENVIRONMENT", None) in ("staging", "production"):
+    """Role-specific start-up checks, run before the role starts and by `launch --check-settings --role`.
+
+    E-09a/b (local retest of 21 to 25 December 2026): Identity accepts only signed privacy replies, so in production
+    every dispatcher signs (KOLOVIBE_EVENT_PUBLISH_MODE=signed) with a valid key. Before this the production
+    dispatchers published unsigned replies, which Identity refused, and an approved deletion never completed.
+    """
+    environment = getattr(settings, "ENVIRONMENT", None)
+    signing = (service, role) in SIGNING_ROLES and environment in ("staging", "production")
+    if environment == "production" and role == "dispatch-events":
+        from service import event_signing
+
+        if event_signing.publish_mode() != "signed":
+            raise RuntimeError("A production dispatcher must sign its events (KOLOVIBE_EVENT_PUBLISH_MODE=signed)")
+        signing = True
+    if signing:
         from service import event_signing
 
         try:

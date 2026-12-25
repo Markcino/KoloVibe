@@ -529,7 +529,34 @@ def points_worker(arguments):
     return {}
 
 
+def dispatch_role(service):
+    """Run the service's own production dispatcher role (staging_runtime/roles.py), the command the production stack
+    runs, rather than calling its outbox function directly. E-09c regression: a participant without a dispatcher role
+    fails here, as Points did."""
+    import re
+    from io import StringIO
+
+    from django.core.management import call_command
+    from django.test.utils import override_settings
+    from staging_runtime import roles
+
+    _, kind, command, _ = roles.resolve(service, "dispatch-events")
+    if kind != "job":
+        raise RuntimeError("A dispatcher role runs a management command")
+    out = StringIO()
+    try:
+        # As in production: Engagement sends no local points events (settings.LOCAL_POINTS_ENABLED is local-only).
+        with override_settings(LOCAL_POINTS_ENABLED=False):
+            call_command(command, "--limit", "50", stdout=out)
+    except Exception as error:  # the outbox must keep the event; report the type only
+        return {"sent": 0, "errors": [type(error).__name__]}
+    return {"sent": int(re.search(r"Dispatched ([0-9]+) ", out.getvalue())[1]), "errors": []}
+
+
 if __name__ == "__main__":
     service, step = sys.argv[1], sys.argv[2]
     setup(service)
-    print("RESULT " + json.dumps(globals()[f"{service}_{step}"](json.loads(sys.argv[3]))))
+    if step == "dispatch_role":
+        print("RESULT " + json.dumps(dispatch_role(service)))
+    else:
+        print("RESULT " + json.dumps(globals()[f"{service}_{step}"](json.loads(sys.argv[3]))))

@@ -25,7 +25,25 @@ import generate_r1_secrets as gen  # noqa: E402
 from test_postgres_foundations import postgres_fixture  # noqa: E402
 from verify_event_pipeline_broker import Broker, VHOST, eventually, keypair  # noqa: E402
 
+import render_production_stack as renderer  # noqa: E402
+
 STEPS = HERE / "erasure_pipeline_steps.py"
+SIGNING_VARIABLES = ("KOLOVIBE_EVENT_PUBLISH_MODE", "KOLOVIBE_LEGACY_EVENT_TYPES")
+
+
+def production_signing(service):
+    """{variable: value} of the signing settings every broker process of `service` carries in the production stack."""
+    import yaml
+
+    found = set()
+    for definition in yaml.safe_load(renderer.PRODUCTION.read_text())["services"].values():
+        environment = definition.get("environment") or {}
+        broker = "rabbitmq_url" in {m["target"] for m in definition.get("secrets", ())}
+        if broker and environment.get("KOLOVIBE_SERVICE_NAME") == service:
+            found.add(tuple((name, environment[name]) for name in SIGNING_VARIABLES if name in environment))
+    if len(found) != 1:
+        raise RuntimeError(f"{service}: the production broker processes must carry one signing configuration")
+    return dict(found.pop())
 IDENTITY, ENGAGEMENT, POINTS = "kolovibe.identity", "kolovibe.engagement", "kolovibe.points"
 CREATORS, MODERATION, CONTENT = "kolovibe.creators", "kolovibe.moderation", "kolovibe.content.media"
 BUSINESS = "kolovibe.business"
@@ -90,20 +108,20 @@ class ErasurePipelineTests(unittest.TestCase):
             cls.bucket = str(Path(cls.directory) / "deleted-objects.txt")  # Content's stand-in for private R2
             cls.env["content"]["KOLOVIBE_LOCAL_MEDIA_ENABLED"] = "1"
             cls.env["identity"]["KOLOVIBE_EXPORT_RETRIEVAL_SECONDS"] = "3600"  # a test value; the real one is the owner's
-            # Identity accepts only signed replies (a0c3d6c3), so every hop is signed with a disposable key. Identity
-            # trusts exactly the participants; each participant trusts only Identity.
+            # E-09a/b regression: the signing configuration is the production stack's own, not chosen here. Each
+            # process gets its service's publish mode (and any unsigned-acceptance list) from the committed
+            # infra/production/stack/production.yml, and the trust file the secrets bootstrap would write
+            # (render_production_stack.event_trust). Only the keys are disposable.
             keys = {service: keypair(f"{service}-erasure-test") for service in ("identity", *PARTICIPANTS)}
-            trust_by_service = {
-                "events": ("finance", "identity"),
-                "engagement": ("engagement", "identity"),
-                "points": ("engagement", "identity", "points"),
-            }
+            trust = renderer.event_trust()
+            # The harness runs Events' full local worker, which refuses to start without Finance's payment-fact key
+            # (production runs only its erasure-only worker, which trusts Identity alone). This widens nothing on
+            # the Identity route under test.
+            trust["events"] = sorted(set(trust["events"]) | {"finance"})
             for service, (private, _) in keys.items():
-                trusted = PARTICIPANTS if service == "identity" else trust_by_service.get(service, ("identity",))
-                cls.env[service].update(
-                    KOLOVIBE_EVENT_PUBLISH_MODE="signed", KOLOVIBE_EVENT_SIGNING_KEY=json.dumps(private),
-                    KOLOVIBE_EVENT_TRUST=json.dumps({name: {keys[name][0]["key_id"]: keys[name][1]}
-                                                     for name in trusted}))
+                cls.env[service].update(production_signing(service), KOLOVIBE_EVENT_SIGNING_KEY=json.dumps(private),
+                                        KOLOVIBE_EVENT_TRUST=json.dumps({name: {keys[name][0]["key_id"]: keys[name][1]}
+                                                                         for name in trust[service] if name in keys}))
             for service, queue in (*PARTICIPANTS.items(), ("identity", IDENTITY)):
                 log = open(Path(cls.directory) / f"{service}-worker.log", "wb")
                 worker = subprocess.Popen([sys.executable, str(STEPS), service, "worker",
@@ -158,7 +176,7 @@ class ErasurePipelineTests(unittest.TestCase):
         profile = self.step("creators", "profile", account_id=person)["creator_id"]
         self.step("content", "seed", account_id=person, other_id=other, creator_id=profile)
         self.assertEqual(
-            self.step("identity", "dispatch_real"), {"sent": 7, "errors": []},
+            self.step("identity", "dispatch_role"), {"sent": 7, "errors": []},
             "Finance, Events, Advertising and Points join the first batch; Moderation and Content wait for Creators",
         )
 
@@ -179,9 +197,9 @@ class ErasurePipelineTests(unittest.TestCase):
                               "Creators never erased the account")
         self.assertEqual(creators["person"], {"profiles": 0, "applications": 0, "onboarding_events": 0})
         self.assertEqual(creators["other"], {"profiles": 1, "applications": 1, "onboarding_events": 1})
-        self.assertEqual(self.step("creators", "dispatch_real"), {"sent": 1, "errors": []})
+        self.assertEqual(self.step("creators", "dispatch_role"), {"sent": 1, "errors": []})
         eventually(lambda: jobs()["creators"]["confirmed"] or None, 60, "Identity never confirmed Creators")
-        self.assertEqual(self.step("identity", "dispatch_real"), {"sent": 2, "errors": []},
+        self.assertEqual(self.step("identity", "dispatch_role"), {"sent": 2, "errors": []},
                          "the Creators confirmation released the Moderation and Content requests")
         moderation = eventually(lambda: erased("moderation", lambda s: s["confirmations_pending"] == 1), 60,
                                 "Moderation never erased the account")
@@ -213,7 +231,7 @@ class ErasurePipelineTests(unittest.TestCase):
         self.assertEqual(points["other"], {"entries": 1, "receipts": 1, "daily_counts": 1})
         for service in ("engagement", "moderation", "content", "business",
                         "finance", "events", "advertising", "points"):
-            self.assertEqual(self.step(service, "dispatch_real"), {"sent": 1, "errors": []}, service)
+            self.assertEqual(self.step(service, "dispatch_role"), {"sent": 1, "errors": []}, service)
 
         def confirmed():
             state = self.step("identity", "state", request_id=approved["request_id"])
@@ -256,13 +274,13 @@ class ErasurePipelineTests(unittest.TestCase):
         def assembled(service):
             eventually(lambda: self.step(service, "export_pending")["pending"] == 1 or None, 60,
                        f"{service} never assembled its part")
-            self.assertEqual(self.step(service, "dispatch_real"), {"sent": 1, "errors": []}, service)
+            self.assertEqual(self.step(service, "dispatch_role"), {"sent": 1, "errors": []}, service)
 
         def state():
             return self.step("identity", "export_state", request_id=approved["request_id"])
 
         self.assertEqual(
-            self.step("identity", "dispatch_real"), {"sent": 7, "errors": []},
+            self.step("identity", "dispatch_role"), {"sent": 7, "errors": []},
             "all direct participants except Moderation and Content answer the first batch",
         )
         for service in ("engagement", "creators", "business",
@@ -272,7 +290,7 @@ class ErasurePipelineTests(unittest.TestCase):
         early = state()
         self.assertEqual((early["status"], early["retrieval"]), ("processing", [409, "export_not_ready"]),
                          "never retrievable while a service has not delivered")
-        self.assertEqual(self.step("identity", "dispatch_real"), {"sent": 2, "errors": []},
+        self.assertEqual(self.step("identity", "dispatch_role"), {"sent": 2, "errors": []},
                          "the Creators part released the Moderation and Content requests")
         for service in ("moderation", "content"):
             assembled(service)

@@ -93,6 +93,11 @@ API_ONLY = {
 # (PROPOSED_EVENT_TRUST), narrowed to the services that run a broker process in this stack.
 EVENT_KEYS = (("event_signing_key", "event_signing", "KOLOVIBE_EVENT_SIGNING_KEY_FILE"),
               ("event_trust", "event_trust", "KOLOVIBE_EVENT_TRUST_FILE"))
+# E-09a/b (local retest of 21 to 25 December 2026): Identity accepts only signed privacy replies, and every consumer
+# accepts a valid signed message on every route, so every broker-connected process publishes signed. Without this the
+# legacy-route replies of Engagement, Creators, Business, Moderation and Content went out unsigned, Identity refused
+# them, and no approved deletion or export could finish. The trust table above already names each producer.
+PUBLISH_MODE = "signed"
 # Production activation is an owner decision (production reuses the staging capability variables). No input has a
 # default that opens anything: the switches are required 0/1 inputs, and each capability list is a required input
 # whose empty value keeps every capability of that service closed. A switch is rendered only on the services the
@@ -291,6 +296,7 @@ def environment(service, *, broker=False, migration=False, api=False):
         env["KOLOVIBE_RABBITMQ_CA_FILE"] = "/run/secrets/rabbitmq_ca"
         for target, _, name in EVENT_KEYS:
             env[name] = "/run/secrets/" + target
+        env["KOLOVIBE_EVENT_PUBLISH_MODE"] = PUBLISH_MODE
     return env
 
 
@@ -343,13 +349,14 @@ def worker_table():
         role = definition["command"][1]
         service = definition["environment"]["KOLOVIBE_SERVICE_NAME"]
         by_role[(service, role)] = (name, definition["command"])
-    missing = set(roles.ROLES) - set(by_role) - roles.PRIVACY_ERASURE_ROLES
+    missing = set(roles.ROLES) - set(by_role) - roles.PRODUCTION_ONLY_ROLES
     if missing:
         raise ValueError("A reviewed role has no staging-reviewed process definition: " + repr(sorted(missing)))
     dispatch = aws[PRIVACY_ERASURE_DISPATCH_TEMPLATE]["command"]
-    for service, role in sorted(roles.PRIVACY_ERASURE_ROLES):
+    # The erasure-only roles and the Points reply dispatcher (E-09c) have no AWS staging process: built here.
+    for service, role in sorted(roles.PRODUCTION_ONLY_ROLES):
         if (service, role) in by_role:
-            raise ValueError("An erasure-only role must not also have a staging process: " + service + "/" + role)
+            raise ValueError("A production-only role must not also have a staging process: " + service + "/" + role)
         kind = roles.ROLES[(service, role)][1]
         if kind == "celery":
             by_role[(service, role)] = (f"{service}-consumer", ["--role", role])
