@@ -128,3 +128,26 @@ those paths changed.
 1. Fix E-09 (a to d), E-17 and E-16, then repeat the deletion and export approvals.
 2. Deliver a notification end to end once Identity's peers file for notifications is prepared (E-04).
 3. Repeat E-14 with a listed business.
+
+## 7. Fixes made afterwards, 25 December
+
+At the owner's request ("go ahead"), on branch `claude/project-thread-epukju`. Not merged.
+
+| Defect | Change | Evidence |
+| --- | --- | --- |
+| E-17 | The console accepts the Gateway's boolean `own` field on a comment, and its test data now matches the Gateway | Console tests 14 of 14. Locally, a comment report page opens (200) with its decision form |
+| E-16 | The stack validator refuses a comment or photo policy version the console cannot use | Stack tests pass |
+| E-09a | Cause: the stack never set `KOLOVIBE_EVENT_PUBLISH_MODE`, so every producer published legacy-route messages unsigned, and Identity, which accepts no unsigned privacy reply, dead-lettered them. Every broker process now publishes signed (each already holds its own key), and the validator refuses a broker process that does not | No dead letters after the change; smoke 45 of 45, Points included |
+| E-09b | No separate cause found: with signed publishing, Business and Creators replies reach Identity and are recorded | Erasure jobs below |
+| E-09c | A Points dispatcher (`points-dispatch`, production only) sends Points' replies | Points confirmed |
+| E-09d | Follows from E-09b: Moderation and Content are now asked after Creators confirms | Moderation confirmed; Content asked |
+
+Fresh deletion and export, approved in the console on the branch build:
+- 8 of 9 services confirmed the deletion within two minutes.
+- The deletion and the export both now wait only on Content.
+- Content's privacy work runs in its media worker, which this laptop does not run (no R2 bucket, no media image), so the
+  requests sit in its queue.
+- Completing a deletion and an export end to end is therefore NOT RUN here. It needs the media worker, on staging or
+  with a local stand-in.
+
+Tests on the branch: 93 of 93 stack and role tests (1 skipped, as before) and 14 of 14 console comment tests.
