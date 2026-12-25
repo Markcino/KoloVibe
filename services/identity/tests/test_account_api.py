@@ -11,13 +11,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
-from service import accounts, legal
-from service.models import (Account, AuditDelivery, EmailVerification, LoginSession, PasswordReset,
+from service import accounts, legal, outbound_mail
+from service.models import (Account, AuditDelivery, EmailVerification, LoginSession, OutboundEmail, PasswordReset,
                             ReauthenticationToken, SecurityEvent, UsedRefreshToken)
+from tests.mailbox import outbox
 
 ADULT = "1990-01-01"
 ACCEPTED = {kind: legal.DOCUMENTS[kind].version for kind in legal.REQUIRED}
@@ -39,7 +39,7 @@ class AccountApiTests(TestCase):
                                    {"email": "missing@example.test"}).status_code, 204)
         self.assertEqual(self.post(accounts.request_password_reset,
                                    {"email": account.email}).status_code, 204)
-        code = self.code_from(mail.outbox[-1])
+        code = self.code_from(outbox()[-1])
         self.assertEqual(self.post(accounts.request_password_reset,
                                    {"email": account.email}).status_code, 204)
         self.assertEqual(PasswordReset.objects.filter(account=account).count(), 1)
@@ -69,7 +69,7 @@ class AccountApiTests(TestCase):
         session = json.loads(self.post(accounts.login,
             {"email": account.email, "password": self.password}).content)
         self.post(accounts.request_password_reset, {"email": account.email})
-        code = self.code_from(mail.outbox[-1])
+        code = self.code_from(outbox()[-1])
         PasswordReset.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.post(accounts.reset_password,
             {"email": account.email, "code": code, "new_password": secrets.token_urlsafe(28)}).status_code, 400)
@@ -177,14 +177,18 @@ class AccountApiTests(TestCase):
                 self.assertEqual(middleware(self.factory.post(path, body, content_type="application/json")).status_code,
                                  403)
 
-    def test_mail_failure_rolls_back_registration(self):
-        with patch("service.accounts.send_mail", side_effect=smtplib.SMTPException), \
-                self.assertLogs("service.accounts", level="ERROR"):
+    def test_mail_failure_does_not_fail_registration(self):
+        # E-18: registration only queues the email, so a mail server outage cannot turn a created account into a 503.
+        with patch("service.outbound_mail.send_mail", side_effect=smtplib.SMTPException) as send:
             response = self.post(accounts.register, {"email": "user@example.test",
                 "password": self.password, "display_name": "Viewer"})
-        self.assertEqual(response.status_code, 503)
-        self.assertFalse(Account.objects.exists())
-        self.assertFalse(EmailVerification.objects.exists())
+            send.assert_not_called()
+            self.assertEqual(response.status_code, 201)
+            with self.assertLogs("service.outbound_mail", level="WARNING"):
+                outbound_mail.dispatch_due()
+        self.assertTrue(Account.objects.filter(email="user@example.test").exists())
+        self.assertEqual(EmailVerification.objects.count(), 1)
+        self.assertEqual(OutboundEmail.objects.get().state, OutboundEmail.State.QUEUED)  # retried later
 
     def test_reset_delivery_failure_is_generic_and_preserves_previous_code(self):
         account = self.register_and_verify()
@@ -192,36 +196,44 @@ class AccountApiTests(TestCase):
         previous = PasswordReset.objects.get()
         PasswordReset.objects.filter(pk=previous.pk).update(
             created_at=timezone.now() - accounts.CODE_RESEND_COOLDOWN - timedelta(seconds=1))
-        with patch("service.accounts.send_mail", side_effect=smtplib.SMTPException), \
-                self.assertLogs("service.accounts", level="ERROR"):
+        with patch("service.outbound_mail.send_mail", side_effect=smtplib.SMTPException):
             response = self.post(accounts.request_password_reset, {"email": account.email})
+            with self.assertLogs("service.outbound_mail", level="WARNING"):
+                outbound_mail.dispatch_due()
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
-        self.assertEqual(PasswordReset.objects.count(), 1)
-        previous.refresh_from_db()
-        self.assertIsNone(previous.used_at)
+        # E-18: the new code is issued with its queued email; the delivery failure is retried, not reported.
+        self.assertEqual(PasswordReset.objects.count(), 2)
+        self.assertEqual(OutboundEmail.objects.filter(state=OutboundEmail.State.QUEUED).count(), 1)
         unknown = self.post(accounts.request_password_reset, {"email": "unknown@example.test"})
         self.assertEqual((response.status_code, response.content), (unknown.status_code, unknown.content))
 
     def test_resend_delivery_failure_preserves_previous_code_and_does_not_disclose_account(self):
         self.post(accounts.register, {"email": "viewer@example.test", "password": self.password,
                                        "display_name": "Viewer"})
-        code = self.code_from(mail.outbox[-1])
+        code = self.code_from(outbox()[-1])
         EmailVerification.objects.update(
             created_at=timezone.now() - accounts.CODE_RESEND_COOLDOWN - timedelta(seconds=1))
-        with patch("service.accounts.send_mail", side_effect=smtplib.SMTPException), \
-                self.assertLogs("service.accounts", level="ERROR"):
+        with patch("service.outbound_mail.send_mail", side_effect=smtplib.SMTPException):
             response = self.post(accounts.resend_verification, {"email": "viewer@example.test"})
+            with self.assertLogs("service.outbound_mail", level="WARNING"):
+                outbound_mail.dispatch_due()
         self.assertEqual(response.status_code, 204)
-        self.assertEqual(EmailVerification.objects.count(), 1)
-        self.assertIsNone(EmailVerification.objects.get().used_at)
-        self.assertEqual(self.post(accounts.verify_email, {"email": "viewer@example.test", "code": code}).status_code, 200)
+        unknown = self.post(accounts.resend_verification, {"email": "unknown@example.test"})
+        self.assertEqual((response.status_code, response.content), (unknown.status_code, unknown.content))
+        # E-18: the resent code replaces the first one at once; its email is retried until delivered.
+        self.assertEqual(self.post(accounts.verify_email, {"email": "viewer@example.test", "code": code}).status_code, 400)
+        OutboundEmail.objects.update(next_attempt_at=timezone.now())
+        new_code = self.code_from(outbox()[-1])
+        self.assertNotEqual(new_code, code)
+        self.assertEqual(self.post(accounts.verify_email, {"email": "viewer@example.test",
+                                                           "code": new_code}).status_code, 200)
 
     def test_expired_verification_cannot_activate_account(self):
         self.post(accounts.register, {"email": "user@example.test",
             "password": self.password, "display_name": "Viewer"})
         EmailVerification.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
-        code = self.code_from(mail.outbox[0])
+        code = self.code_from(outbox()[0])
         self.assertEqual(self.post(accounts.verify_email, {"email": "user@example.test", "code": code}).status_code, 400)
         self.assertFalse(Account.objects.get().is_active)
 
@@ -229,19 +241,19 @@ class AccountApiTests(TestCase):
         email = "user@example.test"
         self.post(accounts.register, {"email": email,
             "password": self.password, "display_name": "Viewer"})
-        old_code = self.code_from(mail.outbox[0])
+        old_code = self.code_from(outbox()[0])
         for address in (email, "unknown@example.test"):
             self.assertEqual(self.post(accounts.resend_verification, {"email": address}).status_code, 204)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(outbox()), 1)
         EmailVerification.objects.update(
             created_at=timezone.now() - accounts.CODE_RESEND_COOLDOWN - timedelta(seconds=1))
         self.assertEqual(self.post(accounts.resend_verification, {"email": email}).status_code, 204)
-        self.assertEqual(len(mail.outbox), 2)
-        new_code = self.code_from(mail.outbox[1])
+        self.assertEqual(len(outbox()), 2)
+        new_code = self.code_from(outbox()[1])
         self.assertEqual(self.post(accounts.verify_email, {"email": email, "code": old_code}).status_code, 400)
         self.assertEqual(self.post(accounts.verify_email, {"email": email, "code": new_code}).status_code, 200)
         self.assertEqual(self.post(accounts.resend_verification, {"email": email}).status_code, 204)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(len(outbox()), 2)
 
     def code_from(self, message):
         found = re.search(r": ([0-9]{6})\n", message.body)
@@ -268,8 +280,8 @@ class AccountApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         account = Account.objects.get(email="user@example.test")
         self.assertFalse(account.is_active)
-        self.assertNotIn(self.password, mail.outbox[0].body)
-        code = self.code_from(mail.outbox[0])
+        self.assertNotIn(self.password, outbox()[0].body)
+        code = self.code_from(outbox()[0])
         self.assertEqual(self.post(accounts.verify_email, {"email": "user@example.test", "code": code}).status_code, 200)
         account.refresh_from_db()
         self.assertTrue(account.is_active)

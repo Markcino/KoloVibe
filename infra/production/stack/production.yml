@@ -2500,6 +2500,91 @@ services:
       restart_policy:
         condition: any
         delay: 10s
+  identity-mail:
+    image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
+    user: 10001:10001
+    read_only: true
+    volumes:
+    - {type: tmpfs, target: /tmp}
+    cap_drop: [ALL]
+    stop_grace_period: 40s
+    command: [--role, dispatch-mail, --interval, '5', --limit, '100']
+    networks: [services, data, egress]
+    environment:
+      KOLOVIBE_ENV: production
+      DJANGO_DEBUG: '0'
+      KOLOVIBE_SERVICE_NAME: identity
+      KOLOVIBE_ALLOWED_HOSTS: identity
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      KOLOVIBE_DB_NAME: ${PROD_DB_NAME:?approved production database name}
+      KOLOVIBE_DB_HOST: kolovibe-db
+      KOLOVIBE_DB_PORT: '5432'
+      KOLOVIBE_DB_USER: kolovibe_identity_app
+      KOLOVIBE_DB_PASSWORD_FILE: /run/secrets/db_password
+      KOLOVIBE_DB_SSLROOTCERT: /run/secrets/db_ca
+      KOLOVIBE_INTERNAL_CA_FILE: /run/secrets/internal_ca
+      KOLOVIBE_TLS_CERT_FILE: /run/secrets/tls_cert
+      KOLOVIBE_TLS_KEY_FILE: /run/secrets/tls_key
+      KOLOVIBE_CALLER_KEYS_FILE: /run/secrets/caller_keys
+      KOLOVIBE_PROBE_TOKEN_FILE: /run/secrets/probe_token
+      KOLOVIBE_STAGING_ACCOUNTS: ${PROD_ACCOUNTS_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_PRIVILEGED: ${PROD_PRIVILEGED_ENABLED:?owner activation decision, 0 or 1}
+      KOLOVIBE_STAGING_CREATOR_ONBOARDING: '0'
+      KOLOVIBE_STAGING_CAPABILITIES: ${PROD_IDENTITY_CAPABILITIES?owner activation decision, empty keeps it closed}
+      KOLOVIBE_SMTP_USER_FILE: /run/secrets/smtp_user
+      KOLOVIBE_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      KOLOVIBE_MFA_ENCRYPTION_KEY_FILE: /run/secrets/mfa_encryption_key
+      KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/audit_signing_key
+      KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/audit_peers
+      KOLOVIBE_ACCOUNT_APPROVAL_FILE: /run/secrets/account_approvals
+      KOLOVIBE_SMTP_HOST: ${PROD_SMTP_HOST:?approved transactional mail host}
+      KOLOVIBE_SMTP_PORT: ${PROD_SMTP_PORT:?approved transactional mail port}
+      KOLOVIBE_FROM_EMAIL: ${PROD_FROM_EMAIL:?approved sender address}
+    secrets:
+    - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_tls_cert_v1, target: tls_cert, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_tls_key_v1, target: tls_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_callers_v1, target: caller_keys, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_probe_v1, target: probe_token, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_smtp_user_v1, target: smtp_user, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_smtp_password_v1, target: smtp_password, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_mfa_encryption_v1, target: mfa_encryption_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_audit_signing_v1, target: audit_signing_key, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_audit_peers_v1, target: audit_peers, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_identity_approvals_v1, target: account_approvals, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_internal_ca_v1, target: internal_ca, uid: '10001', gid: '10001', mode: 0400}
+    - {source: prod_db_ca_v1, target: db_ca, uid: '10001', gid: '10001', mode: 0400}
+    healthcheck:
+      test: [CMD, python, -m, staging_runtime.launch, --check-settings, --role, dispatch-mail]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.kolovibe.node == m1]
+      resources:
+        limits:
+          cpus: ${WORKER_CPU_LIMIT:?owner approved CPU limit}
+          memory: ${WORKER_MEMORY_LIMIT:?owner approved memory limit}
+        reservations:
+          cpus: ${WORKER_CPU_RESERVATION:?owner approved CPU reservation}
+          memory: ${WORKER_MEMORY_RESERVATION:?owner approved memory reservation}
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 60s
+      restart_policy:
+        condition: any
+        delay: 10s
   identity-purge:
     image: ${KOLOVIBE_IMAGE:?release manifest services digest required}
     user: 10001:10001

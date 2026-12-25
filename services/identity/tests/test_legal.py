@@ -6,13 +6,13 @@ from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.core import mail
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
 from service import accounts, legal
 from service.models import Account, LegalAcceptance, LoginSession, MarketingConsentEvent, SecurityEvent
+from tests.mailbox import outbox
 
 CURRENT = {kind: legal.DOCUMENTS[kind].version for kind in legal.REQUIRED}
 
@@ -102,14 +102,14 @@ class LegalTests(TestCase):
                     body["accepted"] = accepted
                 self.assertEqual(self.post(accounts.register, body).status_code, 400)
         self.assertFalse(Account.objects.exists())
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(outbox()), 0)
 
     def test_an_outdated_version_is_refused_with_a_code_and_sends_nothing(self):
         response = self.register(accepted={**CURRENT, "privacy": "2020-01-01"})
         self.assertEqual(response.status_code, 409)
         self.assertEqual(json.loads(response.content)["code"], "legal_version_outdated")
         self.assertFalse(Account.objects.exists())
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(outbox()), 0)
 
     def test_marketing_consent_at_registration_is_optional_strict_and_recorded_separately(self):
         self.assertEqual(self.register("a@example.test", marketing_consent=True).status_code, 201)

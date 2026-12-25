@@ -21,7 +21,7 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(set(roles.ROLES), {
             ("content", "media-worker"), ("engagement", "consumer"), ("points", "consumer"),
             ("engagement", "dispatch-events"), ("points", "deliver-audit"), ("moderation", "deliver-audit"),
-            ("identity", "deliver-security-audit"), ("identity", "purge-security-rows"),
+            ("identity", "deliver-security-audit"), ("identity", "purge-security-rows"), ("identity", "dispatch-mail"),
             ("content", "requeue-media"), ("content", "deliver-audit"), ("creators", "deliver-audit"),
             ("identity", "consumer"), ("identity", "dispatch-events"), ("creators", "consumer"),
             ("creators", "dispatch-events"), ("moderation", "consumer"), ("moderation", "dispatch-events"),

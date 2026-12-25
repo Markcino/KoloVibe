@@ -134,6 +134,7 @@ AWS_ROLES = {
     "engagement-dispatch": ("engagement", "dispatch-events"), "points-consumer": ("points", "consumer"),
     "points-audit": ("points", "deliver-audit"), "moderation-audit": ("moderation", "deliver-audit"),
     "identity-audit": ("identity", "deliver-security-audit"), "identity-purge": ("identity", "purge-security-rows"),
+    "identity-mail": ("identity", "dispatch-mail"),  # E-18: request-path email is queued and sent here
     "content-requeue": ("content", "requeue-media"),
     "content-audit": ("content", "deliver-audit"), "creators-audit": ("creators", "deliver-audit"),
     # Decision C erasure (D13-003, #273)

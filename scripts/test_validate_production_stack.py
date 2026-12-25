@@ -56,7 +56,7 @@ class GeneratedFiles(unittest.TestCase):
 class StackInvariants(unittest.TestCase):
     def test_structure_passes_with_every_api_worker_and_infrastructure_service(self):
         services = v.validate(stack())
-        self.assertEqual(len(services), 12 + 18 + 8 + 1 + 6)  # APIs, staging roles, E-09 erasure-only, points-dispatch, infra
+        self.assertEqual(len(services), 12 + 19 + 8 + 1 + 6)  # APIs, staging roles, E-09 erasure-only, points-dispatch, infra
         self.assertEqual(v.validate_migrations(jobs())[0], "migrate-identity")
         self.assertEqual(len(jobs()["services"]), 11 + 1)
         self.assertEqual(v.validate_data_relay(relay()), ["db-relay"])
@@ -220,6 +220,9 @@ class StackInvariants(unittest.TestCase):
 
     def test_workers_are_exactly_the_reviewed_roles(self):
         self.assert_refused(lambda s: s["services"].pop("identity-purge"), "reviewed roles")
+        self.assert_refused(lambda s: s["services"].pop("identity-mail"), "reviewed roles")
+        self.assert_refused(lambda s: s["services"]["identity-mail"]["networks"].remove("egress"),
+                            "Identity mail dispatcher")
         self.assert_refused(lambda s: s["services"]["media-worker"]["deploy"].update(replicas=2), "one concurrent")
 
     def test_the_media_image_is_separate_from_the_shared_image(self):

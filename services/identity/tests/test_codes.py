@@ -7,13 +7,13 @@ import smtplib
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
-from service import accounts, legal
+from service import accounts, legal, outbound_mail
 from service.models import (Account, CodeKind, EmailVerification, LoginSession, LoginThrottle,
-                            PasswordReset, SecurityEvent)
+                            OutboundEmail, PasswordReset, SecurityEvent)
+from tests.mailbox import outbox
 
 ADULT = "1990-01-01"
 ACCEPTED = {kind: legal.DOCUMENTS[kind].version for kind in legal.REQUIRED}
@@ -46,7 +46,7 @@ class CodeTests(TestCase):
     def register(self, email=EMAIL):
         self.assertEqual(self.post(accounts.register, {
             "email": email, "password": self.password, "display_name": "Viewer"}).status_code, 201)
-        return self.code_in(mail.outbox[-1])
+        return self.code_in(outbox()[-1])
 
     def verified_account(self, email=EMAIL):
         code = self.register(email)
@@ -65,8 +65,8 @@ class CodeTests(TestCase):
             code = self.register()
         source.assert_called_once_with(10 ** 6)
         self.assertEqual(code, "000042")
-        self.assertIn("30 minutes", mail.outbox[-1].body)
-        self.assertNotIn(self.password, mail.outbox[-1].body)
+        self.assertIn("30 minutes", outbox()[-1].body)
+        self.assertNotIn(self.password, outbox()[-1].body)
 
     def test_codes_are_not_a_fixed_function_of_time_or_account(self):
         codes = {self.register("user%d@example.test" % i) for i in range(12)}
@@ -95,12 +95,16 @@ class CodeTests(TestCase):
             self.post(accounts.verify_email, {"email": EMAIL, "code": self.wrong(code)})
             self.post(accounts.verify_email, {"email": EMAIL, "code": code})
             self.post(accounts.request_password_reset, {"email": EMAIL})
-        reset = self.code_in(mail.outbox[-1])
-        with patch("service.accounts.send_mail", side_effect=smtplib.SMTPException("boom " + reset)), \
-                self.assertLogs("service.accounts", level="ERROR") as logs:
-            self.age_rows(PasswordReset)
-            self.post(accounts.request_password_reset, {"email": EMAIL})
-        self.assertFalse(any(code in line or reset in line for line in logs.output))
+        reset = self.code_in(outbox()[-1])
+        self.age_rows(PasswordReset)
+        self.post(accounts.request_password_reset, {"email": EMAIL})
+        queued = OutboundEmail.objects.get(state=OutboundEmail.State.QUEUED)
+        with patch("service.outbound_mail.send_mail", side_effect=smtplib.SMTPException("boom " + reset)), \
+                self.assertLogs("service.outbound_mail", level="WARNING") as logs:
+            outbound_mail.dispatch_due()
+        self.assertFalse(any(code in line or reset in line or EMAIL in line for line in logs.output))
+        queued.refresh_from_db()
+        self.assertNotIn(reset, queued.encrypted_body)  # the code is encrypted at rest
         self.assertEqual(SecurityEvent.objects.filter(kind__contains=code).count(), 0)
 
     # ---- verification ---------------------------------------------------------------------
@@ -143,7 +147,7 @@ class CodeTests(TestCase):
         self.assertFalse(Account.objects.get().is_active)
         self.age_rows(EmailVerification)
         self.assertEqual(self.post(accounts.resend_verification, {"email": EMAIL}).status_code, 204)
-        fresh = self.code_in(mail.outbox[-1])
+        fresh = self.code_in(outbox()[-1])
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": fresh}).status_code, 200)
 
     def test_address_budget_blocks_brute_force_across_reissued_codes(self):
@@ -154,13 +158,13 @@ class CodeTests(TestCase):
                 self.age_rows(EmailVerification)
                 self.post(accounts.resend_verification, {"email": EMAIL})
             row = EmailVerification.objects.filter(used_at__isnull=True).first()
-            guess = "000000" if row is None else self.wrong(self.code_in(mail.outbox[-1]))
+            guess = "000000" if row is None else self.wrong(self.code_in(outbox()[-1]))
             statuses += [self.post(accounts.verify_email, {"email": EMAIL, "code": guess}).status_code
                          for _ in range(accounts.CODE_ATTEMPTS)]
         self.assertIn(429, statuses)
         self.assertLessEqual(statuses.count(400), accounts.CODE_ACCOUNT_FAILURES)
         # Even the right code is refused while the budget is spent: no oracle for the final guess.
-        right = self.code_in(mail.outbox[-1])
+        right = self.code_in(outbox()[-1])
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": right}).status_code, 429)
         LoginThrottle.objects.update(window_started_at=timezone.now() - timedelta(hours=2))
         # After the window the account may still hold an unspent code or none; either way it is bounded.
@@ -188,7 +192,7 @@ class CodeTests(TestCase):
     def test_reset_code_cannot_verify_email_and_verification_code_cannot_reset(self):
         account = self.verified_account()
         self.post(accounts.request_password_reset, {"email": EMAIL})
-        reset = self.code_in(mail.outbox[-1])
+        reset = self.code_in(outbox()[-1])
         pending_code = self.register("pending@example.test")
         self.assertEqual(self.post(accounts.verify_email, {
             "email": "pending@example.test", "code": reset}).status_code, 400)
@@ -233,20 +237,20 @@ class CodeTests(TestCase):
     def test_resend_has_a_cooldown_an_hourly_cap_and_replaces_the_old_code(self):
         first = self.register()
         self.assertEqual(self.post(accounts.resend_verification, {"email": EMAIL}).status_code, 204)
-        self.assertEqual(len(mail.outbox), 1)  # inside the cooldown
+        self.assertEqual(len(outbox()), 1)  # inside the cooldown
         self.age_rows(EmailVerification)
         self.post(accounts.resend_verification, {"email": EMAIL})
-        self.assertEqual(len(mail.outbox), 2)
-        second = self.code_in(mail.outbox[-1])
+        self.assertEqual(len(outbox()), 2)
+        second = self.code_in(outbox()[-1])
         self.age_rows(EmailVerification)
         self.post(accounts.resend_verification, {"email": EMAIL})
-        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual(len(outbox()), 3)
         self.age_rows(EmailVerification)
         self.post(accounts.resend_verification, {"email": EMAIL})
-        self.assertEqual(len(mail.outbox), 3)  # a fourth within the hour is silently dropped
+        self.assertEqual(len(outbox()), 3)  # a fourth within the hour is silently dropped
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": first}).status_code, 400)
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": second}).status_code, 400)
-        third = self.code_in(mail.outbox[-1])
+        third = self.code_in(outbox()[-1])
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": third}).status_code, 200)
 
     def test_resend_and_reset_request_for_unknown_active_and_throttled_accounts_look_identical(self):
@@ -260,12 +264,12 @@ class CodeTests(TestCase):
 
     def test_trusted_origin_cannot_mass_request_emails(self):
         self.register()
-        before = len(mail.outbox)
+        before = len(outbox())
         for _ in range(accounts.CODE_ORIGIN_SENDS + 5):
             self.age_rows(EmailVerification)
             self.assertEqual(self.post(accounts.resend_verification, {
                 "email": EMAIL, "origin": "203.0.113.9"}).status_code, 204)
-        self.assertLessEqual(len(mail.outbox) - before, accounts.CODE_SENDS_PER_HOUR)
+        self.assertLessEqual(len(outbox()) - before, accounts.CODE_SENDS_PER_HOUR)
         spent = {r for r in LoginThrottle.objects.values_list("failures", flat=True)}
         self.assertTrue(spent)
 
@@ -276,12 +280,12 @@ class CodeTests(TestCase):
             self.assertEqual(self.post(accounts.register, {
                 "email": "flood%d@example.test" % index, "password": self.password, "display_name": "Flood",
                 "origin": "203.0.113.9"}).status_code, 201)
-        sent = len(mail.outbox)
+        sent = len(outbox())
         refused = self.post(accounts.register, {"email": "flood-late@example.test", "password": self.password,
                                                 "display_name": "Flood", "origin": "203.0.113.9"})
         self.assertEqual((refused.status_code, json.loads(refused.content)), (429, {"detail": "Too many attempts"}))
         self.assertFalse(Account.objects.filter(email="flood-late@example.test").exists())
-        self.assertEqual(len(mail.outbox), sent)  # a refused request sends nothing
+        self.assertEqual(len(outbox()), sent)  # a refused request sends nothing
         other = self.post(accounts.register, {"email": "other-network@example.test", "password": self.password,
                                               "display_name": "Other", "origin": "203.0.113.10"})
         self.assertEqual(other.status_code, 201)  # one network does not lock out another
@@ -307,7 +311,7 @@ class CodeTests(TestCase):
 
     def test_T1_03_registering_a_verified_address_answers_exactly_like_a_new_one_and_mails_only_the_owner(self):
         account = self.verified_account()
-        before = len(mail.outbox)
+        before = len(outbox())
         existing = self.register_answer(EMAIL.upper())
         new = self.register_answer("brand-new@example.test")
         self.assertEqual(existing[0], new[0])
@@ -317,7 +321,7 @@ class CodeTests(TestCase):
         self.assertNotEqual(existing[1]["id"], str(account.id))  # the real identifier is never disclosed
         self.assertFalse(Account.objects.filter(pk=existing[1]["id"]).exists())
         self.assertEqual(Account.objects.filter(email=EMAIL).count(), 1)
-        notice = mail.outbox[before]
+        notice = outbox()[before]
         self.assertEqual(notice.to, [EMAIL])
         self.assertIn("already has an account", notice.body)
         self.assertFalse(re.search(r"[0-9]{6}", notice.body))  # a notice, never a code
@@ -329,25 +333,25 @@ class CodeTests(TestCase):
 
     def test_notices_to_an_existing_address_are_limited_per_address_and_the_answer_does_not_change(self):
         self.verified_account()
-        before = len(mail.outbox)
+        before = len(outbox())
         answers = {self.register_answer(EMAIL)[0] for _ in range(accounts.CODE_SENDS_PER_HOUR + 3)}
         self.assertEqual(answers, {201})
-        self.assertEqual(len(mail.outbox) - before, accounts.CODE_SENDS_PER_HOUR)
+        self.assertEqual(len(outbox()) - before, accounts.CODE_SENDS_PER_HOUR)
 
     def test_registering_an_unverified_address_again_sends_a_fresh_code_that_replaces_the_first(self):
         first = self.register()
         self.age_rows(EmailVerification)
         status, body = self.register_answer(EMAIL)
         self.assertEqual((status, body["verification_required"]), (201, True))
-        second = self.code_in(mail.outbox[-1])
+        second = self.code_in(outbox()[-1])
         self.assertEqual(Account.objects.filter(email=EMAIL).count(), 1)
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": first}).status_code, 400)
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": second}).status_code, 200)
         # Within the resend cool-down nothing is sent, and the answer is still the same.
-        before = len(mail.outbox)
+        before = len(outbox())
         Account.objects.filter(email=EMAIL).update(is_active=False, email_verified_at=None)
         self.assertEqual(self.register_answer(EMAIL)[0], 201)
-        self.assertEqual(len(mail.outbox), before)
+        self.assertEqual(len(outbox()), before)
 
     def test_invalid_input_for_an_existing_address_is_refused_exactly_as_for_a_new_one(self):
         self.verified_account()
@@ -357,20 +361,24 @@ class CodeTests(TestCase):
                 self.assertEqual(self.register_answer(email, display_name="x")[0], 400)
 
     def test_mail_failure_for_an_existing_address_answers_like_a_new_one(self):
+        # E-18: no request waits for the mail server, so an outage cannot make either answer differ.
         self.verified_account()
-        for email in (EMAIL, "fresh@example.test"):
-            with self.subTest(email=email), patch("service.accounts.send_mail", side_effect=smtplib.SMTPException), \
-                    self.assertLogs("service.accounts", level="ERROR"):
-                self.assertEqual(self.register_answer(email)[0], 503)
-        self.assertFalse(Account.objects.filter(email="fresh@example.test").exists())
+        answers = []
+        with patch("service.outbound_mail.send_mail", side_effect=smtplib.SMTPException) as send:
+            for email in (EMAIL, "fresh@example.test"):
+                status, body = self.register_answer(email)
+                answers.append((status, set(body)))
+            send.assert_not_called()
+        self.assertEqual(answers[0], answers[1])
+        self.assertEqual(answers[0][0], 201)
 
     # ---- password reset --------------------------------------------------------------------
     def test_reset_code_flow_revokes_sessions_and_is_single_use(self):
         account = self.verified_account()
         session = json.loads(self.post(accounts.login, {"email": EMAIL, "password": self.password}).content)
         self.post(accounts.request_password_reset, {"email": EMAIL})
-        code = self.code_in(mail.outbox[-1])
-        self.assertIn("15 minutes", mail.outbox[-1].body)
+        code = self.code_in(outbox()[-1])
+        self.assertIn("15 minutes", outbox()[-1].body)
         new = secrets.token_urlsafe(28)
         self.assertEqual(self.post(accounts.reset_password, {
             "email": EMAIL, "code": code, "new_password": new}).status_code, 204)
@@ -385,7 +393,7 @@ class CodeTests(TestCase):
     def test_reset_attempts_are_limited_and_wrong_codes_do_not_change_the_password(self):
         account = self.verified_account()
         self.post(accounts.request_password_reset, {"email": EMAIL})
-        code = self.code_in(mail.outbox[-1])
+        code = self.code_in(outbox()[-1])
         attacker_password = secrets.token_urlsafe(28)
         for _ in range(accounts.CODE_ATTEMPTS):
             self.assertEqual(self.post(accounts.reset_password, {
@@ -400,7 +408,7 @@ class CodeTests(TestCase):
     def test_weak_new_password_does_not_burn_a_correct_code(self):
         self.verified_account()
         self.post(accounts.request_password_reset, {"email": EMAIL})
-        code = self.code_in(mail.outbox[-1])
+        code = self.code_in(outbox()[-1])
         weak = "x" * 5
         self.assertEqual(self.post(accounts.reset_password, {
             "email": EMAIL, "code": code, "new_password": weak}).status_code, 400)
@@ -413,7 +421,7 @@ class CodeTests(TestCase):
     def test_expired_reset_code_and_unknown_or_privileged_accounts_cannot_reset(self):
         self.verified_account()
         self.post(accounts.request_password_reset, {"email": EMAIL})
-        code = self.code_in(mail.outbox[-1])
+        code = self.code_in(outbox()[-1])
         PasswordReset.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         new = secrets.token_urlsafe(28)
         self.assertEqual(self.post(accounts.reset_password, {
@@ -430,7 +438,7 @@ class CodeTests(TestCase):
         sent = []
         for _ in range(6):
             self.post(accounts.request_password_reset, {"email": EMAIL})
-            sent.append(len(mail.outbox))
+            sent.append(len(outbox()))
             self.age_rows(PasswordReset)
         self.assertEqual(sent, [2, 3, 4, 4, 4, 4])  # one registration email precedes the resets
         self.assertEqual(PasswordReset.objects.count(), accounts.CODE_SENDS_PER_HOUR)
@@ -494,5 +502,5 @@ class CodeTests(TestCase):
         self.post(accounts.resend_verification, {"email": EMAIL})
         self.assertEqual(self.post(accounts.verify_email, {"code": token}).status_code, 400)
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": code}).status_code, 400)
-        fresh = self.code_in(mail.outbox[-1])
+        fresh = self.code_in(outbox()[-1])
         self.assertEqual(self.post(accounts.verify_email, {"email": EMAIL, "code": fresh}).status_code, 200)

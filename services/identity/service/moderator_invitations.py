@@ -5,7 +5,6 @@ import json
 import logging
 import re
 import secrets
-import smtplib
 from datetime import timedelta
 
 import pyotp
@@ -14,7 +13,6 @@ from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
@@ -26,7 +24,7 @@ from .accounts import (_body, _bucket, _digest, _email_field, _error,
                        _locked_account, _session_for_access)
 from .mfa import cipher, privileged_enabled
 from .models import Account, ModeratorInvitation, ModeratorInvitationEvent, RecoveryCode, TotpFactor
-from . import notifications
+from . import notifications, outbound_mail
 from .security_audit import record
 
 logger = logging.getLogger(__name__)
@@ -125,6 +123,7 @@ def administer(request):
                     item.closed, item.revoked_at, item.revocation_reason = True, now, reason.strip()
                     item.encrypted_secret, item.password_hash = "", ""
                     item.save()
+                    outbound_mail.withdraw(outbound_mail.Kind.MODERATOR_INVITATION, item.email, now)
                     event("revoked", item, administrator.id)
                 return HttpResponse(status=204)
             email = _email_field(data)
@@ -157,20 +156,18 @@ def administer(request):
                 idempotency_digest=_digest(data["key"]), payload_digest=fingerprint,
                 expires_at=now + timedelta(hours=24))
             # The secret is sent only to the invited mailbox, never to the administrator or a URL.
-            send_mail("Your KoloVibe moderator invitation",
+            # E-18: queued in this transaction and sent by the Identity mail dispatcher, never inside the request.
+            outbound_mail.queue(outbound_mail.Kind.MODERATOR_INVITATION, email, "Your KoloVibe moderator invitation",
                 "You have been invited to KoloVibe as a moderator.\n\n"
                 "Open the same KoloVibe console used by your administrator and choose Accept moderator invitation.\n"
                 "Enter this invitation code with your email address:\n" + token + "\n\n"
                 "It expires in 24 hours and works once. You must set your own password and enroll an authenticator. "
                 "If you did not expect this invitation, ignore this email.",
-                settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+                item.expires_at, now=now)
             event("created", item, administrator.id)
             return JsonResponse(receipt(item), status=202)
     except (ValidationError, ValueError, TypeError, IntegrityError):
         return _error("Invalid or conflicting invitation", 409)
-    except (smtplib.SMTPException, OSError):
-        logger.error("Moderator invitation email delivery failed")
-        return _error("Email delivery unavailable", 503)
 
 
 def invitation(data):

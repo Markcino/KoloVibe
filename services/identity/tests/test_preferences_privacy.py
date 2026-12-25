@@ -7,12 +7,12 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
 from service import accounts, legal, preferences_privacy, privacy_lifecycle_policy
 from service.models import Account, LoginSession, NotificationPreferences, PrivacyRequest, SecurityEvent
+from tests.mailbox import outbox
 
 ADULT = "1990-01-01"
 ACCEPTED = {kind: legal.DOCUMENTS[kind].version for kind in legal.REQUIRED}
@@ -40,7 +40,7 @@ class PreferencesPrivacyTests(TestCase):
     def _account(self, email):
         self._post(accounts.register, {"email": email, "password": self.password,
                                        "display_name": "Viewer"})
-        code = re.search(r": ([0-9]{6})\n", mail.outbox[-1].body).group(1)
+        code = re.search(r": ([0-9]{6})\n", outbox()[-1].body).group(1)
         self._post(accounts.verify_email, {"email": email, "code": code})
         session = self._post(accounts.login, {"email": email, "password": self.password})
         return json.loads(session.content)["access_token"]

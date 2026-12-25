@@ -20,6 +20,26 @@ runtime selects `service.mail.SesSMTPBackend`:
 
 Notification email keeps `KOLOVIBE_NOTIFICATION_EMAIL=smtp`; it uses whichever backend the runtime selected.
 
+## Delivery path (E-18, 25 December 2026)
+
+No Identity HTTP request talks to the mail server. Registration, verification resend, password reset, the
+existing-address notice and moderator invitations queue their email in `service_outboundemail`
+(`services/identity/service/outbound_mail.py`) in the same transaction as the code or invitation row, and answer at
+once. Before this, a 5.3-second SMTP exchange outlasted the Gateway's 5-second upstream timeout and the app showed
+"Identity unavailable" for an account that had been created.
+
+- **Sender:** the `identity-mail` process (`--role dispatch-mail`, command `dispatch_identity_mail`, every 5 seconds,
+  at most 100 emails a batch). It runs whenever accounts are switched on, holds Identity's SMTP secrets and the egress
+  network, and no broker account. It is in `infra/swarm/staging-aws.yml` (zero replicas) and the rendered production
+  stack; `scripts/validate_production_stack.py` refuses a stack without it or without egress.
+- **Retries:** a connection failure, timeout or 4xx reply is retried with the shared bounded backoff
+  (`delivery_policy`, at most 10 attempts). A 5xx reply or a refused recipient fails at once. An email whose code has
+  expired is never sent, and a newer code withdraws the unsent email of the older one. Delivery is at least once.
+- **Privacy:** the body (which can hold a code) is encrypted at rest with a key derived from Identity's Django secret
+  key; the address and body are cleared when the row finishes. Logs carry the kind, error class and attempt only.
+  Finished rows are purged after 7 days by `purge-security-rows`; erasure deletes an account's rows.
+- **Watch:** a growing count of `state='queued'` rows means the sender is down or the mail server refuses it.
+
 ## Configuration
 
 | Variable | Value |

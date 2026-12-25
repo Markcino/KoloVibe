@@ -38,6 +38,11 @@ def fixture_directory():
     return path
 
 
+# Gateway paths whose Identity request queues an email (E-18): the fixture delivers it before reading the code.
+MAIL_PATHS = frozenset({"/auth/register", "/auth/verification/resend", "/auth/password/reset-request",
+                        "/admin/moderator-invitations"})
+
+
 class CapturedMail(BaseEmailBackend):
     def send_messages(self, messages):
         path = fixture_directory() / "verification-mail"
@@ -48,7 +53,7 @@ class CapturedMail(BaseEmailBackend):
         return count
 
 
-def serve(service, port):
+def serve(service, port, dispatch_mail=False):
     fixture_directory()
     directory = ROOT / ("apps/web_django" if service == "web" else f"services/{service}")
     sys.path.insert(0, str(directory))
@@ -73,6 +78,11 @@ def serve(service, port):
         settings.EMAIL_BACKEND = "verify_local_journeys.CapturedMail"
         settings.EMAIL_HOST = "test-only.invalid"
         settings.DEFAULT_FROM_EMAIL = "fixture@example.test"
+    if dispatch_mail:
+        # E-18: requests only queue Identity email; this runs one batch of the `identity`/`dispatch-mail` job.
+        from django.core.management import call_command
+        call_command("dispatch_identity_mail", "--limit", "100")
+        return
     from django.core.management import execute_from_command_line
     execute_from_command_line(["manage.py", "runserver", f"127.0.0.1:{int(port)}",
                                "--noreload"])
@@ -218,6 +228,13 @@ def verify():
                     raise RuntimeError(f"Disposable {service} readiness timed out")
                 time.sleep(0.1)
 
+        def deliver_mail():
+            """E-18: run the Identity mail dispatcher once, as the deployed `identity-mail` job would."""
+            result = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--dispatch-mail"],
+                                    env=environments["identity"], capture_output=True, timeout=30)
+            if result.returncode:
+                raise AssertionError("Disposable Identity mail dispatch failed")
+
         current_legal = {}
 
         def accepted_versions():
@@ -239,6 +256,8 @@ def verify():
                                   method=method or ("POST" if data is not None else "GET"), data=data,
                                   headers=({"Authorization": "Bearer " + token} if token else {}) | ({"Idempotency-Key": key} if key else {})
                                   | (headers or {}))
+            if path in MAIL_PATHS and (method or ("POST" if data is not None else "GET")) == "POST":
+                deliver_mail()
             return status, json.loads(raw) if raw else None
 
         def fixture_connection(service):
@@ -603,6 +622,7 @@ def verify():
                 password = secrets.token_urlsafe(32)
                 self.assertEqual(form("/admin/team/", {"operation": "create", "intent": proof,
                     "email": email, "display_name": "Invited reviewer", "reason": "Disposable invitation journey"})[0], 302)
+                deliver_mail()  # E-18: the console's invitation email is queued, then dispatched
                 token = re.search(r"\n([A-Za-z0-9_-]{64})\n", (base / "verification-mail").read_text()).group(1)
                 self.assertNotIn(token.encode(), request(ports["web"], "/admin/team/", cookies=cookies)[1])
                 invitee = SimpleCookie()
@@ -653,6 +673,7 @@ def verify():
                     data={"email": "concurrent-reviewer@example.test", "display_name": "Concurrent reviewer", "reason": "Disposable race fixture"})
                 self.assertEqual(status, 202)
                 contract("/admin/moderator-invitations", "post", status, receipt)
+                deliver_mail()  # E-18: the console's invitation email is queued, then dispatched
                 code = re.search(r"\n([A-Za-z0-9_-]{64})\n", (base / "verification-mail").read_text()).group(1)
                 payload = {"email": "concurrent-reviewer@example.test", "invitation_code": code}
                 status, setup = api("/auth/moderator-invitations/setup", data={**payload, "password": secrets.token_urlsafe(32)})
@@ -717,6 +738,9 @@ def verify():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--dispatch-mail"]:
+        serve("identity", 0, dispatch_mail=True)
+        raise SystemExit(0)
     if len(sys.argv) == 4 and sys.argv[1] == "--serve":
         serve(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 1:
