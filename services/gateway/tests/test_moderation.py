@@ -1,5 +1,6 @@
 import json
 from io import BytesIO
+from pathlib import Path
 from urllib.error import HTTPError
 from unittest.mock import patch
 from uuid import uuid4
@@ -217,6 +218,30 @@ class CommentContextGatewayTests(CommentModerationGatewayTests):
         for change in ({"retained_text": "old"}, {"retention_authorized": True}, {"extra": 1},
                        {"video": {"id": str(uuid4()), "title": "x", "state": "published"}}):
             self.assertEqual(self.get({**self.context(author), **change})[0].status_code, 503, change)
+
+    def test_the_shared_contract_vector_is_exactly_what_the_gateway_sends_the_console(self):
+        """E-17: packages/contracts/vectors/comment_moderation_context_v1.json is also accepted by the console's own
+        validator (apps/web_django/tests/test_comment_contract_alignment.py), so drift on either side fails a test."""
+        vector = json.loads((Path(__file__).resolve().parents[3] / "packages" / "contracts" / "vectors"
+                             / "comment_moderation_context_v1.json").read_text())
+        expected, author = vector["response"], vector["author_account_id"]
+        moderation = {key: value for key, value in expected.items() if key != "author_standing"}
+        response, _ = self.get({**moderation, "author_account_id": author},
+                               {"account_id": author, "standing": expected["author_standing"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content), expected)
+
+    def test_the_comment_context_fields_are_exactly_doc_205(self):
+        import yaml
+        from service.comments import COMMENT_FIELDS
+        from service.moderation import CONTEXT_FIELDS
+
+        schemas = yaml.safe_load((Path(__file__).resolve().parents[3] / "docs" / "architecture"
+                                  / "DOC-205_OpenAPI_3_1_DRAFT.yaml").read_text())["components"]["schemas"]
+        self.assertEqual(set(COMMENT_FIELDS), set(schemas["P2Comment"]["properties"]))
+        self.assertLessEqual(set(schemas["P2Comment"]["required"]), set(COMMENT_FIELDS))
+        self.assertEqual(CONTEXT_FIELDS | {"author_standing"},
+                         set(schemas["P2CommentModerationContext"]["properties"]))
 
     def test_only_an_mfa_reviewer_with_a_verified_email_and_no_query_reaches_moderation(self):
         from service.moderation import comment_context

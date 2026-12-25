@@ -51,10 +51,13 @@ def _time(value):
         raise Invalid
 
 
+# DOC-205 P2Comment, exactly (also the `comment` of P2CommentModerationContext, which the console reads).
+COMMENT_FIELDS = frozenset({"id", "video_id", "parent_id", "text", "state", "version", "created_at", "author",
+                            "removal_source", "decision_id", "appeal_allowed", "pinned", "visible_reply_count", "own"})
+
+
 def _comment(item):
-    keys = {"id", "video_id", "parent_id", "text", "state", "version", "created_at", "author", "removal_source",
-            "decision_id", "appeal_allowed", "pinned", "visible_reply_count", "own"}
-    if not isinstance(item, dict) or set(item) != keys:
+    if not isinstance(item, dict) or set(item) != COMMENT_FIELDS:
         raise Invalid
     _id(item["id"])
     _id(item["video_id"])

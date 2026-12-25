@@ -29,14 +29,16 @@ from django.urls import reverse
 from django.utils.crypto import salted_hmac
 from django.views.decorators.http import require_GET
 
-from . import views
+from . import policy_versions, views
 from .api_contracts import valid_id
 
 STATUSES = {"reports": ["open", "resolved", "dismissed"], "appeals": ["open", "denied", "restored"]}
 QUEUE_FIELDS = {"reports": {"id", "target", "status", "created_at", "video_id", "reason", "details"},
                 "appeals": {"id", "target", "decision_id", "status", "created_at", "video_id", "reason"}}
+# DOC-205 P2Comment, as the Gateway sends it in P2CommentModerationContext. `own` is reader-relative (it lets the app
+# offer edit, delete and appeal); the console checks its type but never acts on it (E-17).
 COMMENT_FIELDS = {"id", "video_id", "parent_id", "text", "state", "version", "created_at", "author", "removal_source",
-                  "decision_id", "appeal_allowed", "pinned", "visible_reply_count"}
+                  "decision_id", "appeal_allowed", "pinned", "visible_reply_count", "own"}
 CONTEXT_FIELDS = {"report_id", "comment", "video", "retained_text", "retention_authorized", "evidence_reference",
                   "author_standing"}
 STANDINGS = {"active", "warned", "restricted", "suspended", "erased"}
@@ -46,14 +48,18 @@ APPEAL_ACTIONS = {"deny": "Deny the appeal (keep removed)", "restore": "Restore 
 # The report reasons people choose from (FP-CM CM-R-012), plus the outcome for a report that finds nothing wrong.
 REASON_CODES = ["spam", "harassment", "copyright", "harmful", "other", "no_violation"]
 CONFIRMED = {"remove", "deny"}
-CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
 KEY = re.compile(r"[A-Za-z0-9_-]{16,128}")
 
 
+def policy_state():
+    """`unset`, `misconfigured` or `configured` (web.policy_versions, the rule the stack validator also applies)."""
+    return policy_versions.state(getattr(settings, "COMMENT_POLICY_VERSION", ""))
+
+
 def policy_version():
-    """The configured comment policy version, or None while it is unset or malformed (decisions then fail closed)."""
+    """The configured policy version, or None while it is unset or malformed (decisions then fail closed)."""
     value = getattr(settings, "COMMENT_POLICY_VERSION", "")
-    return value if isinstance(value, str) and CODE.fullmatch(value) else None
+    return value if policy_versions.state(value) == policy_versions.CONFIGURED else None
 
 
 def _uuid(value):
@@ -93,6 +99,7 @@ def valid_context(context, report_id):
                 and (comment["parent_id"] is None or _uuid(comment["parent_id"]))
                 and comment["state"] in ("published", "held", "removed", "deleted")
                 and type(comment["version"]) is int and comment["version"] >= 1
+                and type(comment["own"]) is bool
                 and (comment["text"] is None if gone else _text(comment["text"], 500) and comment["text"] != "")
                 and (author is None if gone else isinstance(author, dict)
                      and set(author) == {"public_account_id", "display_name", "avatar_asset_id"}
@@ -169,6 +176,7 @@ def queue(request, kind):
     return views._render(request, "comment_queue.html", {
         "title": "Comment " + kind, "kind": kind, "items": items, "statuses": STATUSES[kind],
         "selected_status": status, "appeal_actions": APPEAL_ACTIONS, "policy_ready": policy_version() is not None,
+        "policy_state": policy_state(),
         "next_query": urlencode({"cursor": page["next_cursor"], "status": status}) if page["next_cursor"] else None})
 
 
@@ -215,7 +223,7 @@ def report(request, target_id):
     comment = context["comment"]
     return views._render(request, "comment_report.html", {
         "title": "Comment report", "context": context, "comment": comment, "actions": REPORT_ACTIONS,
-        "reason_codes": REASON_CODES, "policy": policy,
+        "reason_codes": REASON_CODES, "policy": policy, "policy_state": policy_state(),
         "intent": _sign(request, "reports", target_id, video=comment["video_id"], version=comment["version"])})
 
 

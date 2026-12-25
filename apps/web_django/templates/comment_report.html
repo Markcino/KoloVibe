@@ -23,6 +23,7 @@
   <p class="supporting-text">The decision cites comment policy version <code>{{ policy }}</code>. The author is told the reason code and may appeal a removal once.</p>
   <p><button type="submit">Submit decision</button></p>
 </form>
+{% elif policy_state == "misconfigured" %}<p class="notice error" role="alert">Decisions are switched off: the comment policy version is misconfigured. It must be lowercase letters, digits and underscores, start with a letter and be at most 80 characters. An administrator must correct it.</p>
 {% else %}<p class="notice error" role="alert">Decisions are switched off: the comment policy version is not configured.</p>{% endif %}
 </section>
 {% endblock %}

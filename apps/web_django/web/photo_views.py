@@ -29,22 +29,26 @@ from django.urls import reverse
 from django.utils.crypto import salted_hmac
 from django.views.decorators.http import require_GET
 
-from . import views
+from . import policy_versions, views
 from .api_contracts import valid_id
 
 STATES = {"pending", "approved", "rejected", "withdrawn", "replaced", "removed"}
 ACTIONS = {"approve": "Approve the photo", "reject": "Reject the photo"}
 # The reasons a photo may be rejected for (the same reasons people report comments for).
 REASON_CODES = ["spam", "harassment", "copyright", "harmful", "other"]
-CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
 KEY = re.compile(r"[A-Za-z0-9_-]{16,128}")
 MAX_PREVIEW_SECONDS = 300
 
 
+def policy_state():
+    """`unset`, `misconfigured` or `configured` (web.policy_versions, the rule the stack validator also applies)."""
+    return policy_versions.state(getattr(settings, "PHOTO_POLICY_VERSION", ""))
+
+
 def policy_version():
-    """The configured photo policy version, or None while it is unset or malformed (decisions then fail closed)."""
+    """The configured policy version, or None while it is unset or malformed (decisions then fail closed)."""
     value = getattr(settings, "PHOTO_POLICY_VERSION", "")
-    return value if isinstance(value, str) and CODE.fullmatch(value) else None
+    return value if policy_versions.state(value) == policy_versions.CONFIGURED else None
 
 
 def preview_origin():
@@ -142,6 +146,7 @@ def queue(request):
         return views.error_page(request)
     return views._render(request, "photo_queue.html", {
         "title": "Profile photos", "items": page["items"], "policy_ready": policy_version() is not None,
+        "policy_state": policy_state(),
         "next_query": urlencode({"cursor": page["next_cursor"]}) if page["next_cursor"] else None})
 
 
@@ -180,7 +185,7 @@ def photo(request, target_id):
     shown = url if origin is not None and url is not None and url.startswith(origin + "/") else None
     response = views._render(request, "photo_review.html", {
         "title": "Profile photo", "photo": item, "preview": shown, "preview_withheld": url is not None and not shown,
-        "actions": ACTIONS, "reason_codes": REASON_CODES, "policy": policy,
+        "actions": ACTIONS, "reason_codes": REASON_CODES, "policy": policy, "policy_state": policy_state(),
         "intent": _sign(request, target_id) if item["state"] == "pending" else None})
     if shown:
         # Read by AdminSecurityMiddleware: this one page may load images from the approved preview origin.

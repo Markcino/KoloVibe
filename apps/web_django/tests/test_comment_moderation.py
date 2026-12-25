@@ -1,9 +1,11 @@
 """FP-CM comment moderation in the console (CM-R-012 to CM-R-014, CM-R-020): the comment report and appeal queues,
 one report's comment context with its decision form, and appeal decisions. The gateway is replaced by a recorder."""
 
+import json
 import re
 import secrets
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
@@ -31,7 +33,7 @@ def context(text="<script>alert(1)</script> rude words", state="published"):
                         "author": {"public_account_id": str(uuid.uuid4()), "display_name": "Ama",
                                    "avatar_asset_id": None},
                         "removal_source": None, "decision_id": None, "appeal_allowed": False, "pinned": False,
-                        "visible_reply_count": 0}}
+                        "visible_reply_count": 0, "own": False}}
 
 
 @override_settings(COMMENT_POLICY_VERSION="cm_2026_12")
@@ -116,11 +118,25 @@ class CommentModerationConsoleTests(TestCase):
         self.assertIn("Author standing: Warned", text)
         self.assertIn("cm_2026_12", text)
 
+    def test_the_report_page_shows_the_gateways_contract_vector_response(self):
+        """E-17: the Gateway's exact response (shared vector, also checked in the Gateway's tests) is shown."""
+        body = json.loads((Path(__file__).resolve().parents[3] / "packages" / "contracts" / "vectors"
+                           / "comment_moderation_context_v1.json").read_text())["response"]
+        response, calls = self.call("get", reverse("comment-report", args=[body["report_id"]]),
+                                    lambda path, kwargs: (200, body))
+        self.assertEqual(calls[0][0], f"/moderation/reports/{body['report_id']}/comment-context")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, body["comment"]["text"])
+        self.assertContains(response, "Author standing: Suspended")
+
     def test_a_context_that_leaks_or_reveals_retained_text_is_never_shown(self):
         for bad in ({**context(), "author_account_id": str(uuid.uuid4())},
                     {**context(), "retained_text": "old words", "retention_authorized": True},
                     {**context(), "author_standing": "unknown"},
                     {**context(), "report_id": str(uuid.uuid4())},
+                    {**context(), "comment": {**context()["comment"], "own": "false"}},
+                    {**context(), "comment": {key: value for key, value in context()["comment"].items()
+                                              if key != "own"}},
                     context(state="removed")):  # text on a removed comment
             with self.subTest(bad=bad):
                 response, _ = self.call("get", reverse("comment-report", args=[REPORT]),
@@ -179,6 +195,19 @@ class CommentModerationConsoleTests(TestCase):
         self.assertContains(page, "Decisions are switched off")
         self.assertNotContains(page, 'name="action"')
         self.assertContains(page, "Morning run")
+
+    def test_a_malformed_policy_version_is_called_misconfigured_not_missing(self):
+        """E-16: a set but unusable version gets its own wording on the queue and the report page."""
+        queue = {"items": [queue_item()], "next_cursor": None}
+        for value, wording in (("LOCAL-TEST-comment-v0", "is misconfigured"), ("", "is not configured")):
+            with self.subTest(value=value), override_settings(COMMENT_POLICY_VERSION=value):
+                page, _ = self.call("get", reverse("comment-report", args=[REPORT]), lambda p, k: (200, context()))
+                listing, _ = self.call("get", reverse("comment-reports"), lambda p, k: (200, queue))
+                for response in (page, listing):
+                    self.assertContains(response, "the comment policy version " + wording)
+                    self.assertNotContains(response, "is not configured" if value else "is misconfigured")
+                    self.assertNotContains(response, "LOCAL-TEST-comment-v0")
+                self.assertNotContains(page, 'name="action"')
 
     # --- appeals -------------------------------------------------------------------------------
 
