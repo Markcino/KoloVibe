@@ -31,7 +31,7 @@ def context(text="<script>alert(1)</script> rude words", state="published"):
                         "author": {"public_account_id": str(uuid.uuid4()), "display_name": "Ama",
                                    "avatar_asset_id": None},
                         "removal_source": None, "decision_id": None, "appeal_allowed": False, "pinned": False,
-                        "visible_reply_count": 0}}
+                        "visible_reply_count": 0, "own": False}}
 
 
 @override_settings(COMMENT_POLICY_VERSION="cm_2026_12")
@@ -115,6 +115,20 @@ class CommentModerationConsoleTests(TestCase):
         self.assertNotIn("<script>alert(1)", text)
         self.assertIn("Author standing: Warned", text)
         self.assertIn("cm_2026_12", text)
+
+    def test_the_context_carries_the_gateways_own_flag(self):
+        """E-17 (local retest, 21 December 2026): the Gateway's comment includes `own`; the page must open with it."""
+        response, _ = self.call("get", reverse("comment-report", args=[REPORT]), lambda p, k: (200, context()))
+        self.assertEqual(response.status_code, 200)
+        for bad in ("yes", None):
+            broken = context(); broken["comment"]["own"] = bad
+            with self.subTest(own=bad):
+                response, _ = self.call("get", reverse("comment-report", args=[REPORT]),
+                                        lambda p, k, b=broken: (200, b))
+                self.assertEqual(response.status_code, 503)
+        missing = context(); del missing["comment"]["own"]
+        response, _ = self.call("get", reverse("comment-report", args=[REPORT]), lambda p, k: (200, missing))
+        self.assertEqual(response.status_code, 503)
 
     def test_a_context_that_leaks_or_reveals_retained_text_is_never_shown(self):
         for bad in ({**context(), "author_account_id": str(uuid.uuid4())},

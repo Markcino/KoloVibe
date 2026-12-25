@@ -16,6 +16,8 @@ import sys
 
 import yaml
 
+POLICY_VERSION = re.compile(r"[a-z][a-z0-9_]{0,79}")  # the console's own pattern for policy versions
+
 ROOT = Path(__file__).resolve().parents[1]
 STACK = ROOT / "infra/production/stack/production.yml"
 MIGRATIONS = ROOT / "infra/production/stack/migrations.yml"
@@ -506,6 +508,13 @@ def validate(stack):
                 raise ValueError("web: production profile, the Gateway by service name, db-relay and its own login")
             if definition["healthcheck"].get("test") != WEB_HEALTH:
                 raise ValueError("web: the healthcheck must be the console probe that sends an approved Host and https")
+            # E-16 (local retest, 21 December 2026): the console uses a policy version only when it matches this
+            # pattern (web/comment_views.py and web/photo_views.py) and otherwise reports it as "not configured".
+            for key in ("KOLOVIBE_COMMENT_POLICY_VERSION", "KOLOVIBE_PHOTO_POLICY_VERSION"):
+                value = str(environment.get(key) or "")
+                if value and not POLICY_VERSION.fullmatch(value):
+                    raise ValueError(f"web: {key} must be empty or lowercase letters, digits and underscores "
+                                     "starting with a letter (at most 80)")
         if definition["deploy"].get("mode") != "global":
             placement_node(name, definition)
     for service in {service for service, _ in activation.values()}:

@@ -81,6 +81,20 @@ class StackInvariants(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PROD_ACCOUNTS_ENABLED"):
             v.load_stack(v.STACK, values)
 
+    def test_E_16_a_malformed_policy_version_is_refused(self):
+        """E-16 (local retest, 21 December 2026): the console would ignore these and call them "not configured"."""
+        for name in ("COMMENT_POLICY_VERSION", "PHOTO_POLICY_VERSION"):
+            for value, ok in (("cm_2026_12", True), ("", True), ("LOCAL-TEST-comment-v0", False),
+                              ("1cm", False), ("a" * 81, False)):
+                with self.subTest(setting=name, value=value):
+                    values = v.sample_inputs(); values[f"PROD_{name}"] = value
+                    document = v.load_stack(v.STACK, values)
+                    if ok:
+                        v.validate(document)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "KOLOVIBE_" + name):
+                            v.validate(document)
+
     def test_console_moderation_inputs_are_explicit_and_runtime_only(self):
         settings = {
             "COMMENT_POLICY_VERSION": "on",  # valid policy identifier, a YAML boolean when unquoted

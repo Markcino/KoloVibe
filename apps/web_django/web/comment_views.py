@@ -36,7 +36,7 @@ STATUSES = {"reports": ["open", "resolved", "dismissed"], "appeals": ["open", "d
 QUEUE_FIELDS = {"reports": {"id", "target", "status", "created_at", "video_id", "reason", "details"},
                 "appeals": {"id", "target", "decision_id", "status", "created_at", "video_id", "reason"}}
 COMMENT_FIELDS = {"id", "video_id", "parent_id", "text", "state", "version", "created_at", "author", "removal_source",
-                  "decision_id", "appeal_allowed", "pinned", "visible_reply_count"}
+                  "decision_id", "appeal_allowed", "pinned", "visible_reply_count", "own"}
 CONTEXT_FIELDS = {"report_id", "comment", "video", "retained_text", "retention_authorized", "evidence_reference",
                   "author_standing"}
 STANDINGS = {"active", "warned", "restricted", "suspended", "erased"}
@@ -93,6 +93,8 @@ def valid_context(context, report_id):
                 and (comment["parent_id"] is None or _uuid(comment["parent_id"]))
                 and comment["state"] in ("published", "held", "removed", "deleted")
                 and type(comment["version"]) is int and comment["version"] >= 1
+                # E-17: the Gateway marks whether the comment is the reader's own; staff never own the comment.
+                and type(comment["own"]) is bool
                 and (comment["text"] is None if gone else _text(comment["text"], 500) and comment["text"] != "")
                 and (author is None if gone else isinstance(author, dict)
                      and set(author) == {"public_account_id", "display_name", "avatar_asset_id"}
