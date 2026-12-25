@@ -1,0 +1,36 @@
+{
+  "description": "Cross-service contract vector for GET /moderation/reports/{report_id}/comment-context (DOC-205 P2CommentModerationContext). The Gateway must produce exactly this body from Moderation's answer, and the privileged console must accept exactly this body. Change the Gateway, the console and DOC-205 together or not at all (E-17).",
+  "author_account_id": "00000000-0000-4000-8000-0000000000a1",
+  "response": {
+    "report_id": "00000000-0000-4000-8000-000000000101",
+    "comment": {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "video_id": "00000000-0000-4000-8000-000000000301",
+      "parent_id": null,
+      "text": "rude words",
+      "state": "published",
+      "version": 2,
+      "created_at": "2026-12-02T10:00:00+00:00",
+      "author": {
+        "public_account_id": "00000000-0000-4000-8000-000000000401",
+        "display_name": "Ama",
+        "avatar_asset_id": null
+      },
+      "removal_source": null,
+      "decision_id": null,
+      "appeal_allowed": false,
+      "pinned": false,
+      "visible_reply_count": 0,
+      "own": false
+    },
+    "video": {
+      "id": "00000000-0000-4000-8000-000000000301",
+      "title": "Morning run",
+      "state": "published"
+    },
+    "retained_text": null,
+    "retention_authorized": false,
+    "evidence_reference": null,
+    "author_standing": "suspended"
+  }
+}

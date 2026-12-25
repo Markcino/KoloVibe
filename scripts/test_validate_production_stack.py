@@ -107,6 +107,23 @@ class StackInvariants(unittest.TestCase):
         closed = v.load_stack(v.STACK, values)["services"]["web"]["environment"]
         self.assertTrue(all(closed[f"KOLOVIBE_{name}"] == "" for name in settings))
 
+    def test_a_malformed_policy_version_is_refused_with_the_consoles_own_rule(self):
+        """E-16: `LOCAL-TEST-comment-v0` passed here, then the console called it "not configured"."""
+        rule = v.policy_versions()
+        for name in ("COMMENT_POLICY_VERSION", "PHOTO_POLICY_VERSION"):
+            for bad in ("LOCAL-TEST-comment-v0", "Comment_v1", "comment-v1", "1comment", "a" * 81, "comment.v1"):
+                with self.subTest(name=name, value=bad):
+                    self.assertEqual(rule.state(bad), rule.MISCONFIGURED)
+                    values = v.sample_inputs()
+                    values[f"PROD_{name}"] = bad
+                    with self.assertRaisesRegex(ValueError, f"KOLOVIBE_{name} is malformed"):
+                        v.validate(v.load_stack(v.STACK, values))
+            for good in ("", "comment_policy_v1", "a" * 80):
+                with self.subTest(name=name, value=good):
+                    values = v.sample_inputs()
+                    values[f"PROD_{name}"] = good
+                    v.validate(v.load_stack(v.STACK, values))
+
     def test_every_image_is_a_digest_and_no_file_mentions_latest(self):
         for path in (v.STACK, v.MIGRATIONS, v.DATA_RELAY):
             self.assertNotIn(":latest", path.read_text())

@@ -23,6 +23,7 @@ DATA_RELAY = ROOT / "infra/production/stack/data-relay.yml"
 EDGE_CONFIG = ROOT / "infra/production/edge/edge-haproxy.cfg"
 OWNER_INPUTS = ROOT / "infra/production/owner-inputs.env.template"
 BROKER_TEMPLATE = ROOT / "infra/production/rabbitmq/definitions.template.json"
+POLICY_VERSION_RULE = ROOT / "apps/web_django/web/policy_versions.py"
 CATALOGUE = ROOT / "packages/contracts/events/catalogue.yaml"
 REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
 # The inputs that must be set but may be empty (`${NAME?reason}`). Empty keeps a capability or console action
@@ -138,6 +139,26 @@ def load_stack(path, values):
         return value
 
     return yaml.safe_load(ANY_REQUIRED.sub(replace, text))
+
+
+def policy_versions():
+    """The console's own policy version rule (E-16): one file, loaded without Django, so both refuse the same values."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("kolovibe_console_policy_versions", POLICY_VERSION_RULE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_policy_versions(environment):
+    """Empty keeps decisions off by design; anything else must be a version the console can cite."""
+    rule = policy_versions()
+    for key in ("KOLOVIBE_COMMENT_POLICY_VERSION", "KOLOVIBE_PHOTO_POLICY_VERSION"):
+        value = environment.get(key, "")
+        if rule.state(value if isinstance(value, str) else str(value)) == rule.MISCONFIGURED:
+            raise ValueError(f"web: {key} is malformed (the console would switch decisions off): use {rule.DESCRIPTION},"
+                             " or leave it empty to keep decisions off")
 
 
 def owner_input_names(path=OWNER_INPUTS):
@@ -587,6 +608,7 @@ def validate(stack):
                     or environment["KOLOVIBE_WEB_DB_HOST"] != "kolovibe-db"
                     or environment["KOLOVIBE_WEB_DB_USER"] != "kolovibe_web_app"):
                 raise ValueError("web: production profile, the Gateway by service name, db-relay and its own login")
+            check_policy_versions(environment)
             if definition["healthcheck"].get("test") != WEB_HEALTH:
                 raise ValueError("web: the healthcheck must be the console probe that sends an approved Host and https")
         if definition["deploy"].get("mode") != "global":

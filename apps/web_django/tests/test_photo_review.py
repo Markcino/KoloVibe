@@ -137,6 +137,20 @@ class PhotoReviewConsoleTests(TestCase):
             page, _ = self.page(photo())
             self.assertContains(page, "Decisions are switched off")
 
+    def test_a_malformed_policy_version_is_called_misconfigured_not_missing(self):
+        """E-16: a set but unusable version gets its own wording on the queue and the review page."""
+        response, _ = self.page(photo())
+        intent = self.intent(response)
+        for value, wording in (("Photo-Review-v1", "is misconfigured"), ("", "is not configured")):
+            with self.subTest(value=value), override_settings(PHOTO_POLICY_VERSION=value):
+                self.assertEqual(self.decide(intent, "approve")[0].status_code, 400)
+                page, _ = self.page(photo())
+                listing, _ = self.call("get", reverse("photo-queue"),
+                                       lambda p, k: (200, {"items": [], "next_cursor": None}))
+                for shown in (page, listing):
+                    self.assertContains(shown, "the profile photo policy version " + wording)
+                    self.assertNotContains(shown, "is not configured" if value else "is misconfigured")
+
     def test_refusals_and_mismatched_answers_show_fixed_pages(self):
         response, _ = self.page(photo())
         intent = self.intent(response)

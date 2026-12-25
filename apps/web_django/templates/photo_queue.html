@@ -2,7 +2,7 @@
 {% block title %}{{ title }} · KoloVibe{% endblock %}
 {% block content %}
 <div class="page-heading"><div><p class="eyebrow">Review queue</p><h1>{{ title }}</h1><p class="supporting-text">New profile photos waiting for review, oldest first. The queue never shows whose photo it is.</p></div></div>
-{% if not policy_ready %}<p class="notice error" role="alert">Decisions are switched off: the profile photo policy version is not configured. An administrator must set it before photo decisions can be recorded.</p>{% endif %}
+{% if policy_state == "misconfigured" %}<p class="notice error" role="alert">Decisions are switched off: the profile photo policy version is misconfigured. It must be lowercase letters, digits and underscores, start with a letter and be at most 80 characters. An administrator must correct it.</p>{% elif not policy_ready %}<p class="notice error" role="alert">Decisions are switched off: the profile photo policy version is not configured. An administrator must set it before photo decisions can be recorded.</p>{% endif %}
 <div class="table-scroll" role="region" aria-label="{{ title }} queue" tabindex="0">
 <table><caption>{{ title }} · Pending</caption>
 <thead><tr><th scope="col">Photo</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Review</th></tr></thead>
