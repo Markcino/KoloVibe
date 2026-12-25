@@ -25,7 +25,7 @@ class RoleTests(unittest.TestCase):
             ("content", "requeue-media"), ("content", "deliver-audit"), ("creators", "deliver-audit"),
             ("identity", "consumer"), ("identity", "dispatch-events"), ("creators", "consumer"),
             ("creators", "dispatch-events"), ("moderation", "consumer"), ("moderation", "dispatch-events"),
-            ("content", "dispatch-events"),
+            ("content", "dispatch-events"), ("points", "dispatch-events"),
             *((service, role) for service in ("business", "finance", "events", "advertising")
               for role in ("consumer", "dispatch-events"))})
         for service, role in (("gateway", "consumer"), ("audit", "media-worker"), ("content", "consumer"),
@@ -80,12 +80,55 @@ class RoleTests(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
-    def preflight(self, environment, settings_value):
+    def preflight(self, environment, settings_value, service="engagement", role="dispatch-events"):
+        from unittest.mock import patch
+
+        if getattr(settings_value, "ENVIRONMENT", None) == "production":
+            environment = {"KOLOVIBE_EVENT_PUBLISH_MODE": "signed", **environment}
+        fake_service = types.SimpleNamespace(event_signing=self.signing_module())
+        with patch.dict(sys.modules, {"service": fake_service}), patch.dict("os.environ", environment, clear=True):
+            roles.preflight(service, role, settings_value)
+
+    def test_E_09_a_production_dispatcher_refuses_to_publish_unsigned(self):
+        """E-09a/b regression: Identity accepts only signed replies, so an unsigned production dispatcher never starts."""
+        import base64
+        import json
+        import tempfile
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        seed = Ed25519PrivateKey.generate().private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                                          serialization.NoEncryption())
+        dispatchers = sorted(role for role in roles.ROLES if role[1] == "dispatch-events")
+        self.assertEqual({service for service, _ in dispatchers},
+                         {"identity", "engagement", "creators", "moderation", "content", "business", "finance",
+                          "events", "advertising", "points"})
+        with tempfile.TemporaryDirectory() as directory:
+            good = Path(directory) / "good.json"
+            good.write_text(json.dumps({"key_id": "test-1",
+                                        "private_key": base64.urlsafe_b64encode(seed).decode().rstrip("=")}))
+            production = settings(ENVIRONMENT="production")
+            for service, role in dispatchers:
+                with self.subTest(service):
+                    self.preflight({"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(good)}, production, service, role)
+                    for mode in ("legacy", None):
+                        environment = {"KOLOVIBE_EVENT_SIGNING_KEY_FILE": str(good)}
+                        if mode:
+                            environment["KOLOVIBE_EVENT_PUBLISH_MODE"] = mode
+                        with self.assertRaisesRegex(RuntimeError, "KOLOVIBE_EVENT_PUBLISH_MODE=signed"):
+                            self._preflight_raw(environment, production, service, role)
+                    with self.assertRaisesRegex(RuntimeError, "KOLOVIBE_EVENT_SIGNING_KEY_FILE"):
+                        self.preflight({}, production, service, role)
+        # Staging keeps its current behaviour for the Decision C dispatchers; consumers are unaffected.
+        self._preflight_raw({}, settings(ENVIRONMENT="staging"), "creators", "dispatch-events")
+        self._preflight_raw({}, settings(ENVIRONMENT="production"), "identity", "consumer")
+
+    def _preflight_raw(self, environment, settings_value, service, role):
         from unittest.mock import patch
 
         fake_service = types.SimpleNamespace(event_signing=self.signing_module())
         with patch.dict(sys.modules, {"service": fake_service}), patch.dict("os.environ", environment, clear=True):
-            roles.preflight("engagement", "dispatch-events", settings_value)
+            roles.preflight(service, role, settings_value)
 
     def test_the_engagement_dispatcher_refuses_to_start_without_a_valid_signing_key(self):
         """D-08 regression: a missing key is a start-up and readiness failure, never a stuck outbox."""
