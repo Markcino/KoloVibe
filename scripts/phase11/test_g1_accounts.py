@@ -58,14 +58,14 @@ class Accounts(unittest.TestCase):
 
     def test_T1_06_a_wrong_verification_code_is_refused_and_the_right_one_still_works(self):
         user = S().new_user(verify=False)
-        code = mailed_code(S().base)
+        code = S().mail_code()
         wrong = "000000" if code != "000000" else "111111"
         self.assertEqual(S().post("/auth/verify", {"email": user["email"], "code": wrong})[0], 400)
         self.assertEqual(S().post("/auth/verify", {"email": user["email"], "code": code})[0], 200)
 
     def test_T1_07_a_verification_code_is_single_use(self):
         user = S().new_user(verify=False)
-        code = mailed_code(S().base)
+        code = S().mail_code()
         self.assertEqual(S().post("/auth/verify", {"email": user["email"], "code": code})[0], 200)
         self.assertNotEqual(S().post("/auth/verify", {"email": user["email"], "code": code})[0], 200)
 
@@ -161,7 +161,7 @@ class Accounts(unittest.TestCase):
         user = S().new_user()
         old = S().login(user)
         S().post("/auth/password/reset-request", {"email": user["email"]})
-        code = mailed_code(S().base)
+        code = S().mail_code()
         new = secrets.token_urlsafe(22)
         self.assertEqual(S().post("/auth/password/reset", {"email": user["email"], "code": "000000" if code != "000000" else "111111",
                                                            "new_password": new})[0], 400)
@@ -404,6 +404,7 @@ class ZBruteForce(unittest.TestCase):
         for step in range(attempts + (1 if prelude else 0)):
             if step or not prelude:
                 action(subject)
+            S().deliver_mail()  # E-18: each request only queues its email
             time.sleep(0.2)
             now = path.stat().st_mtime_ns if path.exists() else None
             if now != last:
