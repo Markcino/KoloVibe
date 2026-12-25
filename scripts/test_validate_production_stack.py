@@ -56,7 +56,7 @@ class GeneratedFiles(unittest.TestCase):
 class StackInvariants(unittest.TestCase):
     def test_structure_passes_with_every_api_worker_and_infrastructure_service(self):
         services = v.validate(stack())
-        self.assertEqual(len(services), 12 + 18 + 8 + 6)  # APIs, staging-reviewed roles, E-09 erasure-only, infra
+        self.assertEqual(len(services), 12 + 18 + 8 + 1 + 6)  # APIs, staging roles, E-09 erasure-only, points-dispatch, infra
         self.assertEqual(v.validate_migrations(jobs())[0], "migrate-identity")
         self.assertEqual(len(jobs()["services"]), 11 + 1)
         self.assertEqual(v.validate_data_relay(relay()), ["db-relay"])
@@ -445,6 +445,108 @@ class StackInvariants(unittest.TestCase):
         # E-09: an erasure-only worker trusts Identity alone (not Finance's payment-fact key, while money is closed).
         for service in v.PRIVACY_ERASURE_SERVICES:
             self.assertEqual(trust[service], ["identity"], service)
+
+
+class ErasureRoundTrip(unittest.TestCase):
+    """E-09a to E-09d and E-10 (local retest of 21 to 25 December 2026): an approved deletion or export reaches every
+    participant the event contract names, and every answer reaches Identity and is believed."""
+
+    assert_refused = StackInvariants.assert_refused
+
+    @staticmethod
+    def identity_participants():
+        """Identity's own fan-out list (services/identity/service/events.py), read without importing Django."""
+        import ast
+
+        tree = ast.parse((ROOT / "services/identity/service/events.py").read_text())
+        values = {}
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+                name, value = node.targets[0].id, node.value
+                if isinstance(value, ast.Tuple):
+                    values[name] = tuple(ast.literal_eval(value))
+                elif isinstance(value, ast.BinOp):
+                    values[name] = values[value.left.id] + values[value.right.id]
+        return values["ERASURE_SERVICES"], values["AFTER_CREATORS"]
+
+    def test_identity_asks_exactly_the_contract_participants(self):
+        contract = v.erasure_contract()
+        services, after_creators = self.identity_participants()
+        self.assertEqual(sorted(services), sorted(contract))
+        self.assertEqual(len(contract), 9)
+        self.assertLessEqual(set(after_creators), set(contract))
+        self.assertEqual(contract["content"][0], "kolovibe.content.media")
+
+    def test_the_committed_stack_completes_the_round_trip(self):
+        document = json.loads((PRODUCTION / "rabbitmq/definitions.template.json").read_text())
+        self.assertEqual(v.check_erasure_roundtrip(stack(), document), sorted(v.erasure_contract()))
+
+    def test_E_09a_b_every_broker_process_publishes_signed(self):
+        for name, definition in stack()["services"].items():
+            broker = "rabbitmq_url" in {m["target"] for m in definition.get("secrets", ())}
+            self.assertEqual(definition.get("environment", {}).get("KOLOVIBE_EVENT_PUBLISH_MODE"),
+                             "signed" if broker else None, name)
+        for name in ("engagement-dispatch", "creators-dispatch", "business-dispatch", "moderation-dispatch",
+                     "content-dispatch", "identity-dispatch", "points-dispatch"):
+            self.assert_refused(lambda s, n=name: s["services"][n]["environment"].pop("KOLOVIBE_EVENT_PUBLISH_MODE"),
+                                "publishes signed")
+        self.assert_refused(lambda s: s["services"]["creators-dispatch"]["environment"].update(
+            KOLOVIBE_EVENT_PUBLISH_MODE="legacy"), "publishes signed")
+        self.assert_refused(lambda s: s["services"]["identity-consumer"]["environment"].update(
+            KOLOVIBE_LEGACY_EVENT_TYPES="privacy.erasure_confirmed"), "cut-over")
+
+    def test_E_09c_points_runs_a_least_privilege_reply_dispatcher(self):
+        services = stack()["services"]
+        dispatch = services["points-dispatch"]
+        self.assertEqual(dispatch["command"], ["--role", "dispatch-events"] + services["creators-dispatch"]["command"][2:])
+        self.assertEqual(dispatch["networks"], ["services", "data", "messaging"])
+        targets = {m["target"]: m["source"] for m in dispatch["secrets"]}
+        self.assertEqual(targets["rabbitmq_url"], "prod_points_rabbitmq_url_v1")
+        self.assertEqual(dispatch["environment"]["KOLOVIBE_STAGING_CAPABILITIES"],
+                         services["points-consumer"]["environment"]["KOLOVIBE_STAGING_CAPABILITIES"])
+        document = json.loads((PRODUCTION / "rabbitmq/definitions.template.json").read_text())
+        grants = {p["user"]: p for p in document["permissions"]}
+        self.assertEqual(grants["kolovibe_points"]["write"], r"^(kolovibe\.points|kolovibe\.identity)$")
+        sys.path[:0] = [str(ROOT / "services")]
+        from staging_runtime import roles
+
+        self.assertEqual(roles.ROLES[("points", "dispatch-events")], ("points", "job", "dispatch_privacy_replies", None))
+        self.assertIn(("points", "dispatch-events"), roles.SIGNING_ROLES)
+
+    def test_a_broken_round_trip_is_refused(self):
+        document = json.loads((PRODUCTION / "rabbitmq/definitions.template.json").read_text())
+        trust = renderer.event_trust()
+
+        def refused(change_stack=None, change_document=None, change_trust=None, message=""):
+            s, d, t = stack(), copy.deepcopy(document), copy.deepcopy(trust)
+            for change, value in ((change_stack, s), (change_document, d), (change_trust, t)):
+                if change:
+                    change(value)
+            with self.assertRaisesRegex(ValueError, message):
+                v.check_erasure_roundtrip(s, d, trust=t)
+
+        refused(lambda s: s["services"].pop("points-dispatch"), message="points: no running dispatcher")
+        refused(lambda s: s["services"].pop("creators-consumer"), message="creators: no running worker")
+        refused(lambda s: s["services"].pop("identity-consumer"), message="identity: no running worker")
+        refused(lambda s: s["services"].pop("identity-dispatch"), message="identity: no running dispatcher")
+        refused(change_document=lambda d: [p.update(write=r"^kolovibe\.business$") for p in d["permissions"]
+                                           if p["user"] == "kolovibe_business"], message="business: its broker")
+        refused(change_document=lambda d: [p.update(write=r"^kolovibe\.identity$") for p in d["permissions"]
+                                           if p["user"] == "kolovibe_identity"], message="Identity's broker account")
+        refused(change_trust=lambda t: t["identity"].remove("engagement"), message="engagement: Identity's event trust")
+        refused(change_trust=lambda t: t.update(creators=[]), message="creators: Identity's event trust")
+        # A participant added to the contract but not deployed is refused too (the contract is the source).
+        contract = dict(v.erasure_contract(), audit=("kolovibe.audit",) * 2 + ("kolovibe.identity",) * 2)
+        with self.assertRaisesRegex(ValueError, "audit"):
+            v.check_erasure_roundtrip(stack(), document, trust=trust, contract=contract)
+
+    def test_E_04_identity_trusts_engagement_for_notification_facts_and_lookups(self):
+        """Identity's event trust names Engagement (its notification facts), and with notifications on Identity's
+        trusted-peers file must name Engagement (the recipient lookup Identity makes)."""
+        self.assertIn("engagement", renderer.event_trust()["identity"])
+        policy = v.capability_policy()
+        self.assertIn("engagement", policy.trusted_peers("identity", {"account_management", "notifications"},
+                                                         accounts=True, privileged=False))
 
 
 class ErasureOnlyWorkers(unittest.TestCase):

@@ -24,6 +24,7 @@ EDGE_CONFIG = ROOT / "infra/production/edge/edge-haproxy.cfg"
 OWNER_INPUTS = ROOT / "infra/production/owner-inputs.env.template"
 BROKER_TEMPLATE = ROOT / "infra/production/rabbitmq/definitions.template.json"
 POLICY_VERSION_RULE = ROOT / "apps/web_django/web/policy_versions.py"
+CATALOGUE = ROOT / "packages/contracts/events/catalogue.yaml"
 REQUIRED_INPUT = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
 # The inputs that must be set but may be empty (`${NAME?reason}`). Empty keeps a capability or console action
 # unavailable. Every other input is `${NAME:?reason}`.
@@ -382,6 +383,88 @@ def check_event_keys(name, service, targets, environment, broker):
                                           or environment.get(variable) != "/run/secrets/" + target)):
             raise ValueError(f"{name}: every broker-connected process, and only those, mounts its own service's "
                              f"{target} file")
+    # E-09a/b: Identity accepts only signed privacy replies, so every broker-connected process publishes signed.
+    mode = environment.get("KOLOVIBE_EVENT_PUBLISH_MODE")
+    if (mode == "signed") != broker or (mode is not None and mode != "signed"):
+        raise ValueError(f"{name}: every broker-connected process, and only those, publishes signed events "
+                         "(KOLOVIBE_EVENT_PUBLISH_MODE=signed)")
+    if "KOLOVIBE_LEGACY_EVENT_TYPES" in environment:
+        raise ValueError(f"{name}: unsigned acceptance is widened only by a reviewed per-route cut-over record")
+
+
+# Decision C: the routes Identity asks on and the routes it is answered on (catalogue `events`).
+ERASURE_REQUEST_TYPES = {"erasure": ("privacy.erasure_requested", "kolovibe.identity.privacy.erasure_requested.v1"),
+                         "export": ("privacy.export_requested", "kolovibe.identity.privacy.export_requested.v1")}
+ERASURE_REPLY_SUFFIXES = {"erasure": "privacy.erasure_confirmed", "export": "privacy.export_delivered"}
+
+
+def erasure_contract(path=CATALOGUE):
+    """{participant: (request queue, request exchange, reply queue, reply exchange)} from the event catalogue.
+
+    The single source for who Identity must ask: every service the catalogue names as a consumer of Identity's
+    erasure request, which must also take its export request and answer both on Identity's own route.
+    """
+    routes = yaml.safe_load(Path(path).read_text())["events"]
+    found = {}
+    for kind, types in ERASURE_REQUEST_TYPES.items():
+        found[kind] = {r["consumer"]: (r["queue"], r["exchange"]) for r in routes
+                       if r["producer"] == "identity" and r["event_type"] in types}
+        replies = {r["producer"]: (r["queue"], r["exchange"]) for r in routes
+                   if r["consumer"] == "identity" and r["event_type"] in (ERASURE_REPLY_SUFFIXES[kind],
+                                           f"kolovibe.{r['producer']}.{ERASURE_REPLY_SUFFIXES[kind]}.v1")}
+        if set(replies) != set(found[kind]):
+            raise ValueError(f"catalogue: every service Identity asks for {kind} must answer on Identity's route")
+        found[kind + "_reply"] = replies
+    if set(found["erasure"]) != set(found["export"]) or not found["erasure"]:
+        raise ValueError("catalogue: the erasure and export participants must be the same services")
+    return {service: (*found["erasure"][service], *found["erasure_reply"][service])
+            for service in sorted(found["erasure"])}
+
+
+def check_erasure_roundtrip(stack, document, trust=None, contract=None):
+    """E-09: every participant the contract names is asked, can answer, and is believed, in this stack.
+
+    For each participant: Identity's broker account may write to its request exchange; a running worker consumes its
+    request queue; a running dispatcher returns its replies; its account may write to Identity's exchange; Identity's
+    event trust file names it and its trust file names Identity. Returns the participants.
+    """
+    contract = erasure_contract() if contract is None else contract
+    roles = expected_workers()
+    if trust is None:
+        sys.path[:0] = [str(ROOT / "scripts/ops")]
+        from render_production_stack import event_trust
+
+        trust = event_trust()
+    running = set()
+    for definition in stack["services"].values():
+        command = definition.get("command") or []
+        service = (definition.get("environment") or {}).get("KOLOVIBE_SERVICE_NAME")
+        if len(command) > 1 and (service, command[1]) in roles:
+            running.add((service, command[1]))
+    grants = {p["user"]: (p["configure"], p["write"], p["read"]) for p in document["permissions"]}
+
+    def consumes(service, queue):
+        return any(key in running and key[0] == service and value[1] == "celery" and value[3] == queue
+                   for key, value in roles.items())
+
+    identity = grants.get("kolovibe_identity")
+    for service, (queue, exchange, reply_queue, reply_exchange) in contract.items():
+        own = grants.get("kolovibe_" + service)
+        if identity is None or not re.fullmatch(identity[1], exchange):
+            raise ValueError(f"{service}: Identity's broker account cannot write its request exchange")
+        if not consumes(service, queue):
+            raise ValueError(f"{service}: no running worker consumes its erasure and export requests ({queue})")
+        if (service, "dispatch-events") not in running:
+            raise ValueError(f"{service}: no running dispatcher returns its erasure and export replies to Identity")
+        if own is None or not re.fullmatch(own[1], reply_exchange) or not re.fullmatch(own[2], queue):
+            raise ValueError(f"{service}: its broker account must read its own queue and write Identity's exchange")
+        if not consumes("identity", reply_queue) or not re.fullmatch(identity[2], reply_queue):
+            raise ValueError("identity: no running worker consumes the erasure and export replies")
+        if service not in trust.get("identity", ()) or "identity" not in trust.get(service, ()):
+            raise ValueError(f"{service}: Identity's event trust must name it, and its trust must name Identity")
+    if ("identity", "dispatch-events") not in running:
+        raise ValueError("identity: no running dispatcher sends the erasure and export requests")
+    return sorted(contract)
 
 
 def erasure_only_roles(roles):
@@ -640,7 +723,9 @@ def main(argv=None):
         services = validate(stack)
         order = validate_migrations(load_stack(MIGRATIONS, values))
         peers = trusted_peer_requirements(stack)
-        check_broker_grants(json.loads(BROKER_TEMPLATE.read_text()))
+        document = json.loads(BROKER_TEMPLATE.read_text())
+        check_broker_grants(document)
+        participants = check_erasure_roundtrip(stack, document)
     except ValueError as error:
         print("production stack refused: " + str(error), file=sys.stderr)
         return 1
@@ -648,6 +733,8 @@ def main(argv=None):
     print(f"production stack passed offline {kind}: {len(services)} services, {len(relay)} data relay, "
           f"{len(order)} ordered migration jobs. "
           "Not deployed; capacity, secrets and runtime acceptance are unverified.")
+    print(f"erasure and export round trip: Identity asks, and is answered by, {len(participants)} services "
+          "(" + ", ".join(participants) + ")")
     print("trusted-peers files must hold exactly these keys for these activation inputs (runbook section 3): "
           + describe_peers(peers))
     return 0

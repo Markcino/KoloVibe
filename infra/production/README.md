@@ -81,6 +81,9 @@ files and the shared-video fallback in addition to the API and health routes. Se
   alone. Their APIs carry no broker account. Every feature of these services, and every money, payout, ticket and ad
   path, stays closed. Finance, Events and Advertising need the owner broker timeouts
   `PROD_BROKER_{CONNECT,PUBLISH,CONFIRM}_TIMEOUT_SECONDS`. Prepared, not proven: never run on a host.
+  E-09 retest (21 to 25 December 2026): every broker process publishes signed events (Identity accepts only signed
+  replies), Points runs its own reply dispatcher `points-dispatch`, and the validator checks the whole erasure and
+  export round trip against the event catalogue (DTD-054 to DTD-056).
 * **B-4 HMAC caller/peer maps** (`*_callers`, `*_trusted_peers`, `*_outbound`, `*_audit_*`, approvals) are supplied as
   prepared files; a production profile of `scripts/ops/generate_r1_secrets.py` is audit OPS-04 (High).
 * **RMQ-1/RMQ-2** client certificates and Erlang distribution TLS; **G-7** the absolute Erlang-cookie secret target and

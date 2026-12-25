@@ -132,6 +132,8 @@ Any gate that is BLOCKED, NOT RUN or PARTIAL is not PASS.
    of `kolovibe.business`, `kolovibe.finance`, `kolovibe.events` and `kolovibe.advertising` (each worker declares its
    own exchange and queue on first start; until then Identity's erasure fan-out cannot reach that service). An approved
    test deletion then completes with a confirmation from all nine services.
+   `points-dispatch` is running too (E-09c), and every broker process shows `KOLOVIBE_EVENT_PUBLISH_MODE=signed` in
+   `docker service inspect` (E-09a/b: Identity refuses an unsigned reply and logs it as a dead letter).
 
 ## 6. Migration compatibility rule (what makes rollback safe)
 
