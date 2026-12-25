@@ -363,6 +363,10 @@ def check_event_keys(name, service, targets, environment, broker):
                                           or environment.get(variable) != "/run/secrets/" + target)):
             raise ValueError(f"{name}: every broker-connected process, and only those, mounts its own service's "
                              f"{target} file")
+    # E-09a: a broker process signs what it publishes; legacy (unsigned) publishing is refused by Identity's routes.
+    if (environment.get("KOLOVIBE_EVENT_PUBLISH_MODE") == "signed") != broker:
+        raise ValueError(f"{name}: every broker-connected process, and only those, publishes signed events "
+                         "(KOLOVIBE_EVENT_PUBLISH_MODE=signed)")
 
 
 def erasure_only_roles(roles):

@@ -81,6 +81,19 @@ class StackInvariants(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PROD_ACCOUNTS_ENABLED"):
             v.load_stack(v.STACK, values)
 
+    def test_E_09a_every_broker_process_publishes_signed_events(self):
+        """E-09a (local retest, 21 December 2026): unsigned replies were dead-lettered by Identity."""
+        document = v.load_stack(v.STACK, v.sample_inputs())
+        for name, service in document["services"].items():
+            environment = service.get("environment") or {}
+            broker = "KOLOVIBE_RABBITMQ_URL_FILE" in environment
+            with self.subTest(service=name):
+                self.assertEqual(environment.get("KOLOVIBE_EVENT_PUBLISH_MODE") == "signed", broker)
+        broken = v.load_stack(v.STACK, v.sample_inputs())
+        broken["services"]["engagement-dispatch"]["environment"].pop("KOLOVIBE_EVENT_PUBLISH_MODE")
+        with self.assertRaisesRegex(ValueError, "engagement-dispatch: .*signed"):
+            v.validate(broken)
+
     def test_E_16_a_malformed_policy_version_is_refused(self):
         """E-16 (local retest, 21 December 2026): the console would ignore these and call them "not configured"."""
         for name in ("COMMENT_POLICY_VERSION", "PHOTO_POLICY_VERSION"):

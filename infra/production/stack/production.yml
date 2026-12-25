@@ -355,6 +355,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -578,6 +579,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_engagement_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -659,6 +661,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -948,6 +951,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
       KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
       KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
@@ -1029,6 +1033,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
       KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
       KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
@@ -1110,6 +1115,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_business_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_business_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1188,6 +1194,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_business_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_business_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1271,6 +1278,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_OUTBOUND_KEY_FILE: /run/secrets/outbound_key
       KOLOVIBE_TRUSTED_PEERS_FILE: /run/secrets/trusted_peers
     secrets:
@@ -1360,6 +1368,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1445,6 +1454,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1599,6 +1609,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_creators_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1677,6 +1688,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_creators_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_creators_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1757,6 +1769,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_engagement_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1839,6 +1852,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_engagement_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_engagement_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -1919,6 +1933,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
       KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
       KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
@@ -2000,6 +2015,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
       KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
       KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
@@ -2081,6 +2097,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
       KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
       KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
@@ -2162,6 +2179,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_BROKER_CONNECT_TIMEOUT_SECONDS: ${PROD_BROKER_CONNECT_TIMEOUT_SECONDS:?owner broker connect timeout in whole seconds}
       KOLOVIBE_BROKER_PUBLISH_TIMEOUT_SECONDS: ${PROD_BROKER_PUBLISH_TIMEOUT_SECONDS:?owner broker publish timeout in whole seconds}
       KOLOVIBE_BROKER_CONFIRM_TIMEOUT_SECONDS: ${PROD_BROKER_CONFIRM_TIMEOUT_SECONDS:?owner broker confirm timeout in whole seconds}
@@ -2337,6 +2355,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
       KOLOVIBE_EXPORT_RETRIEVAL_SECONDS: ${PROD_EXPORT_RETRIEVAL_SECONDS?owner access export retrieval window in seconds}
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
@@ -2431,6 +2450,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_identity_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_identity_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2605,6 +2625,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_content_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_content_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2761,6 +2782,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_moderation_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_moderation_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2843,6 +2865,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_moderation_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_moderation_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -2925,6 +2948,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -3007,6 +3031,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}
@@ -3089,6 +3114,7 @@ services:
       KOLOVIBE_RABBITMQ_CA_FILE: /run/secrets/rabbitmq_ca
       KOLOVIBE_EVENT_SIGNING_KEY_FILE: /run/secrets/event_signing_key
       KOLOVIBE_EVENT_TRUST_FILE: /run/secrets/event_trust
+      KOLOVIBE_EVENT_PUBLISH_MODE: signed
     secrets:
     - {source: prod_points_django_v1, target: django_key, uid: '10001', gid: '10001', mode: 0400}
     - {source: prod_points_db_v1, target: db_password, uid: '10001', gid: '10001', mode: 0400}

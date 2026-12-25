@@ -291,6 +291,10 @@ def environment(service, *, broker=False, migration=False, api=False):
         env["KOLOVIBE_RABBITMQ_CA_FILE"] = "/run/secrets/rabbitmq_ca"
         for target, _, name in EVENT_KEYS:
             env[name] = "/run/secrets/" + target
+        # E-09a (local retest, 21 December 2026): without this every producer kept the default `legacy` mode and sent
+        # its legacy-route messages unsigned, and Identity, which accepts no unsigned privacy reply, dead-lettered them.
+        # Each broker process holds its own signing key (D-08), and a consumer always accepts a valid signed message.
+        env["KOLOVIBE_EVENT_PUBLISH_MODE"] = "signed"
     return env
 
 
