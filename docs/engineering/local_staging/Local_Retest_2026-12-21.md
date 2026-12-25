@@ -1,6 +1,6 @@
 # Local retest after the fixes, 21 to 25 December 2026
 
-**Status: IN PROGRESS. The server-side and console parts are complete; the phone part is open.** Engineering
+**Status: COMPLETE, with items not run.** Every planned item was run or is recorded as NOT RUN with the reason. Engineering
 evidence from one laptop, not staging, capacity or production acceptance. Nothing was fixed or worked around in the
 repository: every result below is from the committed files on `main` at `e925ef5e` (PR 498, which includes PRs 488 to
 497). It follows the [end-to-end test of 20 December](Local_End_to_End_Test_2026-12-20.md).
@@ -43,6 +43,15 @@ repository: every result below is from the committed files on `main` at `e925ef5
 | Console crawl, administrator and moderator | No server error on any page |
 | Account deletion approved in the console (E-09) | **FAIL**: 3 of 9 services confirm; the deletion never completes |
 | Data export approved in the console (E-10) | **FAIL**: approval works; the export never becomes ready |
+| Phone journeys (section 5) | 7 PASS, 0 FAIL, 1 NOT RUN |
+
+Defects E-01 to E-15:
+- 11 fixed: E-01, E-02, E-03, E-05, E-06, E-07, E-08, E-11, E-12, E-13, E-15.
+- 2 partly fixed: E-04, E-10.
+- 1 still failing: E-09.
+- 1 not run: E-14.
+
+New defects: E-16 (low) and E-17 (high).
 
 ## 2. Defects from 20 December
 
@@ -60,9 +69,9 @@ repository: every result below is from the committed files on `main` at `e925ef5
 | E-10 | PARTLY FIXED | The privacy page lists all nine services and stays usable after approvals. The export never becomes ready, for the same causes as E-09 |
 | E-11 | FIXED (server) | A share link is issued and the iOS association file is served. Phone check in section 5 |
 | E-12 | FIXED | Scopes read "Profile review" and "Review queue" |
-| E-13 | See section 5 | |
-| E-14 | See section 5 | |
-| E-15 | See section 5 | |
+| E-13 | FIXED | A fresh build from `main` reached the stack at once (version check 200) |
+| E-14 | NOT RUN | No business is listed in the fresh database, and the defect needs a reply lost after the server has acted, which cannot be produced on demand |
+| E-15 | FIXED | The password check before an export now says "After verification, we'll submit your data export request" |
 
 ## 3. Open defects
 
@@ -97,10 +106,25 @@ Things that were my harness mistakes, not defects:
 
 ## 5. Phone
 
-To be completed.
+iPhone 11 Pro Max on iOS 26.5, driven through iPhone Mirroring. A fresh build from `main` (with only a local entry point
+that trusts the throwaway edge certificate) was installed over the old one on 25 December.
+
+| Journey | Result |
+| --- | --- |
+| App reaches the stack after installing (E-13) | PASS |
+| Sign in with a new throwaway account | PASS |
+| Notification preferences | PASS: they load (200). On 21 December they returned 403 and the app showed a misleading "timed out" |
+| Request a data export, with password check (E-15) | PASS: password check 200, request 201, receipt shown; wording fixed |
+| Home feed and video page | PASS |
+| Share a video (E-11) | PASS: the share sheet offers the device share and "Copy public link". Nothing was sent |
+| Report a video | PASS: 201 and a confirmation. On 21 December this was blocked by Wi-Fi drops |
+| Ask a business a question (E-14) | NOT RUN: no business is listed in the fresh database |
+
+Becoming a creator, Creator Studio and Lone Stars passed on 21 December. They were not repeated, because nothing on
+those paths changed.
 
 ## 6. Still to do
 
-1. The phone journeys (section 5).
-2. Fix E-09 (a to d), E-17 and E-16, then repeat the deletion and export approvals.
-3. Deliver a notification end to end once Identity's peers file for notifications is prepared (E-04).
+1. Fix E-09 (a to d), E-17 and E-16, then repeat the deletion and export approvals.
+2. Deliver a notification end to end once Identity's peers file for notifications is prepared (E-04).
+3. Repeat E-14 with a listed business.
